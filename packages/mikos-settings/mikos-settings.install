@@ -1,0 +1,4 @@
+post_install() {
+  echo ">> MikOS: Systemeinstellungen mit 'sudo mikos-apply' anwenden (Plymouth, Snapshots, Flatpak-Apps)."
+}
+post_upgrade() { post_install; }

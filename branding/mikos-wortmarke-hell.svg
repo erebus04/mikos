@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 200" width="512" height="200">
+<rect width="512" height="200" rx="32" fill="#ECEFF4"/>
+<g transform="translate(36,24) scale(.594)"><g fill="none" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+<path d="M36 200 100 64l64 136" stroke="#6CB4EE"/>
+<path d="M92 200 156 64l64 136" stroke="#3F6FB5" opacity=".9"/></g></g>
+<text x="216" y="124" font-family="Inter,'Noto Sans','DejaVu Sans',sans-serif" font-weight="700" font-size="68" fill="#2E3440">MikOS</text>
+</svg>

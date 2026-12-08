@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# MikOS aktualisieren: neuesten Stand holen, Pakete bauen, einspielen.
+# Aufruf als normaler Benutzer; sudo wird nur für pacman und die Paketablage benötigt.
+set -euo pipefail
+
+MIKOS_DIR="${MIKOS_DIR:-$HOME/MikOS}"
+REPO_DIR=/var/lib/mikos/repo          # für pacman lesbar (Home-Ordner sind es nicht)
+BUILD_OUT="$MIKOS_DIR/repo"
+
+[[ $EUID -eq 0 ]] && { echo "Bitte ohne sudo starten."; exit 1; }
+[[ -d "$MIKOS_DIR/.git" ]] || { echo "Kein MikOS-Klon unter $MIKOS_DIR gefunden (MIKOS_DIR setzen?)."; exit 1; }
+
+echo "==> Neuesten Stand holen"
+git -C "$MIKOS_DIR" pull --ff-only
+
+echo "==> Pakete bauen"
+mkdir -p "$BUILD_OUT"
+rm -f "$BUILD_OUT"/*.pkg.tar.*
+for dir in "$MIKOS_DIR"/packages/*/; do
+  ( cd "$dir" && PKGDEST="$BUILD_OUT" makepkg --force --nodeps --clean --noconfirm )
+done
+
+echo "==> Paketablage aktualisieren ($REPO_DIR)"
+sudo install -d -m 755 "$REPO_DIR"
+sudo rm -f "$REPO_DIR"/*
+sudo cp "$BUILD_OUT"/*.pkg.tar.* "$REPO_DIR"/
+sudo repo-add -q "$REPO_DIR/mikos.db.tar.zst" "$REPO_DIR"/*.pkg.tar.*
+
+if ! grep -q '^\[mikos\]' /etc/pacman.conf; then
+  echo "==> Paketquelle [mikos] in /etc/pacman.conf eintragen"
+  printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$REPO_DIR" | sudo tee -a /etc/pacman.conf >/dev/null
+fi
+
+echo "==> System aktualisieren"
+sudo pacman -Syu --needed mikos-desktop
+
+echo "==> Fertig. Systemeinstellungen bei Bedarf mit 'sudo mikos-apply' anwenden."

@@ -1,0 +1,22 @@
+# MikOS-Voreinstellungen: Branding, Plymouth-Theme, Werkzeuge.
+# Baut direkt aus dem Repo-Klon (keine Downloads).
+pkgname=mikos-settings
+pkgver=1
+pkgrel=1
+pkgdesc="MikOS: Branding, Plymouth-Theme und Systemvoreinstellungen"
+arch=('any')
+license=('GPL-3.0-or-later')
+depends=('plymouth' 'git' 'base-devel')
+install=mikos-settings.install
+_root="$startdir/../.."
+
+pkgver() {
+  printf 'r%s' "$(git -C "$_root" rev-list --count HEAD)"
+}
+
+package() {
+  install -Dm644 -t "$pkgdir/usr/share/plymouth/themes/mikos" "$_root"/branding/plymouth/mikos/*
+  install -Dm644 "$_root/branding/mikos-logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/mikos-logo.svg"
+  install -Dm644 -t "$pkgdir/usr/share/mikos/branding" "$_root"/branding/*.svg
+  install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-update" "$_root/bin/mikos-apply"
+}
