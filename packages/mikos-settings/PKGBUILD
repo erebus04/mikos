@@ -16,6 +16,17 @@ pkgver() {
 }
 
 package() {
+  # Vorgaben-Datei und Global Theme muessen dieselben Werte nennen, sonst bricht der Bau ab.
+  (
+    . "$_root/branding/defaults.conf"
+    d="$_root/branding/look-and-feel/org.mikos.desktop/contents/defaults"
+    for v in "ColorScheme=$COLOR_SCHEME" "Theme=$ICON_THEME" "name=$PLASMA_THEME" "widgetStyle=$WIDGET_STYLE" \
+             "cursorTheme=$CURSOR_THEME" "library=$DECORATION_LIBRARY" "theme=$DECORATION_THEME"; do
+      grep -qxF "$v" "$d" || { echo "defaults.conf und Global Theme weichen ab: $v" >&2; exit 1; }
+    done
+    [[ -d "$_root/branding/wallpaper/${WALLPAPER_PATH##*/}" ]] || { echo "Wallpaper-Ordner fehlt: $WALLPAPER_PATH" >&2; exit 1; }
+  ) || return 1
+  install -Dm644 "$_root/branding/defaults.conf" "$pkgdir/usr/share/mikos/defaults.conf"
   install -Dm644 -t "$pkgdir/usr/share/plymouth/themes/mikos" "$_root"/branding/plymouth/mikos/*
   install -Dm644 "$_root/branding/mikos-logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/mikos-logo.svg"
   install -Dm644 -t "$pkgdir/usr/share/mikos/branding" "$_root"/branding/*.svg

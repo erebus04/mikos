@@ -74,6 +74,8 @@ fi
 
 # Von Hand installierte Themes (z. B. durch colloid-nord-setup.sh) liegen an denselben
 # Stellen wie die Pakete und würden die Installation mit "existiert im Dateisystem" abbrechen.
+# zz-silent-theme.conf aus demselben Skript wird nach zz-mikos.conf gelesen und würde die
+# MikOS-Einstellung des Anmeldebildschirms überstimmen.
 step "Von Hand installierte Theme-Dateien beiseitelegen"
 backup="/var/lib/mikos/backup-$(date +%Y%m%d-%H%M%S)"
 moved=0
@@ -84,7 +86,8 @@ for p in \
   /usr/share/themes/Colloid-Dark-Nord /usr/share/themes/Colloid-Dark-Nord-hdpi /usr/share/themes/Colloid-Dark-Nord-xhdpi \
   /usr/share/Kvantum/ColloidNord /usr/share/color-schemes/ColloidDarkNord.colors \
   /usr/share/aurorae/themes/Colloid-dark-nord /usr/share/aurorae/themes/Colloid-dark-round-nord \
-  /usr/share/plasma/desktoptheme/Colloid-dark-nord; do
+  /usr/share/plasma/desktoptheme/Colloid-dark-nord \
+  /etc/sddm.conf.d/zz-silent-theme.conf; do
   if [[ -e "$p" ]] && ! pacman -Qo "$p" >/dev/null 2>&1; then
     sudo install -d "$backup$(dirname "$p")"
     sudo mv "$p" "$backup$p"

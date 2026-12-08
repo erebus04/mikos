@@ -20,6 +20,10 @@ Private Distribution auf Basis von CachyOS mit KDE Plasma.
 
 Die Schritt-für-Schritt-Anleitung für den ersten Test steht in [docs/TESTEN.md](docs/TESTEN.md).
 
+Die verbindlichen Grundeinstellungen (Theme-Namen, Fensterdekoration, Wallpaper, Anmeldebildschirm)
+stehen in `branding/defaults.conf`, installiert als `/usr/share/mikos/defaults.conf`. Desktop Studio
+und die MikOS-Werkzeuge lesen sie dort; die Regeln dazu stehen in [docs/VORGABEN.md](docs/VORGABEN.md).
+
 ## Erste Einrichtung auf einem CachyOS-Rechner
 
 ```bash

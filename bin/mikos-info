@@ -71,6 +71,7 @@ else
 fi
 
 echo "Design im Paket (Vorgabe)"
+row "Vorgaben-Datei" "$(grep -hs '^MIKOS_DEFAULTS_VERSION=' /usr/share/mikos/defaults.conf | cut -d= -f2 | tr -d '"' | sed 's/^/Fassung /' || true)"
 row "Fensterdekoration" "$(lnf '[kwinrc][org.kde.kdecoration2]' library) / $(lnf '[kwinrc][org.kde.kdecoration2]' theme)"
 if [[ -f "$PANEL" ]]; then
   if zcat "$PANEL" 2>/dev/null | grep -q 'current-color-scheme-2\|id="style22"'; then

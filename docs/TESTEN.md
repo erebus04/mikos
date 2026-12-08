@@ -238,6 +238,22 @@ mikos-update
 
 - [ ] Läuft ohne Fehler durch; die MikOS-Pakete sind bereits aktuell
 
+## 8. Vorgaben-Datei und Gegenprobe für Desktop Studio
+
+MikOS hält seine Grundeinstellungen in `/usr/share/mikos/defaults.conf` fest; Desktop Studio
+liest sie dort. Hintergrund und Regeln: [VORGABEN.md](VORGABEN.md).
+
+```bash
+mikos-info | grep Vorgaben
+pacman -Qkk mikos-settings mikos-sddm mikos-theme-kde mikos-theme-gtk mikos-icons mikos-desktop 2>&1 | tail -6
+ls /etc/sddm.conf.d/
+```
+
+- [ ] `Vorgaben-Datei` zeigt `Fassung 1`
+- [ ] `pacman -Qkk` meldet bei jedem Paket „0 veränderte Dateien“
+- [ ] In `/etc/sddm.conf.d/` liegt keine `zz-silent-theme.conf`
+- [ ] Nach dem Test von Desktop Studio: `mikos-look` meldet keine beiseitegelegten Dateien
+
 ## Wenn etwas schiefgeht
 
 **System startet gar nicht:** im Limine-Menü den Snapshot „vor MikOS-Test“ wählen.

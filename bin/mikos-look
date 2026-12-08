@@ -13,14 +13,20 @@ esac
 
 [[ $EUID -ne 0 ]] || { echo "Bitte ohne sudo starten."; exit 1; }
 command -v plasma-apply-lookandfeel >/dev/null || { echo "plasma-apply-lookandfeel nicht gefunden – läuft hier KDE Plasma?"; exit 1; }
-[[ -d /usr/share/plasma/look-and-feel/org.mikos.desktop ]] || { echo "MikOS-Design ist nicht installiert – zuerst mikos-update ausführen."; exit 1; }
+[[ -d "/usr/share/plasma/look-and-feel/$LOOK_AND_FEEL" ]] || { echo "MikOS-Design ist nicht installiert – zuerst mikos-update ausführen."; exit 1; }
 [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] || echo "Hinweis: keine laufende Plasma-Sitzung erkannt – einzelne Schritte können fehlschlagen."
 
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
-GTK_THEME_NAME="Colloid-Dark-Nord"
-ICON_THEME_NAME="Colloid-Nord-Dark"
-CURSOR_THEME_NAME="Colloid-cursors"
+# Namen kommen aus den MikOS-Vorgaben; die Werte hier gelten nur, falls die Datei fehlt.
+LOOK_AND_FEEL="org.mikos.desktop"; GTK_THEME="Colloid-Dark-Nord"; ICON_THEME="Colloid-Nord-Dark"
+CURSOR_THEME="Colloid-cursors"; KVANTUM_THEME="ColloidNordDark"; KVANTUM_DIR="ColloidNord"
+PLASMA_THEME="Colloid-dark-nord"; COLOR_SCHEME="ColloidDarkNord"; WALLPAPER_PATH="/usr/share/wallpapers/MikOS"
+# shellcheck disable=SC1091
+[[ -r /usr/share/mikos/defaults.conf ]] && . /usr/share/mikos/defaults.conf
+GTK_THEME_NAME="$GTK_THEME"
+ICON_THEME_NAME="$ICON_THEME"
+CURSOR_THEME_NAME="$CURSOR_THEME"
 BACKUP="$DATA/mikos/backup-$(date +%Y%m%d-%H%M%S)"
 
 # Legt eine Datei oder einen Ordner aus dem Benutzerprofil in die Sicherung.
@@ -36,8 +42,8 @@ aside() {
 echo "==> Ältere Theme-Kopien im Benutzerprofil"
 # Kopien im Benutzerprofil haben Vorrang vor den Paketen und würden die MikOS-Farben überdecken.
 for p in \
-  "$DATA/color-schemes/ColloidDarkNord.colors" \
-  "$DATA/plasma/desktoptheme/Colloid-dark-nord" \
+  "$DATA/color-schemes/$COLOR_SCHEME.colors" \
+  "$DATA/plasma/desktoptheme/$PLASMA_THEME" \
   "$DATA/aurorae/themes/Colloid-dark-nord" "$DATA/aurorae/themes/Colloid-dark-round-nord" \
   "$DATA/icons/Colloid-Nord" "$DATA/icons/Colloid-Nord-Dark" "$DATA/icons/Colloid-Nord-Light" \
   "$DATA/icons/Colloid-cursors" "$DATA/icons/Colloid-dark-cursors" \
@@ -48,12 +54,12 @@ done
 # installierten Stand abweichen, also von Hand oder von einem anderen Skript stammen.
 fresh() { [[ -e "$1" ]] && diff -rq "$1" "$2" >/dev/null 2>&1; }
 T="/usr/share/themes/$GTK_THEME_NAME"
-fresh "$CFG/Kvantum/ColloidNord" /usr/share/Kvantum/ColloidNord && rm -r "$CFG/Kvantum/ColloidNord"
+fresh "$CFG/Kvantum/$KVANTUM_DIR" "/usr/share/Kvantum/$KVANTUM_DIR" && rm -r "$CFG/Kvantum/$KVANTUM_DIR"
 fresh "$HOME/.themes/$GTK_THEME_NAME" "$T" && rm -r "$HOME/.themes/$GTK_THEME_NAME"
 fresh "$CFG/gtk-4.0/assets" "$T/gtk-4.0/assets" && rm -r "$CFG/gtk-4.0/assets"
 fresh "$CFG/gtk-4.0/gtk.css" "$T/gtk-4.0/gtk.css" && rm "$CFG/gtk-4.0/gtk.css"
 fresh "$CFG/gtk-4.0/gtk-dark.css" "$T/gtk-4.0/gtk-dark.css" && rm "$CFG/gtk-4.0/gtk-dark.css"
-for p in "$CFG/Kvantum/ColloidNord" "$HOME/.themes/$GTK_THEME_NAME" \
+for p in "$CFG/Kvantum/$KVANTUM_DIR" "$HOME/.themes/$GTK_THEME_NAME" \
   "$CFG/gtk-4.0/assets" "$CFG/gtk-4.0/gtk.css" "$CFG/gtk-4.0/gtk-dark.css"; do
   aside "$p"
 done
@@ -61,10 +67,10 @@ if [[ -d "$BACKUP" ]]; then echo "    Sicherung unter $BACKUP"; else echo "    k
 
 echo "==> Plasma-Design (mikos-settings $(pacman -Q mikos-settings 2>/dev/null | cut -d' ' -f2), mikos-theme-kde $(pacman -Q mikos-theme-kde 2>/dev/null | cut -d' ' -f2))"
 if [[ "${1:-}" == "--layout" ]]; then
-  plasma-apply-lookandfeel --apply org.mikos.desktop --resetLayout
+  plasma-apply-lookandfeel --apply "$LOOK_AND_FEEL" --resetLayout
 else
-  plasma-apply-lookandfeel --apply org.mikos.desktop
-  plasma-apply-wallpaperimage /usr/share/wallpapers/MikOS/ >/dev/null 2>&1 \
+  plasma-apply-lookandfeel --apply "$LOOK_AND_FEEL"
+  plasma-apply-wallpaperimage "$WALLPAPER_PATH/" >/dev/null 2>&1 \
     || echo "    Hinweis: Wallpaper ließ sich nicht setzen (in den Einstellungen "MikOS Gipfel" wählen)"
 fi
 
@@ -76,7 +82,7 @@ kwriteconfig6 --file ksplashrc --group KSplash --key Theme None
 # Plasma merkt sich gerenderte Theme-Grafiken. Nach einem Theme-Update zeigt die Leiste
 # sonst bis zur nächsten Anmeldung den alten Stand.
 if [[ "${1:-}" != "--layout" ]]; then
-  find "${XDG_CACHE_HOME:-$HOME/.cache}" -maxdepth 1 \( -name 'plasma_theme_Colloid-dark-nord*' -o -name 'plasma-svgelements-Colloid-dark-nord*' \) -type f -delete 2>/dev/null || true
+  find "${XDG_CACHE_HOME:-$HOME/.cache}" -maxdepth 1 \( -name "plasma_theme_$PLASMA_THEME*" -o -name "plasma-svgelements-$PLASMA_THEME*" \) -type f -delete 2>/dev/null || true
   if systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
     systemctl --user restart plasma-plasmashell.service && echo "    Leiste neu geladen"
   fi
@@ -84,11 +90,11 @@ fi
 
 echo "==> Kvantum"
 # Kopie im Benutzerordner: Flatpak-Programme sehen /usr/share des Systems nicht.
-if [[ -d /usr/share/Kvantum/ColloidNord ]]; then
+if [[ -d "/usr/share/Kvantum/$KVANTUM_DIR" ]]; then
   mkdir -p "$CFG/Kvantum"
-  cp -r /usr/share/Kvantum/ColloidNord "$CFG/Kvantum/"
-  printf '[General]\ntheme=ColloidNordDark\n' > "$CFG/Kvantum/kvantum.kvconfig"
-  echo "    ColloidNordDark"
+  cp -r "/usr/share/Kvantum/$KVANTUM_DIR" "$CFG/Kvantum/"
+  printf '[General]\ntheme=%s\n' "$KVANTUM_THEME" > "$CFG/Kvantum/kvantum.kvconfig"
+  echo "    $KVANTUM_THEME"
 else
   echo "    Kvantum-Theme nicht installiert – übersprungen"
 fi
@@ -130,7 +136,7 @@ fi
 echo "==> Kontrolle"
 echo "    Startbild nach der Anmeldung: $(kreadconfig6 --file ksplashrc --group KSplash --key Engine 2>/dev/null)"
 echo "    Fensterdekoration: $(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme 2>/dev/null)"
-if zcat /usr/share/plasma/desktoptheme/Colloid-dark-nord/widgets/panel-background.svgz 2>/dev/null | grep -q 'current-color-scheme-2'; then
+if zcat "/usr/share/plasma/desktoptheme/$PLASMA_THEME/widgets/panel-background.svgz" 2>/dev/null | grep -q 'current-color-scheme-2'; then
   echo "    Leiste: ALTE Grafik installiert (hell) – bitte mikos-update ausführen und die Ausgabe von mikos-info schicken"
 else
   echo "    Leiste: korrigierte Grafik (Fensterfarbe)"
