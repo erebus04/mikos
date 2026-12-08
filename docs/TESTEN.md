@@ -116,7 +116,8 @@ Danach Dolphin, Konsole und Systemeinstellungen neu öffnen und prüfen:
 
 - [ ] Farben: dunkles Nord-Design; Markierungen, Schalter und Fokusrahmen in Eisblau
 - [ ] Text in markierten Einträgen ist gut lesbar (dunkle Schrift auf Eisblau)
-- [ ] Fensterrahmen im Colloid-Stil
+- [ ] Fensterrahmen: Plastik
+- [ ] Leiste und Startmenü sind dunkel und fast deckend, Schrift gut lesbar
 - [ ] Ordner in Dolphin sind eisblau
 - [ ] Startknopf in der Leiste zeigt das Gipfel-Logo in Eisblau
 - [ ] Wallpaper: Gipfel-Motiv

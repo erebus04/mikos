@@ -40,6 +40,11 @@ package() {
   cp -r plasma/desktoptheme/icons "$plasma/"
   sed -i 's/Colloid-dark/Colloid-dark-nord/g' "$plasma/metadata.desktop"
   [[ -f "$plasma/metadata.json" ]] && sed -i 's/Colloid-dark/Colloid-dark-nord/g' "$plasma/metadata.json"
+  # Dunklere Farben für Leiste, Startmenü und Benachrichtigungen
+  install -m644 plasma/desktoptheme/mikos/colors "$plasma/colors"
+  # Paketversion als Theme-Version: Plasma verwirft damit bei jedem Update seinen Grafik-Cache
+  sed -i "s/^X-KDE-PluginInfo-Version=.*/X-KDE-PluginInfo-Version=$pkgver/" "$plasma/metadata.desktop"
+  [[ -f "$plasma/metadata.json" ]] && sed -i "s/\"Version\": *\"[^\"]*\"/\"Version\": \"$pkgver\"/" "$plasma/metadata.json"
 
   find "$pkgdir" -type d -exec chmod 755 {} + ; find "$pkgdir" -type f -exec chmod 644 {} +
 }

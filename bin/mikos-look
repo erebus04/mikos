@@ -56,6 +56,15 @@ else
     || echo "    Hinweis: Wallpaper ließ sich nicht setzen (in den Einstellungen "MikOS Gipfel" wählen)"
 fi
 
+# Plasma merkt sich gerenderte Theme-Grafiken. Nach einem Theme-Update zeigt die Leiste
+# sonst bis zur nächsten Anmeldung den alten Stand.
+if [[ "${1:-}" != "--layout" ]]; then
+  find "${XDG_CACHE_HOME:-$HOME/.cache}" -maxdepth 1 \( -name 'plasma_theme_Colloid-dark-nord*' -o -name 'plasma-svgelements-Colloid-dark-nord*' \) -type f -delete 2>/dev/null || true
+  if systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
+    systemctl --user restart plasma-plasmashell.service && echo "    Leiste neu geladen"
+  fi
+fi
+
 echo "==> Kvantum"
 # Kopie im Benutzerordner: Flatpak-Programme sehen /usr/share des Systems nicht.
 if [[ -d /usr/share/Kvantum/ColloidNord ]]; then

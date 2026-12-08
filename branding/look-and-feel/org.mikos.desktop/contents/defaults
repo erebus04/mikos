@@ -15,7 +15,7 @@ cursorTheme=Colloid-cursors
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
-theme=__aurorae__svg__Colloid-dark-nord
+theme=kwin4_decoration_qml_plastik
 
 [KSplash]
 Theme=org.mikos.desktop

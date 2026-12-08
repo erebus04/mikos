@@ -50,9 +50,10 @@ done
 
 step "Paketablage aktualisieren ($REPO_DIR)"
 sudo install -d -m 755 /var/lib/mikos "$REPO_DIR"
-sudo find "$REPO_DIR" -maxdepth 1 -type f -delete
+# Alles entfernen, auch die Verknüpfungen mikos.db und mikos.files der alten Datenbank
+sudo find "$REPO_DIR" -mindepth 1 -maxdepth 1 -delete
 sudo cp "$BUILD_OUT"/*.pkg.tar.* "$REPO_DIR"/
-sudo chmod 644 "$REPO_DIR"/*
+sudo chmod 644 "$REPO_DIR"/*.pkg.tar.*
 sudo repo-add -q "$REPO_DIR/mikos.db.tar.zst" "$REPO_DIR"/*.pkg.tar.*
 
 if ! grep -q '^\[mikos\]' /etc/pacman.conf; then
