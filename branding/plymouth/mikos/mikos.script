@@ -1,6 +1,8 @@
-# MikOS Plymouth-Theme: Logo mittig, darunter drei pulsierende Punkte.
-Window.SetBackgroundTopColor(0.141, 0.161, 0.200);
-Window.SetBackgroundBottomColor(0.141, 0.161, 0.200);
+# MikOS Plymouth-Theme: Logo mittig auf Schwarz, darunter drei pulsierende Punkte.
+# Schwarzer Hintergrund: so fällt der Übergang vom Bootmenü und zum Anmeldebildschirm,
+# bei dem der Bildschirm kurz leer (schwarz) ist, nicht als Farbsprung auf.
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
 
 logo.image = Image("logo.png");
 logo.sprite = Sprite(logo.image);
