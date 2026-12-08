@@ -1,0 +1,16 @@
+[Unit]
+Description=MikOS: Einrichtung nach der Installation abschließen
+Documentation=file:///usr/share/doc/mikos/ISO.md
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/usr/bin/mikos-apply
+
+[Service]
+# "simple": der Start des Systems wartet nicht auf diesen Dienst (Flatpak lädt im Hintergrund).
+Type=simple
+ExecStart=/usr/lib/mikos/firstboot
+TimeoutStartSec=infinity
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

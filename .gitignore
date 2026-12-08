@@ -1,7 +1,9 @@
 /repo/
 /iso/out/
 /iso/work/
+/iso/.cache/
 packages/*/pkg/
 packages/*/src/
 *.pkg.tar.*
 /.cache/
+__pycache__/

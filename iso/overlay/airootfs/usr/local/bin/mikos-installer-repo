@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Installer-Schritt des MikOS-ISO (läuft im Live-System, nicht im Zielsystem):
+# legt die MikOS-Pakete und die Arbeitskopie des MikOS-Repos ins Zielsystem und trägt dort
+# die Paketquelle [mikos] ein. Danach kann der Installer mikos-desktop und mikos-boot
+# wie jedes andere Paket installieren.
+#   mikos-installer-repo <Wurzel des Zielsystems>
+set -euo pipefail
+root="${1:-}"
+src=/var/lib/mikos
+die() { echo "mikos-installer-repo: $*" >&2; exit 1; }
+
+[[ -n "$root" && "$root" != "/" && -d "$root" ]] || die "ungültiges Zielsystem: '$root'"
+[[ -f "$src/repo/mikos.db" ]] || die "MikOS-Pakete fehlen auf diesem ISO ($src/repo)"
+conf="$root/etc/pacman.conf"
+[[ -f "$conf" ]] || die "pacman.conf fehlt im Zielsystem ($conf)"
+
+install -d -m 755 "$root/var/lib/mikos/repo"
+cp -rL "$src/repo/." "$root/var/lib/mikos/repo/"
+chmod 644 "$root/var/lib/mikos/repo"/*
+
+if ! grep -q '^\[mikos\]' "$conf"; then
+  printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = file:///var/lib/mikos/repo\n' >> "$conf"
+fi
+
+if [[ -d "$src/src" ]]; then
+  install -d -m 755 "$root/var/lib/mikos/src"
+  cp -rL "$src/src/." "$root/var/lib/mikos/src/"
+fi
+echo "mikos-installer-repo: $(find "$root/var/lib/mikos/repo" -name '*.pkg.tar.*' ! -name '*.sig' | wc -l) Pakete bereitgestellt"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Wendet die MikOS-Systemeinstellungen an. Mehrfach ausführbar.
-#   sudo mikos-apply          Plymouth, früher Grafikstart, Snapshots im Bootmenü, Design-Standard, Flatpak-Apps
+#   sudo mikos-apply          Plymouth, früher Grafikstart, Snapshots im Bootmenü, Design-Standard, Info-Center, Flatpak-Apps
 #   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (SilentSDDM) umstellen
 # Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
 set -uo pipefail
@@ -22,6 +22,11 @@ ok()   { printf '    %s\n' "$*"; }
 warn() { printf '    WARNUNG: %s\n' "$*"; WARNINGS+=("$*"); }
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# In der Installationsumgebung des ISO (chroot) läuft kein systemd und es gilt die Kernelzeile
+# des Live-Systems. Was ein laufendes System braucht, holt mikos-firstboot beim ersten Start nach.
+IN_CHROOT=0
+if have systemd-detect-virt && systemd-detect-virt --quiet --chroot 2>/dev/null; then IN_CHROOT=1; fi
+
 # ---------------------------------------------------------------------------
 step "MikOS-Design als Standard für neue Benutzer"
 if have kwriteconfig6; then
@@ -33,6 +38,20 @@ if have kwriteconfig6; then
     || warn "Design-Standard konnte nicht geschrieben werden"
 else
   warn "kwriteconfig6 nicht gefunden – Design-Standard nicht gesetzt"
+fi
+
+# ---------------------------------------------------------------------------
+step "Name und Logo im Info-Center"
+# Die Systemkennung (os-release) bleibt die von CachyOS: Limine, die Snapshot-Einträge und die
+# CachyOS-Werkzeuge verlassen sich darauf. Das Info-Center hat für Name und Logo eine eigene Datei.
+if have kwriteconfig6 && [[ -f /usr/share/icons/hicolor/scalable/apps/mikos-logo.svg ]]; then
+  kwriteconfig6 --file /etc/xdg/kcm-about-distrorc --group General --key Name MikOS \
+    && kwriteconfig6 --file /etc/xdg/kcm-about-distrorc --group General --key LogoPath /usr/share/icons/hicolor/scalable/apps/mikos-logo.svg \
+    && chmod 644 /etc/xdg/kcm-about-distrorc \
+    && ok "MikOS mit Gipfel-Logo" \
+    || warn "Info-Center-Angaben konnten nicht geschrieben werden"
+else
+  warn "kwriteconfig6 oder das MikOS-Logo fehlt – Info-Center unverändert"
 fi
 
 # ---------------------------------------------------------------------------
@@ -69,9 +88,13 @@ if have limine-snapper-sync; then
     fi
   fi
   if [[ -n "$target" ]]; then
-    systemctl enable --now limine-snapper-sync.service >/dev/null 2>&1 \
+    systemctl enable limine-snapper-sync.service >/dev/null 2>&1 \
       || warn "Dienst limine-snapper-sync.service ließ sich nicht aktivieren"
-    if out="$(limine-snapper-sync 2>&1)"; then
+    if ((IN_CHROOT)); then
+      ok "Dienst vorgemerkt – das Bootmenü wird beim ersten Start abgeglichen"
+    elif ! systemctl start limine-snapper-sync.service >/dev/null 2>&1; then
+      warn "Dienst limine-snapper-sync.service ließ sich nicht starten"
+    elif out="$(limine-snapper-sync 2>&1)"; then
       ok "Bootmenü abgeglichen"
     else
       warn "limine-snapper-sync meldet einen Fehler: $(printf '%s' "$out" | tail -n 2 | tr '\n' ' ')"
@@ -144,7 +167,7 @@ if have plymouth-set-default-theme && [[ -d /usr/share/plymouth/themes/mikos ]];
   if [[ -f /etc/mkinitcpio.conf ]] && ! grep -rqsE '^HOOKS=.*plymouth' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d; then
     warn "In den mkinitcpio-HOOKS fehlt 'plymouth' – der Startbildschirm erscheint so nicht"
   fi
-  grep -qw splash /proc/cmdline || warn "Kernel-Parameter 'splash' fehlt – der Startbildschirm erscheint so nicht"
+  ((IN_CHROOT)) || grep -qw splash /proc/cmdline || warn "Kernel-Parameter 'splash' fehlt – der Startbildschirm erscheint so nicht"
 else
   warn "Plymouth oder das MikOS-Theme ist nicht installiert"
 fi
@@ -186,7 +209,9 @@ fi
 
 # ---------------------------------------------------------------------------
 step "Flatpak-Apps"
-if have flatpak; then
+if ((IN_CHROOT)); then
+  ok "folgt beim ersten Start (Orca Slicer wird dann im Hintergrund geladen)"
+elif have flatpak; then
   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
     && flatpak install -y --noninteractive flathub com.orcaslicer.OrcaSlicer \
     && ok "Orca Slicer installiert" \

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Läuft nach einer Installation vom MikOS-ISO beim ersten Start (mikos-firstboot.service).
+# Holt nach, was in der Installationsumgebung nicht möglich war: Flatpak-Apps (Orca Slicer),
+# Abgleich der Snapshots im Bootmenü, Grafiktreiber des tatsächlichen Rechners.
+# Gelingt alles, schaltet sich der Dienst selbst ab; sonst versucht er es bei den nächsten
+# Starts erneut, höchstens fünfmal.
+set -u
+state=/var/lib/mikos/firstboot.tries
+install -d /var/lib/mikos
+tries=$(( $(cat "$state" 2>/dev/null || echo 0) + 1 ))
+echo "$tries" > "$state"
+echo "MikOS-Ersteinrichtung, Versuch $tries"
+
+/usr/bin/mikos-apply --sddm
+rc=$?
+
+if (( rc == 0 )); then
+  echo "Ersteinrichtung abgeschlossen."
+elif (( tries >= 5 )); then
+  echo "Ersteinrichtung nach $tries Versuchen mit Hinweisen beendet. Von Hand: sudo mikos-apply --sddm"
+else
+  echo "Ersteinrichtung noch nicht vollständig (Code $rc) – neuer Versuch beim nächsten Start."
+  exit 0
+fi
+systemctl disable mikos-firstboot.service >/dev/null 2>&1
+rm -f "$state"
+exit 0

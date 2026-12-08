@@ -35,6 +35,12 @@ package() {
   cp -r "$_root/branding/look-and-feel/org.mikos.desktop" "$pkgdir/usr/share/plasma/look-and-feel/"
   cp -r "$_root/branding/wallpaper/MikOS" "$pkgdir/usr/share/wallpapers/"
   install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-apply" "$_root/bin/mikos-look" "$_root/bin/mikos-info"
+  # Für Installationen vom MikOS-ISO: Einrichtung im Installer, beim ersten Start und beim ersten
+  # Anmelden. Auf einem bestehenden System bleibt das alles inaktiv (der Dienst ist nicht aktiviert).
+  install -Dm755 -t "$pkgdir/usr/lib/mikos" "$_root/system/installer-setup" "$_root/system/firstboot"
+  install -Dm644 "$_root/system/mikos-firstboot.service" "$pkgdir/usr/lib/systemd/system/mikos-firstboot.service"
+  install -Dm644 "$_root/system/first-login.desktop" "$pkgdir/usr/share/mikos/first-login.desktop"
+  install -Dm644 "$_root/iso/README.md" "$pkgdir/usr/share/doc/mikos/ISO.md"
   # mikos-update wird nicht als Kopie installiert, sondern als Starter für die Fassung im Klon.
   # Eine installierte Kopie mit einem Fehler könnte sich sonst nie selbst ersetzen.
   install -Dm755 /dev/stdin "$pkgdir/usr/bin/mikos-update" <<'STARTER'

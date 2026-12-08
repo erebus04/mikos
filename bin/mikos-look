@@ -5,6 +5,15 @@
 #   mikos-look --layout   zusätzlich das Standardlayout (ersetzt vorhandene Leisten!)
 set -euo pipefail
 
+# --first-login: einmaliger Aufruf aus dem Autostart nach einer Installation vom ISO.
+# Die Leiste eines neuen Benutzers kommt bereits aus dem Global Theme und wird nicht neu geladen.
+FIRST_LOGIN=0
+if [[ "${1:-}" == "--first-login" ]]; then
+  FIRST_LOGIN=1; set --
+  # Bringt CachyOS doch eigene Voreinstellungen für neue Benutzer mit, stammt auch die Leiste
+  # von dort; dann einmal das MikOS-Layout herstellen. Beim ersten Anmelden geht dabei nichts verloren.
+  if pacman -Qq cachyos-kde-settings >/dev/null 2>&1; then set -- --layout; fi
+fi
 case "${1:-}" in
   ""|--layout) ;;
   -h|--help) sed -n '2,4p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -67,6 +76,14 @@ for p in "$CFG/Kvantum/$KVANTUM_DIR" "$HOME/.themes/$GTK_THEME_NAME" \
 done
 if [[ -d "$BACKUP" ]]; then echo "    Sicherung unter $BACKUP"; else echo "    keine gefunden"; fi
 
+if ((FIRST_LOGIN)); then
+  # Der Autostart läuft, während die Arbeitsfläche noch lädt: kurz auf sie warten.
+  for _ in $(seq 1 30); do
+    busctl --user status org.kde.plasmashell >/dev/null 2>&1 && break
+    sleep 1
+  done
+fi
+
 echo "==> Plasma-Design (mikos-settings $(pacman -Q mikos-settings 2>/dev/null | cut -d' ' -f2), mikos-theme-kde $(pacman -Q mikos-theme-kde 2>/dev/null | cut -d' ' -f2))"
 if [[ "${1:-}" == "--layout" ]]; then
   plasma-apply-lookandfeel --apply "$LOOK_AND_FEEL" --resetLayout
@@ -83,7 +100,7 @@ kwriteconfig6 --file ksplashrc --group KSplash --key Theme None
 
 # Plasma merkt sich gerenderte Theme-Grafiken. Nach einem Theme-Update zeigt die Leiste
 # sonst bis zur nächsten Anmeldung den alten Stand.
-if [[ "${1:-}" != "--layout" ]]; then
+if [[ "${1:-}" != "--layout" ]] && ((!FIRST_LOGIN)); then
   find "${XDG_CACHE_HOME:-$HOME/.cache}" -maxdepth 1 \( -name "plasma_theme_$PLASMA_THEME*" -o -name "plasma-svgelements-$PLASMA_THEME*" \) -type f -delete 2>/dev/null || true
   if systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
     systemctl --user restart plasma-plasmashell.service && echo "    Leiste neu geladen"
@@ -143,6 +160,8 @@ if zcat "/usr/share/plasma/desktoptheme/$PLASMA_THEME/widgets/panel-background.s
 else
   echo "    Leiste: korrigierte Grafik (Fensterfarbe)"
 fi
+
+if ((FIRST_LOGIN)); then rm -f "$CFG/autostart/mikos-first-login.desktop"; fi
 
 echo
 echo "MikOS-Design angewendet. Bereits geöffnete Programme übernehmen es nach einem Neustart des Programms."

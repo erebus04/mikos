@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Wird vom Installer des MikOS-ISO im frisch installierten System aufgerufen (chroot, als root).
+#   installer-setup <Benutzername>
+# Ein Fehler in einem Schritt bricht die übrigen nicht ab; das Protokoll liegt danach in
+# /var/log/mikos-install.log. Alles hier lässt sich später von Hand nachholen.
+set -u
+user="${1:-}"
+log=/var/log/mikos-install.log
+exec >>"$log" 2>&1
+echo "== MikOS-Einrichtung, $(date '+%d.%m.%Y %H:%M') =="
+
+echo "-- Systemeinstellungen (mikos-apply --sddm)"
+/usr/bin/mikos-apply --sddm
+echo "   Rückgabewert: $?"
+
+if pacman -Qq cachyos-kde-settings >/dev/null 2>&1; then
+  echo "-- Hinweis: cachyos-kde-settings ist installiert (als Abhängigkeit?). Seine Voreinstellungen"
+  echo "   für neue Benutzer überdecken das MikOS-Design; mikos-look setzt es beim ersten Anmelden."
+fi
+
+echo "-- Ersteinrichtung beim ersten Start vormerken"
+systemctl enable mikos-firstboot.service
+
+echo "-- Design beim ersten Anmelden (neue Benutzer)"
+install -Dm644 /usr/share/mikos/first-login.desktop /etc/skel/.config/autostart/mikos-first-login.desktop
+
+home=""
+if [[ -n "$user" ]]; then home="$(getent passwd "$user" | cut -d: -f6)"; fi
+if [[ -n "$home" && -d "$home" ]]; then
+  group="$(id -gn "$user")"
+  echo "-- Benutzer $user ($home)"
+  install -d -o "$user" -g "$group" "$home/.config" "$home/.config/autostart"
+  install -m644 -o "$user" -g "$group" /usr/share/mikos/first-login.desktop "$home/.config/autostart/mikos-first-login.desktop"
+  # Arbeitskopie des MikOS-Repos für mikos-update. Das ISO bringt sie als Git-Bündel mit;
+  # die Adresse des Originals wird wieder eingetragen, damit "git pull" später funktioniert.
+  bundle=/var/lib/mikos/src/mikos.bundle
+  if [[ -f "$bundle" && ! -e "$home/MikOS" ]]; then
+    chmod 644 "$bundle"
+    branch="$(cat /var/lib/mikos/src/branch 2>/dev/null)"
+    if runuser -u "$user" -- git clone -q -b "${branch:-main}" "$bundle" "$home/MikOS" \
+       && [[ -x "$home/MikOS/bin/mikos-update" ]]; then
+      url="$(cat /var/lib/mikos/src/origin-url 2>/dev/null)"
+      [[ -n "$url" ]] && runuser -u "$user" -- git -C "$home/MikOS" remote set-url origin "$url"
+      echo "   MikOS-Klon nach $home/MikOS gelegt (Stand $(runuser -u "$user" -- git -C "$home/MikOS" log -1 --format=%h))"
+      rm -rf /var/lib/mikos/src
+    else
+      echo "   MikOS-Klon ließ sich nicht anlegen – später von Hand: git clone … ~/MikOS"
+    fi
+  fi
+else
+  echo "-- Kein Benutzerordner für '$user' gefunden – Autostart und MikOS-Klon übersprungen"
+fi
+echo "== fertig =="
+exit 0
