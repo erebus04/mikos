@@ -90,4 +90,4 @@ for s in sddm plasmalogin; do systemctl is-enabled --quiet "$s.service" 2>/dev/n
 row "Anmeldebildschirm" "${dm:-unbekannt}"
 row "Plymouth" "$(plymouth-set-default-theme 2>/dev/null)"
 row "Snapshots im Bootmenü" "$(grep -hE '^MAX_SNAPSHOT_ENTRIES=' /etc/limine-snapper-sync.conf /etc/default/limine 2>/dev/null | tail -1 | cut -d= -f2)"
-row "Plasma" "$(plasmashell --version 2>/dev/null | awk '{print $2}')  Qt $(qtpaths6 --qt-version 2>/dev/null)"
+row "Plasma / Qt" "$(plasmashell --version 2>/dev/null | awk '{print $2}') / $(pacman -Q qt6-base 2>/dev/null | cut -d' ' -f2)"

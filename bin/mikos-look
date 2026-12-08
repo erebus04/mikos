@@ -40,8 +40,19 @@ for p in \
   "$DATA/aurorae/themes/Colloid-dark-nord" "$DATA/aurorae/themes/Colloid-dark-round-nord" \
   "$DATA/icons/Colloid-Nord" "$DATA/icons/Colloid-Nord-Dark" "$DATA/icons/Colloid-Nord-Light" \
   "$DATA/icons/Colloid-cursors" "$DATA/icons/Colloid-dark-cursors" \
-  "$HOME/.icons/Colloid-cursors" "$HOME/.icons/Colloid-dark-cursors" \
-  "$CFG/Kvantum/ColloidNord" "$HOME/.themes/$GTK_THEME_NAME" \
+  "$HOME/.icons/Colloid-cursors" "$HOME/.icons/Colloid-dark-cursors"; do
+  aside "$p"
+done
+# Diese Kopien legt mikos-look selbst an (für Flatpak). Gesichert werden sie nur, wenn sie vom
+# installierten Stand abweichen, also von Hand oder von einem anderen Skript stammen.
+fresh() { [[ -e "$1" ]] && diff -rq "$1" "$2" >/dev/null 2>&1; }
+T="/usr/share/themes/$GTK_THEME_NAME"
+fresh "$CFG/Kvantum/ColloidNord" /usr/share/Kvantum/ColloidNord && rm -r "$CFG/Kvantum/ColloidNord"
+fresh "$HOME/.themes/$GTK_THEME_NAME" "$T" && rm -r "$HOME/.themes/$GTK_THEME_NAME"
+fresh "$CFG/gtk-4.0/assets" "$T/gtk-4.0/assets" && rm -r "$CFG/gtk-4.0/assets"
+fresh "$CFG/gtk-4.0/gtk.css" "$T/gtk-4.0/gtk.css" && rm "$CFG/gtk-4.0/gtk.css"
+fresh "$CFG/gtk-4.0/gtk-dark.css" "$T/gtk-4.0/gtk-dark.css" && rm "$CFG/gtk-4.0/gtk-dark.css"
+for p in "$CFG/Kvantum/ColloidNord" "$HOME/.themes/$GTK_THEME_NAME" \
   "$CFG/gtk-4.0/assets" "$CFG/gtk-4.0/gtk.css" "$CFG/gtk-4.0/gtk-dark.css"; do
   aside "$p"
 done
