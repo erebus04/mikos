@@ -118,7 +118,7 @@ Danach Dolphin, Konsole und Systemeinstellungen neu öffnen und prüfen:
 - [ ] Text in markierten Einträgen ist gut lesbar (dunkle Schrift auf Eisblau)
 - [ ] Fensterrahmen im Colloid-Stil
 - [ ] Ordner in Dolphin sind eisblau
-- [ ] Startknopf in der Leiste zeigt das Gipfel-Logo (einfarbig)
+- [ ] Startknopf in der Leiste zeigt das Gipfel-Logo in Eisblau
 - [ ] Wallpaper: Gipfel-Motiv
 - [ ] Systemeinstellungen → Farben & Designs → Anwendungsstil zeigt „kvantum“
 - [ ] Bedienelemente sehen sauber aus: Schaltflächen, Auswahllisten, Reiter,
@@ -134,7 +134,7 @@ Ersetzt die vorhandenen Leisten durch die MikOS-Leiste:
 mikos-look --layout
 ```
 
-- [ ] Eine schwebende Leiste unten, Startknopf mit farbigem Gipfel-Logo
+- [ ] Eine schwebende Leiste unten, Startknopf mit dem Gipfel-Logo in Eisblau
 
 Zurück zum eigenen Layout:
 
