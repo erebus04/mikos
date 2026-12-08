@@ -244,7 +244,7 @@ zurückkopieren.
 **Alles wieder entfernen:**
 
 ```bash
-sudo pacman -Rns mikos-desktop mikos-boot mikos-settings mikos-theme-kde mikos-theme-gtk mikos-icons mikos-sddm
+sudo pacman -Rn mikos-desktop mikos-boot mikos-settings mikos-theme-kde mikos-theme-gtk mikos-icons mikos-sddm
 sudo sed -i '/^\[mikos\]/,+2d' /etc/pacman.conf
 sudo rm -f /etc/xdg/Kvantum/kvantum.kvconfig /etc/sddm.conf.d/zzz-mikos-wayland.conf
 sudo kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage --delete
@@ -253,8 +253,9 @@ flatpak override --user --reset
 ```
 
 Die mitinstallierte Software (OnlyOffice, Helium, FreeCAD, Orca Slicer) bleibt
-erhalten. `mikos-boot` in der ersten Zeile weglassen, falls es nicht
-installiert ist. Die Paketablage und Sicherungen unter `/var/lib/mikos` bleiben
+erhalten, weil `-Rn` keine Abhängigkeiten mit entfernt. `mikos-boot` in der
+ersten Zeile weglassen, falls es nicht installiert ist. Die letzte Zeile setzt
+alle eigenen Flatpak-Freigaben des Benutzers zurück, nicht nur die von MikOS. Die Paketablage und Sicherungen unter `/var/lib/mikos` bleiben
 liegen und können danach von Hand gelöscht werden.
 
 ## Was ich zur Fehlersuche brauche
