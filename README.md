@@ -17,6 +17,8 @@ Private Distribution auf Basis von CachyOS mit KDE Plasma.
 | `iso/` | ISO-Profil (folgt) |
 | `repo/` | Lokal gebaute Pakete (nicht in Git) |
 
+Die Schritt-für-Schritt-Anleitung für den ersten Test steht in [docs/TESTEN.md](docs/TESTEN.md).
+
 ## Erste Einrichtung auf einem CachyOS-Rechner
 
 ```bash
