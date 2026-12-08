@@ -105,7 +105,9 @@ branch="$(git -C "$mikos" rev-parse --abbrev-ref HEAD)"
 # HEAD gehört mit ins Bündel: ohne ihn weiß "git clone" nicht, welcher Branch ausgecheckt wird.
 git -C "$mikos" bundle create -q "$a/var/lib/mikos/src/mikos.bundle" HEAD "$branch"
 printf '%s\n' "$branch" > "$a/var/lib/mikos/src/branch"
-git bundle verify -q "$a/var/lib/mikos/src/mikos.bundle" 2>/dev/null || die "Git-Bündel des MikOS-Repos ist fehlerhaft"
+# Die Prüfung braucht einen Git-Ordner als Bezug, deshalb -C auf den Klon.
+verify="$(git -C "$mikos" bundle verify "$a/var/lib/mikos/src/mikos.bundle" 2>&1)" \
+  || die "Git-Bündel des MikOS-Repos ist fehlerhaft: $verify"
 # Adresse des Originals, ohne eventuell eingebettete Zugangsdaten
 git -C "$mikos" remote get-url origin 2>/dev/null | sed -E 's#(https?://)[^/@]+@#\1#' > "$a/var/lib/mikos/src/origin-url" || true
 note "MikOS-Pakete: $(find "$a/var/lib/mikos/repo" -name '*.pkg.tar.*' ! -name '*.sig' | wc -l), Repo-Stand $(git -C "$mikos" log -1 --format=%h) ($branch)"

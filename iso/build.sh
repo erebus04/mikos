@@ -127,7 +127,7 @@ fi
 if ((PREPARE_ONLY)); then
   step "Fertig (nur Vorbereitung)"
   note "Profil: $WORK/profile"
-  note "Bauen mit: iso/build.sh"
+  note "Bauen mit: $ISO_DIR/build.sh"
   exit 0
 fi
 
