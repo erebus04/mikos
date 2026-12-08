@@ -46,8 +46,8 @@ if [[ "${1:-}" == "--boot" ]]; then
   row "plymouth-quit ruft" "$(systemctl show plymouth-quit.service -p ExecStart --value 2>/dev/null | grep -o 'argv\[\]=[^;]*' | head -n1 | cut -d= -f2)"
   echo "Ablauf dieses Starts (bis Sekunde 15)"
   journalctl -b -o short-monotonic --no-pager 2>/dev/null \
-    | grep -iE 'Initialized (simpledrm|i915|xe|amdgpu|nvidia|nouveau|radeon)|fbcon: |switching root|Plymouth Boot Screen|plymouth-(quit|start|switch-root)|Hold until boot|Reached target Graphical|Started.*(Display Manager|Login Manager)|sddm.*(Greeter|Display server|view|theme)|sddm-greeter|sddm-helper-start-wayland.*Starting|thunderbolt .*(new device|authoriz)|typec|\[drm\].*(connected|hotplug|HPD)' \
-    | sed -E 's/^\[ *([0-9.]+)\] [^ ]+ /\1  /' | awk '$1+0 <= 15' | cut -c1-118 | head -45 | sed 's/^/  /'
+    | grep -iE 'Initialized (simpledrm|i915|xe|amdgpu|nvidia|nouveau|radeon)|fbcon: |switching root|Plymouth Boot Screen|plymouth-(quit|start|switch-root)|Hold until boot|Reached target Graphical|Started.*(Display Manager|Login Manager)|sddm.*(Greeter|Display server|view|theme)|sddm-greeter|sddm-helper-start-wayland.*Starting|kwin_wayland|thunderbolt .*(new device|authoriz)|typec|\[drm\].*(connected|hotplug|HPD)' \
+    | sed -E 's/^\[ *([0-9.]+)\] [^ ]+ /\1  /' | awk '$1+0 <= 15' | cut -c1-118 | head -70 | sed 's/^/  /'
   exit 0
 fi
 
