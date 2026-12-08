@@ -1,4 +1,4 @@
-# Colloid-Icons (Nord) und Mauszeiger.
+# Colloid-Icons (Nord, Eisblau-Ordner, Gipfel-Logo) und Mauszeiger. Quelle: eigener Fork, Branch "mikos".
 pkgname=mikos-icons
 pkgver=1
 pkgrel=1
@@ -9,7 +9,7 @@ license=('GPL-3.0-or-later')
 depends=('hicolor-icon-theme')
 makedepends=('git' 'gtk-update-icon-cache')
 options=('!strip')
-source=("colloid-icons::git+https://github.com/erebus04/Colloid-icon-theme.git")
+source=("colloid-icons::git+https://github.com/erebus04/Colloid-icon-theme.git#branch=mikos")
 sha256sums=('SKIP')
 
 pkgver() {

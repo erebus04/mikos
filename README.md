@@ -11,7 +11,7 @@ Private Distribution auf Basis von CachyOS mit KDE Plasma.
 | `packages/mikos-desktop/` | Meta-Paket mit der Standardsoftware |
 | `packages/mikos-theme-kde/` | Colloid-Nord für Plasma und Kvantum (aus Fork `Colloid-kde`, Branch `mikos`) |
 | `packages/mikos-theme-gtk/` | Colloid-Nord als GTK-Theme (aus Fork `Colloid-gtk-theme`, Branch `mikos`) |
-| `packages/mikos-icons/` | Colloid-Icons und Mauszeiger (aus Fork `Colloid-icon-theme`) |
+| `packages/mikos-icons/` | Colloid-Icons und Mauszeiger (aus Fork `Colloid-icon-theme`, Branch `mikos`) |
 | `packages/mikos-sddm/` | Anmeldebildschirm SilentSDDM mit MikOS-Preset (aus Fork `SilentSDDM`, Branch `mikos`) |
 | `bin/` | Die Werkzeuge im Quelltext |
 | `iso/` | ISO-Profil (folgt) |
