@@ -144,3 +144,5 @@ Meldung ab, statt still ein unverändertes CachyOS zu installieren.
 - Bei „Manuelle Partitionierung“ lässt der Installer weiterhin andere Dateisysteme zu; die
   Snapshots im Bootmenü gibt es nur mit Btrfs.
 - Die Installation braucht eine Internetverbindung.
+- Das installierte System enthält die Werkzeuge von CachyOS, darunter das Begrüßungsfenster
+  „CachyOS Hello“, das sich beim ersten Anmelden öffnet (dort abschaltbar).

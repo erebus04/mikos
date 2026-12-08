@@ -15,7 +15,8 @@ Private Distribution auf Basis von CachyOS mit KDE Plasma.
 | `packages/mikos-icons/` | Colloid-Icons und Mauszeiger (aus Fork `Colloid-icon-theme`, Branch `mikos`) |
 | `packages/mikos-sddm/` | Anmeldebildschirm SilentSDDM mit MikOS-Preset (aus Fork `SilentSDDM`, Branch `mikos`) |
 | `bin/` | Die Werkzeuge im Quelltext |
-| `iso/` | ISO-Profil (folgt) |
+| `system/` | Bausteine für Installationen vom ISO: Einrichtung im Installer, beim ersten Start, beim ersten Anmelden |
+| `iso/` | Bauskript und Profil für das MikOS-ISO, siehe [iso/README.md](iso/README.md) |
 | `repo/` | Lokal gebaute Pakete (nicht in Git) |
 
 Die Schritt-für-Schritt-Anleitung für den ersten Test steht in [docs/TESTEN.md](docs/TESTEN.md).

@@ -11,6 +11,11 @@ tries=$(( $(cat "$state" 2>/dev/null || echo 0) + 1 ))
 echo "$tries" > "$state"
 echo "MikOS-Ersteinrichtung, Versuch $tries"
 
+# Flatpak braucht das Netz. WLAN steht beim Start oft erst nach einigen Sekunden.
+if command -v nm-online >/dev/null 2>&1; then
+  nm-online -q -t 120 || echo "Noch keine Netzwerkverbindung – Flatpak-Apps folgen bei einem späteren Start."
+fi
+
 /usr/bin/mikos-apply --sddm
 rc=$?
 
