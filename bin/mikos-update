@@ -32,7 +32,12 @@ echo "    CachyOS-Paketquellen vorhanden"
 
 if [[ -z "${MIKOS_REEXEC:-}" ]]; then
   step "Neuesten Stand holen"
+  # Ein abgebrochener früherer Lauf kann geänderte PKGBUILDs hinterlassen (makepkg trägt dort
+  # die Version ein); sie würden 'git pull' blockieren. Der Klon ist nur Arbeitskopie.
+  git -C "$MIKOS_DIR" checkout -q -- packages
+  before="$(git -C "$MIKOS_DIR" rev-parse --short HEAD)"
   git -C "$MIKOS_DIR" pull --ff-only
+  echo "    Stand: $before -> $(git -C "$MIKOS_DIR" log -1 --format='%h vom %cd' --date=format:'%d.%m. %H:%M')"
   # Mit der frisch geholten Fassung dieses Skripts weitermachen. Sonst liefe bis zum Ende
   # die alte Fassung, und eine Korrektur am Skript griffe erst beim übernächsten Aufruf.
   export MIKOS_REEXEC=1 MIKOS_DIR
@@ -99,6 +104,8 @@ fi
 sudo pacman -Syu --needed "${targets[@]}"
 
 step "Fertig"
+echo "    Repo-Stand: $(git -C "$MIKOS_DIR" log -1 --format='%h vom %cd' --date=format:'%d.%m. %H:%M')"
+pacman -Q | grep '^mikos-' | sed 's/^/    /'
 cat <<'EOF'
     Nächste Schritte:
       mikos-look            Design für den eigenen Benutzer anwenden

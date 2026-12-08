@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Zeigt auf einen Blick, welcher MikOS-Stand installiert und welches Design aktiv ist.
+# Ändert nichts. Gedacht für die Fehlersuche: Ausgabe abfotografieren oder kopieren.
+set -uo pipefail
+
+MIKOS_DIR="${MIKOS_DIR:-$HOME/MikOS}"
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+LNF=/usr/share/plasma/look-and-feel/org.mikos.desktop/contents/defaults
+PANEL=/usr/share/plasma/desktoptheme/Colloid-dark-nord/widgets/panel-background.svgz
+
+row() { printf '  %-22s %s\n' "$1" "$2"; }
+rd()  { kreadconfig6 --file "$1" --group "$2" --key "$3" 2>/dev/null; }
+# Wert aus der Design-Vorgabedatei lesen: lnf "[kwinrc][org.kde.kdecoration2]" theme
+lnf() { awk -v sec="$1" -v key="$2" '$0==sec{p=1;next} /^\[/{p=0} p&&index($0,key"=")==1{print substr($0,length(key)+2)}' "$LNF" 2>/dev/null; }
+
+echo "MikOS-Stand ($(date '+%d.%m.%Y %H:%M'))"
+
+echo "Repo"
+if [[ -d "$MIKOS_DIR/.git" ]]; then
+  row "Klon" "$MIKOS_DIR"
+  row "Commit" "$(git -C "$MIKOS_DIR" log -1 --format='%h vom %cd' --date=format:'%d.%m. %H:%M' 2>/dev/null)"
+  dirty="$(git -C "$MIKOS_DIR" status --porcelain 2>/dev/null | wc -l)"
+  [[ "$dirty" != 0 ]] && row "lokale Änderungen" "$dirty Datei(en) – kann 'git pull' blockieren"
+else
+  row "Klon" "nicht gefunden unter $MIKOS_DIR"
+fi
+
+echo "Pakete"
+if pkgs="$(pacman -Q 2>/dev/null | grep '^mikos-')"; then
+  while read -r n v; do row "$n" "$v"; done <<<"$pkgs"
+else
+  row "mikos-*" "keine installiert"
+fi
+
+echo "Design im Paket (Vorgabe)"
+row "Fensterdekoration" "$(lnf '[kwinrc][org.kde.kdecoration2]' library) / $(lnf '[kwinrc][org.kde.kdecoration2]' theme)"
+if [[ -f "$PANEL" ]]; then
+  if zcat "$PANEL" 2>/dev/null | grep -q 'current-color-scheme-2\|id="style22"'; then
+    row "Leisten-Grafik" "ALT (helle Leiste) – mikos-theme-kde ist nicht aktuell"
+  else
+    row "Leisten-Grafik" "korrigiert (Fensterfarbe)"
+  fi
+else
+  row "Leisten-Grafik" "nicht installiert"
+fi
+row "Theme-Version" "$(grep -m1 '^X-KDE-PluginInfo-Version=' /usr/share/plasma/desktoptheme/Colloid-dark-nord/metadata.desktop 2>/dev/null | cut -d= -f2)"
+
+echo "Aktiv für $(id -un)"
+row "Globales Design" "$(rd kdeglobals KDE LookAndFeelPackage)"
+row "Farbschema" "$(rd kdeglobals General ColorScheme)"
+row "Anwendungsstil" "$(rd kdeglobals KDE widgetStyle)"
+row "Icons" "$(rd kdeglobals Icons Theme)"
+row "Plasma-Stil" "$(rd plasmarc Theme name)"
+row "Dekoration (wirksam)" "$(rd kwinrc org.kde.kdecoration2 library) / $(rd kwinrc org.kde.kdecoration2 theme)"
+own="$(grep -A3 '^\[org.kde.kdecoration2\]' "$CFG/kwinrc" 2>/dev/null | grep -E '^(library|theme)=' | tr '\n' ' ')"
+row "  eigene Einstellung" "${own:-keine (folgt dem Design)}"
+row "Kvantum" "$(grep -m1 '^theme=' "$CFG/Kvantum/kvantum.kvconfig" 2>/dev/null | cut -d= -f2)"
+shadow=""
+for p in "$DATA/plasma/desktoptheme/Colloid-dark-nord" "$DATA/color-schemes/ColloidDarkNord.colors" "$DATA/aurorae/themes/Colloid-dark-nord" "$DATA/icons/Colloid-Nord-Dark"; do
+  [[ -e "$p" ]] && shadow+="${p#"$HOME"/} "
+done
+row "Überdeckende Kopien" "${shadow:-keine}"
+
+echo "System"
+dm=""
+for s in sddm plasmalogin; do systemctl is-enabled --quiet "$s.service" 2>/dev/null && dm+="$s "; done
+row "Anmeldebildschirm" "${dm:-unbekannt}"
+row "Plymouth" "$(plymouth-set-default-theme 2>/dev/null)"
+row "Snapshots im Bootmenü" "$(grep -hE '^MAX_SNAPSHOT_ENTRIES=' /etc/limine-snapper-sync.conf /etc/default/limine 2>/dev/null | tail -1 | cut -d= -f2)"
+row "Plasma" "$(plasmashell --version 2>/dev/null | awk '{print $2}')  Qt $(qtpaths6 --qt-version 2>/dev/null)"

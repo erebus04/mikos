@@ -7,7 +7,7 @@ Private Distribution auf Basis von CachyOS mit KDE Plasma.
 | Ordner | Inhalt |
 |---|---|
 | `branding/` | Logo, Wortmarken, Plymouth-Theme, Farbschema, Wallpaper, Global Theme |
-| `packages/mikos-settings/` | Branding, Plymouth-Theme, Werkzeuge `mikos-update` und `mikos-apply` |
+| `packages/mikos-settings/` | Branding, Plymouth-Theme, Global Theme, Werkzeuge `mikos-update`, `mikos-look`, `mikos-apply`, `mikos-info` |
 | `packages/mikos-desktop/` | Meta-Paket mit Standardsoftware und Design |
 | `packages/mikos-boot/` | Meta-Paket für Snapper und Snapshots im Limine-Bootmenü (nur mit Limine) |
 | `packages/mikos-theme-kde/` | Colloid-Nord für Plasma und Kvantum (aus Fork `Colloid-kde`, Branch `mikos`) |

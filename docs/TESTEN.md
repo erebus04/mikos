@@ -261,6 +261,15 @@ liegen und können danach von Hand gelöscht werden.
 
 ## Was ich zur Fehlersuche brauche
 
+Am schnellsten hilft die Ausgabe von
+
+```bash
+mikos-info
+```
+
+Sie zeigt Repo-Stand, Paketversionen und das aktive Design auf einer Bildschirmseite
+und ändert nichts.
+
 Die Protokolle aus dem Home-Ordner:
 
 - `~/mikos-update.log`

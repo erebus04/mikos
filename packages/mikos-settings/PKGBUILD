@@ -23,5 +23,5 @@ package() {
   install -d "$pkgdir/usr/share/plasma/look-and-feel" "$pkgdir/usr/share/wallpapers"
   cp -r "$_root/branding/look-and-feel/org.mikos.desktop" "$pkgdir/usr/share/plasma/look-and-feel/"
   cp -r "$_root/branding/wallpaper/MikOS" "$pkgdir/usr/share/wallpapers/"
-  install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-update" "$_root/bin/mikos-apply" "$_root/bin/mikos-look"
+  install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-update" "$_root/bin/mikos-apply" "$_root/bin/mikos-look" "$_root/bin/mikos-info"
 }

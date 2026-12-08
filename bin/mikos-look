@@ -47,7 +47,7 @@ for p in \
 done
 if [[ -d "$BACKUP" ]]; then echo "    Sicherung unter $BACKUP"; else echo "    keine gefunden"; fi
 
-echo "==> Plasma-Design"
+echo "==> Plasma-Design (mikos-settings $(pacman -Q mikos-settings 2>/dev/null | cut -d' ' -f2), mikos-theme-kde $(pacman -Q mikos-theme-kde 2>/dev/null | cut -d' ' -f2))"
 if [[ "${1:-}" == "--layout" ]]; then
   plasma-apply-lookandfeel --apply org.mikos.desktop --resetLayout
 else
@@ -108,6 +108,14 @@ if command -v flatpak >/dev/null; then
   echo "    Freigaben gesetzt"
 else
   echo "    flatpak nicht installiert – übersprungen"
+fi
+
+echo "==> Kontrolle"
+echo "    Fensterdekoration: $(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme 2>/dev/null)"
+if zcat /usr/share/plasma/desktoptheme/Colloid-dark-nord/widgets/panel-background.svgz 2>/dev/null | grep -q 'current-color-scheme-2'; then
+  echo "    Leiste: ALTE Grafik installiert (hell) – bitte mikos-update ausführen und die Ausgabe von mikos-info schicken"
+else
+  echo "    Leiste: korrigierte Grafik (Fensterfarbe)"
 fi
 
 echo
