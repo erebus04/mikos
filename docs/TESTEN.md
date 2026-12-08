@@ -227,6 +227,11 @@ journalctl -b -1 -u sddm --no-pager | tail -40
 
 ## 7. Update-Weg prüfen
 
+`mikos-update` im Suchpfad ist nur ein Starter für `~/MikOS/bin/mikos-update`.
+Verhält sich das Update seltsam, hilft deshalb immer der direkte Aufruf
+`~/MikOS/bin/mikos-update` – er holt zuerst den neuesten Stand und macht dann
+mit der frisch geholten Fassung weiter.
+
 ```bash
 mikos-update
 ```

@@ -23,5 +23,17 @@ package() {
   install -d "$pkgdir/usr/share/plasma/look-and-feel" "$pkgdir/usr/share/wallpapers"
   cp -r "$_root/branding/look-and-feel/org.mikos.desktop" "$pkgdir/usr/share/plasma/look-and-feel/"
   cp -r "$_root/branding/wallpaper/MikOS" "$pkgdir/usr/share/wallpapers/"
-  install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-update" "$_root/bin/mikos-apply" "$_root/bin/mikos-look" "$_root/bin/mikos-info"
+  install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-apply" "$_root/bin/mikos-look" "$_root/bin/mikos-info"
+  # mikos-update wird nicht als Kopie installiert, sondern als Starter für die Fassung im Klon.
+  # Eine installierte Kopie mit einem Fehler könnte sich sonst nie selbst ersetzen.
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/mikos-update" <<'STARTER'
+#!/usr/bin/env bash
+dir="${MIKOS_DIR:-$HOME/MikOS}"
+if [[ ! -x "$dir/bin/mikos-update" ]]; then
+  echo "MikOS-Klon nicht gefunden unter $dir." >&2
+  echo "Einrichten mit: git clone git@github.com:erebus04/mikos.git ~/MikOS" >&2
+  exit 1
+fi
+exec "$dir/bin/mikos-update" "$@"
+STARTER
 }
