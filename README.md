@@ -41,6 +41,13 @@ sudo mikos-apply  # nur nötig, wenn sich Systemeinstellungen geändert haben
 
 OnlyOffice, Helium, FreeCAD und Flatpak kommen als Pakete; Orca Slicer als Flatpak von Flathub.
 
+## Startbild
+
+Plymouth zeigt das Gipfel-Logo. Damit der Bildschirm währenddessen nicht kurz schwarz wird,
+lädt `mikos-apply` bei Intel- und AMD-Grafik den Grafiktreiber schon im Initramfs
+(`/etc/mkinitcpio.conf.d/10-mikos-kms.conf`) und lässt Plymouth auf ihn warten
+(`UseSimpledrm=0`). Rechner, auf denen nur der NVIDIA-Treiber läuft, bleiben unverändert.
+
 ## Snapshots
 
 Btrfs mit Snapper, `snap-pac` legt bei jedem Paketvorgang Snapshots an,

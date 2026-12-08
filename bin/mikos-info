@@ -23,12 +23,13 @@ if [[ "${1:-}" == "--boot" ]]; then
     | grep -E 'VGA compatible|3D controller|Display controller|Kernel driver in use' \
     | sed -E 's/^[0-9a-f:.]+ //; s/^\s+Kernel driver in use: /    Treiber: /; s/ \(rev [0-9a-f]+\)//' | cut -c1-110 | sed 's/^/  /'
   echo "Initramfs"
-  grep -hsE '^(MODULES|HOOKS)=' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf | cut -c1-150 | sed 's/^/  /'
+  grep -hsE '^(MODULES|HOOKS)(\+)?=' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf | cut -c1-150 | sed 's/^/  /' 
   echo "Kernel-Parameter"
   tr ' ' '\n' </proc/cmdline | grep -vE '^(root|rootflags|initrd|BOOT_IMAGE|resume|cryptdevice|rd\.luks)' | tr '\n' ' ' | fold -s -w 110 | sed 's/^/  /'; echo
   echo "Plymouth"
   row "Theme" "$(plymouth-set-default-theme 2>/dev/null)"
-  row "Einstellungen" "$(grep -hsE '^(DeviceTimeout|ShowDelay|DeviceScale|UseSimpledrm)=' /etc/plymouth/plymouthd.conf /usr/share/plymouth/plymouthd.defaults | tr '\n' ' ')"
+  row "Einstellungen /etc" "$(grep -hsE '^(DeviceTimeout|ShowDelay|DeviceScale|UseSimpledrm)=' /etc/plymouth/plymouthd.conf | tr '\n' ' ')"
+  row "Paket-Vorgaben" "$(grep -hsE '^(DeviceTimeout|ShowDelay|DeviceScale|UseSimpledrm)=' /usr/share/plymouth/plymouthd.defaults | tr '\n' ' ')"
   echo "Ablauf dieses Starts (Sekunden seit Start)"
   journalctl -b -o short-monotonic --no-pager 2>/dev/null \
     | grep -iE 'Initialized (simpledrm|i915|xe|amdgpu|nvidia|nouveau|radeon)|fbcon: .*primary|fb0: .*(frame buffer|fb)|switching root|plymouth.*(start|quit|deactivat|show-splash)|Started.*(Display Manager|Login Manager)|sddm.*(Greeter|Display server) (start|session)|kwin_wayland.*drm' \

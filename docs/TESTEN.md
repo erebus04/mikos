@@ -174,7 +174,7 @@ flatpak list --app | grep -i orca
 Jetzt **neu starten** und prüfen:
 
 - [ ] Limine-Menü: Snapshot-Einträge vorhanden, höchstens fünf
-- [ ] Startbildschirm: Gipfel-Logo mit drei pulsierenden Punkten
+- [ ] Startbildschirm: Gipfel-Logo mit drei pulsierenden Punkten, ohne schwarze Unterbrechung
 - [ ] Nach der Anmeldung kurz das Startbild mit Gipfel-Logo
 
 Erscheint beim Start das alte Bild oder nur Text, bitte schicken:
@@ -242,6 +242,17 @@ mikos-update
 
 **System startet gar nicht:** im Limine-Menü den Snapshot „vor MikOS-Test“ wählen.
 
+**Startbild fehlt oder kommt spät, seit der frühe Grafikstart aktiv ist:** zurückstellen mit
+
+```bash
+sudo rm /etc/mkinitcpio.conf.d/10-mikos-kms.conf
+sudo sed -i 's/^UseSimpledrm=.*/UseSimpledrm=1/' /etc/plymouth/plymouthd.conf
+sudo limine-mkinitcpio
+```
+
+Das System startet in jedem Fall; betroffen ist nur das Startbild. `mikos-info --boot`
+zeigt, wann welcher Grafiktreiber beim letzten Start übernommen hat.
+
 **Design ist kaputt oder gefällt nicht:** Systemeinstellungen → *Farben & Designs
 → Globales Design* → vorheriges Design wählen. Die beiseitegelegten eigenen
 Theme-Dateien liegen unter `~/.local/share/mikos/backup-…` und lassen sich
@@ -252,7 +263,7 @@ zurückkopieren.
 ```bash
 sudo pacman -Rn mikos-desktop mikos-boot mikos-settings mikos-theme-kde mikos-theme-gtk mikos-icons mikos-sddm
 sudo sed -i '/^\[mikos\]/,+2d' /etc/pacman.conf
-sudo rm -f /etc/xdg/Kvantum/kvantum.kvconfig /etc/sddm.conf.d/zzz-mikos-wayland.conf
+sudo rm -f /etc/xdg/Kvantum/kvantum.kvconfig /etc/sddm.conf.d/zzz-mikos-wayland.conf /etc/mkinitcpio.conf.d/10-mikos-kms.conf
 sudo kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage --delete
 sudo kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme --delete
 flatpak override --user --reset

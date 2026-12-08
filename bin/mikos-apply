@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Wendet die MikOS-Systemeinstellungen an. Mehrfach ausführbar.
-#   sudo mikos-apply          Plymouth, Snapshots im Bootmenü, Design-Standard, Flatpak-Apps
+#   sudo mikos-apply          Plymouth, früher Grafikstart, Snapshots im Bootmenü, Design-Standard, Flatpak-Apps
 #   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (SilentSDDM) umstellen
 # Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
 set -uo pipefail
@@ -82,28 +82,64 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+step "Früher Grafikstart (kein schwarzes Flackern im Startbild)"
+# Ohne diesen Schritt zeichnet Plymouth zuerst auf den einfachen Bildspeicher der Firmware
+# (simpledrm). Sobald der eigentliche Grafiktreiber lädt, wird die Anzeige neu gesetzt, und
+# der Bildschirm wird mitten im Startbild kurz schwarz. Deshalb: Treiber schon im Initramfs
+# laden und Plymouth auf ihn warten lassen.
+KMS_CONF=/etc/mkinitcpio.conf.d/10-mikos-kms.conf
+PLY_CONF=/etc/plymouth/plymouthd.conf
+gpu_all=""; gpu_early=""
+for card in /sys/class/drm/card[0-9]*; do
+  [[ -e "$card/device/driver" ]] || continue
+  drv="$(basename "$(readlink -f "$card/device/driver")")"
+  [[ " $gpu_all " == *" $drv "* ]] || gpu_all+="$drv "
+  case "$drv" in
+    i915|xe|amdgpu|radeon) [[ " $gpu_early " == *" $drv "* ]] || gpu_early+="$drv " ;;
+  esac
+done
+gpu_early="${gpu_early% }"
+if [[ -n "$gpu_early" && -f /etc/mkinitcpio.conf ]]; then
+  install -d /etc/mkinitcpio.conf.d
+  printf '# Erzeugt von mikos-apply: Grafiktreiber früh laden (vor Plymouth)\nMODULES+=(%s)\n' "$gpu_early" > "$KMS_CONF"
+  if [[ -f "$PLY_CONF" ]] && grep -q '^UseSimpledrm=' "$PLY_CONF"; then
+    sed -i 's/^UseSimpledrm=.*/UseSimpledrm=0/' "$PLY_CONF"
+  elif [[ -f "$PLY_CONF" ]] && grep -q '^\[Daemon\]' "$PLY_CONF"; then
+    sed -i '/^\[Daemon\]/a UseSimpledrm=0' "$PLY_CONF"
+  else
+    install -d /etc/plymouth && printf '[Daemon]\nUseSimpledrm=0\n' >> "$PLY_CONF"
+  fi
+  ok "Treiber im Initramfs: $gpu_early; Plymouth wartet auf den Grafiktreiber"
+elif [[ -n "$gpu_early" ]]; then
+  ok "kein mkinitcpio auf diesem System – unverändert gelassen"
+else
+  ok "kein passender Grafiktreiber gefunden (${gpu_all:-keiner}) – unverändert gelassen"
+fi
+
+# ---------------------------------------------------------------------------
 step "Plymouth-Theme"
 if have plymouth-set-default-theme && [[ -d /usr/share/plymouth/themes/mikos ]]; then
-  # Das Theme liegt als Kopie im Initramfs. Nach einem Theme-Update muss das Initramfs
-  # deshalb auch dann neu gebaut werden, wenn "mikos" schon als Theme eingestellt ist.
+  # Theme, Plymouth-Einstellungen und Treiberliste liegen als Kopie im Initramfs. Ändert sich
+  # eines davon, muss das Initramfs neu gebaut werden – auch wenn das Theme schon "mikos" heißt.
   stamp=/var/lib/mikos/plymouth.stamp
-  now="$(find /usr/share/plymouth/themes/mikos -type f -exec sha256sum {} + 2>/dev/null | sort | sha256sum | cut -d' ' -f1)"
-  if [[ "$(plymouth-set-default-theme 2>/dev/null)" == "mikos" && "$(cat "$stamp" 2>/dev/null)" == "$now" ]]; then
-    ok "bereits aktiv und im Initramfs aktuell"
+  [[ "$(plymouth-set-default-theme 2>/dev/null)" == "mikos" ]] || plymouth-set-default-theme mikos || warn "Theme konnte nicht gesetzt werden"
+  now="$( { find /usr/share/plymouth/themes/mikos -type f -exec sha256sum {} + 2>/dev/null | sort; sha256sum "$KMS_CONF" "$PLY_CONF" 2>/dev/null; } | sha256sum | cut -d' ' -f1)"
+  if [[ "$(cat "$stamp" 2>/dev/null)" == "$now" ]]; then
+    ok "aktiv und im Initramfs aktuell"
   else
-    plymouth-set-default-theme mikos || warn "Theme konnte nicht gesetzt werden"
-    install -d /var/lib/mikos && printf '%s\n' "$now" > "$stamp"
-    # Das Initramfs muss neu gebaut werden. Mit Limine erledigt das limine-mkinitcpio;
+    # Mit Limine erledigt limine-mkinitcpio den Neubau;
     # 'plymouth-set-default-theme -R' baut dort ein Abbild, das Limine nicht startet.
+    built=0
     if have limine-mkinitcpio; then
-      limine-mkinitcpio && ok "Initramfs neu gebaut (limine-mkinitcpio)" || warn "limine-mkinitcpio ist fehlgeschlagen"
+      limine-mkinitcpio && { ok "Initramfs neu gebaut (limine-mkinitcpio)"; built=1; } || warn "limine-mkinitcpio ist fehlgeschlagen"
     elif have mkinitcpio; then
-      mkinitcpio -P && ok "Initramfs neu gebaut (mkinitcpio -P)" || warn "mkinitcpio -P ist fehlgeschlagen"
+      mkinitcpio -P && { ok "Initramfs neu gebaut (mkinitcpio -P)"; built=1; } || warn "mkinitcpio -P ist fehlgeschlagen"
     elif have dracut-rebuild; then
-      dracut-rebuild && ok "Initramfs neu gebaut (dracut-rebuild)" || warn "dracut-rebuild ist fehlgeschlagen"
+      dracut-rebuild && { ok "Initramfs neu gebaut (dracut-rebuild)"; built=1; } || warn "dracut-rebuild ist fehlgeschlagen"
     else
-      warn "Kein Werkzeug zum Neubau des Initramfs gefunden – Theme greift erst nach einem Neubau"
+      warn "Kein Werkzeug zum Neubau des Initramfs gefunden – Änderungen greifen erst nach einem Neubau"
     fi
+    if ((built)); then install -d /var/lib/mikos && printf '%s\n' "$now" > "$stamp"; fi
   fi
   if [[ -f /etc/mkinitcpio.conf ]] && ! grep -rqsE '^HOOKS=.*plymouth' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d; then
     warn "In den mkinitcpio-HOOKS fehlt 'plymouth' – der Startbildschirm erscheint so nicht"
