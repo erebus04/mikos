@@ -1,0 +1,43 @@
+# Colloid (Nord, dunkel) für Plasma: Farbschema, Plasma-Stil, Fensterrahmen, Kvantum.
+# Quelle: eigener Fork, Branch "mikos" (Eisblau-Akzent).
+pkgname=mikos-theme-kde
+pkgver=1
+pkgrel=1
+pkgdesc="MikOS: Colloid-Nord für Plasma und Kvantum (Eisblau)"
+arch=('any')
+url="https://github.com/erebus04/Colloid-kde"
+license=('GPL-3.0-or-later')
+depends=('kvantum')
+makedepends=('git')
+source=("colloid-kde::git+https://github.com/erebus04/Colloid-kde.git#branch=mikos")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd colloid-kde
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+package() {
+  cd colloid-kde
+  local aur="$pkgdir/usr/share/aurorae/themes"
+  local plasma="$pkgdir/usr/share/plasma/desktoptheme/Colloid-dark-nord"
+  install -d "$aur" "$pkgdir/usr/share/plasma/desktoptheme" "$pkgdir/usr/share/Kvantum"
+
+  # Fensterrahmen (eckig und rund)
+  for v in Colloid-dark-nord Colloid-dark-round-nord; do
+    cp -r "aurorae/$v" "$aur/"
+    cp -r aurorae/common-nord/* "$aur/$v/"
+  done
+
+  # Farbschema und Kvantum
+  install -Dm644 color-schemes/ColloidDarkNord.colors "$pkgdir/usr/share/color-schemes/ColloidDarkNord.colors"
+  cp -r Kvantum/ColloidNord "$pkgdir/usr/share/Kvantum/"
+
+  # Plasma-Stil
+  cp -r plasma/desktoptheme/Colloid-dark "$plasma"
+  cp -r plasma/desktoptheme/icons "$plasma/"
+  sed -i 's/Colloid-dark/Colloid-dark-nord/g' "$plasma/metadata.desktop"
+  [[ -f "$plasma/metadata.json" ]] && sed -i 's/Colloid-dark/Colloid-dark-nord/g' "$plasma/metadata.json"
+
+  find "$pkgdir" -type d -exec chmod 755 {} + ; find "$pkgdir" -type f -exec chmod 644 {} +
+}

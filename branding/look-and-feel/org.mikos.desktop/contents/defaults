@@ -1,21 +1,21 @@
 [kdeglobals][KDE]
-widgetStyle=Breeze
+widgetStyle=kvantum
 
 [kdeglobals][General]
-ColorScheme=MikOSNord
+ColorScheme=ColloidDarkNord
 
 [kdeglobals][Icons]
-Theme=breeze-dark
+Theme=Colloid-Nord-Dark
 
 [plasmarc][Theme]
-name=default
+name=Colloid-dark-nord
 
 [kcminputrc][Mouse]
-cursorTheme=breeze_cursors
+cursorTheme=Colloid-cursors
 
 [kwinrc][org.kde.kdecoration2]
-library=org.kde.breeze
-theme=Breeze
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__Colloid-dark-nord
 
 [KSplash]
 Theme=org.mikos.desktop

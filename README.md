@@ -9,6 +9,10 @@ Private Distribution auf Basis von CachyOS mit KDE Plasma.
 | `branding/` | Logo, Wortmarken, Plymouth-Theme, Farbschema, Wallpaper, Global Theme |
 | `packages/mikos-settings/` | Branding, Plymouth-Theme, Werkzeuge `mikos-update` und `mikos-apply` |
 | `packages/mikos-desktop/` | Meta-Paket mit der Standardsoftware |
+| `packages/mikos-theme-kde/` | Colloid-Nord für Plasma und Kvantum (aus Fork `Colloid-kde`, Branch `mikos`) |
+| `packages/mikos-theme-gtk/` | Colloid-Nord als GTK-Theme (aus Fork `Colloid-gtk-theme`, Branch `mikos`) |
+| `packages/mikos-icons/` | Colloid-Icons und Mauszeiger (aus Fork `Colloid-icon-theme`) |
+| `packages/mikos-sddm/` | Anmeldebildschirm SilentSDDM mit MikOS-Preset (aus Fork `SilentSDDM`, Branch `mikos`) |
 | `bin/` | Die Werkzeuge im Quelltext |
 | `iso/` | ISO-Profil (folgt) |
 | `repo/` | Lokal gebaute Pakete (nicht in Git) |
@@ -40,11 +44,19 @@ Btrfs mit Snapper, `snap-pac` legt bei jedem Paketvorgang Snapshots an,
 
 ## Design
 
-Das Global Theme `org.mikos.desktop` setzt das Farbschema „MikOS Nord“ (Nord-Töne mit
-Eisblau-Akzent) auf Breeze, das Gipfel-Wallpaper, das Startbild beim Anmelden und eine
-Leiste unten mit dem Gipfel-Logo als Startknopf.
+Das Global Theme `org.mikos.desktop` setzt Colloid in der Nord-Variante mit Eisblau-Akzent:
+Farbschema, Plasma-Stil, Fensterrahmen, Icons, Mauszeiger, Kvantum als Anwendungsstil,
+dazu das Gipfel-Wallpaper, das Startbild beim Anmelden und eine Leiste unten mit dem
+Gipfel-Logo als Startknopf. `mikos-look` richtet zusätzlich GTK- und Flatpak-Programme ein.
 
 ```bash
-mikos-look            # nur Farben, Wallpaper, Startbild – Leisten bleiben, wie sie sind
+mikos-look            # Design anwenden – Leisten bleiben, wie sie sind
 mikos-look --layout   # zusätzlich das MikOS-Standardlayout (ersetzt die vorhandenen Leisten)
 ```
+
+Die Anpassungen an den Themes liegen in den Forks jeweils auf dem Branch `mikos`;
+der Standard-Branch bleibt unverändert, damit sich Neuerungen aus dem Original übernehmen lassen.
+Das Farbschema „MikOS Nord“ (Breeze-basiert) bleibt als Rückfalloption installiert.
+
+Der Anmeldebildschirm ist SDDM mit SilentSDDM (Preset `mikos`). `sudo mikos-apply` stellt
+vom Plasma Login Manager auf SDDM um; wirksam wird das nach einem Neustart.

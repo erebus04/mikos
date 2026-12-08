@@ -1,0 +1,25 @@
+# Colloid-GTK (Nord, dunkel) – sorgt für einheitliches Aussehen von GTK- und Flatpak-Programmen.
+pkgname=mikos-theme-gtk
+pkgver=1
+pkgrel=1
+pkgdesc="MikOS: Colloid-Nord als GTK-Theme (Eisblau)"
+arch=('any')
+url="https://github.com/erebus04/Colloid-gtk-theme"
+license=('GPL-3.0-or-later')
+makedepends=('git' 'sassc')
+optdepends=('gtk-engine-murrine: GTK2-Programme')
+options=('!strip')
+source=("colloid-gtk::git+https://github.com/erebus04/Colloid-gtk-theme.git#branch=mikos")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd colloid-gtk
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+package() {
+  cd colloid-gtk
+  install -d "$pkgdir/usr/share/themes"
+  # HOME umleiten, damit das Installationsskript nichts im Benutzerordner anfasst
+  HOME="$srcdir/fakehome" ./install.sh --dest "$pkgdir/usr/share/themes" --color dark --tweaks nord
+}

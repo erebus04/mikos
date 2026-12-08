@@ -36,6 +36,28 @@ if command -v kwriteconfig6 >/dev/null; then
   echo "    gesetzt (bestehende Benutzer: 'mikos-look' ausführen)"
 fi
 
+echo "==> Kvantum-Standardtheme"
+if [[ -d /usr/share/Kvantum/ColloidNord ]]; then
+  install -d /etc/xdg/Kvantum
+  printf '[General]\ntheme=ColloidNordDark\n' > /etc/xdg/Kvantum/kvantum.kvconfig
+  echo "    ColloidNordDark"
+fi
+
+echo "==> Anmeldebildschirm (SDDM mit SilentSDDM)"
+if [[ -d /usr/share/sddm/themes/silent ]]; then
+  fc-cache -f >/dev/null 2>&1 || true
+  if [[ -f /etc/sddm.conf ]] && grep -q '^Current=' /etc/sddm.conf; then
+    echo "    WARNUNG: /etc/sddm.conf setzt ebenfalls 'Current=' und hat Vorrang – dort entfernen oder auf 'silent' setzen."
+  fi
+  if systemctl list-unit-files plasmalogin.service 2>/dev/null | grep -q plasmalogin; then
+    systemctl disable plasmalogin.service >/dev/null 2>&1 || true
+    echo "    plasmalogin deaktiviert (Paket bleibt installiert)"
+  fi
+  systemctl enable --force sddm.service >/dev/null 2>&1 && echo "    sddm aktiviert (greift nach dem Neustart)"
+else
+  echo "    mikos-sddm ist nicht installiert – übersprungen"
+fi
+
 echo "==> Flatpak-Apps"
 if command -v flatpak >/dev/null; then
   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo

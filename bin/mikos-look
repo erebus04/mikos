@@ -1,14 +1,62 @@
 #!/usr/bin/env bash
 # Wendet das MikOS-Design für den angemeldeten Benutzer an (in einer Plasma-Sitzung, ohne sudo).
-#   mikos-look            Farben, Wallpaper, Startbild
+#   mikos-look            Design: Farben, Plasma-Stil, Icons, Fensterrahmen, Kvantum, GTK, Flatpak, Wallpaper
 #   mikos-look --layout   zusätzlich das Standardlayout (ersetzt vorhandene Leisten!)
 set -euo pipefail
 [[ $EUID -ne 0 ]] || { echo "Bitte ohne sudo starten."; exit 1; }
 
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+GTK_THEME_NAME="Colloid-Dark-Nord"
+ICON_THEME_NAME="Colloid-Nord-Dark"
+CURSOR_THEME_NAME="Colloid-cursors"
+
+echo "==> Plasma-Design"
 if [[ "${1:-}" == "--layout" ]]; then
   plasma-apply-lookandfeel --apply org.mikos.desktop --resetLayout
 else
   plasma-apply-lookandfeel --apply org.mikos.desktop
   plasma-apply-wallpaperimage /usr/share/wallpapers/MikOS/ >/dev/null 2>&1 || true
 fi
-echo "MikOS-Design angewendet."
+
+echo "==> Kvantum"
+# Kopie im Benutzerordner: Flatpak-Programme sehen /usr/share des Systems nicht.
+if [[ -d /usr/share/Kvantum/ColloidNord ]]; then
+  mkdir -p "$CFG/Kvantum"
+  rm -rf "$CFG/Kvantum/ColloidNord"
+  cp -r /usr/share/Kvantum/ColloidNord "$CFG/Kvantum/"
+  printf '[General]\ntheme=ColloidNordDark\n' > "$CFG/Kvantum/kvantum.kvconfig"
+fi
+
+echo "==> GTK"
+if [[ -d "/usr/share/themes/$GTK_THEME_NAME" ]]; then
+  mkdir -p "$HOME/.themes" "$CFG/gtk-4.0"
+  rm -rf "$HOME/.themes/$GTK_THEME_NAME"
+  cp -r "/usr/share/themes/$GTK_THEME_NAME" "$HOME/.themes/"
+  # libadwaita-Programme (GTK4) lesen das Theme nur aus ~/.config/gtk-4.0
+  rm -rf "$CFG/gtk-4.0/assets" "$CFG/gtk-4.0/gtk.css" "$CFG/gtk-4.0/gtk-dark.css"
+  cp -r "/usr/share/themes/$GTK_THEME_NAME/gtk-4.0/"{assets,gtk.css,gtk-dark.css} "$CFG/gtk-4.0/" 2>/dev/null || true
+  if ! dbus-send --session --print-reply --dest=org.kde.GtkConfig /GtkConfig \
+        org.kde.GtkConfig.setGtkTheme string:"$GTK_THEME_NAME" >/dev/null 2>&1; then
+    mkdir -p "$CFG/gtk-3.0"
+    kwriteconfig6 --file "$CFG/gtk-3.0/settings.ini" --group Settings --key gtk-theme-name "$GTK_THEME_NAME"
+  fi
+  if command -v gsettings >/dev/null; then
+    gsettings set org.gnome.desktop.interface gtk-theme "$GTK_THEME_NAME" 2>/dev/null || true
+    gsettings set org.gnome.desktop.interface color-scheme prefer-dark 2>/dev/null || true
+    gsettings set org.gnome.desktop.interface icon-theme "$ICON_THEME_NAME" 2>/dev/null || true
+    gsettings set org.gnome.desktop.interface cursor-theme "$CURSOR_THEME_NAME" 2>/dev/null || true
+  fi
+else
+  echo "    GTK-Theme $GTK_THEME_NAME nicht installiert – übersprungen"
+fi
+
+echo "==> Flatpak"
+if command -v flatpak >/dev/null; then
+  flatpak override --user \
+    --filesystem=xdg-config/gtk-3.0:ro --filesystem=xdg-config/gtk-4.0:ro \
+    --filesystem="$HOME/.themes:ro" --filesystem=xdg-config/Kvantum:ro \
+    --filesystem=/usr/share/icons:ro \
+    --env=GTK_THEME="$GTK_THEME_NAME"
+fi
+
+echo "MikOS-Design angewendet. Bereits geöffnete Programme übernehmen es nach einem Neustart des Programms."

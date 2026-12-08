@@ -4,3 +4,4 @@
 packages/*/pkg/
 packages/*/src/
 *.pkg.tar.*
+/.cache/

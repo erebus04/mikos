@@ -1,0 +1,26 @@
+# Colloid-Icons (Nord) und Mauszeiger.
+pkgname=mikos-icons
+pkgver=1
+pkgrel=1
+pkgdesc="MikOS: Colloid-Icons (Nord) und Mauszeiger"
+arch=('any')
+url="https://github.com/erebus04/Colloid-icon-theme"
+license=('GPL-3.0-or-later')
+depends=('hicolor-icon-theme')
+makedepends=('git' 'gtk-update-icon-cache')
+options=('!strip')
+source=("colloid-icons::git+https://github.com/erebus04/Colloid-icon-theme.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd colloid-icons
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+package() {
+  cd colloid-icons
+  install -d "$pkgdir/usr/share/icons"
+  HOME="$srcdir/fakehome" ./install.sh --dest "$pkgdir/usr/share/icons" --scheme nord
+  cp -r cursors/dist "$pkgdir/usr/share/icons/Colloid-cursors"
+  cp -r cursors/dist-dark "$pkgdir/usr/share/icons/Colloid-dark-cursors"
+}

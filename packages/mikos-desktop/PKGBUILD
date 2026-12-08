@@ -7,6 +7,8 @@ arch=('any')
 license=('GPL-3.0-or-later')
 depends=(
   'mikos-settings'
+  # Design
+  'mikos-theme-kde' 'mikos-theme-gtk' 'mikos-icons' 'mikos-sddm' 'kvantum'
   # Anwendungen
   'onlyoffice-bin' 'helium-browser-bin' 'freecad' 'flatpak'
   # Snapshots und Bootmenü

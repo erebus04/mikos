@@ -13,11 +13,17 @@ BUILD_OUT="$MIKOS_DIR/repo"
 echo "==> Neuesten Stand holen"
 git -C "$MIKOS_DIR" pull --ff-only
 
-echo "==> Pakete bauen"
-mkdir -p "$BUILD_OUT"
+echo "==> Bauwerkzeuge sicherstellen"
+sudo pacman -S --needed --noconfirm base-devel git sassc gtk-update-icon-cache
+
+echo "==> Pakete bauen (Theme-Quellen werden aus den Forks geholt)"
+mkdir -p "$BUILD_OUT" "$MIKOS_DIR/.cache/sources" "$MIKOS_DIR/.cache/build"
 rm -f "$BUILD_OUT"/*.pkg.tar.*
 for dir in "$MIKOS_DIR"/packages/*/; do
-  ( cd "$dir" && PKGDEST="$BUILD_OUT" makepkg --force --nodeps --clean --noconfirm )
+  echo "--> $(basename "$dir")"
+  ( cd "$dir" && PKGDEST="$BUILD_OUT" SRCDEST="$MIKOS_DIR/.cache/sources" BUILDDIR="$MIKOS_DIR/.cache/build" \
+      makepkg --force --nodeps --clean --noconfirm )
+  git -C "$MIKOS_DIR" checkout -q -- "$dir/PKGBUILD" 2>/dev/null || true   # pkgver-Änderung von makepkg verwerfen
 done
 
 echo "==> Paketablage aktualisieren ($REPO_DIR)"
@@ -34,4 +40,4 @@ fi
 echo "==> System aktualisieren"
 sudo pacman -Syu --needed mikos-desktop
 
-echo "==> Fertig. Systemeinstellungen bei Bedarf mit 'sudo mikos-apply' anwenden."
+echo "==> Fertig. Systemeinstellungen mit 'sudo mikos-apply', Design mit 'mikos-look' anwenden."

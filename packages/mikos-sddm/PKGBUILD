@@ -1,0 +1,39 @@
+# Anmeldebildschirm: SDDM mit SilentSDDM und MikOS-Preset.
+pkgname=mikos-sddm
+pkgver=1
+pkgrel=1
+pkgdesc="MikOS: SDDM-Anmeldebildschirm (SilentSDDM mit MikOS-Preset)"
+arch=('any')
+url="https://github.com/erebus04/SilentSDDM"
+license=('GPL-3.0-or-later')
+depends=('sddm' 'qt6-svg' 'qt6-virtualkeyboard' 'qt6-multimedia-ffmpeg' 'qt6-imageformats' 'mikos-icons')
+makedepends=('git')
+backup=('etc/sddm.conf.d/zz-mikos.conf')
+source=("silentsddm::git+https://github.com/erebus04/SilentSDDM.git#branch=mikos")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd silentsddm
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+package() {
+  local theme="$pkgdir/usr/share/sddm/themes/silent"
+  install -d "$theme" "$pkgdir/usr/share/fonts/silent-sddm"
+  cp -r silentsddm/. "$theme/"
+  rm -rf "$theme/.git" "$theme/.github" "$theme/nix" "$theme"/flake.* "$theme/default.nix"
+  rm -f "$theme"/backgrounds/*.mp4
+  cp -r "$theme"/fonts/* "$pkgdir/usr/share/fonts/silent-sddm/"
+
+  # "zz-", damit die Datei nach kde_settings.conf gelesen wird und deren Theme-Wahl überstimmt
+  install -Dm644 /dev/stdin "$pkgdir/etc/sddm.conf.d/zz-mikos.conf" <<CONF
+[General]
+InputMethod=qtvirtualkeyboard
+GreeterEnvironment=QML2_IMPORT_PATH=/usr/share/sddm/themes/silent/components/,QT_IM_MODULE=qtvirtualkeyboard
+
+[Theme]
+Current=silent
+CursorTheme=Colloid-cursors
+CONF
+  find "$pkgdir" -type d -exec chmod 755 {} + ; find "$pkgdir" -type f -exec chmod 644 {} +
+}
