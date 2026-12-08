@@ -1,42 +1,57 @@
 # MikOS Plymouth-Theme: Logo mittig auf Schwarz, darunter drei pulsierende Punkte.
-# Schwarzer Hintergrund: so fällt der Übergang vom Bootmenü und zum Anmeldebildschirm,
+#
+# Schwarzer Hintergrund: so faellt der Uebergang vom Bootmenue und zum Anmeldebildschirm,
 # bei dem der Bildschirm kurz leer (schwarz) ist, nicht als Farbsprung auf.
+#
+# Die Positionen werden bei jedem Bildaufbau neu berechnet. Kommt waehrend des Starts ein
+# weiterer Bildschirm dazu (Dock, externer Monitor), verschiebt Plymouth die Koordinaten
+# aller Bildschirme; fest gesetzte Positionen laegen dann ausserhalb des Notebook-Displays.
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
 
 logo.image = Image("logo.png");
 logo.sprite = Sprite(logo.image);
-logo.x = Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2;
-logo.y = Window.GetY() + Window.GetHeight() / 2 - logo.image.GetHeight() / 2 - 30;
-logo.sprite.SetPosition(logo.x, logo.y, 10);
+logo.sprite.SetZ(10);
 
 dot.image = Image("dot.png");
 for (i = 0; i < 3; i++) {
     dots[i].sprite = Sprite(dot.image);
-    dots[i].sprite.SetPosition(
-        Window.GetX() + Window.GetWidth() / 2 - 7 + (i - 1) * 30,
-        logo.y + logo.image.GetHeight() + 40, 10);
+    dots[i].sprite.SetZ(10);
 }
+
+fun layout() {
+    cx = Window.GetX() + Window.GetWidth() / 2;
+    cy = Window.GetY() + Window.GetHeight() / 2;
+    logo.sprite.SetX(cx - logo.image.GetWidth() / 2);
+    logo.sprite.SetY(cy - logo.image.GetHeight() / 2 - 30);
+    for (i = 0; i < 3; i++) {
+        dots[i].sprite.SetX(cx - 7 + (i - 1) * 30);
+        dots[i].sprite.SetY(cy + logo.image.GetHeight() / 2 + 10);
+    }
+}
+
+layout();
 
 global.tick = 0;
 fun refresh_callback() {
     global.tick++;
+    layout();
     for (i = 0; i < 3; i++) {
         phase = Math.Sin(global.tick / 12 - i * 0.9);
-        global.dots[i].sprite.SetOpacity(0.25 + 0.75 * (phase + 1) / 2);
+        dots[i].sprite.SetOpacity(0.25 + 0.75 * (phase + 1) / 2);
     }
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
-# Passwortabfrage (verschlüsselte Laufwerke)
+# Passwortabfrage (verschluesselte Laufwerke)
 fun display_password_callback(prompt, bullets) {
     text = prompt + "  ";
-    for (i = 0; i < bullets; i++) text += "•";
+    for (i = 0; i < bullets; i++) text += "*";
     global.pw.image = Image.Text(text, 0.925, 0.937, 0.957);
     global.pw.sprite = Sprite(global.pw.image);
     global.pw.sprite.SetPosition(
         Window.GetX() + Window.GetWidth() / 2 - global.pw.image.GetWidth() / 2,
-        global.logo.y + global.logo.image.GetHeight() + 90, 20);
+        Window.GetY() + Window.GetHeight() / 2 + logo.image.GetHeight() / 2 + 60, 20);
 }
 fun display_normal_callback() {
     if (global.pw) global.pw.sprite.SetOpacity(0);
@@ -44,7 +59,7 @@ fun display_normal_callback() {
 Plymouth.SetDisplayPasswordFunction(display_password_callback);
 Plymouth.SetDisplayNormalFunction(display_normal_callback);
 
-# Meldungen (z. B. Dateisystemprüfung)
+# Meldungen (z. B. Dateisystempruefung)
 fun message_callback(text) {
     global.msg.image = Image.Text(text, 0.847, 0.871, 0.914);
     global.msg.sprite = Sprite(global.msg.image);
