@@ -30,8 +30,14 @@ if ((${#missing[@]})); then
 fi
 echo "    CachyOS-Paketquellen vorhanden"
 
-step "Neuesten Stand holen"
-git -C "$MIKOS_DIR" pull --ff-only
+if [[ -z "${MIKOS_REEXEC:-}" ]]; then
+  step "Neuesten Stand holen"
+  git -C "$MIKOS_DIR" pull --ff-only
+  # Mit der frisch geholten Fassung dieses Skripts weitermachen. Sonst liefe bis zum Ende
+  # die alte Fassung, und eine Korrektur am Skript griffe erst beim übernächsten Aufruf.
+  export MIKOS_REEXEC=1 MIKOS_DIR
+  exec "$MIKOS_DIR/bin/mikos-update" "$@"
+fi
 
 step "Bauwerkzeuge sicherstellen"
 sudo pacman -S --needed --noconfirm base-devel git sassc gtk-update-icon-cache
