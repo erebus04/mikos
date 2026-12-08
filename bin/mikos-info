@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Zeigt auf einen Blick, welcher MikOS-Stand installiert und welches Design aktiv ist.
 # Ändert nichts. Gedacht für die Fehlersuche: Ausgabe abfotografieren oder kopieren.
+#   mikos-info          Repo, Pakete, Design, System
+#   mikos-info --boot   Ablauf des Systemstarts: Grafiktreiber, Initramfs, Plymouth
 set -uo pipefail
 
 MIKOS_DIR="${MIKOS_DIR:-$HOME/MikOS}"
@@ -13,6 +15,26 @@ row() { printf '  %-22s %s\n' "$1" "$2"; }
 rd()  { kreadconfig6 --file "$1" --group "$2" --key "$3" 2>/dev/null; }
 # Wert aus der Design-Vorgabedatei lesen: lnf "[kwinrc][org.kde.kdecoration2]" theme
 lnf() { awk -v sec="$1" -v key="$2" '$0==sec{p=1;next} /^\[/{p=0} p&&index($0,key"=")==1{print substr($0,length(key)+2)}' "$LNF" 2>/dev/null; }
+
+if [[ "${1:-}" == "--boot" ]]; then
+  echo "MikOS-Startablauf ($(date '+%d.%m.%Y %H:%M'))"
+  echo "Grafik"
+  lspci -k 2>/dev/null | grep -A3 -E 'VGA compatible|3D controller|Display controller' \
+    | grep -E 'VGA compatible|3D controller|Display controller|Kernel driver in use' \
+    | sed -E 's/^[0-9a-f:.]+ //; s/^\s+Kernel driver in use: /    Treiber: /; s/ \(rev [0-9a-f]+\)//' | cut -c1-110 | sed 's/^/  /'
+  echo "Initramfs"
+  grep -hsE '^(MODULES|HOOKS)=' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf | cut -c1-150 | sed 's/^/  /'
+  echo "Kernel-Parameter"
+  tr ' ' '\n' </proc/cmdline | grep -vE '^(root|rootflags|initrd|BOOT_IMAGE|resume|cryptdevice|rd\.luks)' | tr '\n' ' ' | fold -s -w 110 | sed 's/^/  /'; echo
+  echo "Plymouth"
+  row "Theme" "$(plymouth-set-default-theme 2>/dev/null)"
+  row "Einstellungen" "$(grep -hsE '^(DeviceTimeout|ShowDelay|DeviceScale|UseSimpledrm)=' /etc/plymouth/plymouthd.conf /usr/share/plymouth/plymouthd.defaults | tr '\n' ' ')"
+  echo "Ablauf dieses Starts (Sekunden seit Start)"
+  journalctl -b -o short-monotonic --no-pager 2>/dev/null \
+    | grep -iE 'Initialized (simpledrm|i915|xe|amdgpu|nvidia|nouveau|radeon)|fbcon: .*primary|fb0: .*(frame buffer|fb)|switching root|plymouth.*(start|quit|deactivat|show-splash)|Started.*(Display Manager|Login Manager)|sddm.*(Greeter|Display server) (start|session)|kwin_wayland.*drm' \
+    | sed -E 's/^\[ *([0-9.]+)\] [^ ]+ /\1  /' | cut -c1-118 | head -28 | sed 's/^/  /'
+  exit 0
+fi
 
 echo "MikOS-Stand ($(date '+%d.%m.%Y %H:%M'))"
 

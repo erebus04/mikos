@@ -84,10 +84,15 @@ fi
 # ---------------------------------------------------------------------------
 step "Plymouth-Theme"
 if have plymouth-set-default-theme && [[ -d /usr/share/plymouth/themes/mikos ]]; then
-  if [[ "$(plymouth-set-default-theme 2>/dev/null)" == "mikos" ]]; then
-    ok "bereits aktiv"
+  # Das Theme liegt als Kopie im Initramfs. Nach einem Theme-Update muss das Initramfs
+  # deshalb auch dann neu gebaut werden, wenn "mikos" schon als Theme eingestellt ist.
+  stamp=/var/lib/mikos/plymouth.stamp
+  now="$(find /usr/share/plymouth/themes/mikos -type f -exec sha256sum {} + 2>/dev/null | sort | sha256sum | cut -d' ' -f1)"
+  if [[ "$(plymouth-set-default-theme 2>/dev/null)" == "mikos" && "$(cat "$stamp" 2>/dev/null)" == "$now" ]]; then
+    ok "bereits aktiv und im Initramfs aktuell"
   else
     plymouth-set-default-theme mikos || warn "Theme konnte nicht gesetzt werden"
+    install -d /var/lib/mikos && printf '%s\n' "$now" > "$stamp"
     # Das Initramfs muss neu gebaut werden. Mit Limine erledigt das limine-mkinitcpio;
     # 'plymouth-set-default-theme -R' baut dort ein Abbild, das Limine nicht startet.
     if have limine-mkinitcpio; then
