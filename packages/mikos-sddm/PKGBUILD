@@ -6,8 +6,9 @@ pkgdesc="MikOS: SDDM-Anmeldebildschirm (SilentSDDM mit MikOS-Preset)"
 arch=('any')
 url="https://github.com/erebus04/SilentSDDM"
 license=('GPL-3.0-or-later')
-depends=('sddm' 'qt6-svg' 'qt6-virtualkeyboard' 'qt6-multimedia-ffmpeg' 'qt6-imageformats' 'mikos-icons')
+depends=('sddm' 'layer-shell-qt' 'qt6-svg' 'qt6-virtualkeyboard' 'qt6-multimedia-ffmpeg' 'qt6-imageformats' 'mikos-icons')
 makedepends=('git')
+options=('!strip' '!debug')
 backup=('etc/sddm.conf.d/zz-mikos.conf')
 source=("silentsddm::git+https://github.com/erebus04/SilentSDDM.git#branch=mikos")
 sha256sums=('SKIP')
@@ -29,7 +30,7 @@ package() {
   install -Dm644 /dev/stdin "$pkgdir/etc/sddm.conf.d/zz-mikos.conf" <<CONF
 [General]
 InputMethod=qtvirtualkeyboard
-GreeterEnvironment=QML2_IMPORT_PATH=/usr/share/sddm/themes/silent/components/,QT_IM_MODULE=qtvirtualkeyboard
+GreeterEnvironment=QML2_IMPORT_PATH=/usr/share/sddm/themes/silent/components/,QT_IM_MODULE=qtvirtualkeyboard,QT_WAYLAND_SHELL_INTEGRATION=layer-shell
 
 [Theme]
 Current=silent

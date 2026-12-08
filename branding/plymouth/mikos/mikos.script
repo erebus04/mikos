@@ -16,12 +16,12 @@ for (i = 0; i < 3; i++) {
         logo.y + logo.image.GetHeight() + 40, 10);
 }
 
-tick = 0;
+global.tick = 0;
 fun refresh_callback() {
-    tick++;
+    global.tick++;
     for (i = 0; i < 3; i++) {
-        phase = Math.Sin(tick / 12 - i * 0.9);
-        dots[i].sprite.SetOpacity(0.25 + 0.75 * (phase + 1) / 2);
+        phase = Math.Sin(global.tick / 12 - i * 0.9);
+        global.dots[i].sprite.SetOpacity(0.25 + 0.75 * (phase + 1) / 2);
     }
 }
 Plymouth.SetRefreshFunction(refresh_callback);
@@ -30,22 +30,24 @@ Plymouth.SetRefreshFunction(refresh_callback);
 fun display_password_callback(prompt, bullets) {
     text = prompt + "  ";
     for (i = 0; i < bullets; i++) text += "•";
-    pw.image = Image.Text(text, 0.925, 0.937, 0.957);
-    pw.sprite = Sprite(pw.image);
-    pw.sprite.SetPosition(
-        Window.GetX() + Window.GetWidth() / 2 - pw.image.GetWidth() / 2,
-        logo.y + logo.image.GetHeight() + 90, 20);
+    global.pw.image = Image.Text(text, 0.925, 0.937, 0.957);
+    global.pw.sprite = Sprite(global.pw.image);
+    global.pw.sprite.SetPosition(
+        Window.GetX() + Window.GetWidth() / 2 - global.pw.image.GetWidth() / 2,
+        global.logo.y + global.logo.image.GetHeight() + 90, 20);
 }
-fun display_normal_callback() { pw.sprite = NULL; }
+fun display_normal_callback() {
+    if (global.pw) global.pw.sprite.SetOpacity(0);
+}
 Plymouth.SetDisplayPasswordFunction(display_password_callback);
 Plymouth.SetDisplayNormalFunction(display_normal_callback);
 
 # Meldungen (z. B. Dateisystemprüfung)
 fun message_callback(text) {
-    msg.image = Image.Text(text, 0.847, 0.871, 0.914);
-    msg.sprite = Sprite(msg.image);
-    msg.sprite.SetPosition(
-        Window.GetX() + Window.GetWidth() / 2 - msg.image.GetWidth() / 2,
+    global.msg.image = Image.Text(text, 0.847, 0.871, 0.914);
+    global.msg.sprite = Sprite(global.msg.image);
+    global.msg.sprite.SetPosition(
+        Window.GetX() + Window.GetWidth() / 2 - global.msg.image.GetWidth() / 2,
         Window.GetY() + Window.GetHeight() - 80, 20);
 }
 Plymouth.SetMessageFunction(message_callback);

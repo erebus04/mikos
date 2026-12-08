@@ -8,7 +8,7 @@ url="https://github.com/erebus04/Colloid-icon-theme"
 license=('GPL-3.0-or-later')
 depends=('hicolor-icon-theme')
 makedepends=('git' 'gtk-update-icon-cache')
-options=('!strip')
+options=('!strip' '!debug')
 source=("colloid-icons::git+https://github.com/erebus04/Colloid-icon-theme.git#branch=mikos")
 sha256sums=('SKIP')
 

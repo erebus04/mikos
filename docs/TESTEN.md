@@ -1,51 +1,58 @@
 # MikOS testen
 
-Anleitung für den ersten Test auf einer bestehenden CachyOS-Installation
-(KDE Plasma, Limine, Btrfs mit Snapper). Dauer: etwa 30–45 Minuten, davon
-der größte Teil Wartezeit beim Bauen der Icons.
+Anleitung für den ersten Test auf einer bestehenden **CachyOS**-Installation mit
+KDE Plasma. Dauer: etwa 30–45 Minuten, davon der größte Teil Wartezeit beim Bauen.
 
-Stand: Die Pakete und Skripte wurden bisher nur auf Syntax geprüft, nicht
-auf einem echten System gebaut. Fehler beim ersten Lauf sind also zu erwarten –
-bitte die Ausgabe aufheben (siehe [Wenn etwas schiefgeht](#wenn-etwas-schiefgeht)).
+**Stand der Prüfung.** Vorab geprüft sind: die Syntax aller Skripte, der Bau des
+GTK-Themes und die Installation des Icon-Themes (beide als echter Probelauf), die
+Paketierung von Design, Plasma-Theme und Anmeldebildschirm. Nicht prüfbar waren
+bisher: der Paketbau mit `makepkg`, alles, was eine laufende Plasma-Sitzung
+braucht, Plymouth, Limine und SDDM. Dort sind Fehler beim ersten Lauf möglich –
+bitte die Protokolle aufheben (siehe [Was ich zur Fehlersuche brauche](#was-ich-zur-fehlersuche-brauche)).
+
+Die Schritte sind so geordnet, dass das Risiko steigt: erst bauen, dann das
+Design (jederzeit rückgängig), dann Systemeinstellungen, zuletzt der
+Anmeldebildschirm.
 
 ## 0. Voraussetzungen prüfen
 
 ```bash
-cat /etc/os-release | grep -E '^(NAME|ID)='     # sollte CachyOS zeigen
-findmnt -no FSTYPE /                            # sollte btrfs zeigen
-ls /boot/limine.conf /boot/EFI/limine 2>/dev/null   # Limine vorhanden?
-sudo snapper -c root list | tail -3             # Snapper eingerichtet?
+grep -E '^(NAME|ID)=' /etc/os-release           # muss CachyOS zeigen
 echo $XDG_CURRENT_DESKTOP                       # sollte KDE zeigen
+findmnt -no FSTYPE /                            # btrfs?
+command -v limine limine-mkinitcpio             # Limine als Bootmanager?
+sudo snapper -c root list | tail -3             # Snapper eingerichtet?
+pacman -Q plymouth sddm plasma-login-manager xorg-server 2>&1
 ```
 
-- [ ] CachyOS, Btrfs, Limine, Snapper und Plasma sind vorhanden
+- [ ] Es ist CachyOS mit KDE Plasma
 
-Fehlt Limine oder Snapper, funktioniert der Rest trotzdem; nur der
-Abschnitt [Snapshots im Bootmenü](#5-snapshots-im-bootmenü) entfällt dann.
+Auf EndeavourOS oder reinem Arch bricht `mikos-update` gleich am Anfang mit
+einer klaren Meldung ab, weil OnlyOffice, Helium und die Limine-Werkzeuge aus
+den CachyOS-Paketquellen kommen.
+
+Ohne Limine funktioniert alles außer den Snapshots im Bootmenü; das Paket
+`mikos-boot` wird dann automatisch ausgelassen.
+
+Die Ausgabe der letzten Zeile bitte notieren – sie zeigt, welcher
+Anmeldebildschirm aktiv ist und ob ein X-Server installiert ist (wichtig für
+Schritt 6).
 
 ## 1. Sicherung anlegen
 
 ```bash
 sudo snapper -c root create -d "vor MikOS-Test"
-sudo snapper -c root list | tail -2
-```
-
-- [ ] Snapshot „vor MikOS-Test“ steht in der Liste
-
-Zusätzlich das aktuelle Leisten-Layout sichern (nur nötig, wenn später
-`mikos-look --layout` getestet wird):
-
-```bash
 cp ~/.config/plasma-org.kde.plasma.desktop-appletsrc ~/plasma-layout-sicherung
 ```
 
+- [ ] Snapshot „vor MikOS-Test“ steht in `sudo snapper -c root list`
+
 ## 2. Repo holen
 
-Das Repo ist privat, der Rechner braucht daher einmalig einen Zugang zu GitHub.
+Das Repo ist privat, der Rechner braucht einmalig einen Zugang zu GitHub.
 
 ```bash
-# Schlüssel erzeugen (Eingabetaste für alle Fragen genügt)
-ssh-keygen -t ed25519 -C "mikos-$(hostname)"
+ssh-keygen -t ed25519 -C "mikos-$(hostname)"    # Eingabetaste für alle Fragen genügt
 cat ~/.ssh/id_ed25519.pub
 ```
 
@@ -65,45 +72,61 @@ git clone git@github.com:erebus04/mikos.git ~/MikOS
 ~/MikOS/bin/mikos-update 2>&1 | tee ~/mikos-update.log
 ```
 
-Das Skript fragt nach dem sudo-Passwort, installiert die Bauwerkzeuge, baut
-sechs Pakete und spielt sie ein. Am längsten dauert `mikos-icons`.
+Was dabei passiert:
 
-Erwartet am Ende: `==> Fertig.`
+1. Prüfung, ob die CachyOS-Paketquellen vorhanden sind.
+2. Bau von sieben Paketen. Die Theme-Quellen kommen aus den vier Forks; am
+   längsten dauert `mikos-icons`.
+3. Von Hand installierte Theme-Dateien an denselben Stellen (zum Beispiel durch
+   `colloid-nord-setup.sh`) werden nach `/var/lib/mikos/backup-…` verschoben,
+   sonst würde pacman die Installation verweigern. Das Skript nennt jede
+   verschobene Datei.
+4. `pacman -Syu`: ein **vollständiges Systemupdate** plus die MikOS-Pakete.
+   pacman fragt vor der Installation nach.
+
+Erwartet am Ende: `==> Fertig` mit den nächsten Schritten.
 
 ```bash
-pacman -Qs mikos | grep '^local'      # sechs Pakete
+pacman -Qq | grep '^mikos-'
 pacman -Q onlyoffice-bin helium-browser-bin freecad flatpak kvantum
 ```
 
-- [ ] Alle sechs Pakete sind installiert: `mikos-settings`, `mikos-desktop`,
-      `mikos-theme-kde`, `mikos-theme-gtk`, `mikos-icons`, `mikos-sddm`
+- [ ] Installiert sind `mikos-settings`, `mikos-desktop`, `mikos-theme-kde`,
+      `mikos-theme-gtk`, `mikos-icons`, `mikos-sddm` und (mit Limine) `mikos-boot`
 - [ ] OnlyOffice, Helium, FreeCAD, Flatpak und Kvantum sind installiert
 
-Wahrscheinlichste Fehlerstellen: `mikos-theme-gtk` (Installationsskript von
-Colloid läuft erstmals in einem Paketbau) und `mikos-icons`.
+Hinweis: Schon mit diesem Schritt liegt das SilentSDDM-Theme samt Konfiguration
+im System. Läuft auf dem Rechner bereits SDDM, zeigt der Anmeldebildschirm ab
+dem nächsten Neustart das MikOS-Preset.
 
-## 4. Design anwenden (ohne Neustart prüfbar)
+## 4. Design anwenden
+
+Ändert nur Einstellungen des eigenen Benutzers und ist ohne Neustart prüfbar.
 
 ```bash
 mikos-look 2>&1 | tee ~/mikos-look.log
 ```
 
-Die Leisten bleiben dabei, wie sie sind. Danach prüfen:
+Ältere Colloid-Kopien im Benutzerprofil (aus `colloid-nord-setup.sh`) haben
+Vorrang vor den Paketen und würden die neuen Farben überdecken. `mikos-look`
+verschiebt sie deshalb nach `~/.local/share/mikos/backup-…` und nennt jede Datei.
+Die Leisten bleiben, wie sie sind.
 
-- [ ] Farben: dunkles Nord-Design, markierte Einträge und Schalter in Eisblau
+Danach Dolphin, Konsole und Systemeinstellungen neu öffnen und prüfen:
+
+- [ ] Farben: dunkles Nord-Design; Markierungen, Schalter und Fokusrahmen in Eisblau
+- [ ] Text in markierten Einträgen ist gut lesbar (dunkle Schrift auf Eisblau)
 - [ ] Fensterrahmen im Colloid-Stil
-- [ ] Icons: Ordner in Eisblau (Dolphin öffnen)
+- [ ] Ordner in Dolphin sind eisblau
+- [ ] Startknopf in der Leiste zeigt das Gipfel-Logo (einfarbig)
 - [ ] Wallpaper: Gipfel-Motiv
 - [ ] Systemeinstellungen → Farben & Designs → Anwendungsstil zeigt „kvantum“
-- [ ] Dolphin, Konsole und Systemeinstellungen neu öffnen: Bedienelemente
-      sehen sauber aus (keine fehlenden Rahmen, lesbarer Text in Markierungen)
-- [ ] FreeCAD starten: gleiches Aussehen wie die KDE-Programme
-- [ ] Ein GTK-Programm starten (z. B. OnlyOffice oder Helium): dunkel
+- [ ] Bedienelemente sehen sauber aus: Schaltflächen, Auswahllisten, Reiter,
+      Bildlaufleisten, Kontextmenüs
+- [ ] FreeCAD sieht aus wie die KDE-Programme
+- [ ] Ein GTK-Programm (z. B. Helium) ist dunkel
 
-Auf Stellen achten, an denen Text schlecht lesbar ist – vor allem dunkle
-Schrift auf Eisblau in Markierungen und Schaltflächen.
-
-### Optional: Standardlayout und Startknopf
+### Optional: Standardlayout
 
 Ersetzt die vorhandenen Leisten durch die MikOS-Leiste:
 
@@ -111,73 +134,94 @@ Ersetzt die vorhandenen Leisten durch die MikOS-Leiste:
 mikos-look --layout
 ```
 
-- [ ] Eine schwebende Leiste unten
-- [ ] Gipfel-Logo als Startknopf
+- [ ] Eine schwebende Leiste unten, Startknopf mit farbigem Gipfel-Logo
 
 Zurück zum eigenen Layout:
 
 ```bash
-kquitapp6 plasmashell
+systemctl --user stop plasma-plasmashell.service
 cp ~/plasma-layout-sicherung ~/.config/plasma-org.kde.plasma.desktop-appletsrc
-kstart plasmashell
+systemctl --user start plasma-plasmashell.service
 ```
 
 ## 5. Systemeinstellungen anwenden
 
-Dieser Schritt ändert das System: Plymouth-Theme (baut das Initramfs neu),
-Snapshot-Anzahl im Bootmenü, Wechsel des Anmeldebildschirms auf SDDM und
-Installation von Orca Slicer als Flatpak.
+Ändert das System: Design-Standard für neue Benutzer, Snapshot-Anzahl im
+Bootmenü, Plymouth-Theme (baut das Initramfs neu) und Orca Slicer als Flatpak.
+Der Anmeldebildschirm bleibt hier noch unverändert.
 
 ```bash
 sudo mikos-apply 2>&1 | tee ~/mikos-apply.log
 ```
 
-Auf Zeilen mit `WARNUNG` achten.
+Am Ende steht eine Zusammenfassung. Jeder Abschnitt läuft unabhängig; ein
+Fehler in einem bricht die anderen nicht ab.
 
-### Snapshots im Bootmenü
+- [ ] Zusammenfassung: „Alles angewendet, keine Warnungen“ – oder die Warnungen notieren
 
 ```bash
 grep -H MAX_SNAPSHOT_ENTRIES /etc/limine-snapper-sync.conf /etc/default/limine 2>/dev/null
 systemctl is-enabled limine-snapper-sync.service
-```
-
-- [ ] `MAX_SNAPSHOT_ENTRIES=5` ist gesetzt
-- [ ] Der Dienst ist `enabled`
-
-Meldet `mikos-apply` hier „Schlüssel nicht gefunden“, bitte den Inhalt der
-Konfigurationsdatei schicken:
-
-```bash
-cat /etc/limine-snapper-sync.conf /etc/default/limine 2>/dev/null
-```
-
-### Orca Slicer
-
-```bash
+plymouth-set-default-theme
 flatpak list --app | grep -i orca
 ```
 
+- [ ] `MAX_SNAPSHOT_ENTRIES=5`, Dienst `enabled`
+- [ ] Plymouth-Theme ist `mikos`
 - [ ] Orca Slicer ist installiert und startet im dunklen Design
 
-## 6. Neustart
+Jetzt **neu starten** und prüfen:
 
-Vor dem Neustart den Rückweg merken (siehe unten), dann neu starten.
-
-Beim Hochfahren prüfen:
-
-- [ ] Limine-Menü: Es gibt einen Eintrag für Snapshots mit höchstens fünf Einträgen
-- [ ] Startbildschirm (Plymouth): Gipfel-Logo mit drei pulsierenden Punkten
-- [ ] Anmeldebildschirm: SilentSDDM mit Gipfel-Hintergrund, Datum auf Deutsch
-- [ ] Anmeldung klappt, Tastaturlayout am Anmeldebildschirm stimmt
+- [ ] Limine-Menü: Snapshot-Einträge vorhanden, höchstens fünf
+- [ ] Startbildschirm: Gipfel-Logo mit drei pulsierenden Punkten
 - [ ] Nach der Anmeldung kurz das Startbild mit Gipfel-Logo
 
-Erscheint beim Start weiterhin das alte Bild oder nur Text, ist Plymouth nicht
-im Initramfs eingebunden. Dann bitte schicken:
+Erscheint beim Start das alte Bild oder nur Text, bitte schicken:
 
 ```bash
-grep -E '^HOOKS' /etc/mkinitcpio.conf
+grep -rE '^HOOKS' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d 2>/dev/null
 cat /proc/cmdline
 plymouth-set-default-theme
+```
+
+## 6. Anmeldebildschirm umstellen
+
+Der riskanteste Schritt, deshalb getrennt und zuletzt. Erst das Theme im
+Fenster ansehen:
+
+```bash
+cd /usr/share/sddm/themes/silent
+QT_IM_MODULE=qtvirtualkeyboard QML2_IMPORT_PATH=./components/ sddm-greeter-qt6 --test-mode --theme .
+```
+
+- [ ] Vorschau zeigt Gipfel-Hintergrund, Uhr, deutsches Datum, Eisblau-Akzente
+      (die Anmeldung selbst funktioniert in der Vorschau nicht; Fenster schließen)
+
+Dann umstellen:
+
+```bash
+sudo mikos-apply --sddm 2>&1 | tee -a ~/mikos-apply.log
+```
+
+Ist kein X-Server installiert (neuere CachyOS-Installationen), stellt das
+Skript SDDM auf Wayland und meldet das. Genau dieser Fall ist ungetestet.
+
+**Rückweg merken, bevor du neu startest:** Strg+Alt+F3 → anmelden →
+
+```bash
+sudo systemctl disable sddm && sudo systemctl enable plasmalogin && sudo reboot
+```
+
+Nach dem Neustart:
+
+- [ ] Anmeldebildschirm: SilentSDDM mit Gipfel-Hintergrund
+- [ ] Tastaturlayout stimmt, Anmeldung klappt
+- [ ] Mauszeiger im Colloid-Stil
+
+Bleibt der Bildschirm schwarz, nach dem Rückweg bitte schicken:
+
+```bash
+journalctl -b -1 -u sddm --no-pager | tail -40
 ```
 
 ## 7. Update-Weg prüfen
@@ -186,41 +230,40 @@ plymouth-set-default-theme
 mikos-update
 ```
 
-- [ ] Läuft ohne Fehler durch und meldet, dass nichts zu tun ist bzw.
-      installiert die Pakete erneut
+- [ ] Läuft ohne Fehler durch; die MikOS-Pakete sind bereits aktuell
 
 ## Wenn etwas schiefgeht
 
-**Kein Anmeldebildschirm nach dem Neustart:** mit Strg+Alt+F3 auf eine
-Textkonsole wechseln, anmelden und zurückstellen:
-
-```bash
-sudo systemctl disable sddm
-sudo systemctl enable plasmalogin
-sudo reboot
-```
-
 **System startet gar nicht:** im Limine-Menü den Snapshot „vor MikOS-Test“ wählen.
 
-**Design gefällt nicht oder ist kaputt:** in den Systemeinstellungen unter
-*Farben & Designs → Globales Design* wieder das vorherige Design wählen.
+**Design ist kaputt oder gefällt nicht:** Systemeinstellungen → *Farben & Designs
+→ Globales Design* → vorheriges Design wählen. Die beiseitegelegten eigenen
+Theme-Dateien liegen unter `~/.local/share/mikos/backup-…` und lassen sich
+zurückkopieren.
 
 **Alles wieder entfernen:**
 
 ```bash
-sudo pacman -Rns mikos-desktop mikos-settings mikos-theme-kde mikos-theme-gtk mikos-icons mikos-sddm
+sudo pacman -Rns mikos-desktop mikos-boot mikos-settings mikos-theme-kde mikos-theme-gtk mikos-icons mikos-sddm
 sudo sed -i '/^\[mikos\]/,+2d' /etc/pacman.conf
-sudo rm -rf /var/lib/mikos /etc/xdg/Kvantum/kvantum.kvconfig
+sudo rm -f /etc/xdg/Kvantum/kvantum.kvconfig /etc/sddm.conf.d/zzz-mikos-wayland.conf
+sudo kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage --delete
+sudo kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme --delete
+flatpak override --user --reset
 ```
 
-Die mitinstallierte Software (OnlyOffice, Helium, FreeCAD) bleibt dabei erhalten.
+Die mitinstallierte Software (OnlyOffice, Helium, FreeCAD, Orca Slicer) bleibt
+erhalten. `mikos-boot` in der ersten Zeile weglassen, falls es nicht
+installiert ist. Die Paketablage und Sicherungen unter `/var/lib/mikos` bleiben
+liegen und können danach von Hand gelöscht werden.
 
 ## Was ich zur Fehlersuche brauche
 
-Die drei Protokolle aus dem Home-Ordner:
+Die Protokolle aus dem Home-Ordner:
 
 - `~/mikos-update.log`
 - `~/mikos-look.log`
 - `~/mikos-apply.log`
 
-Dazu bei Darstellungsfehlern ein Bildschirmfoto und der Name des Programms.
+Dazu die Ausgabe aus Schritt 0 und bei Darstellungsfehlern ein Bildschirmfoto
+mit dem Namen des Programms.

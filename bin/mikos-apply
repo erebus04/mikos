@@ -1,67 +1,165 @@
 #!/usr/bin/env bash
 # Wendet die MikOS-Systemeinstellungen an. Mehrfach ausführbar.
-set -euo pipefail
+#   sudo mikos-apply          Plymouth, Snapshots im Bootmenü, Design-Standard, Flatpak-Apps
+#   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (SilentSDDM) umstellen
+# Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
+set -uo pipefail
 [[ $EUID -eq 0 ]] || { echo "Bitte mit sudo starten."; exit 1; }
 
 SNAPSHOTS_IM_BOOTMENUE=5
-
-echo "==> Plymouth-Theme"
-if [[ "$(plymouth-set-default-theme 2>/dev/null)" != "mikos" ]]; then
-  plymouth-set-default-theme -R mikos
-else
-  echo "    bereits aktiv"
-fi
-
-echo "==> Snapshots im Limine-Bootmenü: $SNAPSHOTS_IM_BOOTMENUE"
-done_=0
-for conf in /etc/limine-snapper-sync.conf /etc/default/limine; do
-  [[ -f "$conf" ]] || continue
-  if grep -qE '^#?\s*MAX_SNAPSHOT_ENTRIES=' "$conf"; then
-    sed -i -E "s|^#?\s*MAX_SNAPSHOT_ENTRIES=.*|MAX_SNAPSHOT_ENTRIES=$SNAPSHOTS_IM_BOOTMENUE|" "$conf"
-    echo "    gesetzt in $conf"; done_=1
-  fi
+DO_SDDM=0
+for arg in "$@"; do
+  case "$arg" in
+    --sddm) DO_SDDM=1 ;;
+    -h|--help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unbekannte Option: $arg (siehe --help)"; exit 1 ;;
+  esac
 done
-if [[ $done_ -eq 0 ]]; then
-  echo "    WARNUNG: Schlüssel MAX_SNAPSHOT_ENTRIES nicht gefunden – bitte Konfiguration von limine-snapper-sync prüfen."
+
+WARNINGS=()
+step() { printf '\n==> %s\n' "$*"; }
+ok()   { printf '    %s\n' "$*"; }
+warn() { printf '    WARNUNG: %s\n' "$*"; WARNINGS+=("$*"); }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# ---------------------------------------------------------------------------
+step "MikOS-Design als Standard für neue Benutzer"
+if have kwriteconfig6; then
+  kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage org.mikos.desktop \
+    && kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Engine KSplashQML \
+    && kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme org.mikos.desktop \
+    && chmod 644 /etc/xdg/kdeglobals /etc/xdg/ksplashrc \
+    && ok "gesetzt (bestehende Benutzer: 'mikos-look' ausführen)" \
+    || warn "Design-Standard konnte nicht geschrieben werden"
 else
-  systemctl enable --now limine-snapper-sync.service 2>/dev/null || true
-  limine-snapper-sync 2>/dev/null || true
+  warn "kwriteconfig6 nicht gefunden – Design-Standard nicht gesetzt"
 fi
 
-echo "==> MikOS-Design als Standard für neue Benutzer"
-if command -v kwriteconfig6 >/dev/null; then
-  kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage org.mikos.desktop
-  kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme org.mikos.desktop
-  chmod 644 /etc/xdg/kdeglobals /etc/xdg/ksplashrc
-  echo "    gesetzt (bestehende Benutzer: 'mikos-look' ausführen)"
-fi
-
-echo "==> Kvantum-Standardtheme"
+# ---------------------------------------------------------------------------
+step "Kvantum-Standardtheme"
 if [[ -d /usr/share/Kvantum/ColloidNord ]]; then
   install -d /etc/xdg/Kvantum
   printf '[General]\ntheme=ColloidNordDark\n' > /etc/xdg/Kvantum/kvantum.kvconfig
-  echo "    ColloidNordDark"
-fi
-
-echo "==> Anmeldebildschirm (SDDM mit SilentSDDM)"
-if [[ -d /usr/share/sddm/themes/silent ]]; then
-  fc-cache -f >/dev/null 2>&1 || true
-  if [[ -f /etc/sddm.conf ]] && grep -q '^Current=' /etc/sddm.conf; then
-    echo "    WARNUNG: /etc/sddm.conf setzt ebenfalls 'Current=' und hat Vorrang – dort entfernen oder auf 'silent' setzen."
-  fi
-  if systemctl list-unit-files plasmalogin.service 2>/dev/null | grep -q plasmalogin; then
-    systemctl disable plasmalogin.service >/dev/null 2>&1 || true
-    echo "    plasmalogin deaktiviert (Paket bleibt installiert)"
-  fi
-  systemctl enable --force sddm.service >/dev/null 2>&1 && echo "    sddm aktiviert (greift nach dem Neustart)"
+  ok "ColloidNordDark"
 else
-  echo "    mikos-sddm ist nicht installiert – übersprungen"
+  warn "mikos-theme-kde ist nicht installiert – Kvantum-Standard nicht gesetzt"
 fi
 
-echo "==> Flatpak-Apps"
-if command -v flatpak >/dev/null; then
-  flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-  flatpak install -y --noninteractive flathub com.orcaslicer.OrcaSlicer
+# ---------------------------------------------------------------------------
+step "Snapshots im Limine-Bootmenü: $SNAPSHOTS_IM_BOOTMENUE"
+if have limine-snapper-sync; then
+  target=""
+  for conf in /etc/limine-snapper-sync.conf /etc/default/limine; do
+    [[ -f "$conf" ]] || continue
+    if grep -qE '^[#[:space:]]*MAX_SNAPSHOT_ENTRIES=' "$conf"; then target="$conf"; break; fi
+  done
+  if [[ -n "$target" ]]; then
+    sed -i -E "s/^[#[:space:]]*MAX_SNAPSHOT_ENTRIES=.*/MAX_SNAPSHOT_ENTRIES=$SNAPSHOTS_IM_BOOTMENUE/" "$target"
+    ok "gesetzt in $target"
+  else
+    # Schlüssel steht in keiner Datei: an die vorhandene Konfiguration anhängen
+    for conf in /etc/limine-snapper-sync.conf /etc/default/limine; do
+      [[ -f "$conf" ]] && { target="$conf"; break; }
+    done
+    if [[ -n "$target" ]]; then
+      printf '\n# MikOS\nMAX_SNAPSHOT_ENTRIES=%s\n' "$SNAPSHOTS_IM_BOOTMENUE" >> "$target"
+      ok "angehängt an $target"
+    else
+      warn "Keine Konfigurationsdatei von limine-snapper-sync gefunden"
+    fi
+  fi
+  if [[ -n "$target" ]]; then
+    systemctl enable --now limine-snapper-sync.service >/dev/null 2>&1 \
+      || warn "Dienst limine-snapper-sync.service ließ sich nicht aktivieren"
+    if out="$(limine-snapper-sync 2>&1)"; then
+      ok "Bootmenü abgeglichen"
+    else
+      warn "limine-snapper-sync meldet einen Fehler: $(printf '%s' "$out" | tail -n 2 | tr '\n' ' ')"
+    fi
+  fi
+else
+  ok "limine-snapper-sync ist nicht installiert – übersprungen"
 fi
 
-echo "==> Fertig."
+# ---------------------------------------------------------------------------
+step "Plymouth-Theme"
+if have plymouth-set-default-theme && [[ -d /usr/share/plymouth/themes/mikos ]]; then
+  if [[ "$(plymouth-set-default-theme 2>/dev/null)" == "mikos" ]]; then
+    ok "bereits aktiv"
+  else
+    plymouth-set-default-theme mikos || warn "Theme konnte nicht gesetzt werden"
+    # Das Initramfs muss neu gebaut werden. Mit Limine erledigt das limine-mkinitcpio;
+    # 'plymouth-set-default-theme -R' baut dort ein Abbild, das Limine nicht startet.
+    if have limine-mkinitcpio; then
+      limine-mkinitcpio && ok "Initramfs neu gebaut (limine-mkinitcpio)" || warn "limine-mkinitcpio ist fehlgeschlagen"
+    elif have mkinitcpio; then
+      mkinitcpio -P && ok "Initramfs neu gebaut (mkinitcpio -P)" || warn "mkinitcpio -P ist fehlgeschlagen"
+    elif have dracut-rebuild; then
+      dracut-rebuild && ok "Initramfs neu gebaut (dracut-rebuild)" || warn "dracut-rebuild ist fehlgeschlagen"
+    else
+      warn "Kein Werkzeug zum Neubau des Initramfs gefunden – Theme greift erst nach einem Neubau"
+    fi
+  fi
+  if [[ -f /etc/mkinitcpio.conf ]] && ! grep -rqsE '^HOOKS=.*plymouth' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d; then
+    warn "In den mkinitcpio-HOOKS fehlt 'plymouth' – der Startbildschirm erscheint so nicht"
+  fi
+  grep -qw splash /proc/cmdline || warn "Kernel-Parameter 'splash' fehlt – der Startbildschirm erscheint so nicht"
+else
+  warn "Plymouth oder das MikOS-Theme ist nicht installiert"
+fi
+
+# ---------------------------------------------------------------------------
+step "Anmeldebildschirm (SDDM mit SilentSDDM)"
+if ((DO_SDDM)); then
+  if [[ -d /usr/share/sddm/themes/silent ]] && have sddm; then
+    fc-cache -f >/dev/null 2>&1 || true
+    if [[ -f /etc/sddm.conf ]] && grep -q '^Current=' /etc/sddm.conf; then
+      warn "/etc/sddm.conf setzt ebenfalls 'Current=' und hat Vorrang – dort entfernen oder auf 'silent' setzen"
+    fi
+    # Ohne X-Server muss der Anmeldebildschirm selbst unter Wayland laufen.
+    if ! have Xorg && ! grep -rqs '^DisplayServer=wayland' /etc/sddm.conf /etc/sddm.conf.d /usr/lib/sddm/sddm.conf.d; then
+      cat > /etc/sddm.conf.d/zzz-mikos-wayland.conf <<'CONF'
+# Erzeugt von mikos-apply: kein X-Server installiert, Anmeldebildschirm läuft unter Wayland
+[General]
+DisplayServer=wayland
+
+[Wayland]
+CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
+CONF
+      ok "kein X-Server gefunden – SDDM auf Wayland gestellt (zzz-mikos-wayland.conf)"
+    fi
+    if systemctl list-unit-files plasmalogin.service 2>/dev/null | grep -q plasmalogin; then
+      systemctl disable plasmalogin.service >/dev/null 2>&1 || true
+      ok "plasmalogin deaktiviert (Paket bleibt installiert)"
+    fi
+    systemctl enable --force sddm.service >/dev/null 2>&1 \
+      && ok "sddm aktiviert (greift nach dem Neustart)" \
+      || warn "sddm.service ließ sich nicht aktivieren"
+    ok "Rückweg: sudo systemctl disable sddm && sudo systemctl enable plasmalogin"
+  else
+    warn "mikos-sddm ist nicht installiert – Umstellung übersprungen"
+  fi
+else
+  ok "nicht angefordert – umstellen mit: sudo mikos-apply --sddm"
+fi
+
+# ---------------------------------------------------------------------------
+step "Flatpak-Apps"
+if have flatpak; then
+  flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
+    && flatpak install -y --noninteractive flathub com.orcaslicer.OrcaSlicer \
+    && ok "Orca Slicer installiert" \
+    || warn "Orca Slicer konnte nicht installiert werden (Netzwerk?)"
+else
+  warn "flatpak ist nicht installiert"
+fi
+
+# ---------------------------------------------------------------------------
+step "Zusammenfassung"
+if ((${#WARNINGS[@]})); then
+  echo "    ${#WARNINGS[@]} Hinweis(e):"
+  for w in "${WARNINGS[@]}"; do printf '     - %s\n' "$w"; done
+  exit 2
+else
+  echo "    Alles angewendet, keine Warnungen."
+fi

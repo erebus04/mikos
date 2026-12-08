@@ -7,7 +7,9 @@ pkgdesc="MikOS: Colloid-Nord für Plasma und Kvantum (Eisblau)"
 arch=('any')
 url="https://github.com/erebus04/Colloid-kde"
 license=('GPL-3.0-or-later')
-depends=('kvantum')
+depends=('kvantum' 'aurorae')
+optdepends=('kvantum-qt5: einheitliches Aussehen für ältere Qt5-Programme')
+options=('!strip' '!debug')
 makedepends=('git')
 source=("colloid-kde::git+https://github.com/erebus04/Colloid-kde.git#branch=mikos")
 sha256sums=('SKIP')

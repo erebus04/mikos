@@ -8,7 +8,8 @@ Private Distribution auf Basis von CachyOS mit KDE Plasma.
 |---|---|
 | `branding/` | Logo, Wortmarken, Plymouth-Theme, Farbschema, Wallpaper, Global Theme |
 | `packages/mikos-settings/` | Branding, Plymouth-Theme, Werkzeuge `mikos-update` und `mikos-apply` |
-| `packages/mikos-desktop/` | Meta-Paket mit der Standardsoftware |
+| `packages/mikos-desktop/` | Meta-Paket mit Standardsoftware und Design |
+| `packages/mikos-boot/` | Meta-Paket für Snapper und Snapshots im Limine-Bootmenü (nur mit Limine) |
 | `packages/mikos-theme-kde/` | Colloid-Nord für Plasma und Kvantum (aus Fork `Colloid-kde`, Branch `mikos`) |
 | `packages/mikos-theme-gtk/` | Colloid-Nord als GTK-Theme (aus Fork `Colloid-gtk-theme`, Branch `mikos`) |
 | `packages/mikos-icons/` | Colloid-Icons und Mauszeiger (aus Fork `Colloid-icon-theme`, Branch `mikos`) |
@@ -24,8 +25,9 @@ Die Schritt-für-Schritt-Anleitung für den ersten Test steht in [docs/TESTEN.md
 ```bash
 git clone git@github.com:erebus04/mikos.git ~/MikOS
 ~/MikOS/bin/mikos-update
-sudo mikos-apply
-mikos-look --layout   # Design und Standardlayout für den eigenen Benutzer
+mikos-look                # Design für den eigenen Benutzer
+sudo mikos-apply          # Plymouth, Snapshots im Bootmenü, Flatpak-Apps
+sudo mikos-apply --sddm   # zusätzlich: Anmeldebildschirm auf SDDM umstellen
 ```
 
 ## Laufender Betrieb
@@ -42,7 +44,8 @@ OnlyOffice, Helium, FreeCAD und Flatpak kommen als Pakete; Orca Slicer als Flatp
 ## Snapshots
 
 Btrfs mit Snapper, `snap-pac` legt bei jedem Paketvorgang Snapshots an,
-`limine-snapper-sync` trägt die letzten fünf ins Limine-Bootmenü ein.
+`limine-snapper-sync` trägt die letzten fünf ins Limine-Bootmenü ein
+(`MAX_SNAPSHOT_ENTRIES=5`, gesetzt von `mikos-apply`).
 
 ## Design
 
@@ -60,5 +63,6 @@ Die Anpassungen an den Themes liegen in den Forks jeweils auf dem Branch `mikos`
 der Standard-Branch bleibt unverändert, damit sich Neuerungen aus dem Original übernehmen lassen.
 Das Farbschema „MikOS Nord“ (Breeze-basiert) bleibt als Rückfalloption installiert.
 
-Der Anmeldebildschirm ist SDDM mit SilentSDDM (Preset `mikos`). `sudo mikos-apply` stellt
-vom Plasma Login Manager auf SDDM um; wirksam wird das nach einem Neustart.
+Der Anmeldebildschirm ist SDDM mit SilentSDDM (Preset `mikos`). `sudo mikos-apply --sddm`
+stellt vom Plasma Login Manager auf SDDM um; wirksam wird das nach einem Neustart.
+Ohne installierten X-Server läuft SDDM dabei unter Wayland.

@@ -6,6 +6,7 @@ pkgrel=1
 pkgdesc="MikOS: Branding, Plymouth-Theme und Systemvoreinstellungen"
 arch=('any')
 license=('GPL-3.0-or-later')
+options=('!debug')
 depends=('plymouth' 'git' 'base-devel' 'breeze' 'breeze-icons' 'plasma-workspace')
 install=mikos-settings.install
 _root="$startdir/../.."

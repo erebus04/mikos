@@ -1,0 +1,17 @@
+# Meta-Paket: Btrfs-Snapshots mit Snapper und Snapshot-Einträge im Limine-Bootmenü.
+# Wird von mikos-update nur installiert, wenn Limine der Bootmanager ist.
+pkgname=mikos-boot
+pkgver=1
+pkgrel=1
+pkgdesc="MikOS: Snapshots und Limine-Bootmenü (Meta-Paket)"
+arch=('any')
+license=('GPL-3.0-or-later')
+options=('!debug')
+depends=('mikos-settings' 'limine' 'snapper' 'snap-pac' 'limine-snapper-sync' 'btrfs-assistant')
+_root="$startdir/../.."
+
+pkgver() {
+  printf 'r%s' "$(git -C "$_root" rev-list --count HEAD)"
+}
+
+package() { :; }

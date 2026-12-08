@@ -3,41 +3,98 @@
 # Aufruf als normaler Benutzer; sudo wird nur für pacman und die Paketablage benötigt.
 set -euo pipefail
 
-MIKOS_DIR="${MIKOS_DIR:-$HOME/MikOS}"
+# Klon-Ordner: der Ordner, aus dem das Skript läuft, sonst ~/MikOS.
+SELF_DIR="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
+if [[ -z "${MIKOS_DIR:-}" ]]; then
+  if [[ -d "$SELF_DIR/.git" && -d "$SELF_DIR/packages" ]]; then MIKOS_DIR="$SELF_DIR"; else MIKOS_DIR="$HOME/MikOS"; fi
+fi
 REPO_DIR=/var/lib/mikos/repo          # für pacman lesbar (Home-Ordner sind es nicht)
 BUILD_OUT="$MIKOS_DIR/repo"
+CACHE="$MIKOS_DIR/.cache"
 
-[[ $EUID -eq 0 ]] && { echo "Bitte ohne sudo starten."; exit 1; }
-[[ -d "$MIKOS_DIR/.git" ]] || { echo "Kein MikOS-Klon unter $MIKOS_DIR gefunden (MIKOS_DIR setzen?)."; exit 1; }
+step() { printf '\n==> %s\n' "$*"; }
+die()  { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 
-echo "==> Neuesten Stand holen"
+[[ $EUID -ne 0 ]] || die "Bitte ohne sudo starten."
+[[ -d "$MIKOS_DIR/.git" ]] || die "Kein MikOS-Klon unter $MIKOS_DIR gefunden (MIKOS_DIR setzen?)."
+command -v pacman >/dev/null || die "pacman nicht gefunden – MikOS setzt CachyOS voraus."
+
+step "Voraussetzungen prüfen"
+missing=()
+for p in onlyoffice-bin helium-browser-bin; do
+  pacman -Si "$p" >/dev/null 2>&1 || missing+=("$p")
+done
+if ((${#missing[@]})); then
+  die "Diese Pakete fehlen in den eingerichteten Paketquellen: ${missing[*]}
+       Sie kommen aus den CachyOS-Repos. Läuft hier wirklich CachyOS (cat /etc/os-release)?"
+fi
+echo "    CachyOS-Paketquellen vorhanden"
+
+step "Neuesten Stand holen"
 git -C "$MIKOS_DIR" pull --ff-only
 
-echo "==> Bauwerkzeuge sicherstellen"
+step "Bauwerkzeuge sicherstellen"
 sudo pacman -S --needed --noconfirm base-devel git sassc gtk-update-icon-cache
 
-echo "==> Pakete bauen (Theme-Quellen werden aus den Forks geholt)"
-mkdir -p "$BUILD_OUT" "$MIKOS_DIR/.cache/sources" "$MIKOS_DIR/.cache/build"
+step "Pakete bauen (Theme-Quellen werden aus den Forks geholt)"
+mkdir -p "$BUILD_OUT" "$CACHE/sources" "$CACHE/build"
 rm -f "$BUILD_OUT"/*.pkg.tar.*
 for dir in "$MIKOS_DIR"/packages/*/; do
+  dir="${dir%/}"
   echo "--> $(basename "$dir")"
-  ( cd "$dir" && PKGDEST="$BUILD_OUT" SRCDEST="$MIKOS_DIR/.cache/sources" BUILDDIR="$MIKOS_DIR/.cache/build" \
+  ( cd "$dir" && PKGDEST="$BUILD_OUT" SRCDEST="$CACHE/sources" BUILDDIR="$CACHE/build" \
       makepkg --force --nodeps --clean --noconfirm )
-  git -C "$MIKOS_DIR" checkout -q -- "$dir/PKGBUILD" 2>/dev/null || true   # pkgver-Änderung von makepkg verwerfen
+  # makepkg trägt die ermittelte Version in den PKGBUILD ein; das soll nicht als Änderung im Repo stehen
+  git -C "$MIKOS_DIR" checkout -q -- "packages/$(basename "$dir")/PKGBUILD"
 done
 
-echo "==> Paketablage aktualisieren ($REPO_DIR)"
-sudo install -d -m 755 "$REPO_DIR"
-sudo rm -f "$REPO_DIR"/*
+step "Paketablage aktualisieren ($REPO_DIR)"
+sudo install -d -m 755 /var/lib/mikos "$REPO_DIR"
+sudo find "$REPO_DIR" -maxdepth 1 -type f -delete
 sudo cp "$BUILD_OUT"/*.pkg.tar.* "$REPO_DIR"/
+sudo chmod 644 "$REPO_DIR"/*
 sudo repo-add -q "$REPO_DIR/mikos.db.tar.zst" "$REPO_DIR"/*.pkg.tar.*
 
 if ! grep -q '^\[mikos\]' /etc/pacman.conf; then
-  echo "==> Paketquelle [mikos] in /etc/pacman.conf eintragen"
+  step "Paketquelle [mikos] in /etc/pacman.conf eintragen"
   printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$REPO_DIR" | sudo tee -a /etc/pacman.conf >/dev/null
 fi
 
-echo "==> System aktualisieren"
-sudo pacman -Syu --needed mikos-desktop
+# Von Hand installierte Themes (z. B. durch colloid-nord-setup.sh) liegen an denselben
+# Stellen wie die Pakete und würden die Installation mit "existiert im Dateisystem" abbrechen.
+step "Von Hand installierte Theme-Dateien beiseitelegen"
+backup="/var/lib/mikos/backup-$(date +%Y%m%d-%H%M%S)"
+moved=0
+for p in \
+  /usr/share/sddm/themes/silent \
+  /usr/share/icons/Colloid-cursors /usr/share/icons/Colloid-dark-cursors \
+  /usr/share/icons/Colloid-Nord /usr/share/icons/Colloid-Nord-Dark /usr/share/icons/Colloid-Nord-Light \
+  /usr/share/themes/Colloid-Dark-Nord /usr/share/themes/Colloid-Dark-Nord-hdpi /usr/share/themes/Colloid-Dark-Nord-xhdpi \
+  /usr/share/Kvantum/ColloidNord /usr/share/color-schemes/ColloidDarkNord.colors \
+  /usr/share/aurorae/themes/Colloid-dark-nord /usr/share/aurorae/themes/Colloid-dark-round-nord \
+  /usr/share/plasma/desktoptheme/Colloid-dark-nord; do
+  if [[ -e "$p" ]] && ! pacman -Qo "$p" >/dev/null 2>&1; then
+    sudo install -d "$backup$(dirname "$p")"
+    sudo mv "$p" "$backup$p"
+    echo "    verschoben: $p"
+    moved=1
+  fi
+done
+if ((moved)); then echo "    Sicherung unter $backup"; else echo "    nichts zu tun"; fi
 
-echo "==> Fertig. Systemeinstellungen mit 'sudo mikos-apply', Design mit 'mikos-look' anwenden."
+step "System aktualisieren und MikOS-Pakete installieren"
+targets=(mikos-desktop)
+if command -v limine >/dev/null 2>&1 || compgen -G "/boot/limine.conf" >/dev/null || compgen -G "/boot/EFI/*/limine.conf" >/dev/null; then
+  targets+=(mikos-boot)
+else
+  echo "    Limine nicht gefunden – mikos-boot (Snapshots im Bootmenü) wird ausgelassen"
+fi
+sudo pacman -Syu --needed "${targets[@]}"
+
+step "Fertig"
+cat <<'EOF'
+    Nächste Schritte:
+      mikos-look            Design für den eigenen Benutzer anwenden
+      sudo mikos-apply      Systemeinstellungen anwenden (Plymouth, Snapshots, Flatpak-Apps)
+      sudo mikos-apply --sddm   zusätzlich den Anmeldebildschirm auf SDDM umstellen
+EOF

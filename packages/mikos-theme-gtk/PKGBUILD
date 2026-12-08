@@ -8,7 +8,7 @@ url="https://github.com/erebus04/Colloid-gtk-theme"
 license=('GPL-3.0-or-later')
 makedepends=('git' 'sassc')
 optdepends=('gtk-engine-murrine: GTK2-Programme')
-options=('!strip')
+options=('!strip' '!debug')
 source=("colloid-gtk::git+https://github.com/erebus04/Colloid-gtk-theme.git#branch=mikos")
 sha256sums=('SKIP')
 

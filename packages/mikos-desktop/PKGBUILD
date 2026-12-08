@@ -1,18 +1,18 @@
-# Meta-Paket: zieht die MikOS-Standardsoftware nach.
+# Meta-Paket: zieht die MikOS-Standardsoftware und das Design nach.
+# Snapshots und Bootmenü stecken in mikos-boot.
 pkgname=mikos-desktop
 pkgver=1
 pkgrel=1
 pkgdesc="MikOS: Standardsoftware (Meta-Paket)"
 arch=('any')
 license=('GPL-3.0-or-later')
+options=('!debug')
 depends=(
   'mikos-settings'
   # Design
   'mikos-theme-kde' 'mikos-theme-gtk' 'mikos-icons' 'mikos-sddm' 'kvantum'
   # Anwendungen
   'onlyoffice-bin' 'helium-browser-bin' 'freecad' 'flatpak'
-  # Snapshots und Bootmenü
-  'snapper' 'snap-pac' 'limine-snapper-sync' 'btrfs-assistant'
 )
 _root="$startdir/../.."
 
