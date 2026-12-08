@@ -12,18 +12,20 @@ case "${1:-}" in
 esac
 
 [[ $EUID -ne 0 ]] || { echo "Bitte ohne sudo starten."; exit 1; }
-command -v plasma-apply-lookandfeel >/dev/null || { echo "plasma-apply-lookandfeel nicht gefunden – läuft hier KDE Plasma?"; exit 1; }
-[[ -d "/usr/share/plasma/look-and-feel/$LOOK_AND_FEEL" ]] || { echo "MikOS-Design ist nicht installiert – zuerst mikos-update ausführen."; exit 1; }
-[[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] || echo "Hinweis: keine laufende Plasma-Sitzung erkannt – einzelne Schritte können fehlschlagen."
 
-CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
-DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 # Namen kommen aus den MikOS-Vorgaben; die Werte hier gelten nur, falls die Datei fehlt.
 LOOK_AND_FEEL="org.mikos.desktop"; GTK_THEME="Colloid-Dark-Nord"; ICON_THEME="Colloid-Nord-Dark"
 CURSOR_THEME="Colloid-cursors"; KVANTUM_THEME="ColloidNordDark"; KVANTUM_DIR="ColloidNord"
 PLASMA_THEME="Colloid-dark-nord"; COLOR_SCHEME="ColloidDarkNord"; WALLPAPER_PATH="/usr/share/wallpapers/MikOS"
 # shellcheck disable=SC1091
 [[ -r /usr/share/mikos/defaults.conf ]] && . /usr/share/mikos/defaults.conf
+
+command -v plasma-apply-lookandfeel >/dev/null || { echo "plasma-apply-lookandfeel nicht gefunden – läuft hier KDE Plasma?"; exit 1; }
+[[ -d "/usr/share/plasma/look-and-feel/$LOOK_AND_FEEL" ]] || { echo "MikOS-Design ist nicht installiert – zuerst mikos-update ausführen."; exit 1; }
+[[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] || echo "Hinweis: keine laufende Plasma-Sitzung erkannt – einzelne Schritte können fehlschlagen."
+
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 GTK_THEME_NAME="$GTK_THEME"
 ICON_THEME_NAME="$ICON_THEME"
 CURSOR_THEME_NAME="$CURSOR_THEME"
