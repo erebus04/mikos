@@ -6,7 +6,7 @@ pkgrel=1
 pkgdesc="MikOS: Branding, Plymouth-Theme und Systemvoreinstellungen"
 arch=('any')
 license=('GPL-3.0-or-later')
-depends=('plymouth' 'git' 'base-devel')
+depends=('plymouth' 'git' 'base-devel' 'breeze' 'breeze-icons' 'plasma-workspace')
 install=mikos-settings.install
 _root="$startdir/../.."
 
@@ -18,5 +18,9 @@ package() {
   install -Dm644 -t "$pkgdir/usr/share/plymouth/themes/mikos" "$_root"/branding/plymouth/mikos/*
   install -Dm644 "$_root/branding/mikos-logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/mikos-logo.svg"
   install -Dm644 -t "$pkgdir/usr/share/mikos/branding" "$_root"/branding/*.svg
-  install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-update" "$_root/bin/mikos-apply"
+  install -Dm644 "$_root/branding/color-schemes/MikOSNord.colors" "$pkgdir/usr/share/color-schemes/MikOSNord.colors"
+  install -d "$pkgdir/usr/share/plasma/look-and-feel" "$pkgdir/usr/share/wallpapers"
+  cp -r "$_root/branding/look-and-feel/org.mikos.desktop" "$pkgdir/usr/share/plasma/look-and-feel/"
+  cp -r "$_root/branding/wallpaper/MikOS" "$pkgdir/usr/share/wallpapers/"
+  install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-update" "$_root/bin/mikos-apply" "$_root/bin/mikos-look"
 }

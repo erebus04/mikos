@@ -28,6 +28,14 @@ else
   limine-snapper-sync 2>/dev/null || true
 fi
 
+echo "==> MikOS-Design als Standard für neue Benutzer"
+if command -v kwriteconfig6 >/dev/null; then
+  kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage org.mikos.desktop
+  kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme org.mikos.desktop
+  chmod 644 /etc/xdg/kdeglobals /etc/xdg/ksplashrc
+  echo "    gesetzt (bestehende Benutzer: 'mikos-look' ausführen)"
+fi
+
 echo "==> Flatpak-Apps"
 if command -v flatpak >/dev/null; then
   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo

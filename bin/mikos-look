@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Wendet das MikOS-Design für den angemeldeten Benutzer an (in einer Plasma-Sitzung, ohne sudo).
+#   mikos-look            Farben, Wallpaper, Startbild
+#   mikos-look --layout   zusätzlich das Standardlayout (ersetzt vorhandene Leisten!)
+set -euo pipefail
+[[ $EUID -ne 0 ]] || { echo "Bitte ohne sudo starten."; exit 1; }
+
+if [[ "${1:-}" == "--layout" ]]; then
+  plasma-apply-lookandfeel --apply org.mikos.desktop --resetLayout
+else
+  plasma-apply-lookandfeel --apply org.mikos.desktop
+  plasma-apply-wallpaperimage /usr/share/wallpapers/MikOS/ >/dev/null 2>&1 || true
+fi
+echo "MikOS-Design angewendet."

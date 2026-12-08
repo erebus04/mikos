@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [ { "Name": "MikOS" } ],
+        "Category": "",
+        "Description": "MikOS: dunkles Nord-Design mit Eisblau-Akzent",
+        "Id": "org.mikos.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "MikOS",
+        "Version": "1.0"
+    },
+    "X-Plasma-APIVersion": "2"
+}
