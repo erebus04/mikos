@@ -59,8 +59,8 @@ Btrfs mit Snapper, `snap-pac` legt bei jedem Paketvorgang Snapshots an,
 Das Global Theme `org.mikos.desktop` setzt Colloid in der Nord-Variante mit Eisblau-Akzent:
 Farbschema, Plasma-Stil (Leiste und Startmenü deckend in der Fensterfarbe), Icons, Mauszeiger,
 Kvantum als Anwendungsstil, Plastik als Fensterdekoration,
-dazu das Gipfel-Wallpaper, das Startbild beim Anmelden und eine Leiste unten mit dem
-Gipfel-Logo als Startknopf. `mikos-look` richtet zusätzlich GTK- und Flatpak-Programme ein.
+dazu das Gipfel-Wallpaper und eine Leiste unten mit dem Gipfel-Logo als Startknopf.
+Ein Startbild nach der Anmeldung gibt es nicht; der Desktop erscheint direkt. `mikos-look` richtet zusätzlich GTK- und Flatpak-Programme ein.
 
 ```bash
 mikos-look            # Design anwenden – Leisten bleiben, wie sie sind

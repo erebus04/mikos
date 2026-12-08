@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Wendet das MikOS-Design für den angemeldeten Benutzer an (in einer Plasma-Sitzung, ohne sudo).
-#   mikos-look            Design: Farben, Plasma-Stil, Icons, Fensterrahmen, Kvantum, GTK, Flatpak, Wallpaper
+#   mikos-look            Design: Farben, Plasma-Stil, Icons, Fensterrahmen, Kvantum, GTK, Flatpak, Wallpaper;
+#                         schaltet das Startbild nach der Anmeldung ab
 #   mikos-look --layout   zusätzlich das Standardlayout (ersetzt vorhandene Leisten!)
 set -euo pipefail
 
@@ -67,6 +68,11 @@ else
     || echo "    Hinweis: Wallpaper ließ sich nicht setzen (in den Einstellungen "MikOS Gipfel" wählen)"
 fi
 
+# Kein Startbild nach der Anmeldung: der Desktop erscheint direkt. Ein globales Design kann das
+# Startbild nicht selbst abschalten, deshalb steht es hier als Benutzereinstellung.
+kwriteconfig6 --file ksplashrc --group KSplash --key Engine none
+kwriteconfig6 --file ksplashrc --group KSplash --key Theme None
+
 # Plasma merkt sich gerenderte Theme-Grafiken. Nach einem Theme-Update zeigt die Leiste
 # sonst bis zur nächsten Anmeldung den alten Stand.
 if [[ "${1:-}" != "--layout" ]]; then
@@ -122,6 +128,7 @@ else
 fi
 
 echo "==> Kontrolle"
+echo "    Startbild nach der Anmeldung: $(kreadconfig6 --file ksplashrc --group KSplash --key Engine 2>/dev/null)"
 echo "    Fensterdekoration: $(kreadconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme 2>/dev/null)"
 if zcat /usr/share/plasma/desktoptheme/Colloid-dark-nord/widgets/panel-background.svgz 2>/dev/null | grep -q 'current-color-scheme-2'; then
   echo "    Leiste: ALTE Grafik installiert (hell) – bitte mikos-update ausführen und die Ausgabe von mikos-info schicken"

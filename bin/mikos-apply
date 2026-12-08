@@ -26,8 +26,8 @@ have() { command -v "$1" >/dev/null 2>&1; }
 step "MikOS-Design als Standard für neue Benutzer"
 if have kwriteconfig6; then
   kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage org.mikos.desktop \
-    && kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Engine KSplashQML \
-    && kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme org.mikos.desktop \
+    && kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Engine none \
+    && kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme None \
     && chmod 644 /etc/xdg/kdeglobals /etc/xdg/ksplashrc \
     && ok "gesetzt (bestehende Benutzer: 'mikos-look' ausführen)" \
     || warn "Design-Standard konnte nicht geschrieben werden"

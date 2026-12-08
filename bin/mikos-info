@@ -93,6 +93,7 @@ row "Dekoration (wirksam)" "$(rd kwinrc org.kde.kdecoration2 library) / $(rd kwi
 own="$(grep -A3 '^\[org.kde.kdecoration2\]' "$CFG/kwinrc" 2>/dev/null | grep -E '^(library|theme)=' | tr '\n' ' ')"
 row "  eigene Einstellung" "${own:-keine (folgt dem Design)}"
 row "Kvantum" "$(grep -m1 '^theme=' "$CFG/Kvantum/kvantum.kvconfig" 2>/dev/null | cut -d= -f2)"
+row "Startbild n. Anmeldung" "$(rd ksplashrc KSplash Engine) / $(rd ksplashrc KSplash Theme)"
 shadow=""
 for p in "$DATA/plasma/desktoptheme/Colloid-dark-nord" "$DATA/color-schemes/ColloidDarkNord.colors" "$DATA/aurorae/themes/Colloid-dark-nord" "$DATA/icons/Colloid-Nord-Dark"; do
   [[ -e "$p" ]] && shadow+="${p#"$HOME"/} "

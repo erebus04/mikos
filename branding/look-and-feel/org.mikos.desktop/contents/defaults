@@ -17,8 +17,5 @@ cursorTheme=Colloid-cursors
 library=org.kde.kwin.aurorae
 theme=kwin4_decoration_qml_plastik
 
-[KSplash]
-Theme=org.mikos.desktop
-
 [Wallpaper]
 Image=MikOS

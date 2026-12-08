@@ -175,7 +175,7 @@ Jetzt **neu starten** und prüfen:
 
 - [ ] Limine-Menü: Snapshot-Einträge vorhanden, höchstens fünf
 - [ ] Startbildschirm: Gipfel-Logo mit drei pulsierenden Punkten, ohne schwarze Unterbrechung
-- [ ] Nach der Anmeldung kurz das Startbild mit Gipfel-Logo
+- [ ] Nach der Anmeldung erscheint direkt der Desktop, ohne weiteres Startbild
 
 Erscheint beim Start das alte Bild oder nur Text, bitte schicken:
 
