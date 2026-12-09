@@ -63,6 +63,10 @@ sha256sums=('SKIP' 'SKIP' 'SKIP')
 prepare() {
     cd "$_name" || return 1
     local ref branch t_branch t_head when
+    # Das Änderungsprotokoll ergänzen beide Seiten an derselben Stelle (Original und eigene Branches
+    # tragen dort ihre Neuerungen ein). Das ist kein echter Konflikt: beide Einträge behalten.
+    # Konflikte im Quelltext brechen den Bau weiterhin ab.
+    printf 'CHANGELOG.md merge=union\n' > "$(git rev-parse --git-path info/attributes)" || return 1
     for ref in "${_merge[@]}"; do
         branch="${ref##*#branch=}"
         if ! git rev-parse -q --verify "origin/$branch" > /dev/null; then

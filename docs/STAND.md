@@ -77,6 +77,8 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
   Paketversion, und der Paketbau baut bei neuem Qt von selbst neu.
   Eigene Branches werden beim Bau eingearbeitet (`_merge` im PKGBUILD), nicht in einem
   `mikos`-Branch des Forks gepflegt: So bleibt `i18n-de` sauber für den Pull Request ans Original.
+  Im Änderungsprotokoll (`CHANGELOG.md`) behält der Bau die Einträge beider Seiten, statt
+  abzubrechen; Konflikte im Quelltext brechen ihn weiterhin ab.
 - **Desktop Studio in Rust**, Oberfläche mit Kirigami (QML), verbunden über cxx-qt 0.10 – der Weg,
   den KDE selbst beschreibt. Quelltext in `apps/desktop-studio`, Paket `mikos-desktop-studio`
   (nicht Teil von `mikos-desktop`, solange die App im Aufbau ist). Aufteilung: `core/` ist reine
@@ -97,6 +99,11 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
   seine Lizenztexte mit; die Theme-Forks beschreiben ihre Änderungen in `MIKOS.md`. `mikos-sddm`
   liefert die Hintergrundbilder des Originals nicht mit aus, weil ihre Weitergabe nicht geklärt
   ist. Kommt ein neues Paket oder übernommenes Material dazu, gehört es in LIZENZEN.md.
+- **fastfetch wie bei CachyOS, nur das Logo getauscht** (Wunsch von Mike). CachyOS hat keine eigene
+  fastfetch-Einstellung: Es gelten die Vorgaben von fastfetch, Farben (Titel grün, Schlüssel cyan)
+  kommen aus dem eingebauten CachyOS-Logo. Die MikOS-Einstellung setzt deshalb nur das Gipfel-Logo
+  und genau diese zwei Farben; keine eigenen Abstände, keine eigene Auswahl an Zeilen. Die Probe
+  der Paketquelle vergleicht Zeilen und Farben mit fastfetch samt CachyOS-Logo.
 - **Dependabot nur für Desktop Studio** (die einzigen fremden Bausteine, die MikOS selbst
   einbaut): Warnungen und Sicherheits-Updates über die Einstellungen des Repos, Versions-Updates
   monatlich gebündelt und nur innerhalb dessen, was `Cargo.toml` erlaubt. Jeder Pull Request an der
@@ -117,7 +124,7 @@ Anmeldung, 5 Snapshots eingestellt.
 
 - **Pakete:** Bau und Probe der Paketquelle laufen auf GitHub durch. Die Probe installiert
   `mikos-settings` in ein frisches Arch und bestätigt: Der Hook trägt MikOS ein, das übersteht
-  ein Update von `filesystem`, und `fastfetch` zeigt Name und Gipfel-Logo.
+  ein Update von `filesystem`, und `fastfetch` zeigt Name und Gipfel-Logo, sonst alles wie bei CachyOS.
 - **ISO:** Bau auf GitHub läuft durch (rund 3,1 GiB, 21 Minuten). Am veröffentlichten ISO geprüft
   (Abbild heruntergeladen und ausgelesen): Bezeichnung und Bootmenü „MikOS“, im Live-System
   `os-release` = MikOS, Rechnername, Design-Vorgaben, alle Skripte ausführbar, der Installer-Start

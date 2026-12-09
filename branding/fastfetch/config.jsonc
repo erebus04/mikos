@@ -1,4 +1,11 @@
-// MikOS: Logo und Farben der Terminal-Begrüßung (fastfetch).
+// MikOS: Terminal-Begrüßung (fastfetch) wie bei CachyOS – nur das Logo ist getauscht.
+//
+// CachyOS bringt keine eigene fastfetch-Einstellung mit: Dort gelten die Vorgaben von fastfetch
+// (Auswahl und Reihenfolge der Zeilen, Abstände), und Logo und Farben kommen aus dem in fastfetch
+// eingebauten CachyOS-Logo – Titel grün, Schlüssel cyan. Weil das System hier MikOS heißt, nähme
+// fastfetch dieses Logo nicht mehr von selbst. Deshalb steht hier genau das, was sonst fehlen
+// würde: das MikOS-Logo und dieselben zwei Farben. Alles andere bleibt Vorgabe von fastfetch.
+//
 // Diese Datei gehört zu mikos-settings und wird bei Updates ersetzt. Eigene Einstellungen
 // gehören nach ~/.config/fastfetch/config.jsonc; die haben Vorrang.
 {
@@ -6,10 +13,9 @@
   "logo": {
     "type": "file",
     "source": "/usr/share/mikos/fastfetch/logo.txt",
-    "color": { "1": "38;2;108;180;238", "2": "38;2;63;111;181" },
-    "padding": { "top": 1, "left": 1, "right": 3 }
+    "color": { "1": "38;2;108;180;238", "2": "38;2;63;111;181" }
   },
   "display": {
-    "color": { "keys": "38;2;108;180;238", "title": "38;2;108;180;238" }
+    "color": { "keys": "cyan", "title": "green" }
   }
 }
