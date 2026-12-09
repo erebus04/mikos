@@ -1,16 +1,16 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 09.12.2026, Fassung 0.3 – Übersicht, Wallpaper und Layout.
+Kirigami-Oberfläche. Stand: 09.12.2026, Fassung 0.4 – Übersicht, Wallpaper, Layout und Theme.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
 – einmal auf „Create“ klicken, danach lassen sich die Kästchen anklicken.
 
-In dieser Fassung gibt es drei fertige Seiten. Die **Übersicht** zeigt, was eingestellt ist, und
-vergleicht es mit den Vorgaben von MikOS; sie liest nur. Die Seite **Wallpaper** setzt ein
-Hintergrundbild für Desktop und Sperrbildschirm. Die Seite **Layout** (neu in 0.3) ordnet die
-Leisten neu an und kann das wieder zurücknehmen. Alles geschieht als deine eigene Einstellung,
-ohne Systemrechte und ohne Dateien von MikOS anzufassen. Die Seite Theme ist ein Platzhalter.
+Die **Übersicht** zeigt, was eingestellt ist, und vergleicht es mit den Vorgaben von MikOS; sie
+liest nur. Die Seite **Wallpaper** setzt ein Hintergrundbild für Desktop und Sperrbildschirm. Die
+Seite **Layout** ordnet die Leisten neu an und kann das wieder zurücknehmen. Die Seite **Theme**
+(neu in 0.4) wechselt das Aussehen als Ganzes und sichert eigene Stände. Alles geschieht als
+deine eigene Einstellung, ohne Systemrechte und ohne Dateien von MikOS anzufassen.
 
 Der Test geht auf dem Notebook und genauso in der virtuellen Maschine (anders als Vela braucht
 die App keine besondere Grafikkarte). Den Zuschnitt für den breiten Monitor siehst du am besten
@@ -110,12 +110,50 @@ Die Sicherungen liegen unter `~/.local/share/desktop-studio/layout-backups` (hö
 
 ## F. Theme
 
-Die Seite zeigt einen Hinweis, dass sie folgt. Die Seitenleiste lässt sich einklappen.
+Ein Theme ist hier das Aussehen als Ganzes: Farbschema, Plasma-Stil, Anwendungsstil, Kvantum, GTK,
+Icons, Mauszeiger und Fensterrahmen – dieselben neun Einstellungen wie in der Übersicht. Wallpaper
+und Leisten gehören nicht dazu.
+
+Die Seite hat drei Abschnitte:
+
+| Abschnitt | Inhalt | Anwenden heißt |
+|---|---|---|
+| MikOS | der Auslieferungszustand | es läuft `mikos-look` – das setzt auch das Wallpaper zurück |
+| Eigene Themes | Stände, die du gesichert oder importiert hast | jede Einstellung wird einzeln gesetzt |
+| Installierte Designs | die Global Themes von Plasma (dieselben wie in den Systemeinstellungen) | `plasma-apply-lookandfeel`, die Leisten bleiben |
+
+Karten zeigen das Vorschaubild des Designs oder, wo es keines gibt, eine Zeichnung aus den Farben
+des Farbschemas. „aktiv“ steht an dem Eintrag, dem der jetzige Stand entspricht.
+
+1. **Sichern:** oben rechts „Sichern …“, einen Namen eingeben. Der jetzige Stand erscheint unter
+   „Eigene Themes“ und ist als „aktiv“ markiert.
+2. **Wechseln:** ein installiertes Design anklicken – oben stehen seine Bestandteile – und
+   „Anwenden“. Nach der Rückfrage wechselt das Aussehen; bereits geöffnete Programme übernehmen
+   manches erst nach ihrem Neustart. Unter „Eigene Themes“ steht jetzt zusätzlich
+   „Stand vor dem letzten Wechsel“.
+3. **Zurück:** dein gesichertes Theme (oder „Stand vor dem letzten Wechsel“) anwenden. Alles soll
+   wieder aussehen wie vorher: Farben, Leiste, Icons, Mauszeiger, Fensterrahmen, auch in
+   GTK-Programmen.
+4. **Exportieren und importieren:** Theme auswählen, „Exportieren …“, Datei speichern. Danach
+   „Importieren …“ und dieselbe Datei wählen – das Theme steht ein zweites Mal in der Liste.
+   Das zweite mit „Löschen“ wieder entfernen.
+5. **MikOS:** zum Schluss „MikOS“ anwenden; die Übersicht meldet danach wieder, dass alles den
+   Vorgaben entspricht.
+
+Die Datei eines Themes nennt die Bestandteile nur beim Namen (lesbar mit jedem Texteditor); die
+Themes selbst enthält sie nicht. Fehlt auf einem Rechner ein Bestandteil, steht das rot bei der
+Einstellung, und beim Anwenden wird sie übersprungen. Eigene Themes liegen unter
+`~/.local/share/desktop-studio/themes`.
+
+Worauf zu achten ist – das Anwenden eigener Themes ist bisher nur mit Attrappen geprüft: ob nach
+Schritt 3 wirklich jede der neun Einstellungen wieder stimmt (die Übersicht zeigt es), besonders
+Icons, GTK-Theme, Kvantum und Fensterrahmen.
 
 ## G. Nichts verbogen
 
-Die Übersicht ändert nichts; Wallpaper- und Layout-Seite ändern nur deine eigenen Einstellungen
-und legen Zuschnitte und Sicherungen in deinem Benutzerordner ab. Gegenproben nach dem Test:
+Die Übersicht ändert nichts; Wallpaper-, Layout- und Theme-Seite ändern nur deine eigenen
+Einstellungen und legen Zuschnitte, Sicherungen und Themes in deinem Benutzerordner ab.
+Gegenproben nach dem Test:
 ```bash
 ls ~/.local/share/wallpapers/desktop-studio/     # die Zuschnitte, sonst nichts
 pacman -Qkk mikos-settings mikos-sddm            # keine veränderten Paketdateien

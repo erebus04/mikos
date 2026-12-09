@@ -6,7 +6,7 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
-Fassung 0.3:
+Fassung 0.4:
 
 - **Übersicht** – zeigt, was eingestellt ist (Globales Design, Farbschema, Plasma-Stil,
   Anwendungsstil, Kvantum, GTK, Icons, Mauszeiger, Fensterdekoration), und vergleicht es mit den
@@ -27,7 +27,16 @@ Fassung 0.3:
   (`~/.local/share/desktop-studio/layout-backups`, höchstens zehn); „Rückgängig“ spielt die
   jüngste Sicherung zurück und verbraucht sie. „MikOS-Standard“ ist keine Kopie des Layouts,
   sondern ruft den Befehl aus den Vorgaben (`LAYOUT_COMMAND`).
-- **Theme** – Platzhalter; diese Seite folgt.
+- **Theme** – das Aussehen als Ganzes (dieselben neun Einstellungen wie in der Übersicht). Drei
+  Abschnitte: das Design von MikOS (angewendet mit dem Befehl aus den Vorgaben, `APPLY_COMMAND`),
+  eigene Themes und die installierten Global Themes von Plasma (`plasma-apply-lookandfeel`).
+  Eigene Themes sind kleine JSON-Dateien unter `~/.local/share/desktop-studio/themes`, die die
+  Bestandteile beim Namen nennen; sie lassen sich sichern, exportieren, importieren und löschen.
+  Beim Anwenden wird jede Einstellung über ihr Werkzeug gesetzt (`plasma-apply-colorscheme`,
+  `plasma-apply-desktoptheme`, `plasma-apply-cursortheme`, `plasma-changeicons`, `kwriteconfig6`,
+  der GTK-Dienst von KDE); was nicht installiert ist, wird übersprungen. Vor jedem Anwenden wird
+  der jetzige Stand als „Stand vor dem letzten Wechsel“ festgehalten. Karten zeigen das
+  Vorschaubild des Designs oder eine Zeichnung aus den Farben des Farbschemas.
 - **Info** – Fassung der App, Lizenz, Verweise (die Info-Seite von Kirigami).
 
 Auf einem MikOS-System gilt für die App, was in [docs/VORGABEN.md](../../docs/VORGABEN.md) steht:

@@ -54,7 +54,18 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] „MikOS-Standard“ stellt die Leiste des Auslieferungszustands wieder her
 
 ### F. Theme
-- [ ] Die Seite zeigt den Hinweis „folgt“
+- [ ] Drei Abschnitte: MikOS, Eigene Themes, Installierte Designs – Karten mit Vorschau
+- [ ] „MikOS“ ist als „aktiv“ markiert, solange nichts verstellt ist
+- [ ] „Sichern …“ legt den jetzigen Stand unter dem eingegebenen Namen an
+- [ ] Ein installiertes Design anwenden: Rückfrage, danach wechselt das Aussehen
+- [ ] „Stand vor dem letzten Wechsel“ erscheint unter den eigenen Themes
+- [ ] Das gesicherte Theme anwenden: alles sieht wieder aus wie vorher
+- [ ] Die Übersicht zeigt danach dieselben neun Werte wie vor dem Wechsel
+- [ ] Icons, Mauszeiger und Fensterrahmen stimmen wieder
+- [ ] GTK-Programme (z. B. Helium, Firefox) stimmen wieder
+- [ ] „Exportieren …“ schreibt eine Datei, „Importieren …“ nimmt sie wieder auf
+- [ ] „Löschen“ entfernt ein eigenes Theme
+- [ ] „MikOS“ anwenden stellt den Auslieferungszustand wieder her
 - [ ] Seitenleiste lässt sich ein- und ausklappen
 
 ### G. Nichts verbogen

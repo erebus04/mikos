@@ -182,18 +182,22 @@ Anmeldung, 5 Snapshots eingestellt.
 3. **Vela auf dem Notebook testen** (Mike). Geht nicht in VMware: Vela braucht Vulkan 1.4 und hat
    keinen Software-Ersatz. Anleitung in [VELA-TEST.md](VELA-TEST.md), Checkliste als Issue-Vorlage
    „Vela-Test“. Voraussetzung ist die eingebundene MikOS-Paketquelle (`mikos-update`).
-4. **Desktop Studio** (Rust). Erledigt: Fassung 0.3 – Seiten „Übersicht“ (eingestellte Werte gegen
+4. **Desktop Studio** (Rust). Erledigt: Fassung 0.4 – Seiten „Übersicht“ (eingestellte Werte gegen
    die MikOS-Vorgaben, liest nur), „Wallpaper“ (Auswahl, eigenes Bild, Zuschnitt mit Vorschau,
-   Setzen als Desktop-Hintergrund und Sperrbildschirm; von Mike am 09.12. getestet: funktioniert)
-   und „Layout“ (vier Leisten-Layouts aus der Python-Fassung plus MikOS-Standard über
-   `LAYOUT_COMMAND`, Sicherung vor jedem Wechsel, „Rückgängig“ Schritt für Schritt). Die
-   Layout-Seite ist nur mit Attrappen geprüft (Plasma, systemd gespielt); ob Plasma die Skripte
-   so annimmt und ob das Zurückspielen in einer echten Sitzung sauber läuft, zeigt erst Mikes
-   Test: [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Abschnitt E, Checkliste als
-   Issue-Vorlage. Als Nächstes, in dieser Reihenfolge:
-   1. Übersicht: „Zurück zur Vorgabe“ als Knopf (`APPLY_COMMAND`).
-   2. Theme-Seite nach dem Vorbild Soplos Theme Manager 3.0: Karten mit Vorschau, komplette Themes
-      sichern, exportieren, importieren.
+   Setzen als Desktop-Hintergrund und Sperrbildschirm), „Layout“ (vier Leisten-Layouts plus
+   MikOS-Standard, Sicherung vor jedem Wechsel, „Rückgängig“), „Theme“ (MikOS, eigene Themes,
+   installierte Designs; sichern, exportieren, importieren, löschen) und „Info“ (Fassung, Lizenz).
+   Von Mike am 09.12. am Notebook getestet und für gut befunden: Wallpaper und Layout.
+   **Noch nicht an echtem Plasma geprüft:** die Theme-Seite – das Anwenden eigener Themes setzt
+   neun Einstellungen über neun Wege und ist bisher nur mit Attrappen durchgespielt. Test durch
+   Mike: [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Abschnitt F, Checkliste als
+   Issue-Vorlage. Der Knopf „Zurück zur Vorgabe“ auf der Übersicht ist damit entbehrlich: Der
+   Eintrag „MikOS“ auf der Theme-Seite tut dasselbe (`APPLY_COMMAND`).
+   Mögliche nächste Schritte: Themes samt ihrer Dateien exportieren (bisher nur die Namen),
+   Vorschaubild für eigene Themes aus einem Bildschirmfoto, Wallpaper und Layout wahlweise ins
+   Theme aufnehmen.
+   Hinweis aus dem Test: Wer früher die Python-Fassung mit `install-local.sh` eingerichtet hat,
+   hat in `~/.local/share/applications` einen Starter gleichen Namens, der die neue App verdeckt.
 5. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür
    `testiso.sh` mit QEMU in seinem Bauablauf).
 
