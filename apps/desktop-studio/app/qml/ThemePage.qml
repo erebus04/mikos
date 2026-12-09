@@ -181,7 +181,7 @@ Kirigami.ScrollablePage {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
-                    visible: page.selected !== null && page.selected.missing > 0
+                    visible: page.selected !== null && page.selected.missing > 0 && page.selected.origin === "saved"
                     wrapMode: Text.WordWrap
                     color: Kirigami.Theme.disabledTextColor
                     text: "Was nicht installiert ist, wird beim Anwenden übersprungen."
