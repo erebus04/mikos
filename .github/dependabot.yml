@@ -1,0 +1,31 @@
+# Dependabot: achtet auf die Rust-Bausteine von Desktop Studio (apps/desktop-studio/Cargo.lock).
+# Alles andere in MikOS kommt als Paket von Arch Linux und CachyOS und wird dort gepflegt.
+#
+# Zwei Dinge, die GitHub getrennt behandelt:
+#  - Sicherheits-Updates (bekannte Lücke in einem Baustein): kommen sofort, jeder für sich.
+#    Ein- und ausgeschaltet in den Einstellungen des Repos, nicht hier.
+#  - Versions-Updates (neuere Fassung ohne Lücke): regelt diese Datei – einmal im Monat,
+#    alle zusammen in einem Pull Request.
+#
+# Jeder Pull Request wird vom Ablauf „Desktop Studio prüfen“ gebaut und getestet. Erst wenn der
+# grün ist, zusammenführen; die Paketquelle baut danach von selbst eine neue Fassung.
+# Erklärung für Mike: docs/DEPENDABOT.md
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /apps/desktop-studio
+    schedule:
+      interval: monthly
+    # Nur Cargo.lock anfassen: neuere Fassungen innerhalb dessen, was Cargo.toml erlaubt.
+    # Größere Sprünge (etwa cxx-qt 0.10 auf 0.11) ändern die Schnittstellen und bleiben Handarbeit.
+    versioning-strategy: lockfile-only
+    # Frisch veröffentlichte Fassungen erst nach einer Woche vorschlagen (Schutz vor
+    # zurückgezogenen oder manipulierten Veröffentlichungen). Gilt nicht für Sicherheits-Updates.
+    cooldown:
+      default-days: 7
+    groups:
+      rust-bausteine:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "Desktop Studio"

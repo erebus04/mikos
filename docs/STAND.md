@@ -97,6 +97,12 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
   seine Lizenztexte mit; die Theme-Forks beschreiben ihre Änderungen in `MIKOS.md`. `mikos-sddm`
   liefert die Hintergrundbilder des Originals nicht mit aus, weil ihre Weitergabe nicht geklärt
   ist. Kommt ein neues Paket oder übernommenes Material dazu, gehört es in LIZENZEN.md.
+- **Dependabot nur für Desktop Studio** (die einzigen fremden Bausteine, die MikOS selbst
+  einbaut): Warnungen und Sicherheits-Updates über die Einstellungen des Repos, Versions-Updates
+  monatlich gebündelt und nur innerhalb dessen, was `Cargo.toml` erlaubt. Jeder Pull Request an der
+  App wird vom Ablauf „Desktop Studio prüfen“ gebaut und getestet, mit demselben Skript wie in der
+  Paketquelle. Ein Baustein unter einer bisher nicht vorkommenden Lizenz bricht den Bau ab.
+  Was Mike einstellt und was bei einem Pull Request zu tun ist: [DEPENDABOT.md](DEPENDABOT.md).
 - **Gebaut wird gegen die Pakete von CachyOS** (Stufe x86-64-v3), nicht gegen die von Arch, damit
   übersetzte Pakete zu den Bibliotheken auf den Rechnern passen.
 - **Anmelde-Hintergrund** ist nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).

@@ -25,6 +25,10 @@ makedepends=('git' 'rust')
 # LTO-Vorgaben aus makepkg.conf passt das nicht zusammen.
 options=('!debug' '!lto')
 _root="$startdir/../.."
+# Lizenzen, unter denen eingebaute Rust-Bausteine stehen dürfen: geprüft und in docs/LIZENZEN.md
+# genannt. Bringt eine Aktualisierung (etwa von Dependabot) einen Baustein mit einer anderen Lizenz
+# mit, bricht der Bau ab, statt ihn stillschweigend auszuliefern.
+_known_licenses=' MIT Apache-2.0 Zlib Unicode-3.0 Unlicense GPL-3.0-or-later '
 _app="$_root/apps/desktop-studio"
 
 pkgver() {
@@ -113,13 +117,20 @@ package() {
   # Lizenzen. Ins Programm eingebaut sind Rust-Bausteine anderer Projekte (MIT, Apache-2.0 und
   # ähnliche); ihre Lizenztexte und Urheberhinweise gehören zum Paket. Die Liste kommt von cargo,
   # die Texte aus den Quellpaketen der Bausteine.
-  local lic="$pkgdir/usr/share/licenses/$pkgname" name version license dir f n
+  local lic="$pkgdir/usr/share/licenses/$pkgname" name version license dir f n word
   install -Dm644 "$_root/LICENSE" "$lic/LICENSE"
   install -dm755 "$lic/rust"
   printf 'Rust-Bausteine in desktop-studio (Name, Fassung, Lizenz). Die Texte liegen in den Ordnern daneben.\n\n' > "$lic/rust/LISTE.txt"
   while read -r name version license; do
     [[ -n $name && $name != desktop-studio* ]] || continue
     version=${version#v}
+    [[ -n $license ]] || { echo "mikos-desktop-studio: Der Baustein $name $version nennt keine Lizenz." >&2; return 1; }
+    for word in ${license//[()\/]/ }; do
+      [[ $word == OR || $word == AND || $_known_licenses == *" $word "* ]] && continue
+      echo "mikos-desktop-studio: Der Baustein $name $version steht unter einer Lizenz, die bisher nicht vorkommt: $license" >&2
+      echo "    Erst prüfen; dann in license=, _known_licenses und docs/LIZENZEN.md aufnehmen." >&2
+      return 1
+    done
     printf '%-24s %-10s %s\n' "$name" "$version" "$license" >> "$lic/rust/LISTE.txt"
     dir=$(compgen -G "$srcdir/cargo-home/registry/src/*/$name-$version" | head -n 1)
     n=0

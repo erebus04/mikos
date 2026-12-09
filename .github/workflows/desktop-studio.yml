@@ -1,0 +1,40 @@
+name: Desktop Studio prüfen
+
+# Baut und testet Desktop Studio, bevor eine Änderung übernommen wird: bei jedem Pull Request,
+# der die App, ihre Rust-Bausteine (Cargo.lock) oder ihr Paket anfasst – also auch bei den
+# Vorschlägen von Dependabot. Gebaut wird wie in der Paketquelle (Arch-Container mit den Paketen
+# von CachyOS, Skript scripts/probe.sh aus erebus04/mikos-repo): Paket bauen, Tests der Logik,
+# Lizenzen der Bausteine, Selbsttest der Oberfläche, Paket installieren und starten.
+# Veröffentlicht nichts und hat nur Leserechte.
+
+on:
+  pull_request:
+    paths:
+      - apps/desktop-studio/**
+      - packages/mikos-desktop-studio/**
+      - .github/workflows/desktop-studio.yml
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-studio-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    name: Bauen und testen
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: archlinux:base-devel
+    steps:
+      - name: Bauen, Tests, Selbsttest
+        env:
+          PROBE_PKG: mikos-desktop-studio
+          PROBE_SHOTS: "0"
+        run: |
+          pacman -Sy --noconfirm --needed git
+          git clone -q --depth 1 https://github.com/erebus04/mikos-repo.git /repo
+          # GITHUB_REF: bei einem Pull Request der Stand, der beim Zusammenführen entstünde
+          PROBE_REF="$GITHUB_REF" bash /repo/scripts/probe.sh
