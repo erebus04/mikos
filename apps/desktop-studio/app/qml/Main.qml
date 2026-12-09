@@ -90,12 +90,7 @@ Kirigami.ApplicationWindow {
     }
     Component {
         id: themePage
-        PlaceholderPage {
-            title: "Theme"
-            iconName: "preferences-desktop-theme-global"
-            text: "Die Theme-Seite folgt"
-            explanation: "Komplette Themes als Karten mit Vorschau, dazu sichern, exportieren und importieren."
-        }
+        ThemePage {}
     }
 
     Component {
@@ -119,6 +114,8 @@ Kirigami.ApplicationWindow {
         property int settle: 0       // Wartezeit vor einem Bildschirmfoto, bis Vorschaubilder geladen sind
         property int layoutState: 0  // Layout im Selbsttest: 0 offen, 1 Anwenden läuft, 2 Rückgängig läuft, 3 erledigt
         property int layoutTicks: 0
+        property int themeState: 0   // Theme im Selbsttest: sichern, anwenden, exportieren, importieren, löschen
+        property int themeTicks: 0
         readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, infoPage]
         readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "info"]
 
@@ -226,6 +223,40 @@ Kirigami.ApplicationWindow {
                     layoutState = 3
                     return
                 }
+            }
+            if (names[step - 1] === "theme" && current && current.backend && root.studio.selfTestTheme.length > 0 && themeState < 6) {
+                // den jetzigen Stand sichern, anwenden, exportieren, wieder importieren, das Importierte löschen
+                const themes = current.backend
+                const file = themes.fileUrl(root.studio.selfTestTheme)
+                const done = ["", "sichern", "anwenden", "exportieren", "importieren", "löschen"]
+                if (themes.busy && ++themeTicks < 240) {
+                    return
+                }
+                if (themeState > 0) {
+                    root.studio.report("Selbsttest Theme " + done[themeState] + ": " + (themes.busy ? "nicht fertig geworden" : themes.message))
+                }
+                switch (themeState) {
+                case 0:
+                    current.selfTestDialogs()
+                    themes.saveCurrent("Selbsttest")
+                    break
+                case 1:
+                    current.selectedId = themes.lastId
+                    themes.apply(themes.lastId)
+                    break
+                case 2:
+                    themes.exportTo(themes.lastId, file)
+                    break
+                case 3:
+                    themes.importFrom(file)
+                    break
+                case 4:
+                    themes.remove(themes.lastId)
+                    break
+                }
+                themeState++
+                themeTicks = 0
+                return
             }
             shoot(root.pageStack, step + "-" + names[step - 1], afterPage)
         }

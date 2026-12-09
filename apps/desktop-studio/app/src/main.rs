@@ -8,6 +8,7 @@
 mod backend;
 mod imaging;
 mod layouts;
+mod themes;
 mod wallpapers;
 
 use cxx_qt_lib::{QCoreApplication, QGuiApplication, QQmlApplicationEngine, QQuickStyle, QString, QUrl};

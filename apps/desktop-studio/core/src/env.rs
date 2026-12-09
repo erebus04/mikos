@@ -19,12 +19,21 @@ pub struct Env {
     pub data_dirs: Vec<PathBuf>,
     /// Ordner mit Hintergrundbildern, die keine Plasma-Wallpaper-Pakete sind (`/usr/share/backgrounds`).
     pub background_dirs: Vec<PathBuf>,
+    /// Plasmas Hilfsprogramm zum Wechseln der Icons, wenn es installiert ist. Es liegt nicht im
+    /// Suchpfad, sondern je nach Distribution an einer von mehreren festen Stellen.
+    pub change_icons: Option<PathBuf>,
 }
+
+/// Wo Plasma sein Hilfsprogramm zum Wechseln der Icons ablegt.
+const CHANGE_ICONS: [&str; 3] = ["/usr/lib/plasma-changeicons", "/usr/libexec/plasma-changeicons",
+                                 "/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons"];
 
 impl Env {
     /// Die Orte des laufenden Systems.
     ///
-    /// `DESKTOP_STUDIO_DEFAULTS` nennt zum Testen eine andere Vorgaben-Datei.
+    /// `DESKTOP_STUDIO_DEFAULTS` nennt zum Testen eine andere Vorgaben-Datei,
+    /// `DESKTOP_STUDIO_CHANGE_ICONS` ein anderes Programm zum Wechseln der Icons (im Paketbau eine
+    /// Attrappe – das echte läge außerhalb des Suchpfads und würde wirklich umstellen).
     pub fn from_system() -> Self {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
         let config_home = absolute_var("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
@@ -46,6 +55,10 @@ impl Env {
             .filter(|v: &Vec<PathBuf>| !v.is_empty())
             .unwrap_or_else(|| vec![PathBuf::from("/usr/local/share"), PathBuf::from("/usr/share")]);
         env.background_dirs = vec![PathBuf::from("/usr/share/backgrounds")];
+        env.change_icons = match absolute_var("DESKTOP_STUDIO_CHANGE_ICONS") {
+            Some(path) => Some(path).filter(|p| p.is_file()),
+            None => CHANGE_ICONS.iter().map(PathBuf::from).find(|p| p.is_file()),
+        };
         env
     }
 
@@ -61,7 +74,8 @@ impl Env {
         }
         // Für Tests: Daten neben den Einstellungen, keine systemweiten Ordner. `from_system` setzt die echten.
         let data_home = config_home.parent().map(|p| p.join(".local/share")).unwrap_or_else(|| PathBuf::from("/nonexistent"));
-        Self { config_home, config_dirs, defaults_file, os_release, data_home, data_dirs: Vec::new(), background_dirs: Vec::new() }
+        Self { config_home, config_dirs, defaults_file, os_release, data_home, data_dirs: Vec::new(), background_dirs: Vec::new(),
+               change_icons: None }
     }
 
     /// Ordner, in den Desktop Studio zugeschnittene Wallpaper legt. Plasma zeigt Bilder von dort

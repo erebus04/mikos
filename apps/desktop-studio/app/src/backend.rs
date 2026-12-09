@@ -23,6 +23,7 @@ pub mod qobject {
         #[qproperty(bool, self_test, cxx_name = "selfTest")]
         #[qproperty(QString, self_test_apply, cxx_name = "selfTestApply")]
         #[qproperty(QString, self_test_layout, cxx_name = "selfTestLayout")]
+        #[qproperty(QString, self_test_theme, cxx_name = "selfTestTheme")]
         #[qproperty(QString, shot_dir, cxx_name = "shotDir")]
         #[qproperty(i32, self_test_width, cxx_name = "selfTestWidth")]
         #[qproperty(i32, self_test_height, cxx_name = "selfTestHeight")]
@@ -69,6 +70,10 @@ pub struct StudioRust {
     /// Im Selbsttest zusätzlich dieses Layout anwenden und wieder zurücknehmen
     /// (`DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus`), sonst leer. Ebenfalls nur für den Paketbau.
     self_test_layout: QString,
+    /// Im Selbsttest zusätzlich den jetzigen Stand als Theme sichern, anwenden, in diese Datei
+    /// exportieren, wieder importieren und das Importierte löschen
+    /// (`DESKTOP_STUDIO_SELFTEST_THEME=/pfad/export.json`), sonst leer. Ebenfalls nur für den Paketbau.
+    self_test_theme: QString,
     /// Im Selbsttest: Ordner für Bildschirmfotos der Seiten (`DESKTOP_STUDIO_SHOTS`), sonst leer
     shot_dir: QString,
     /// Im Selbsttest: Fenstergröße in Pixeln (`DESKTOP_STUDIO_SELFTEST_SIZE=2400x1100`), sonst 0.
@@ -100,6 +105,7 @@ impl Default for StudioRust {
             self_test: std::env::args().any(|a| a == "--selftest"),
             self_test_apply: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_APPLY").unwrap_or_default()),
             self_test_layout: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_LAYOUT").unwrap_or_default()),
+            self_test_theme: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_THEME").unwrap_or_default()),
             shot_dir: QString::from(&std::env::var("DESKTOP_STUDIO_SHOTS").unwrap_or_default()),
             self_test_width,
             self_test_height,

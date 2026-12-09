@@ -10,6 +10,7 @@ pub mod ini;
 pub mod layout;
 pub mod overview;
 pub mod run;
+pub mod theme;
 pub mod wallpaper;
 
 pub use defaults::Defaults;

@@ -1,0 +1,427 @@
+// Theme: das Aussehen des Desktops als Ganzes wählen – das Design von MikOS, eigene gesicherte
+// Stände und die installierten Designs von Plasma. Eigene Themes lassen sich sichern,
+// exportieren, importieren und löschen. Wallpaper und Leisten gehören nicht zum Theme.
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import QtQuick.Dialogs
+import org.kde.kirigami as Kirigami
+
+import io.github.erebus04.desktopstudio
+
+Kirigami.ScrollablePage {
+    id: page
+
+    // Die Verbindung zur Programmlogik (app/src/themes.rs)
+    readonly property Themes backend: Themes {}
+    // [{ id, name, origin, description, note, preview, colors, components: [{ id, label, value, installed }], current, missing }]
+    readonly property var entries: JSON.parse(backend.entriesJson.length > 0 ? backend.entriesJson : "[]")
+    readonly property var groups: [
+        { origin: "mikos", title: "MikOS", empty: "" },
+        { origin: "saved", title: "Eigene Themes",
+          empty: "Noch keine eigenen Themes. „Sichern …“ hält den jetzigen Stand unter einem Namen fest." },
+        { origin: "global", title: "Installierte Designs", empty: "" }
+    ]
+
+    property string selectedId: ""
+    readonly property var selected: entries.find(e => e.id === selectedId) ?? null
+
+    function missingText(n) {
+        return n === 1 ? "1 Bestandteil fehlt" : n + " Bestandteile fehlen"
+    }
+
+    // Für den Selbsttest im Paketbau: jede Rückfrage einmal öffnen und schließen – ein Fehler
+    // darin fiele sonst erst beim Bedienen auf.
+    function selfTestDialogs() {
+        for (const d of [saveDialog, confirmDialog, deleteDialog]) {
+            d.open()
+            d.close()
+        }
+    }
+
+    title: "Theme"
+    Component.onCompleted: backend.load()
+
+    Connections {
+        target: page.backend
+
+        // was eben gesichert oder importiert wurde, ist danach ausgewählt
+        function onLastIdChanged() {
+            if (page.backend.lastId.length > 0) {
+                page.selectedId = page.backend.lastId
+            }
+        }
+    }
+
+    actions: [
+        Kirigami.Action {
+            text: "Sichern …"
+            icon.name: "document-save-as"
+            tooltip: "Den jetzigen Stand als eigenes Theme festhalten"
+            enabled: !page.backend.busy
+            onTriggered: {
+                nameField.text = ""
+                saveDialog.open()
+            }
+        },
+        Kirigami.Action {
+            text: "Importieren …"
+            icon.name: "document-import"
+            enabled: !page.backend.busy
+            onTriggered: importDialog.open()
+        },
+        Kirigami.Action {
+            text: "Anwenden"
+            icon.name: "dialog-ok-apply"
+            enabled: !page.backend.busy && page.selected !== null
+            onTriggered: confirmDialog.open()
+        }
+    ]
+
+    ColumnLayout {
+        spacing: Kirigami.Units.largeSpacing
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.backend.message.length > 0
+            type: page.backend.messageOk ? Kirigami.MessageType.Positive : Kirigami.MessageType.Error
+            text: page.backend.message
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: "Ein Theme legt Farben, Stile, Icons, Mauszeiger und Fensterrahmen fest. Wallpaper und Leisten haben eigene Seiten."
+            }
+            QQC2.BusyIndicator {
+                Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                running: page.backend.busy
+                visible: running
+            }
+        }
+
+        // Das gewählte Theme: woraus es besteht, was damit geht
+        Kirigami.AbstractCard {
+            Layout.fillWidth: true
+            visible: page.selected !== null
+
+            contentItem: ColumnLayout {
+                spacing: Kirigami.Units.smallSpacing
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 3
+                        text: page.selected ? page.selected.name : ""
+                        elide: Text.ElideRight
+                    }
+                    QQC2.Button {
+                        text: "Exportieren …"
+                        icon.name: "document-export"
+                        enabled: !page.backend.busy
+                        onClicked: exportDialog.open()
+                    }
+                    QQC2.Button {
+                        visible: page.selected !== null && page.selected.origin === "saved"
+                        text: "Löschen"
+                        icon.name: "edit-delete"
+                        enabled: !page.backend.busy
+                        onClicked: deleteDialog.open()
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.selected !== null && page.selected.note.length > 0
+                    text: page.selected ? page.selected.note : ""
+                    wrapMode: Text.WordWrap
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    columns: 2
+                    columnSpacing: Kirigami.Units.largeSpacing
+                    rowSpacing: Kirigami.Units.smallSpacing / 2
+
+                    Repeater {
+                        model: page.selected ? page.selected.components.filter(c => c.value.length > 0) : []
+
+                        delegate: QQC2.Label {
+                            required property var modelData
+                            required property int index
+
+                            Layout.row: index
+                            Layout.column: 0
+                            text: modelData.label
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+                    }
+                    Repeater {
+                        model: page.selected ? page.selected.components.filter(c => c.value.length > 0) : []
+
+                        delegate: QQC2.Label {
+                            required property var modelData
+                            required property int index
+
+                            Layout.row: index
+                            Layout.column: 1
+                            Layout.fillWidth: true
+                            text: modelData.value + (modelData.installed ? "" : "  –  nicht installiert")
+                            color: modelData.installed ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.selected !== null && page.selected.missing > 0
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Was nicht installiert ist, wird beim Anwenden übersprungen."
+                }
+            }
+        }
+
+        Repeater {
+            model: page.groups
+
+            delegate: ColumnLayout {
+                id: group
+
+                required property var modelData
+                readonly property var shown: page.entries.filter(e => e.origin === modelData.origin)
+
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.largeSpacing
+                visible: shown.length > 0 || modelData.empty.length > 0
+
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    level: 4
+                    text: group.modelData.title
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: group.shown.length === 0
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: group.modelData.empty
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    visible: group.shown.length > 0
+                    columns: Math.max(1, Math.floor(page.width / (Kirigami.Units.gridUnit * 18)))
+                    rowSpacing: Kirigami.Units.largeSpacing
+                    columnSpacing: Kirigami.Units.largeSpacing
+                    // alle Karten gleich breit; in einer Reihe durch fillHeight auch gleich hoch
+                    uniformCellWidths: true
+
+                    Repeater {
+                        model: group.shown
+
+                        delegate: Kirigami.AbstractCard {
+                            id: card
+
+                            required property var modelData
+                            readonly property bool isSelected: page.selectedId === modelData.id
+
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            showClickFeedback: true
+                            enabled: !page.backend.busy
+                            onClicked: {
+                                page.selectedId = modelData.id
+                                page.backend.dismissMessage()
+                            }
+
+                            contentItem: ColumnLayout {
+                                spacing: Kirigami.Units.smallSpacing
+
+                                // Vorschaubild des Designs, wenn es eines mitbringt …
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    implicitHeight: Math.round(width * 9 / 16)
+                                    visible: card.modelData.preview.length > 0
+                                    radius: Kirigami.Units.cornerRadius
+                                    color: Kirigami.Theme.alternateBackgroundColor
+                                    border.width: card.isSelected ? 3 : 1
+                                    border.color: card.isSelected ? Kirigami.Theme.highlightColor
+                                        : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
+                                    clip: true
+
+                                    Image {
+                                        anchors.fill: parent
+                                        anchors.margins: parent.border.width
+                                        source: card.modelData.preview.length > 0 ? page.backend.fileUrl(card.modelData.preview) : ""
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        sourceSize.width: 640
+                                    }
+                                }
+                                // … sonst eine Zeichnung aus den Farben des Farbschemas
+                                ThemeSketch {
+                                    Layout.fillWidth: true
+                                    visible: card.modelData.preview.length === 0
+                                    colors: card.modelData.colors
+                                    selected: card.isSelected
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Kirigami.Units.smallSpacing
+
+                                    Kirigami.Heading {
+                                        Layout.fillWidth: true
+                                        level: 4
+                                        text: card.modelData.name
+                                        elide: Text.ElideRight
+                                    }
+                                    QQC2.Label {
+                                        visible: card.modelData.current
+                                        text: "aktiv"
+                                        color: Kirigami.Theme.positiveTextColor
+                                    }
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    text: card.modelData.description
+                                    wrapMode: Text.WordWrap
+                                    maximumLineCount: 3
+                                    elide: Text.ElideRight
+                                    color: Kirigami.Theme.disabledTextColor
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    visible: card.modelData.missing > 0
+                                    text: page.missingText(card.modelData.missing)
+                                    color: Kirigami.Theme.neutralTextColor
+                                }
+                                // hält den Inhalt oben, wenn die Karte höher ist als ihr Text
+                                Item {
+                                    Layout.fillHeight: true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Kirigami.PromptDialog {
+        id: saveDialog
+
+        title: "Jetzigen Stand sichern"
+        subtitle: "Unter welchem Namen soll das Theme in der Auswahl stehen?"
+        standardButtons: Kirigami.Dialog.NoButton
+        onOpened: nameField.forceActiveFocus()
+
+        QQC2.TextField {
+            id: nameField
+
+            placeholderText: "Name des Themes"
+            maximumLength: 80
+            onAccepted: saveAction.trigger()
+        }
+
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Abbrechen"
+                icon.name: "dialog-cancel"
+                onTriggered: saveDialog.close()
+            },
+            Kirigami.Action {
+                id: saveAction
+
+                text: "Sichern"
+                icon.name: "document-save"
+                enabled: nameField.text.trim().length > 0
+                onTriggered: {
+                    saveDialog.close()
+                    page.backend.saveCurrent(nameField.text)
+                }
+            }
+        ]
+    }
+
+    Kirigami.PromptDialog {
+        id: confirmDialog
+
+        title: page.selected ? "„" + page.selected.name + "“ anwenden?" : ""
+        subtitle: (page.selected && page.selected.note.length > 0 ? page.selected.note + " " : "")
+                  + "Der jetzige Stand wird vorher als „Stand vor dem letzten Wechsel“ unter den eigenen Themes festgehalten."
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Abbrechen"
+                icon.name: "dialog-cancel"
+                onTriggered: confirmDialog.close()
+            },
+            Kirigami.Action {
+                text: "Anwenden"
+                icon.name: "dialog-ok-apply"
+                onTriggered: {
+                    confirmDialog.close()
+                    if (page.selected) {
+                        page.backend.apply(page.selected.id)
+                    }
+                }
+            }
+        ]
+    }
+
+    Kirigami.PromptDialog {
+        id: deleteDialog
+
+        title: page.selected ? "„" + page.selected.name + "“ löschen?" : ""
+        subtitle: "Gelöscht wird nur der Eintrag in Desktop Studio. Am eingestellten Aussehen ändert das nichts."
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Abbrechen"
+                icon.name: "dialog-cancel"
+                onTriggered: deleteDialog.close()
+            },
+            Kirigami.Action {
+                text: "Löschen"
+                icon.name: "edit-delete"
+                onTriggered: {
+                    deleteDialog.close()
+                    if (page.selected) {
+                        const id = page.selected.id
+                        page.selectedId = ""
+                        page.backend.remove(id)
+                    }
+                }
+            }
+        ]
+    }
+
+    FileDialog {
+        id: importDialog
+
+        title: "Theme importieren"
+        nameFilters: ["Themes von Desktop Studio (*.json)", "Alle Dateien (*)"]
+        onAccepted: page.backend.importFrom(selectedFile)
+    }
+
+    FileDialog {
+        id: exportDialog
+
+        title: "Theme exportieren"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "json"
+        nameFilters: ["Themes von Desktop Studio (*.json)"]
+        onAccepted: {
+            if (page.selected) {
+                page.backend.exportTo(page.selected.id, selectedFile)
+            }
+        }
+    }
+}

@@ -88,12 +88,29 @@ pub fn read_setting(env: &Env, file: &str, group: &str, key: &str) -> Option<Str
     })
 }
 
+/// Trennt mehrteilige Werte in der Anzeige und in gesicherten Themes ("Bibliothek / Theme").
+pub const PART_SEPARATOR: &str = " / ";
+
+/// Die Einstellungen der Übersicht mit ihrem wirksamen Wert: (Kennung, Bezeichnung, Wert).
+/// Der Wert ist leer, wenn nichts eingestellt ist.
+pub fn current_values(env: &Env) -> Vec<(&'static str, &'static str, String)> {
+    SETTINGS.iter().map(|s| {
+        let parts: Vec<Option<String>> = s.places.iter().map(|(f, g, k)| read_setting(env, f, g, k)).collect();
+        (s.id, s.label, join(&parts))
+    }).collect()
+}
+
+/// Kennung und Bezeichnung aller Einstellungen, in der Reihenfolge der Übersicht.
+pub fn setting_labels() -> Vec<(&'static str, &'static str)> {
+    SETTINGS.iter().map(|s| (s.id, s.label)).collect()
+}
+
 /// Mehrteilige Werte (Fensterdekoration: Bibliothek und Theme) werden so zusammengesetzt angezeigt.
 fn join(parts: &[Option<String>]) -> String {
     if parts.iter().all(Option::is_none) {
         return String::new();
     }
-    parts.iter().map(|p| p.as_deref().unwrap_or("–")).collect::<Vec<_>>().join(" / ")
+    parts.iter().map(|p| p.as_deref().unwrap_or("–")).collect::<Vec<_>>().join(PART_SEPARATOR)
 }
 
 impl Overview {

@@ -76,12 +76,14 @@ check() {
     || { file "$cropped"; echo "mikos-desktop-studio: Der Zuschnitt hat nicht die verlangte Größe." >&2; return 1; }
 
   # Oberfläche: ohne Bildschirm laden, jede Seite einmal öffnen, auf der Wallpaper-Seite ein
-  # eigenes Bild zuschneiden und setzen, auf der Layout-Seite ein Layout anwenden und zurücknehmen. Statt der Plasma-Werkzeuge stehen Attrappen im Pfad, die
+  # eigenes Bild zuschneiden und setzen, auf der Layout-Seite ein Layout anwenden und zurücknehmen,
+  # auf der Theme-Seite ein Theme sichern, anwenden, exportieren, importieren und löschen. Statt der Plasma-Werkzeuge stehen Attrappen im Pfad, die
   # nur mitschreiben, womit sie aufgerufen werden. Schlägt fehl, wenn QML, Kirigami und die
   # Programmlogik nicht zusammenpassen.
   install -dm755 "$srcdir/stubs"
   local tool
-  for tool in plasma-apply-wallpaperimage kwriteconfig6; do
+  for tool in plasma-apply-wallpaperimage kwriteconfig6 plasma-apply-colorscheme plasma-apply-desktoptheme \
+              plasma-apply-cursortheme plasma-apply-lookandfeel plasma-changeicons mikos-look; do
     printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$tool" "$calls" > "$srcdir/stubs/$tool"
     chmod 755 "$srcdir/stubs/$tool"
   done
@@ -92,14 +94,25 @@ check() {
   cat > "$srcdir/stubs/busctl" <<STUB
 #!/bin/sh
 echo "busctl \$1 \$2 \$3 \$4 \$5 \$6 \$7" >> "$calls"
-printf '%s' "\$8" > "$script"
-echo "nach dem Wechsel" > "$applets"
-echo 's ""'
+if [ "\$6" = evaluateScript ]; then
+  printf '%s' "\$8" > "$script"
+  echo "nach dem Wechsel" > "$applets"
+  echo 's ""'
+fi
 STUB
   printf '#!/bin/sh\necho "systemctl $*" >> "%s"\n' "$calls" > "$srcdir/stubs/systemctl"
   chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl"
   install -dm755 "$srcdir/home/.config"
   echo "vor dem Wechsel" > "$applets"
+  # Theme-Seite: ein eingestelltes Aussehen, dessen Bestandteile "installiert" sind. Der Selbsttest
+  # sichert es als Theme, wendet es an, exportiert es, importiert die Datei und löscht das Importierte.
+  local data="$srcdir/home/.local/share" exported="$srcdir/home/export/selbsttest.json"
+  printf '[General]\nColorScheme=Probe\n[Icons]\nTheme=ProbeIcons\n[KDE]\nwidgetStyle=Fusion\n' > "$srcdir/home/.config/kdeglobals"
+  printf '[Theme]\nname=default\n' > "$srcdir/home/.config/plasmarc"
+  install -dm755 "$data/color-schemes" "$data/icons/ProbeIcons"
+  printf '[Colors:Window]\nBackgroundNormal=36,41,50\nForegroundNormal=216,222,233\n[Colors:View]\nBackgroundNormal=46,52,64\n[Colors:Selection]\nBackgroundNormal=108,180,238\n' \
+    > "$data/color-schemes/Probe.colors"
+  printf '[Icon Theme]\nName=ProbeIcons\n' > "$data/icons/ProbeIcons/index.theme"
   rm -f "$script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
@@ -109,6 +122,7 @@ STUB
        DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" \
        DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
        DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus \
+       DESKTOP_STUDIO_SELFTEST_THEME="$exported" DESKTOP_STUDIO_CHANGE_ICONS="$srcdir/stubs/plasma-changeicons" \
        timeout 180 "$app" --selftest > "$out" 2>&1; then
     cat "$out"
     echo "mikos-desktop-studio: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
@@ -148,7 +162,25 @@ STUB
     || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Layout." >&2; return 1; }
   [[ -z $(ls -A "$srcdir/home/.local/share/desktop-studio/layout-backups" 2>/dev/null) ]] \
     || { echo "mikos-desktop-studio: Die zurückgespielte Sicherung liegt noch da." >&2; return 1; }
-  [[ $(wc -l < "$calls") == 8 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
+  # Das Theme: gesichert, angewendet (jeder Bestandteil über sein Werkzeug), exportiert, importiert, gelöscht.
+  local line
+  for line in 'sichern: Der jetzige Stand ist als „Selbsttest“ gesichert.' \
+              'anwenden: Das Theme „Selbsttest“ ist angewendet.' \
+              "exportieren: Exportiert nach $exported." \
+              'importieren: „Selbsttest“ ist importiert' \
+              'löschen: Das Theme ist gelöscht.'; do
+    grep -qF "Selbsttest Theme $line" "$out" \
+      || { cat "$out"; echo "mikos-desktop-studio: Selbsttest der Theme-Seite – es fehlt: $line" >&2; return 1; }
+  done
+  grep -qF '"color-scheme": "Probe"' "$exported" && grep -qF '"icons": "ProbeIcons"' "$exported" \
+    || { cat "$exported"; echo "mikos-desktop-studio: Die exportierte Theme-Datei stimmt nicht." >&2; return 1; }
+  [[ $(ls "$data/desktop-studio/themes") == selbsttest.json ]] \
+    || { ls "$data/desktop-studio/themes"; echo "mikos-desktop-studio: unerwartete Dateien unter den eigenen Themes." >&2; return 1; }
+  grep -qxF 'plasma-apply-colorscheme Probe' "$calls" && grep -qxF 'plasma-apply-desktoptheme default' "$calls" \
+    && grep -qxF 'plasma-changeicons ProbeIcons' "$calls" \
+    && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Fusion' "$calls" \
+    || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Anwenden des Themes." >&2; return 1; }
+  [[ $(wc -l < "$calls") == 12 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
 }
 
 package() {

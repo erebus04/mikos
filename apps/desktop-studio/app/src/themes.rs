@@ -1,0 +1,198 @@
+//! Theme-Seite: die Verbindung zur Oberfläche. Auswahl, Sichern, Export, Import und Anwenden
+//! stehen in `desktop_studio_core::theme`. Das Anwenden läuft in einem eigenen Thread, damit das
+//! Fenster dabei bedienbar bleibt; alles andere ist sofort erledigt.
+
+#[cxx_qt::bridge]
+pub mod qobject {
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        /// Zeichenkette von Qt
+        type QString = cxx_qt_lib::QString;
+        include!("cxx-qt-lib/qurl.h");
+        /// Adresse von Qt
+        type QUrl = cxx_qt_lib::QUrl;
+    }
+
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qproperty(QString, entries_json, cxx_name = "entriesJson")]
+        #[qproperty(bool, mikos)]
+        #[qproperty(bool, busy)]
+        #[qproperty(QString, message)]
+        #[qproperty(bool, message_ok, cxx_name = "messageOk")]
+        #[qproperty(QString, last_id, cxx_name = "lastId")]
+        type Themes = super::ThemesRust;
+
+        /// Die Auswahl einlesen.
+        #[qinvokable]
+        fn load(self: Pin<&mut Self>);
+
+        /// Die Meldung des letzten Vorgangs ausblenden.
+        #[qinvokable]
+        #[cxx_name = "dismissMessage"]
+        fn dismiss_message(self: Pin<&mut Self>);
+
+        /// Adresse zu einem Dateipfad, für Vorschaubilder.
+        #[qinvokable]
+        #[cxx_name = "fileUrl"]
+        fn file_url(self: &Themes, path: &QString) -> QUrl;
+
+        /// Ein Theme anwenden; der jetzige Stand wird vorher festgehalten.
+        #[qinvokable]
+        fn apply(self: Pin<&mut Self>, id: &QString);
+
+        /// Den jetzigen Stand unter diesem Namen als eigenes Theme sichern.
+        #[qinvokable]
+        #[cxx_name = "saveCurrent"]
+        fn save_current(self: Pin<&mut Self>, name: &QString);
+
+        /// Ein eigenes Theme löschen.
+        #[qinvokable]
+        fn remove(self: Pin<&mut Self>, id: &QString);
+
+        /// Ein Theme als Datei exportieren.
+        #[qinvokable]
+        #[cxx_name = "exportTo"]
+        fn export_to(self: Pin<&mut Self>, id: &QString, target: &QUrl);
+
+        /// Eine Theme-Datei in die eigenen Themes aufnehmen.
+        #[qinvokable]
+        #[cxx_name = "importFrom"]
+        fn import_from(self: Pin<&mut Self>, source: &QUrl);
+    }
+
+    impl cxx_qt::Threading for Themes {}
+}
+
+use core::pin::Pin;
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use cxx_qt::Threading;
+use cxx_qt_lib::{QString, QUrl};
+use desktop_studio_core::run::SystemRunner;
+use desktop_studio_core::{theme, Defaults, Env};
+
+/// Die Daten hinter dem Objekt `Themes`.
+#[derive(Default)]
+pub struct ThemesRust {
+    /// die Auswahl als JSON-Liste
+    entries_json: QString,
+    /// Ist das ein MikOS-System?
+    mikos: bool,
+    /// Läuft gerade das Anwenden?
+    busy: bool,
+    /// Ergebnis des letzten Vorgangs, leer wenn es nichts zu melden gibt
+    message: QString,
+    /// Hat der letzte Vorgang geklappt?
+    message_ok: bool,
+    /// Kennung des Eintrags, der zuletzt gesichert oder importiert wurde (damit die Oberfläche ihn auswählt)
+    last_id: QString,
+}
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn local_path(url: &QUrl) -> Option<PathBuf> {
+    let path = url.to_local_file()?.to_string();
+    (!path.is_empty()).then(|| PathBuf::from(path))
+}
+
+impl qobject::Themes {
+    /// Die Auswahl einlesen.
+    pub fn load(mut self: Pin<&mut Self>) {
+        let env = Env::from_system();
+        let defaults = Defaults::load(&env.defaults_file);
+        let entries = theme::catalog(&env, defaults.as_ref());
+        self.as_mut().set_mikos(defaults.is_some());
+        self.as_mut().set_entries_json(QString::from(&theme::catalog_json(&entries)));
+    }
+
+    /// Meldung ausblenden.
+    pub fn dismiss_message(self: Pin<&mut Self>) {
+        self.set_message(QString::default());
+    }
+
+    /// Adresse zu einem Dateipfad.
+    pub fn file_url(&self, path: &QString) -> QUrl {
+        QUrl::from_local_file(path)
+    }
+
+    /// Ergebnis eines sofort erledigten Vorgangs zeigen und die Auswahl neu einlesen.
+    fn finish(mut self: Pin<&mut Self>, result: Result<String, String>) {
+        let (ok, text) = match result {
+            Ok(text) => (true, text),
+            Err(text) => (false, text),
+        };
+        self.as_mut().set_message_ok(ok);
+        self.as_mut().set_message(QString::from(&text));
+        self.load();
+    }
+
+    /// Ein Theme anwenden (im Hintergrund).
+    pub fn apply(mut self: Pin<&mut Self>, id: &QString) {
+        if *self.busy() {
+            return;
+        }
+        self.as_mut().set_busy(true);
+        self.as_mut().set_message(QString::default());
+        let id = id.to_string();
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let env = Env::from_system();
+            let defaults = Defaults::load(&env.defaults_file);
+            let (ok, text) = theme::apply(&mut SystemRunner, &env, defaults.as_ref(), &id, now());
+            let _ = qt_thread.queue(move |mut this| {
+                this.as_mut().set_message_ok(ok);
+                this.as_mut().set_message(QString::from(&text));
+                this.as_mut().set_busy(false);
+                this.load();
+            });
+        });
+    }
+
+    /// Den jetzigen Stand sichern.
+    pub fn save_current(mut self: Pin<&mut Self>, name: &QString) {
+        let name = name.to_string();
+        let result = theme::save_current(&Env::from_system(), &name, now()).map(|id| {
+            self.as_mut().set_last_id(QString::from(&id));
+            format!("Der jetzige Stand ist als „{}“ gesichert.", name.split_whitespace().collect::<Vec<_>>().join(" "))
+        });
+        self.finish(result);
+    }
+
+    /// Ein eigenes Theme löschen.
+    pub fn remove(self: Pin<&mut Self>, id: &QString) {
+        let result = theme::delete(&Env::from_system(), &id.to_string()).map(|()| "Das Theme ist gelöscht.".to_string());
+        self.finish(result);
+    }
+
+    /// Ein Theme exportieren.
+    pub fn export_to(self: Pin<&mut Self>, id: &QString, target: &QUrl) {
+        let result = match local_path(target) {
+            None => Err("Als Ziel kommt nur eine Datei auf diesem Rechner in Frage.".to_string()),
+            Some(path) => {
+                let env = Env::from_system();
+                let defaults = Defaults::load(&env.defaults_file);
+                theme::export(&env, defaults.as_ref(), &id.to_string(), &path, now())
+                    .map(|written| format!("Exportiert nach {}. Die Datei nennt die Bestandteile beim Namen; \
+                                            die Themes selbst enthält sie nicht.", written.display()))
+            }
+        };
+        self.finish(result);
+    }
+
+    /// Eine Theme-Datei importieren.
+    pub fn import_from(mut self: Pin<&mut Self>, source: &QUrl) {
+        let result = match local_path(source) {
+            None => Err("Importieren lässt sich nur eine Datei von diesem Rechner.".to_string()),
+            Some(path) => theme::import(&Env::from_system(), &path, now()).map(|(id, name)| {
+                self.as_mut().set_last_id(QString::from(&id));
+                format!("„{name}“ ist importiert und steht unter den eigenen Themes.")
+            }),
+        };
+        self.finish(result);
+    }
+}
