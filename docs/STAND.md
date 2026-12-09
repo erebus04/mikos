@@ -27,9 +27,14 @@ Alle Repos sind öffentlich.
 ## Wie eine Änderung auf die Rechner kommt
 
 1. Änderung nach `mikos` (oder in einen Fork-Branch `mikos`) pushen.
-2. `mikos-repo` bemerkt die Änderung (Prüfung zweimal je Stunde; sofort über
-   *Actions → Pakete bauen → Run workflow*), baut alle Pakete in einem Arch-Container,
+2. In `mikos-repo` den Paketbau anstoßen: *Actions → Pakete bauen → Run workflow* (Claude tut das
+   nach eigenen Änderungen selbst). Er baut alle geänderten Pakete in einem Arch-Container,
    veröffentlicht sie und prüft die Paketquelle in einem zweiten Container.
+   Eigentlich soll `mikos-repo` Änderungen selbst bemerken (Zeitplan, zweimal je Stunde). Dieser
+   Zeitplan ist bis zum Abend des 09.12.2026 **kein einziges Mal** gelaufen – bei neuen Repos
+   lässt GitHub geplante Abläufe oft lange oder ganz aus. Solange das so ist, gilt: ohne
+   „Run workflow“ kein neues Paket. Das betrifft auch „Sync fork“ bei Vela und zusammengeführte
+   Pull Requests von Dependabot.
 3. Auf dem Rechner: `mikos-update` (oder `sudo pacman -Syu`), danach je nach Änderung
    `mikos-look` bzw. `sudo mikos-apply`.
 
@@ -102,7 +107,8 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
 - **fastfetch wie bei CachyOS, nur das Logo getauscht** (Wunsch von Mike). CachyOS hat keine eigene
   fastfetch-Einstellung: Es gelten die Vorgaben von fastfetch, Farben (Titel grün, Schlüssel cyan)
   kommen aus dem eingebauten CachyOS-Logo. Die MikOS-Einstellung setzt deshalb nur das Gipfel-Logo
-  und genau diese zwei Farben; keine eigenen Abstände, keine eigene Auswahl an Zeilen. Die Probe
+  und genau diese zwei Farben, dazu die Liste der Zeilen (Vorgabe von fastfetch – ohne sie zeigt
+  fastfetch mit einer Einstellungsdatei nur das Logo; so war es bis 09.12.2026). Die Probe
   der Paketquelle vergleicht Zeilen und Farben mit fastfetch samt CachyOS-Logo.
 - **Dependabot nur für Desktop Studio** (die einzigen fremden Bausteine, die MikOS selbst
   einbaut): Warnungen und Sicherheits-Updates über die Einstellungen des Repos, Versions-Updates
@@ -129,6 +135,14 @@ Anmeldung, 5 Snapshots eingestellt.
   (Abbild heruntergeladen und ausgelesen): Bezeichnung und Bootmenü „MikOS“, im Live-System
   `os-release` = MikOS, Rechnername, Design-Vorgaben, alle Skripte ausführbar, der Installer-Start
   ruft die MikOS-Umstellung auf, `cachyos-hello` und `cachyos-kde-settings` fehlen wie beabsichtigt.
+  **Erster Start des Installers (Mike, 09.12., auf dem Notebook): Absturz** nach der Wahl des
+  Bootmanagers. Ursache: Mit „nur Btrfs“ stand ein einziges Dateisystem zur Wahl, und damit stürzt
+  der Installer von CachyOS ab (siehe Kommentar in `mikos-installer-config`). Behoben im Repo;
+  **das ISO vom 09.12. enthält den Fehler noch** – ein neues gibt es erst auf Mikes Anforderung.
+  Seitdem gibt es in `mikos-repo` den Ablauf „Installer prüfen“: Er startet den Installer in einem
+  Container und klickt bis zur Partitionierung durch (mit Gegenprobe: die alte Einstellung stürzt
+  dort nachweislich ab, die neue nicht). Vor jedem ISO-Bau laufen lassen. Alles ab dem
+  eigentlichen Installieren ist weiterhin ungeprüft.
 - **Vela:** Das Paket `mikos-vela` baut auf GitHub (rund 6 Minuten) und liegt in der Paketquelle.
   Die Probe installiert es samt Abhängigkeiten in einen Container mit den CachyOS-Paketen und
   bestätigt: Sitzung `vela.desktop` vorhanden, alle Programme finden ihre Bibliotheken und lassen

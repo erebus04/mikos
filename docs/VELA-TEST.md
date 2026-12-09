@@ -105,8 +105,9 @@ Eigene Einstellungen von Vela bleiben in `~/.config/vela` liegen und können gel
 ## Aktualisieren
 
 Vela kommt über die MikOS-Paketquelle, also mit `mikos-update` oder `sudo pacman -Syu` – wie
-alles andere. Neu gebaut wird von selbst, wenn sich im Fork `main` oder `i18n-de` ändert
-(Prüfung zweimal je Stunde, der Bau dauert rund eine Viertelstunde).
+alles andere. Neu gebaut wird, wenn sich im Fork `main` oder `i18n-de` geändert hat und in
+`erebus04/mikos-repo` der Paketbau läuft: *Actions → Pakete bauen → Run workflow* (rund eine
+Viertelstunde). Von selbst – über den Zeitplan dort – geschieht das bisher nicht zuverlässig.
 
 Zwei Dinge sind deshalb anders als beim Original:
 

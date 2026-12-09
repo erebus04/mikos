@@ -49,8 +49,10 @@ Pflege der Bausteine ist Sache des Originals.
 
 1. Den Pull Request im Repo `mikos` öffnen (Reiter „Pull requests“; GitHub schickt auch eine Mail).
 2. Unten bei den *Checks* auf **„Desktop Studio prüfen / Bauen und testen“** warten.
-3. **Grün:** *Merge pull request*. Die Paketquelle bemerkt die Änderung innerhalb einer halben
-   Stunde und baut `mikos-desktop-studio` neu; auf den Rechner kommt sie mit dem nächsten Update.
+3. **Grün:** *Merge pull request*. Danach in `erebus04/mikos-repo` den Paketbau anstoßen
+   (*Actions → Pakete bauen → Run workflow*); er baut `mikos-desktop-studio` neu, und auf den
+   Rechner kommt die neue Fassung mit dem nächsten Update. (Der Zeitplan, der das von selbst tun
+   soll, läuft bei GitHub bisher nicht zuverlässig.)
 4. **Rot:** nicht zusammenführen, offen lassen und im Chat Bescheid geben. Dasselbe, wenn der
    Pull Request außer `Cargo.lock` auch `Cargo.toml` ändert (kann bei Sicherheits-Updates vorkommen).
 

@@ -4,7 +4,13 @@
 // (Auswahl und Reihenfolge der Zeilen, Abstände), und Logo und Farben kommen aus dem in fastfetch
 // eingebauten CachyOS-Logo – Titel grün, Schlüssel cyan. Weil das System hier MikOS heißt, nähme
 // fastfetch dieses Logo nicht mehr von selbst. Deshalb steht hier genau das, was sonst fehlen
-// würde: das MikOS-Logo und dieselben zwei Farben. Alles andere bleibt Vorgabe von fastfetch.
+// würde: das MikOS-Logo und dieselben zwei Farben.
+//
+// "modules" ist die Liste der Zeilen. Sie muss hier stehen, obwohl sie nur die Vorgabe von
+// fastfetch wiederholt: Sobald es eine Einstellungsdatei gibt, zeigt fastfetch ausschließlich,
+// was darin unter "modules" steht – ohne diesen Eintrag also nur das Logo und sonst nichts.
+// (So war es bis zum 09.12.2026.) Die Liste entspricht DEFAULT_STRUCTURE in fastfetch; was auf
+// einem Rechner nicht zutrifft (etwa Akku am Standrechner), lässt fastfetch von selbst weg.
 //
 // Diese Datei gehört zu mikos-settings und wird bei Updates ersetzt. Eigene Einstellungen
 // gehören nach ~/.config/fastfetch/config.jsonc; die haben Vorrang.
@@ -17,5 +23,11 @@
   },
   "display": {
     "color": { "keys": "cyan", "title": "green" }
-  }
+  },
+  "modules": [
+    "title", "separator", "os", "host", "kernel", "uptime", "packages", "shell", "display",
+    "de", "wm", "wmtheme", "theme", "icons", "font", "cursor", "terminal", "terminalfont",
+    "cpu", "gpu", "memory", "swap", "disk", "localip", "battery", "poweradapter", "locale",
+    "break", "colors"
+  ]
 }
