@@ -10,7 +10,7 @@ Kästchen in einer Datei wie dieser zeigt GitHub nur an, anklicken lassen sie si
 deshalb liegt die Checkliste im Protokoll und nicht hier. Die Buchstaben A bis F hier und dort
 gehören zusammen.
 
-Die Seite gilt nichts auf einem Rechner mit Daten: zuerst in der virtuellen Maschine testen.
+Bitte nicht zuerst auf einem Rechner mit Daten ausprobieren, sondern in der virtuellen Maschine.
 
 ## A. ISO holen
 
@@ -153,9 +153,10 @@ sind diese Ausgaben:
 | Einrichtung beim ersten Start | `journalctl -b -u mikos-firstboot --no-pager` |
 | Bootmenü | `sudo cat /boot/limine.conf` |
 
-Bootmenü zurück auf den Stand vor der Umbenennung (nur Notebook, falls nötig):
+Bootmenü zurück auf den Stand vor der Umbenennung (nur Notebook, falls nötig). Die Sicherung liegt
+neben der `limine.conf`, meist unter `/boot`:
 
 ```bash
 sudo cp /boot/limine.conf.vor-mikos /boot/limine.conf
-sudo /usr/lib/mikos/branding undo
+sudo /usr/lib/mikos/branding os     # stellt die Limine-Werkzeuge wieder auf den alten Eintragsnamen ein
 ```

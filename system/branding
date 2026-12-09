@@ -122,6 +122,13 @@ do_undo() {
     say "cachyos-branding nicht gefunden – nichts geändert"
   fi
   [[ -f "$FF_DST" ]] && grep -q 'MikOS' "$FF_DST" && rm -f "$FF_DST"
+  # Die Limine-Werkzeuge auf den Namen einstellen, den der Eintrag im Bootmenü tatsächlich trägt
+  local conf names
+  if conf="$(limine_conf)"; then
+    names="$(entry_names "$conf")"
+    if grep -qxF "$NAME" <<<"$names"; then pin_target "$NAME"
+    elif grep -qxF "CachyOS" <<<"$names"; then pin_target "CachyOS"; fi
+  fi
   return 0
 }
 
