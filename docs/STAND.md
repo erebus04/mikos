@@ -109,7 +109,7 @@ Anmeldung, 5 Snapshots eingestellt.
   bestätigt: Sitzung `vela.desktop` vorhanden, alle Programme finden ihre Bibliotheken und lassen
   sich laden, die Qt-Version passt, die deutsche Übersetzung ist in allen fünf Programmen
   eingebettet, Velas eigener Updater ist abgeschaltet.
-- **Desktop Studio:** Bau auf GitHub (rund 6 Minuten), dabei 12 Tests der Logik und der Selbsttest
+- **Desktop Studio:** Bau auf GitHub (rund 6 Minuten), dabei die Tests der Logik und der Selbsttest
   der Oberfläche mit Qt 6.12 und Kirigami 6.32. Im Probebau zusätzlich Bildschirmfotos aller
   Seiten angesehen (ohne Bildschirm gerendert, helles Standard-Farbschema, ohne Symbole).
 - **Nicht geprüft:** alles, was erst beim Starten passiert – Live-Sitzung, Installer, Installation,

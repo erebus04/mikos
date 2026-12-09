@@ -30,14 +30,8 @@ Kirigami.ScrollablePage {
             Layout.fillWidth: true
             visible: true
             // Abweichungen sind erlaubt, deshalb ein Hinweis und keine Warnung
-            type: page.studio.mikos && page.studio.deviations === 0 ? Kirigami.MessageType.Positive
-                : Kirigami.MessageType.Information
-            text: !page.studio.mikos
-                ? "Das ist kein MikOS-System (" + page.studio.systemName + "). Es gibt keine Vorgaben zum Vergleich; angezeigt wird, was eingestellt ist."
-                : page.studio.deviations === 0
-                    ? "Alles entspricht den Vorgaben von MikOS."
-                    : (page.studio.deviations === 1 ? "Eine Einstellung weicht" : page.studio.deviations + " Einstellungen weichen")
-                      + " von den Vorgaben von MikOS ab. Das ist erlaubt – eigene Einstellungen bleiben bei Updates erhalten."
+            type: page.studio.allMatch ? Kirigami.MessageType.Positive : Kirigami.MessageType.Information
+            text: page.studio.summary
         }
 
         Kirigami.AbstractCard {

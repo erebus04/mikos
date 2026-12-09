@@ -17,6 +17,8 @@ pub mod qobject {
         #[qproperty(QString, defaults_version, cxx_name = "defaultsVersion")]
         #[qproperty(QString, rows_json, cxx_name = "rowsJson")]
         #[qproperty(i32, deviations)]
+        #[qproperty(bool, all_match, cxx_name = "allMatch")]
+        #[qproperty(QString, summary)]
         #[qproperty(QString, app_version, cxx_name = "appVersion")]
         #[qproperty(bool, self_test, cxx_name = "selfTest")]
         #[qproperty(QString, shot_dir, cxx_name = "shotDir")]
@@ -48,6 +50,10 @@ pub struct StudioRust {
     rows_json: QString,
     /// Zahl der Abweichungen von den Vorgaben
     deviations: i32,
+    /// Entspricht alles den Vorgaben?
+    all_match: bool,
+    /// Der Stand in einem Satz
+    summary: QString,
     /// Fassung der Anwendung
     app_version: QString,
     /// Selbsttest: alle Seiten einmal öffnen, dann beenden (`--selftest`)
@@ -65,6 +71,8 @@ impl Default for StudioRust {
             defaults_version: QString::from(&overview.defaults_version),
             rows_json: QString::from(&overview.rows_json()),
             deviations: overview.deviations() as i32,
+            all_match: overview.all_match(),
+            summary: QString::from(&overview.summary()),
             app_version: QString::from(desktop_studio_core::VERSION),
             self_test: std::env::args().any(|a| a == "--selftest"),
             shot_dir: QString::from(&std::env::var("DESKTOP_STUDIO_SHOTS").unwrap_or_default()),
@@ -87,5 +95,7 @@ impl qobject::Studio {
         self.as_mut().set_defaults_version(QString::from(&overview.defaults_version));
         self.as_mut().set_rows_json(QString::from(&overview.rows_json()));
         self.as_mut().set_deviations(overview.deviations() as i32);
+        self.as_mut().set_all_match(overview.all_match());
+        self.as_mut().set_summary(QString::from(&overview.summary()));
     }
 }

@@ -132,6 +132,39 @@ impl Overview {
         self.rows.iter().filter(|r| r.state == State::Differs).count()
     }
 
+    /// Zahl der Einstellungen mit Vorgabe, für die auf dem System nichts gesetzt ist.
+    pub fn unset(&self) -> usize {
+        self.rows.iter().filter(|r| r.state == State::Unset).count()
+    }
+
+    /// Entspricht jede Einstellung der Vorgabe?
+    pub fn all_match(&self) -> bool {
+        self.mikos && self.rows.iter().all(|r| r.state == State::Match)
+    }
+
+    /// Der Stand in einem Satz – derselbe Text in der Oberfläche und in der Textausgabe.
+    pub fn summary(&self) -> String {
+        if !self.mikos {
+            return format!("Das ist kein MikOS-System ({}). Es gibt keine Vorgaben zum Vergleich; \
+                            angezeigt wird, was eingestellt ist.", self.system_name);
+        }
+        const ALLOWED: &str = "Abweichungen sind erlaubt – eigene Einstellungen bleiben bei Updates erhalten.";
+        match (self.deviations(), self.unset()) {
+            (0, 0) => "Alles entspricht den Vorgaben von MikOS.".to_string(),
+            (0, 1) => "Eine Einstellung ist auf diesem System nicht gesetzt; die übrigen entsprechen den Vorgaben von MikOS.".to_string(),
+            (0, u) => format!("{u} Einstellungen sind auf diesem System nicht gesetzt; die übrigen entsprechen den Vorgaben von MikOS."),
+            (d, u) => {
+                let differ = if d == 1 { "Eine Einstellung weicht".to_string() } else { format!("{d} Einstellungen weichen") };
+                let rest = match u {
+                    0 => String::new(),
+                    1 => ", eine weitere ist nicht gesetzt".to_string(),
+                    u => format!(", {u} weitere sind nicht gesetzt"),
+                };
+                format!("{differ} von den Vorgaben von MikOS ab{rest}. {ALLOWED}")
+            }
+        }
+    }
+
     /// Die Zeilen als JSON-Liste für die Oberfläche.
     pub fn rows_json(&self) -> String {
         serde_json::to_string(&self.rows).unwrap_or_else(|_| "[]".to_string())
@@ -141,10 +174,9 @@ impl Overview {
     pub fn to_text(&self) -> String {
         let mut out = format!("System: {}\n", self.system_name);
         if self.mikos {
-            out += &format!("MikOS-Vorgaben: Fassung {}\n\n", if self.defaults_version.is_empty() { "?" } else { &self.defaults_version });
-        } else {
-            out += "Kein MikOS-System: keine Vorgaben zum Vergleich.\n\n";
+            out += &format!("MikOS-Vorgaben: Fassung {}\n", if self.defaults_version.is_empty() { "?" } else { &self.defaults_version });
         }
+        out.push('\n');
         for r in &self.rows {
             let current = if r.current.is_empty() { "nicht eingestellt" } else { &r.current };
             let note = match r.state {
@@ -155,13 +187,7 @@ impl Overview {
             };
             out += &format!("{:<18} {}{}\n", r.label, current, note);
         }
-        if self.mikos {
-            out += &match self.deviations() {
-                0 => "\nKeine Abweichung von den MikOS-Vorgaben.\n".to_string(),
-                1 => "\n1 Einstellung weicht von den MikOS-Vorgaben ab.\n".to_string(),
-                n => format!("\n{n} Einstellungen weichen von den MikOS-Vorgaben ab.\n"),
-            };
-        }
+        out += &format!("\n{}\n", self.summary());
         out
     }
 }
@@ -232,7 +258,9 @@ mod tests {
             assert_eq!(r.state, State::Match, "{}: eingestellt {:?}, Vorgabe {:?}", r.label, r.current, r.expected);
         }
         assert_eq!(o.deviations(), 0);
-        assert!(o.to_text().contains("Keine Abweichung"));
+        assert!(o.all_match());
+        assert_eq!(o.summary(), "Alles entspricht den Vorgaben von MikOS.");
+        assert!(o.to_text().ends_with("Alles entspricht den Vorgaben von MikOS.\n"));
     }
 
     #[test]
@@ -250,7 +278,8 @@ mod tests {
         assert_eq!(row("decoration").state, State::Differs);
         assert_eq!(row("icons").state, State::Match);
         assert_eq!(o.deviations(), 2);
-        assert!(o.to_text().contains("2 Einstellungen weichen"));
+        assert!(!o.all_match());
+        assert!(o.summary().starts_with("2 Einstellungen weichen von den Vorgaben von MikOS ab. Abweichungen sind erlaubt"));
     }
 
     #[test]
@@ -266,6 +295,10 @@ mod tests {
         assert_eq!(row("icons").state, State::Unset);
         assert_eq!(row("icons").current, "");
         assert_eq!(o.system_name, "Linux");
+        // Nicht gesetzte Werte sind keine Abweichung, aber auch kein „alles entspricht“
+        assert_eq!((o.deviations(), o.unset()), (0, 7));
+        assert!(!o.all_match());
+        assert!(o.summary().starts_with("7 Einstellungen sind auf diesem System nicht gesetzt"));
     }
 
     #[test]
@@ -278,7 +311,20 @@ mod tests {
         assert_eq!(o.system_name, "CachyOS");
         assert!(o.rows.iter().all(|r| r.state == State::Plain && r.expected.is_empty()));
         assert_eq!(o.rows.iter().find(|r| r.id == "color-scheme").unwrap().current, "BreezeDark");
-        assert!(o.to_text().contains("Kein MikOS-System"));
+        assert!(!o.all_match());
+        assert!(o.summary().starts_with("Das ist kein MikOS-System (CachyOS)."));
+        assert!(!o.to_text().contains("MikOS-Vorgaben:"));
+    }
+
+    #[test]
+    fn satz_zum_stand_bei_abweichung_und_fehlendem_wert() {
+        let d = mikos_system("gemischt");
+        d.write("home/.config/kdeglobals", "[General]\nColorScheme=BreezeLight\n[KDE]\nLookAndFeelPackage=org.mikos.desktop\n");
+        std::fs::remove_file(d.0.join("home/.config/gtk-3.0/settings.ini")).unwrap();
+        let o = Overview::read(&d.env());
+        assert_eq!((o.deviations(), o.unset()), (1, 1));
+        assert_eq!(o.summary(), "Eine Einstellung weicht von den Vorgaben von MikOS ab, eine weitere ist nicht gesetzt. \
+                                 Abweichungen sind erlaubt – eigene Einstellungen bleiben bei Updates erhalten.");
     }
 
     #[test]
