@@ -107,6 +107,9 @@ do_os() {
       pin_target "$NAME"
     elif grep -qxF "CachyOS" <<<"$names"; then
       pin_target "CachyOS"
+    elif ! grep -q "machine-id=$(cat "$R/etc/machine-id" 2>/dev/null)" "$conf"; then
+      say "Hinweis: Im Bootmenü ($conf) steht weder ein Eintrag 'CachyOS' noch die Kennung dieses"
+      say "Rechners. Bitte vor dem nächsten Kernel-Update 'sudo mikos-apply' ausführen und die Meldung prüfen."
     fi
   fi
   say "Systemkennung: $NAME"

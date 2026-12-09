@@ -71,6 +71,18 @@ Dunkle Leiste in Fensterfarbe, Plastik-Dekoration, eisblaue Icons und Logo, deut
 Anmeldebildschirm, Startbild ohne Flackern, kürzere Ladezeit von SDDM, kein Startbild nach der
 Anmeldung, 5 Snapshots eingestellt.
 
+## Stand der Prüfung (09.12.2026)
+
+- **Pakete:** Bau und Probe der Paketquelle laufen auf GitHub durch. Die Probe installiert
+  `mikos-settings` in ein frisches Arch und bestätigt: Der Hook trägt MikOS ein, das übersteht
+  ein Update von `filesystem`, und `fastfetch` zeigt Name und Gipfel-Logo.
+- **ISO:** Bau auf GitHub läuft durch (rund 3,1 GiB, 21 Minuten). Am veröffentlichten ISO geprüft
+  (Abbild heruntergeladen und ausgelesen): Bezeichnung und Bootmenü „MikOS“, im Live-System
+  `os-release` = MikOS, Rechnername, Design-Vorgaben, alle Skripte ausführbar, der Installer-Start
+  ruft die MikOS-Umstellung auf, `cachyos-hello` und `cachyos-kde-settings` fehlen wie beabsichtigt.
+- **Nicht geprüft:** alles, was erst beim Starten passiert – Live-Sitzung, Installer, Installation,
+  erster Start des installierten Systems.
+
 ## Offen, in dieser Reihenfolge
 
 1. **Test des ISO in einer VM** (Mike, VMware). Das ISO baut GitHub; Checkliste in
