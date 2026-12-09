@@ -100,12 +100,15 @@ Kirigami.ApplicationWindow {
 
     // Selbsttest (desktop-studio --selftest): jede Seite einmal öffnen, dann beenden. Lässt sich eine
     // Seite nicht laden, meldet QML das als Fehler und der Paketbau bemerkt es. Ist ein Ordner für
-    // Bildschirmfotos genannt, wird jede Seite vor dem Weiterblättern festgehalten.
+    // Bildschirmfotos genannt (DESKTOP_STUDIO_SHOTS), wird jede Seite vor dem Weiterblättern
+    // festgehalten, am Ende auch die Seitenleiste.
     Timer {
         id: selfTest
 
         property int step: 0
-        property int waiting: 0
+        property int waiting: 0      // > 0: ein Bildschirmfoto steht aus (zählt die Wartezeit)
+        property int ticket: 0       // macht verspätete Antworten auf alte Fotos unwirksam
+        property bool drawerDone: false
         readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage]
         readonly property var names: ["uebersicht", "wallpaper", "layout", "theme"]
 
@@ -120,33 +123,57 @@ Kirigami.ApplicationWindow {
             }
         }
 
+        function shoot(item, name, then) {
+            if (root.studio.shotDir.length === 0 || !item) {
+                then()
+                return
+            }
+            const mine = ++ticket
+            const file = root.studio.shotDir + "/" + name + ".png"
+            waiting = 1
+            const started = item.grabToImage(function (result) {
+                if (mine !== selfTest.ticket) {
+                    return
+                }
+                if (!result.saveToFile(file)) {
+                    console.warn("Selbsttest: " + file + " ließ sich nicht schreiben")
+                }
+                selfTest.waiting = 0
+                then()
+            })
+            if (!started) {
+                waiting = 0
+                then()
+            }
+        }
+
+        function afterPage() {
+            if (step === pages.length && !drawerDone) {
+                drawerDone = true
+                shoot(root.globalDrawer.contentItem, "0-seitenleiste", advance)
+            } else {
+                advance()
+            }
+        }
+
         interval: 500
         repeat: true
         running: root.studio.selfTest
         onTriggered: {
             if (waiting > 0) {
-                // ein Bildschirmfoto steht noch aus; nach einigen Versuchen ohne weitermachen
+                // nach einigen Versuchen ohne Foto weitermachen
                 if (++waiting > 6) {
                     console.warn("Selbsttest: Bildschirmfoto kam nicht zustande")
-                    advance()
+                    ticket++
+                    afterPage()
                 }
                 return
             }
-            if (step > 0 && root.studio.shotDir.length > 0) {
-                waiting = 1
-                const file = root.studio.shotDir + "/" + step + "-" + names[step - 1] + ".png"
-                const ok = root.contentItem.grabToImage(function (result) {
-                    if (!result.saveToFile(file)) {
-                        console.warn("Selbsttest: " + file + " ließ sich nicht schreiben")
-                    }
-                    selfTest.advance()
-                })
-                if (!ok) {
-                    advance()
-                }
-                return
+            if (step === 0) {
+                advance()
+            } else {
+                shoot(root.pageStack, step + "-" + names[step - 1], afterPage)
             }
-            advance()
         }
     }
 }
