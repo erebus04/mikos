@@ -76,12 +76,7 @@ Kirigami.ApplicationWindow {
     }
     Component {
         id: layoutPage
-        PlaceholderPage {
-            title: "Layout"
-            iconName: "preferences-desktop-plasma"
-            text: "Die Layout-Seite folgt"
-            explanation: "Leisten-Layouts auswählen und zum MikOS-Layout zurückkehren."
-        }
+        LayoutPage {}
     }
     Component {
         id: themePage
@@ -107,6 +102,8 @@ Kirigami.ApplicationWindow {
         property int applyState: 0   // Wallpaper im Selbsttest setzen: 0 offen, 1 läuft, 2 erledigt
         property int applyTicks: 0
         property int settle: 0       // Wartezeit vor einem Bildschirmfoto, bis Vorschaubilder geladen sind
+        property int layoutState: 0  // Layout im Selbsttest: 0 offen, 1 Anwenden läuft, 2 Rückgängig läuft, 3 erledigt
+        property int layoutTicks: 0
         readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage]
         readonly property var names: ["uebersicht", "wallpaper", "layout", "theme"]
 
@@ -188,6 +185,30 @@ Kirigami.ApplicationWindow {
                     return
                 }
                 if (root.studio.shotDir.length > 0 && ++settle < 5) {
+                    return
+                }
+            }
+            if (names[step - 1] === "layout" && current && current.backend && root.studio.selfTestLayout.length > 0) {
+                // anwenden, dann wieder zurücknehmen – jeweils abwarten und das Ergebnis melden
+                if (layoutState === 0) {
+                    current.selfTestApply(root.studio.selfTestLayout)
+                    layoutState = 1
+                    layoutTicks = 0
+                    return
+                }
+                if (layoutState === 1 || layoutState === 2) {
+                    if (current.backend.busy && ++layoutTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest " + (layoutState === 1 ? "Layout: " : "Rückgängig: ")
+                                       + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
+                    if (layoutState === 1 && !current.backend.busy) {
+                        current.backend.restore()
+                        layoutState = 2
+                        layoutTicks = 0
+                        return
+                    }
+                    layoutState = 3
                     return
                 }
             }

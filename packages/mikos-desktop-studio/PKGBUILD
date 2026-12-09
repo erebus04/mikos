@@ -65,8 +65,8 @@ check() {
   file "$cropped" | grep -q 'PNG image data, 5120 x 1440' \
     || { file "$cropped"; echo "mikos-desktop-studio: Der Zuschnitt hat nicht die verlangte Größe." >&2; return 1; }
 
-  # Oberfläche: ohne Bildschirm laden, jede Seite einmal öffnen und auf der Wallpaper-Seite ein
-  # eigenes Bild zuschneiden und setzen. Statt der Plasma-Werkzeuge stehen Attrappen im Pfad, die
+  # Oberfläche: ohne Bildschirm laden, jede Seite einmal öffnen, auf der Wallpaper-Seite ein
+  # eigenes Bild zuschneiden und setzen, auf der Layout-Seite ein Layout anwenden und zurücknehmen. Statt der Plasma-Werkzeuge stehen Attrappen im Pfad, die
   # nur mitschreiben, womit sie aufgerufen werden. Schlägt fehl, wenn QML, Kirigami und die
   # Programmlogik nicht zusammenpassen.
   install -dm755 "$srcdir/stubs"
@@ -75,12 +75,30 @@ check() {
     printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$tool" "$calls" > "$srcdir/stubs/$tool"
     chmod 755 "$srcdir/stubs/$tool"
   done
+  # Layout-Seite: Plasma selbst wird ebenfalls gespielt. Die Attrappe für busctl legt das Skript
+  # ab, das Plasma bekäme, tut so, als habe Plasma daraufhin seine Leisten neu geschrieben, und
+  # antwortet wie Plasma ohne Meldung. systemctl (Arbeitsfläche anhalten und starten) schreibt nur mit.
+  local applets="$srcdir/home/.config/plasma-org.kde.plasma.desktop-appletsrc" script="$srcdir/layout-script.js"
+  cat > "$srcdir/stubs/busctl" <<STUB
+#!/bin/sh
+echo "busctl \$1 \$2 \$3 \$4 \$5 \$6 \$7" >> "$calls"
+printf '%s' "\$8" > "$script"
+echo "nach dem Wechsel" > "$applets"
+echo 's ""'
+STUB
+  printf '#!/bin/sh\necho "systemctl $*" >> "%s"\n' "$calls" > "$srcdir/stubs/systemctl"
+  chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl"
+  install -dm755 "$srcdir/home/.config"
+  echo "vor dem Wechsel" > "$applets"
+  rm -f "$script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
        XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$PATH" \
        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+       DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" \
        DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
+       DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus \
        timeout 180 "$app" --selftest > "$out" 2>&1; then
     cat "$out"
     echo "mikos-desktop-studio: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
@@ -105,7 +123,22 @@ check() {
   [[ $(grep -c '^kwriteconfig6 --file kscreenlockerrc ' "$calls") == 3 ]] \
     && grep -qF -- "--key Image file://$set_file" "$calls" \
     || { cat "$calls"; echo "mikos-desktop-studio: Der Sperrbildschirm wurde nicht wie erwartet gesetzt." >&2; return 1; }
-  [[ $(wc -l < "$calls") == 4 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Setzen." >&2; return 1; }
+  # Das Layout: angewendet (Skript „Fokus“ mit dem Startsymbol aus den MikOS-Vorgaben an Plasma
+  # übergeben), dann zurückgenommen (Arbeitsfläche angehalten, Sicherung zurückgespielt, gestartet).
+  grep -qF 'Selbsttest Layout: Das Layout „Fokus“ ist angewendet. Die vorherige Anordnung ist gesichert' "$out" \
+    || { cat "$out"; echo "mikos-desktop-studio: Das Anwenden des Layouts im Selbsttest hat nicht geklappt." >&2; return 1; }
+  grep -qF 'Selbsttest Rückgängig: Die vorherige Anordnung ist wiederhergestellt.' "$out" \
+    || { cat "$out"; echo "mikos-desktop-studio: Das Zurücknehmen des Layouts im Selbsttest hat nicht geklappt." >&2; return 1; }
+  grep -qF 'top.height = 30;' "$script" && grep -qF 'writeConfig("icon", "mikos-logo")' "$script" \
+    || { cat "$script"; echo "mikos-desktop-studio: An Plasma ging nicht das erwartete Skript." >&2; return 1; }
+  [[ $(cat "$applets") == "vor dem Wechsel" ]] \
+    || { cat "$applets"; echo "mikos-desktop-studio: Die Sicherung der Leisten wurde nicht zurückgespielt." >&2; return 1; }
+  grep -qxF 'busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s' "$calls" \
+    && [[ $(grep -c '^systemctl --user \(is-active --quiet\|stop\|start\) plasma-plasmashell.service$' "$calls") == 3 ]] \
+    || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Layout." >&2; return 1; }
+  [[ -z $(ls -A "$srcdir/home/.local/share/desktop-studio/layout-backups" 2>/dev/null) ]] \
+    || { echo "mikos-desktop-studio: Die zurückgespielte Sicherung liegt noch da." >&2; return 1; }
+  [[ $(wc -l < "$calls") == 8 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
 }
 
 package() {

@@ -1,15 +1,16 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 09.12.2026, Fassung 0.2 – Übersicht und Wallpaper.
+Kirigami-Oberfläche. Stand: 09.12.2026, Fassung 0.3 – Übersicht, Wallpaper und Layout.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
 – einmal auf „Create“ klicken, danach lassen sich die Kästchen anklicken.
 
-In dieser Fassung gibt es zwei fertige Seiten. Die **Übersicht** zeigt, was eingestellt ist, und
+In dieser Fassung gibt es drei fertige Seiten. Die **Übersicht** zeigt, was eingestellt ist, und
 vergleicht es mit den Vorgaben von MikOS; sie liest nur. Die Seite **Wallpaper** setzt ein
-Hintergrundbild für Desktop und Sperrbildschirm – als deine eigene Einstellung, ohne Systemrechte
-und ohne Dateien von MikOS anzufassen. Layout und Theme sind Platzhalter und folgen.
+Hintergrundbild für Desktop und Sperrbildschirm. Die Seite **Layout** (neu in 0.3) ordnet die
+Leisten neu an und kann das wieder zurücknehmen. Alles geschieht als deine eigene Einstellung,
+ohne Systemrechte und ohne Dateien von MikOS anzufassen. Die Seite Theme ist ein Platzhalter.
 
 Der Test geht auf dem Notebook und genauso in der virtuellen Maschine (anders als Vela braucht
 die App keine besondere Grafikkarte). Den Zuschnitt für den breiten Monitor siehst du am besten
@@ -74,14 +75,45 @@ Mehr Auswahl bringt das Paket `archlinux-wallpaper` (`sudo pacman -S archlinux-w
 die Seite neu öffnen): sechs dunkle Hintergründe stehen dann oben in der Auswahl, die übrigen
 hinter „Alle Bilder zeigen“.
 
-## E. Layout und Theme
+## E. Layout
 
-Beide Seiten zeigen einen Hinweis, dass sie folgen. Die Seitenleiste lässt sich einklappen.
+Die Seite zeigt fünf Karten, jede mit einer schematischen Vorschau: der Bildschirm mit seinen
+Leisten und einem Fenster. Leisten, die sich ausblenden oder Fenstern ausweichen, sind
+durchscheinend gezeichnet.
 
-## F. Nichts verbogen
+| Layout | Was es tut |
+|---|---|
+| MikOS-Standard | eine schwebende Leiste unten – der Auslieferungszustand. Stellt auch Design und Wallpaper von MikOS wieder her (es läuft `mikos-look --layout`) |
+| Fokus | schmale Leiste oben, Dock unten blendet sich aus – für den breiten Monitor gedacht |
+| COSMIC-Stil | Leiste oben, Dock unten in der Mitte, das Fenstern ausweicht |
+| Deepin-Stil | ein einziges Dock unten in der Mitte |
+| Klassisch | eine Leiste unten über die volle Breite |
 
-Die Übersicht ändert nichts; die Wallpaper-Seite ändert nur deine eigenen Einstellungen und legt
-Zuschnitte in deinem Benutzerordner ab. Gegenproben nach dem Test:
+1. **Auswählen und anwenden:** Karte anklicken, oben rechts „Anwenden“. Es erscheint eine
+   Rückfrage, weil alle vorhandenen Leisten ersetzt werden. Nach „Anwenden“ ordnet Plasma die
+   Leisten sofort neu an, oben erscheint eine grüne Meldung.
+2. **Sicherung:** Unter dem Einleitungssatz steht jetzt „Letzte Sicherung: …“ mit Datum und Uhrzeit.
+3. **Rückgängig:** oben rechts. Die Leisten verschwinden für einen Moment (die Arbeitsfläche von
+   Plasma startet neu) und kommen in der vorherigen Anordnung zurück. Jedes „Rückgängig“ geht
+   einen Schritt weiter zurück, bis keine Sicherung mehr da ist.
+4. **Zurück zum Auslieferungszustand:** „MikOS-Standard“ anwenden.
+
+Worauf zu achten ist: ob das Startmenü in jedem Layout das Gipfel-Logo trägt, ob das Dock auf dem
+richtigen Bildschirm landet (bei mehreren Bildschirmen), ob sich das Dock bei „Fokus“ ausblendet
+und wieder erscheint, wenn die Maus an den unteren Rand fährt. Eigene Miniprogramme, die du
+vorher in eine Leiste gelegt hast, sind nach einem Wechsel weg und kommen nur über „Rückgängig“
+zurück.
+
+Die Sicherungen liegen unter `~/.local/share/desktop-studio/layout-backups` (höchstens zehn).
+
+## F. Theme
+
+Die Seite zeigt einen Hinweis, dass sie folgt. Die Seitenleiste lässt sich einklappen.
+
+## G. Nichts verbogen
+
+Die Übersicht ändert nichts; Wallpaper- und Layout-Seite ändern nur deine eigenen Einstellungen
+und legen Zuschnitte und Sicherungen in deinem Benutzerordner ab. Gegenproben nach dem Test:
 ```bash
 ls ~/.local/share/wallpapers/desktop-studio/     # die Zuschnitte, sonst nichts
 pacman -Qkk mikos-settings mikos-sddm            # keine veränderten Paketdateien

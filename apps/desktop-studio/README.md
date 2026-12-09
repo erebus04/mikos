@@ -6,7 +6,7 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
-Fassung 0.2:
+Fassung 0.3:
 
 - **Übersicht** – zeigt, was eingestellt ist (Globales Design, Farbschema, Plasma-Stil,
   Anwendungsstil, Kvantum, GTK, Icons, Mauszeiger, Fensterdekoration), und vergleicht es mit den
@@ -19,7 +19,15 @@ Fassung 0.2:
   `~/.local/share/wallpapers/desktop-studio`; das Original bleibt unverändert.
   Auf MikOS steht das Standard-Wallpaper an erster Stelle, und der Anmeldebildschirm wird nicht
   angefasst – anders als in der Python-Fassung, die auch SilentSDDM umgestellt hat.
-- **Layout, Theme** – Platzhalter; diese Seiten folgen.
+- **Layout** – fünf Anordnungen der Leisten zur Wahl, jede mit schematischer Vorschau: Fokus,
+  COSMIC-Stil, Deepin-Stil, Klassisch (Vorlagen in `core/layouts/`, übernommen aus der
+  Python-Fassung) und auf MikOS der Auslieferungszustand. Angewendet wird über die
+  Skript-Schnittstelle von Plasma (`busctl … evaluateScript`); der Starter bekommt das Symbol aus
+  den MikOS-Vorgaben. Vor jedem Wechsel werden Plasmas Leisten-Dateien gesichert
+  (`~/.local/share/desktop-studio/layout-backups`, höchstens zehn); „Rückgängig“ spielt die
+  jüngste Sicherung zurück und verbraucht sie. „MikOS-Standard“ ist keine Kopie des Layouts,
+  sondern ruft den Befehl aus den Vorgaben (`LAYOUT_COMMAND`).
+- **Theme** – Platzhalter; diese Seite folgt.
 
 Auf einem MikOS-System gilt für die App, was in [docs/VORGABEN.md](../../docs/VORGABEN.md) steht:
 nichts überschreiben, was einem Paket gehört; die Wahl des Benutzers ist erlaubt.

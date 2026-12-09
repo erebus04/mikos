@@ -7,6 +7,7 @@
 pub mod defaults;
 pub mod env;
 pub mod ini;
+pub mod layout;
 pub mod overview;
 pub mod run;
 pub mod wallpaper;

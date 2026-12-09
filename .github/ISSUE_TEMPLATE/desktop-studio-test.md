@@ -38,11 +38,25 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Sperrbildschirm (`Super+L`) zeigt das Bild
 - [ ] Zurück zu „MikOS Gipfel“ klappt
 
-### E. Layout und Theme
-- [ ] Beide Seiten zeigen den Hinweis „folgt“
+### E. Layout
+- [ ] Fünf Karten mit Vorschau, „MikOS-Standard“ zuerst und als „Vorgabe“ markiert
+- [ ] „Anwenden“ fragt nach, bevor es die Leisten ersetzt
+- [ ] „Fokus“: schmale Leiste oben, Dock unten blendet sich aus und kommt am unteren Rand wieder
+- [ ] „COSMIC-Stil“: Leiste oben, Dock unten weicht Fenstern aus
+- [ ] „Deepin-Stil“: ein Dock unten in der Mitte
+- [ ] „Klassisch“: eine Leiste unten über die volle Breite
+- [ ] Das Startmenü trägt in jedem Layout das Gipfel-Logo
+- [ ] Leisten und Dock liegen auf dem richtigen Bildschirm
+- [ ] Nach dem Anwenden: grüne Meldung, darunter „Letzte Sicherung: …“ mit Uhrzeit
+- [ ] „Rückgängig“ bringt die vorherige Anordnung zurück (Leisten verschwinden kurz)
+- [ ] Mehrmals „Rückgängig“ geht Schritt für Schritt zurück
+- [ ] „MikOS-Standard“ stellt die Leiste des Auslieferungszustands wieder her
+
+### F. Theme
+- [ ] Die Seite zeigt den Hinweis „folgt“
 - [ ] Seitenleiste lässt sich ein- und ausklappen
 
-### F. Nichts verbogen
+### G. Nichts verbogen
 - [ ] `pacman -Qkk mikos-settings mikos-sddm` meldet keine veränderten Dateien
 - [ ] `mikos-look` meldet keine beiseitegelegten Dateien
 - [ ] Anmeldebildschirm sieht aus wie vorher

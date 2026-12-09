@@ -1,0 +1,593 @@
+//! Layout: die Anordnung der Leisten. Eine Handvoll fertiger Anordnungen zum Anwenden, dazu der
+//! Weg zurück – zur vorherigen Anordnung (Sicherung) und zum Auslieferungszustand von MikOS.
+//!
+//! Angewendet wird über die Skript-Schnittstelle von Plasma (`evaluateScript`); die Vorlagen
+//! liegen als JavaScript in `core/layouts/`. Vor jedem Wechsel werden die beiden Dateien, in denen
+//! Plasma die Leisten ablegt, gesichert. „Rückgängig“ spielt die jüngste Sicherung zurück und
+//! verbraucht sie dabei – mehrmals gedrückt geht es also Schritt für Schritt zurück.
+//!
+//! Das MikOS-Standardlayout ist keine Kopie: Es steckt im Global Theme und wird mit dem Befehl
+//! aus den Vorgaben (`LAYOUT_COMMAND`) angewendet (docs/VORGABEN.md).
+
+use std::path::PathBuf;
+
+use serde::Serialize;
+
+use crate::run::Runner;
+use crate::{Defaults, Env};
+
+/// Kennung des Eintrags „MikOS-Standard“.
+pub const MIKOS_ID: &str = "mikos";
+/// Die Dateien, in denen Plasma Leisten und Arbeitsfläche ablegt (im Einstellungsordner des Benutzers).
+pub const CONFIG_FILES: [&str; 2] = ["plasma-org.kde.plasma.desktop-appletsrc", "plasmashellrc"];
+/// So viele Sicherungen bleiben liegen.
+pub const KEEP_BACKUPS: usize = 10;
+/// Der Dienst, unter dem die Arbeitsfläche von Plasma läuft.
+const PLASMASHELL_SERVICE: &str = "plasma-plasmashell.service";
+
+/// Eine Leiste in der schematischen Vorschau.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelSketch {
+    /// Bildschirmkante: `top` oder `bottom`
+    pub edge: &'static str,
+    /// über die volle Breite (sonst: so lang wie der Inhalt, mittig)
+    pub fill: bool,
+    /// Höhe in Pixeln
+    pub height: u32,
+    /// schwebend (mit Abstand zum Rand)
+    pub floating: bool,
+    /// `none` bleibt stehen, `autohide` blendet sich aus, `dodgewindows` weicht Fenstern aus
+    pub hiding: &'static str,
+    /// Zahl der Elemente links, in der Mitte und rechts
+    pub left: u8,
+    /// siehe `left`
+    pub center: u8,
+    /// siehe `left`
+    pub right: u8,
+}
+
+/// Wie ein Layout angewendet wird.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    /// Vorlage aus `core/layouts/`; `fallback_icon` ist das Symbol des Starters, wenn die
+    /// Vorgaben keines nennen
+    Script { script: &'static str, fallback_icon: &'static str },
+    /// der Befehl aus den MikOS-Vorgaben
+    MikosCommand,
+}
+
+/// Ein Eintrag der Auswahl.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Layout {
+    /// Kennung
+    pub id: &'static str,
+    /// Name
+    pub title: &'static str,
+    /// Beschreibung in ein, zwei Sätzen
+    pub description: &'static str,
+    /// Zusatz, der vor dem Anwenden wichtig ist (leer, wenn es nichts zu sagen gibt)
+    pub note: &'static str,
+    /// das Standardlayout von MikOS
+    pub is_default: bool,
+    /// die Leisten für die Vorschau
+    pub panels: Vec<PanelSketch>,
+    #[serde(skip)]
+    source: Source,
+}
+
+const fn bar(edge: &'static str, height: u32, floating: bool, left: u8, center: u8, right: u8) -> PanelSketch {
+    PanelSketch { edge, fill: true, height, floating, hiding: "none", left, center, right }
+}
+
+const fn dock(height: u32, hiding: &'static str, items: u8) -> PanelSketch {
+    PanelSketch { edge: "bottom", fill: false, height, floating: true, hiding, left: 0, center: items, right: 0 }
+}
+
+/// Die Auswahl. Der Eintrag „MikOS-Standard“ steht vorn und erscheint nur, wenn die Vorgaben
+/// einen Befehl dafür nennen.
+pub fn catalog(defaults: Option<&Defaults>) -> Vec<Layout> {
+    let mut out = Vec::new();
+    if defaults.and_then(|d| d.get("LAYOUT_COMMAND")).is_some() {
+        out.push(Layout {
+            id: MIKOS_ID,
+            title: "MikOS-Standard",
+            description: "Eine schwebende Leiste unten über die volle Breite – so wird MikOS ausgeliefert.",
+            note: "Stellt neben den Leisten auch Design und Wallpaper von MikOS wieder her.",
+            is_default: true,
+            panels: vec![bar("bottom", 44, true, 6, 0, 3)],
+            source: Source::MikosCommand,
+        });
+    }
+    out.push(Layout {
+        id: "fokus",
+        title: "Fokus",
+        description: "Schmale Leiste oben mit Menü, Arbeitsflächen, Uhr und Systemabschnitt; das Dock unten blendet sich aus. \
+                      Lässt Fenstern die volle Höhe.",
+        note: "",
+        is_default: false,
+        panels: vec![bar("top", 30, false, 2, 1, 1), dock(56, "autohide", 4)],
+        source: Source::Script { script: include_str!("../layouts/fokus.js"), fallback_icon: "start-here-kde-symbolic" },
+    });
+    out.push(Layout {
+        id: "cosmic",
+        title: "COSMIC-Stil",
+        description: "Leiste oben mit Arbeitsflächen, Uhr in der Mitte und Systemabschnitt; Dock unten in der Mitte, das Fenstern ausweicht.",
+        note: "",
+        is_default: false,
+        panels: vec![bar("top", 34, true, 1, 1, 1), dock(60, "dodgewindows", 5)],
+        source: Source::Script { script: include_str!("../layouts/cosmic.js"), fallback_icon: "view-app-grid-symbolic" },
+    });
+    out.push(Layout {
+        id: "deepin",
+        title: "Deepin-Stil",
+        description: "Ein einziges schwebendes Dock unten in der Mitte: Starter, Programme, Systemabschnitt und Uhr. Es weicht Fenstern aus.",
+        note: "",
+        is_default: false,
+        panels: vec![dock(60, "dodgewindows", 8)],
+        source: Source::Script { script: include_str!("../layouts/deepin.js"), fallback_icon: "view-app-grid-symbolic" },
+    });
+    out.push(Layout {
+        id: "klassisch",
+        title: "Klassisch",
+        description: "Eine Leiste unten über die volle Breite, wie bei Plasma üblich.",
+        note: "",
+        is_default: false,
+        panels: vec![bar("bottom", 44, true, 6, 0, 3)],
+        source: Source::Script { script: include_str!("../layouts/klassisch.js"), fallback_icon: "start-here-kde-symbolic" },
+    });
+    out
+}
+
+/// Die Auswahl als JSON-Liste für die Oberfläche.
+pub fn catalog_json(entries: &[Layout]) -> String {
+    serde_json::to_string(entries).unwrap_or_else(|_| "[]".to_string())
+}
+
+/// Das Skript eines Layouts, fertig zum Anwenden. Der Starter bekommt das Symbol aus den Vorgaben
+/// (`START_ICON`, auf MikOS das Gipfel-Logo), sonst das der Vorlage. `None` für unbekannte
+/// Kennungen und für „MikOS-Standard“ (das hat kein Skript, sondern einen Befehl).
+pub fn script(id: &str, defaults: Option<&Defaults>) -> Option<String> {
+    let layout = catalog(defaults).into_iter().find(|l| l.id == id)?;
+    let Source::Script { script, fallback_icon } = layout.source else { return None };
+    // Der Name landet in einer JavaScript-Zeichenkette: nur zulassen, was ein Symbolname sein kann.
+    let icon = defaults
+        .and_then(|d| d.get("START_ICON"))
+        .filter(|v| v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')))
+        .unwrap_or(fallback_icon);
+    Some(script.replace("@START_ICON@", icon))
+}
+
+// --- Sicherungen -----------------------------------------------------------------------------
+
+/// Eine Sicherung der Leisten-Anordnung.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Backup {
+    /// Ordner der Sicherung
+    pub dir: PathBuf,
+    /// Zeitpunkt in Sekunden seit 1970 (UTC)
+    pub time: u64,
+}
+
+/// Ordner, in dem die Sicherungen liegen.
+pub fn backup_dir(env: &Env) -> PathBuf {
+    env.data_home.join("desktop-studio").join("layout-backups")
+}
+
+/// Tage seit 1970 für ein Datum (gregorianisch).
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// Datum zu Tagen seit 1970.
+fn civil_from_days(days: i64) -> (i64, i64, i64) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(month <= 2), month, day)
+}
+
+/// Ordnername einer Sicherung: `JJJJMMTT-HHMMSS` in Weltzeit – so sortiert der Name nach dem Alter.
+fn stamp(time: u64) -> String {
+    let (days, rest) = ((time / 86_400) as i64, time % 86_400);
+    let (y, m, d) = civil_from_days(days);
+    format!("{y:04}{m:02}{d:02}-{:02}{:02}{:02}", rest / 3600, rest % 3600 / 60, rest % 60)
+}
+
+/// Zeitpunkt aus einem Ordnernamen; ein Zusatz hinter dem Stempel (`-2`) wird überlesen.
+fn parse_stamp(name: &str) -> Option<u64> {
+    let b = name.as_bytes();
+    if b.len() < 15 || b[8] != b'-' || !b[..8].iter().chain(&b[9..15]).all(u8::is_ascii_digit) {
+        return None;
+    }
+    let n = |r: std::ops::Range<usize>| name[r].parse::<i64>().ok();
+    let (y, m, d, h, mi, s) = (n(0..4)?, n(4..6)?, n(6..8)?, n(9..11)?, n(11..13)?, n(13..15)?);
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || h > 23 || mi > 59 || s > 59 {
+        return None;
+    }
+    u64::try_from(days_from_civil(y, m, d) * 86_400 + h * 3600 + mi * 60 + s).ok()
+}
+
+/// Die vorhandenen Sicherungen, die jüngste zuerst.
+pub fn backups(env: &Env) -> Vec<Backup> {
+    let mut out: Vec<(String, Backup)> = std::fs::read_dir(backup_dir(env))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let time = parse_stamp(&name)?;
+            Some((name, Backup { dir: e.path(), time }))
+        })
+        .collect();
+    out.sort_by(|a, b| b.0.cmp(&a.0));
+    out.into_iter().map(|(_, b)| b).collect()
+}
+
+/// Sichert die Anordnung, wie sie jetzt in den Dateien steht. `Ok(None)`: Es gibt noch nichts zu
+/// sichern (keine der Dateien vorhanden). Ältere Sicherungen über [`KEEP_BACKUPS`] hinaus werden entfernt.
+pub fn backup(env: &Env, now: u64) -> Result<Option<Backup>, String> {
+    let present: Vec<&str> = CONFIG_FILES.iter().copied().filter(|f| env.config_home.join(f).is_file()).collect();
+    if present.is_empty() {
+        return Ok(None);
+    }
+    let base = backup_dir(env);
+    let mut dir = base.join(stamp(now));
+    let mut n = 2;
+    while dir.exists() {
+        dir = base.join(format!("{}-{n}", stamp(now)));
+        n += 1;
+    }
+    let fail = |e: std::io::Error| format!("Die Sicherung ließ sich nicht anlegen ({}): {e}", dir.display());
+    std::fs::create_dir_all(&dir).map_err(fail)?;
+    for file in present {
+        if let Err(e) = std::fs::copy(env.config_home.join(file), dir.join(file)) {
+            let _ = std::fs::remove_dir_all(&dir);
+            return Err(fail(e));
+        }
+    }
+    for old in backups(env).into_iter().skip(KEEP_BACKUPS) {
+        let _ = std::fs::remove_dir_all(old.dir);
+    }
+    Ok(Some(Backup { dir, time: now }))
+}
+
+// --- Anwenden und zurücknehmen ---------------------------------------------------------------
+
+fn args(list: &[&str]) -> Vec<String> {
+    list.iter().map(|s| (*s).to_string()).collect()
+}
+
+fn first_line(text: &str) -> &str {
+    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("")
+}
+
+/// Wendet ein Layout an; vorher wird die jetzige Anordnung gesichert. Gibt Erfolg und einen Satz
+/// für die Oberfläche zurück.
+pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, id: &str, now: u64) -> (bool, String) {
+    let Some(layout) = catalog(defaults).into_iter().find(|l| l.id == id) else {
+        return (false, format!("Das Layout „{id}“ gibt es nicht."));
+    };
+    let saved = match backup(env, now) {
+        Ok(b) => b.is_some(),
+        // Ohne Sicherung kein Wechsel: Der Weg zurück wäre sonst verbaut.
+        Err(e) => return (false, format!("{e} Das Layout wurde nicht geändert.")),
+    };
+    let failure = match layout.source {
+        Source::Script { .. } => {
+            let script = script(id, defaults).unwrap_or_default();
+            let call = args(&["--user", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", &script]);
+            match runner.run("busctl", &call) {
+                Err(e) => Some(e),
+                Ok(out) if out.code != 0 => {
+                    Some(format!("Plasma hat nicht geantwortet – läuft eine Plasma-Sitzung? ({})", first_line(&out.text)))
+                }
+                // Plasma antwortet mit dem, was das Skript ausgegeben hat: leer, wenn alles durchlief.
+                Ok(out) => match out.text.trim() {
+                    "" | "s \"\"" => None,
+                    reply => Some(format!("Plasma meldet: {}", reply.strip_prefix("s ").unwrap_or(reply).trim_matches('"'))),
+                },
+            }
+        }
+        Source::MikosCommand => {
+            let command = defaults.and_then(|d| d.get("LAYOUT_COMMAND")).unwrap_or_default();
+            let mut words = command.split_whitespace();
+            match words.next() {
+                None => Some("In den MikOS-Vorgaben steht kein Befehl für das Standardlayout.".to_string()),
+                Some(program) => match runner.run(program, &words.map(str::to_string).collect::<Vec<_>>()) {
+                    Err(e) => Some(e),
+                    Ok(out) if out.code != 0 => {
+                        Some(format!("„{command}“ ist gescheitert: {}", out.text.lines().last().unwrap_or("").trim()))
+                    }
+                    Ok(_) => None,
+                },
+            }
+        }
+    };
+    let undo = if saved { " Die vorherige Anordnung ist gesichert; „Rückgängig“ holt sie zurück." } else { "" };
+    match failure {
+        None => (true, format!("Das Layout „{}“ ist angewendet.{undo}", layout.title)),
+        Some(why) => (false, format!("Das Layout „{}“ ließ sich nicht anwenden. {why}", layout.title)),
+    }
+}
+
+/// Spielt die jüngste Sicherung zurück und entfernt sie danach. Dazu wird die Arbeitsfläche von
+/// Plasma kurz angehalten – sie schreibt ihre Dateien beim Beenden selbst und würde die
+/// zurückgespielten sonst überschreiben.
+pub fn restore(runner: &mut dyn Runner, env: &Env) -> (bool, String) {
+    let Some(latest) = backups(env).into_iter().next() else {
+        return (false, "Es gibt keine Sicherung, die sich zurückspielen ließe.".to_string());
+    };
+    match runner.run("systemctl", &args(&["--user", "is-active", "--quiet", PLASMASHELL_SERVICE])) {
+        Err(e) => return (false, e),
+        Ok(out) if out.code != 0 => {
+            return (false, "Die Arbeitsfläche von Plasma läuft hier nicht als Dienst des Benutzers; \
+                            ohne das lässt sich die Sicherung nicht sicher zurückspielen. Nichts geändert.".to_string());
+        }
+        Ok(_) => {}
+    }
+    if let Some(why) = run_ok(runner, "systemctl", &["--user", "stop", PLASMASHELL_SERVICE]) {
+        return (false, format!("Die Arbeitsfläche ließ sich nicht anhalten ({why}). Nichts geändert."));
+    }
+    let mut copy_error = None;
+    for file in CONFIG_FILES {
+        let from = latest.dir.join(file);
+        if from.is_file() {
+            if let Err(e) = std::fs::copy(&from, env.config_home.join(file)) {
+                copy_error = Some(format!("{file}: {e}"));
+                break;
+            }
+        }
+    }
+    // Die Arbeitsfläche in jedem Fall wieder starten.
+    let start_error = run_ok(runner, "systemctl", &["--user", "start", PLASMASHELL_SERVICE]);
+    if let Some(why) = copy_error {
+        return (false, format!("Die Sicherung ließ sich nicht zurückspielen ({why})."));
+    }
+    let _ = std::fs::remove_dir_all(&latest.dir);
+    match start_error {
+        None => (true, "Die vorherige Anordnung ist wiederhergestellt.".to_string()),
+        Some(why) => (false, format!("Die Sicherung ist zurückgespielt, aber die Arbeitsfläche startet nicht ({why}). \
+                                      Bitte ab- und wieder anmelden.")),
+    }
+}
+
+/// Führt einen Befehl aus; `None` bei Erfolg, sonst der Grund.
+fn run_ok(runner: &mut dyn Runner, program: &str, list: &[&str]) -> Option<String> {
+    match runner.run(program, &args(list)) {
+        Err(e) => Some(e),
+        Ok(out) if out.code != 0 => Some(if out.text.trim().is_empty() { format!("Rückgabewert {}", out.code) } else { first_line(&out.text).to_string() }),
+        Ok(_) => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::run::RecordingRunner;
+    use std::fs;
+
+    const DEFAULTS: &str = "LAYOUT_COMMAND=\"mikos-look --layout\"\nSTART_ICON=\"mikos-logo\"\n";
+
+    fn scratch(name: &str) -> (Env, PathBuf) {
+        let root = std::env::temp_dir().join(format!("desktop-studio-layout-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let config = root.join("home/anna/.config");
+        fs::create_dir_all(&config).unwrap();
+        let env = Env::with_dirs(config, Vec::new(), root.join("defaults.conf"), root.join("os-release"));
+        (env, root)
+    }
+
+    fn write_config(env: &Env, marker: &str) {
+        for f in CONFIG_FILES {
+            fs::write(env.config_home.join(f), format!("{f}: {marker}\n")).unwrap();
+        }
+    }
+
+    fn has_config(dir: &std::path::Path) -> bool {
+        CONFIG_FILES.iter().any(|f| dir.join(f).is_file())
+    }
+
+    fn read_config(env: &Env) -> String {
+        fs::read_to_string(env.config_home.join(CONFIG_FILES[0])).unwrap()
+    }
+
+    #[test]
+    fn auswahl_mit_und_ohne_mikos() {
+        let plain: Vec<&str> = catalog(None).iter().map(|l| l.id).collect();
+        assert_eq!(plain, ["fokus", "cosmic", "deepin", "klassisch"]);
+        let d = Defaults::parse(DEFAULTS);
+        let mikos = catalog(Some(&d));
+        assert_eq!(mikos[0].id, MIKOS_ID);
+        assert!(mikos[0].is_default && !mikos[0].note.is_empty());
+        assert_eq!(mikos.len(), 5);
+        // jede Leiste der Vorschau hat Inhalt und eine bekannte Kante
+        for l in &mikos {
+            assert!(!l.panels.is_empty(), "{}", l.id);
+            for p in &l.panels {
+                assert!(["top", "bottom"].contains(&p.edge) && p.left + p.center + p.right > 0 && p.height > 0, "{}", l.id);
+            }
+        }
+        let json = catalog_json(&mikos);
+        assert!(json.contains("\"isDefault\":true") && json.contains("\"hiding\":\"autohide\"") && !json.contains("source"), "{json}");
+    }
+
+    #[test]
+    fn skripte_bekommen_das_symbol_aus_den_vorgaben() {
+        let d = Defaults::parse(DEFAULTS);
+        for id in ["fokus", "cosmic", "deepin", "klassisch"] {
+            let with = script(id, Some(&d)).unwrap();
+            assert!(with.contains("writeConfig(\"icon\", \"mikos-logo\")") && !with.contains("@START_ICON@"), "{id}");
+            let without = script(id, None).unwrap();
+            assert!(without.contains("-symbolic\")") && !without.contains('@'), "{id}");
+            // jede Vorlage räumt zuerst die alten Leisten ab und legt mindestens eine neue an
+            assert!(with.contains("panels().forEach(function (p) { p.remove(); });") && with.contains("new Panel"), "{id}");
+        }
+        assert_eq!(script(MIKOS_ID, Some(&d)), None);
+        assert_eq!(script("gibt-es-nicht", None), None);
+        // ein Name, der kein Symbolname sein kann, kommt nicht ins Skript
+        let bad = Defaults::parse("START_ICON=\"x\\\"); panels(); (\\\"\"\n");
+        assert!(script("fokus", Some(&bad)).unwrap().contains("start-here-kde-symbolic"));
+    }
+
+    #[test]
+    fn zeitstempel_hin_und_zurueck() {
+        assert_eq!(stamp(0), "19700101-000000");
+        assert_eq!(stamp(1_796_835_900), "20261209-170500");
+        assert_eq!(stamp(951_782_400), "20000229-000000");
+        for t in [0, 86_399, 951_782_400, 1_796_835_900, 4_102_444_799] {
+            assert_eq!(parse_stamp(&stamp(t)), Some(t));
+        }
+        assert_eq!(parse_stamp("20261209-170500-2"), Some(1_796_835_900));
+        for bad in ["", "20261209", "20261309-174500", "2026x209-174500", "20261209_174500", "20261209-246000"] {
+            assert_eq!(parse_stamp(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn sichern_behaelt_die_juengsten() {
+        let (env, root) = scratch("sichern");
+        assert_eq!(backup(&env, 1000).unwrap(), None, "ohne Dateien gibt es nichts zu sichern");
+        write_config(&env, "a");
+        let first = backup(&env, 1_796_835_900).unwrap().unwrap();
+        assert!(has_config(&first.dir) && first.dir.ends_with("20261209-170500"));
+        // zweimal in derselben Sekunde: eigener Ordner
+        let second = backup(&env, 1_796_835_900).unwrap().unwrap();
+        assert!(second.dir.ends_with("20261209-170500-2"));
+        for i in 0..12 {
+            backup(&env, 1_796_836_000 + i).unwrap();
+        }
+        let all = backups(&env);
+        assert_eq!(all.len(), KEEP_BACKUPS);
+        assert_eq!(all[0].time, 1_796_836_011);
+        assert!(all.windows(2).all(|w| w[0].time >= w[1].time));
+        assert!(!first.dir.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn anwenden_sichert_und_ruft_plasma() {
+        let (env, root) = scratch("anwenden");
+        write_config(&env, "vorher");
+        let d = Defaults::parse(DEFAULTS);
+        let mut r = RecordingRunner::default();
+        let (ok, text) = apply(&mut r, &env, Some(&d), "fokus", 1_796_835_900);
+        assert!(ok, "{text}");
+        assert!(text.contains("„Fokus“ ist angewendet") && text.contains("Rückgängig"), "{text}");
+        assert_eq!(r.calls.len(), 1);
+        let call = &r.calls[0];
+        assert_eq!(&call[..8], ["busctl", "--user", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s"]);
+        assert!(call[8].contains("top.height = 30;") && call[8].contains("mikos-logo"));
+        assert_eq!(backups(&env).len(), 1);
+
+        // MikOS-Standard: der Befehl aus den Vorgaben, kein Skript
+        let mut r = RecordingRunner::default();
+        let (ok, text) = apply(&mut r, &env, Some(&d), MIKOS_ID, 1_796_835_901);
+        assert!(ok, "{text}");
+        assert_eq!(r.calls, [["mikos-look", "--layout"]]);
+        assert_eq!(backups(&env).len(), 2);
+
+        // ohne Vorgaben gibt es den Eintrag nicht
+        let (ok, text) = apply(&mut RecordingRunner::default(), &env, None, MIKOS_ID, 1_796_835_902);
+        assert!(!ok && text.contains("gibt es nicht"), "{text}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn anwenden_meldet_fehler_verstaendlich() {
+        let (env, root) = scratch("fehler");
+        write_config(&env, "vorher");
+        // busctl fehlt
+        let mut r = RecordingRunner { missing: vec!["busctl".into()], ..Default::default() };
+        let (ok, text) = apply(&mut r, &env, None, "deepin", 10);
+        assert!(!ok && text.contains("„Deepin-Stil“ ließ sich nicht anwenden") && text.contains("nicht installiert"), "{text}");
+        // keine Plasma-Sitzung
+        let mut r = RecordingRunner { failing: vec![("busctl".into(), "Call failed: The name is not activatable".into())], ..Default::default() };
+        let (ok, text) = apply(&mut r, &env, None, "deepin", 11);
+        assert!(!ok && text.contains("läuft eine Plasma-Sitzung?") && text.contains("not activatable"), "{text}");
+        // die Sicherung lässt sich nicht anlegen: dann wird nichts geändert
+        let blocker = backup_dir(&env);
+        fs::remove_dir_all(&blocker).unwrap();
+        fs::write(&blocker, "kein Ordner").unwrap();
+        let mut r = RecordingRunner::default();
+        let (ok, text) = apply(&mut r, &env, None, "deepin", 12);
+        assert!(!ok && text.contains("nicht geändert") && r.calls.is_empty(), "{text}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Attrappe, die auf den Aufruf von Plasma mit einer Meldung des Skripts antwortet.
+    struct Reply(&'static str);
+    impl Runner for Reply {
+        fn run(&mut self, _: &str, _: &[String]) -> Result<crate::run::Output, String> {
+            Ok(crate::run::Output { code: 0, text: self.0.to_string() })
+        }
+    }
+
+    #[test]
+    fn antwort_von_plasma_wird_ausgewertet() {
+        let (env, root) = scratch("antwort");
+        assert!(apply(&mut Reply("s \"\""), &env, None, "cosmic", 1).0);
+        let (ok, text) = apply(&mut Reply("s \"Error: Could not find widget org.kde.plasma.kickerdash\""), &env, None, "cosmic", 2);
+        assert!(!ok && text.contains("Plasma meldet: Error: Could not find widget"), "{text}");
+        // ohne vorhandene Dateien gab es nichts zu sichern: kein Hinweis auf „Rückgängig“
+        let (_, text) = apply(&mut Reply("s \"\""), &env, None, "cosmic", 3);
+        assert!(!text.contains("Rückgängig"), "{text}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn rueckgaengig_geht_schritt_fuer_schritt_zurueck() {
+        let (env, root) = scratch("zurueck");
+        let (ok, text) = restore(&mut RecordingRunner::default(), &env);
+        assert!(!ok && text.contains("keine Sicherung"), "{text}");
+
+        write_config(&env, "erster Stand");
+        backup(&env, 100).unwrap();
+        write_config(&env, "zweiter Stand");
+        backup(&env, 200).unwrap();
+        write_config(&env, "dritter Stand");
+
+        let mut r = RecordingRunner::default();
+        let (ok, text) = restore(&mut r, &env);
+        assert!(ok, "{text}");
+        assert!(read_config(&env).contains("zweiter Stand"));
+        let service = "plasma-plasmashell.service";
+        assert_eq!(r.calls, [
+            vec!["systemctl", "--user", "is-active", "--quiet", service],
+            vec!["systemctl", "--user", "stop", service],
+            vec!["systemctl", "--user", "start", service],
+        ]);
+        assert_eq!(backups(&env).len(), 1);
+        assert!(restore(&mut RecordingRunner::default(), &env).0);
+        assert!(read_config(&env).contains("erster Stand"));
+        assert!(backups(&env).is_empty());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn rueckgaengig_aendert_nichts_ohne_den_dienst() {
+        let (env, root) = scratch("ohne-dienst");
+        write_config(&env, "alt");
+        backup(&env, 100).unwrap();
+        write_config(&env, "neu");
+        let mut r = RecordingRunner { failing: vec![("systemctl".into(), String::new())], ..Default::default() };
+        let (ok, text) = restore(&mut r, &env);
+        assert!(!ok && text.contains("Nichts geändert"), "{text}");
+        assert_eq!(r.calls.len(), 1, "nur die Abfrage, kein Anhalten");
+        assert!(read_config(&env).contains("neu"));
+        assert_eq!(backups(&env).len(), 1, "die Sicherung bleibt liegen");
+        fs::remove_dir_all(root).unwrap();
+    }
+}

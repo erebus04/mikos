@@ -11,10 +11,12 @@ fn main() {
             "qml/OverviewPage.qml",
             "qml/WallpaperPage.qml",
             "qml/CropPreview.qml",
+            "qml/LayoutPage.qml",
+            "qml/LayoutSketch.qml",
             "qml/PlaceholderPage.qml",
         ]),
     )
-    .files(["src/backend.rs", "src/wallpapers.rs", "src/imaging.rs"])
+    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/imaging.rs"])
     // Bildverarbeitung mit Qt (lesen, zuschneiden, speichern)
     .include_dir("cpp")
     .cpp_files(["cpp/imaging.cpp", "cpp/imaging.h"])

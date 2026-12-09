@@ -22,6 +22,7 @@ pub mod qobject {
         #[qproperty(QString, app_version, cxx_name = "appVersion")]
         #[qproperty(bool, self_test, cxx_name = "selfTest")]
         #[qproperty(QString, self_test_apply, cxx_name = "selfTestApply")]
+        #[qproperty(QString, self_test_layout, cxx_name = "selfTestLayout")]
         #[qproperty(QString, shot_dir, cxx_name = "shotDir")]
         type Studio = super::StudioRust;
 
@@ -63,6 +64,9 @@ pub struct StudioRust {
     /// (`DESKTOP_STUDIO_SELFTEST_APPLY=/pfad/bild.png`), sonst leer. Nur für den Paketbau gedacht,
     /// wo Attrappen der Plasma-Werkzeuge im Pfad stehen.
     self_test_apply: QString,
+    /// Im Selbsttest zusätzlich dieses Layout anwenden und wieder zurücknehmen
+    /// (`DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus`), sonst leer. Ebenfalls nur für den Paketbau.
+    self_test_layout: QString,
     /// Im Selbsttest: Ordner für Bildschirmfotos der Seiten (`DESKTOP_STUDIO_SHOTS`), sonst leer
     shot_dir: QString,
 }
@@ -81,6 +85,7 @@ impl Default for StudioRust {
             app_version: QString::from(desktop_studio_core::VERSION),
             self_test: std::env::args().any(|a| a == "--selftest"),
             self_test_apply: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_APPLY").unwrap_or_default()),
+            self_test_layout: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_LAYOUT").unwrap_or_default()),
             shot_dir: QString::from(&std::env::var("DESKTOP_STUDIO_SHOTS").unwrap_or_default()),
         }
     }

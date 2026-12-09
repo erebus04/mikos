@@ -174,15 +174,17 @@ Anmeldung, 5 Snapshots eingestellt.
 3. **Vela auf dem Notebook testen** (Mike). Geht nicht in VMware: Vela braucht Vulkan 1.4 und hat
    keinen Software-Ersatz. Anleitung in [VELA-TEST.md](VELA-TEST.md), Checkliste als Issue-Vorlage
    „Vela-Test“. Voraussetzung ist die eingebundene MikOS-Paketquelle (`mikos-update`).
-4. **Desktop Studio** (Rust). Erledigt: Fassung 0.2 – Seiten „Übersicht“ (eingestellte Werte gegen
-   die MikOS-Vorgaben, liest nur) und „Wallpaper“ (Auswahl, eigenes Bild, Zuschnitt mit Vorschau,
-   Setzen als Desktop-Hintergrund und Sperrbildschirm). Test durch Mike:
-   [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Checkliste als Issue-Vorlage. Als Nächstes,
-   in dieser Reihenfolge:
-   1. Layout-Seite (vier Leisten-Layouts aus der Python-Fassung, zurück zum MikOS-Layout über
-      `LAYOUT_COMMAND`).
-   2. Übersicht: „Zurück zur Vorgabe“ als Knopf (`APPLY_COMMAND`).
-   3. Theme-Seite nach dem Vorbild Soplos Theme Manager 3.0: Karten mit Vorschau, komplette Themes
+4. **Desktop Studio** (Rust). Erledigt: Fassung 0.3 – Seiten „Übersicht“ (eingestellte Werte gegen
+   die MikOS-Vorgaben, liest nur), „Wallpaper“ (Auswahl, eigenes Bild, Zuschnitt mit Vorschau,
+   Setzen als Desktop-Hintergrund und Sperrbildschirm; von Mike am 09.12. getestet: funktioniert)
+   und „Layout“ (vier Leisten-Layouts aus der Python-Fassung plus MikOS-Standard über
+   `LAYOUT_COMMAND`, Sicherung vor jedem Wechsel, „Rückgängig“ Schritt für Schritt). Die
+   Layout-Seite ist nur mit Attrappen geprüft (Plasma, systemd gespielt); ob Plasma die Skripte
+   so annimmt und ob das Zurückspielen in einer echten Sitzung sauber läuft, zeigt erst Mikes
+   Test: [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Abschnitt E, Checkliste als
+   Issue-Vorlage. Als Nächstes, in dieser Reihenfolge:
+   1. Übersicht: „Zurück zur Vorgabe“ als Knopf (`APPLY_COMMAND`).
+   2. Theme-Seite nach dem Vorbild Soplos Theme Manager 3.0: Karten mit Vorschau, komplette Themes
       sichern, exportieren, importieren.
 5. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür
    `testiso.sh` mit QEMU in seinem Bauablauf).
