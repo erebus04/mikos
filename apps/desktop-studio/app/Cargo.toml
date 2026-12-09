@@ -1,0 +1,19 @@
+[package]
+name = "desktop-studio"
+description = "Desktop Studio: Aussehen des Plasma-Desktops verwalten"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+desktop-studio-core = { path = "../core" }
+cxx = "1.0"
+cxx-qt = "0.10"
+# qt_full: Qt Gui, Qt Qml und Qt Quick Controls (für die Wahl des Stils)
+cxx-qt-lib = { version = "0.10", features = ["qt_full"] }
+# QApplication: Der Plasma-Stil für Qt Quick (org.kde.desktop) braucht eine Widgets-Anwendung.
+cxx-qt-lib-extras = "0.10"
+
+[build-dependencies]
+cxx-qt-build = { version = "0.10", features = ["link_qt_object_files"] }

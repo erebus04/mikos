@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop Studio
+GenericName=Aussehen des Desktops
+Comment=Theme, Wallpaper und Leisten des Plasma-Desktops verwalten
+Exec=desktop-studio
+Icon=preferences-desktop-theme-global
+Terminal=false
+Categories=Qt;KDE;Settings;DesktopSettings;
+Keywords=Theme;Design;Wallpaper;Hintergrund;Layout;Leiste;MikOS;
+StartupWMClass=desktop-studio

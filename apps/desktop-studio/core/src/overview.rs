@@ -1,0 +1,335 @@
+//! Übersicht: das eingestellte Aussehen des Desktops, verglichen mit den Vorgaben von MikOS.
+//!
+//! Gelesen wird so, wie Plasma selbst liest: zuerst die Einstellung des Benutzers, dann die Werte
+//! des gewählten Global Theme (`kdedefaults`), dann die systemweiten. Dieselben Stellen fragt
+//! `mikos-info` ab; beide müssen dasselbe anzeigen.
+
+use serde::Serialize;
+
+use crate::{Defaults, Env};
+use crate::ini::Ini;
+
+/// Wie eine Einstellung zur Vorgabe steht.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum State {
+    /// entspricht der MikOS-Vorgabe
+    Match,
+    /// weicht von der MikOS-Vorgabe ab
+    Differs,
+    /// es gibt eine Vorgabe, aber auf dem System ist nichts eingestellt
+    Unset,
+    /// kein Vergleich möglich (kein MikOS-System oder keine Vorgabe für diese Einstellung)
+    Plain,
+}
+
+/// Eine Zeile der Übersicht.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Row {
+    /// feste Kennung der Einstellung
+    pub id: &'static str,
+    /// Bezeichnung für die Anzeige
+    pub label: &'static str,
+    /// eingestellter Wert, leer wenn nichts eingestellt ist
+    pub current: String,
+    /// Vorgabe von MikOS, leer wenn es keine gibt
+    pub expected: String,
+    pub state: State,
+}
+
+/// Das Ergebnis eines Lesedurchgangs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Overview {
+    /// Ist das ein MikOS-System (Vorgaben-Datei lesbar)?
+    pub mikos: bool,
+    /// Name des Systems aus `/etc/os-release`.
+    pub system_name: String,
+    /// Fassung der Vorgaben-Datei.
+    pub defaults_version: String,
+    pub rows: Vec<Row>,
+}
+
+/// Eine Einstellung: wo sie steht und welche Schlüssel der Vorgaben-Datei dazugehören.
+struct Setting {
+    id: &'static str,
+    label: &'static str,
+    /// Stellen, aus denen sich der Wert zusammensetzt: (Datei, Gruppe, Schlüssel)
+    places: &'static [(&'static str, &'static str, &'static str)],
+    /// Schlüssel der Vorgaben-Datei, in derselben Reihenfolge wie `places`
+    defaults: &'static [&'static str],
+}
+
+const SETTINGS: &[Setting] = &[
+    Setting { id: "look-and-feel", label: "Globales Design",
+              places: &[("kdeglobals", "KDE", "LookAndFeelPackage")], defaults: &["LOOK_AND_FEEL"] },
+    Setting { id: "color-scheme", label: "Farbschema",
+              places: &[("kdeglobals", "General", "ColorScheme")], defaults: &["COLOR_SCHEME"] },
+    Setting { id: "plasma-theme", label: "Plasma-Stil",
+              places: &[("plasmarc", "Theme", "name")], defaults: &["PLASMA_THEME"] },
+    Setting { id: "widget-style", label: "Anwendungsstil",
+              places: &[("kdeglobals", "KDE", "widgetStyle")], defaults: &["WIDGET_STYLE"] },
+    Setting { id: "kvantum", label: "Kvantum-Theme",
+              places: &[("Kvantum/kvantum.kvconfig", "General", "theme")], defaults: &["KVANTUM_THEME"] },
+    Setting { id: "gtk-theme", label: "GTK-Theme",
+              places: &[("gtk-3.0/settings.ini", "Settings", "gtk-theme-name")], defaults: &["GTK_THEME"] },
+    Setting { id: "icons", label: "Icons",
+              places: &[("kdeglobals", "Icons", "Theme")], defaults: &["ICON_THEME"] },
+    Setting { id: "cursor", label: "Mauszeiger",
+              places: &[("kcminputrc", "Mouse", "cursorTheme")], defaults: &["CURSOR_THEME"] },
+    Setting { id: "decoration", label: "Fensterdekoration",
+              places: &[("kwinrc", "org.kde.kdecoration2", "library"), ("kwinrc", "org.kde.kdecoration2", "theme")],
+              defaults: &["DECORATION_LIBRARY", "DECORATION_THEME"] },
+];
+
+/// Wirksamer Wert einer Einstellung: die erste Fundstelle gewinnt.
+pub fn read_setting(env: &Env, file: &str, group: &str, key: &str) -> Option<String> {
+    env.candidates(file).iter().find_map(|path| {
+        Ini::load(path)?.get(group, key).filter(|v| !v.is_empty()).map(str::to_string)
+    })
+}
+
+/// Mehrteilige Werte (Fensterdekoration: Bibliothek und Theme) werden so zusammengesetzt angezeigt.
+fn join(parts: &[Option<String>]) -> String {
+    if parts.iter().all(Option::is_none) {
+        return String::new();
+    }
+    parts.iter().map(|p| p.as_deref().unwrap_or("–")).collect::<Vec<_>>().join(" / ")
+}
+
+impl Overview {
+    /// Den Stand des Systems lesen.
+    pub fn read(env: &Env) -> Self {
+        let defaults = Defaults::load(&env.defaults_file);
+        let os = Defaults::load(&env.os_release).unwrap_or_default();
+        let system_name = os.get("PRETTY_NAME").or_else(|| os.get("NAME")).unwrap_or("Linux").to_string();
+
+        let rows = SETTINGS.iter().map(|s| {
+            let current: Vec<Option<String>> = s.places.iter().map(|(f, g, k)| read_setting(env, f, g, k)).collect();
+            let expected: Vec<Option<String>> = s.defaults.iter()
+                .map(|k| defaults.as_ref().and_then(|d| d.get(k)).map(str::to_string)).collect();
+            let state = if expected.iter().all(Option::is_none) {
+                State::Plain
+            } else if current.iter().all(Option::is_none) {
+                State::Unset
+            } else if current == expected {
+                State::Match
+            } else {
+                State::Differs
+            };
+            Row { id: s.id, label: s.label, current: join(&current), expected: join(&expected), state }
+        }).collect();
+
+        Self {
+            mikos: defaults.is_some(),
+            system_name,
+            defaults_version: defaults.as_ref().and_then(Defaults::version).unwrap_or("").to_string(),
+            rows,
+        }
+    }
+
+    /// Zahl der Einstellungen, die von der Vorgabe abweichen.
+    pub fn deviations(&self) -> usize {
+        self.rows.iter().filter(|r| r.state == State::Differs).count()
+    }
+
+    /// Die Zeilen als JSON-Liste für die Oberfläche.
+    pub fn rows_json(&self) -> String {
+        serde_json::to_string(&self.rows).unwrap_or_else(|_| "[]".to_string())
+    }
+
+    /// Die Übersicht als Text (für `desktop-studio --print`).
+    pub fn to_text(&self) -> String {
+        let mut out = format!("System: {}\n", self.system_name);
+        if self.mikos {
+            out += &format!("MikOS-Vorgaben: Fassung {}\n\n", if self.defaults_version.is_empty() { "?" } else { &self.defaults_version });
+        } else {
+            out += "Kein MikOS-System: keine Vorgaben zum Vergleich.\n\n";
+        }
+        for r in &self.rows {
+            let current = if r.current.is_empty() { "nicht eingestellt" } else { &r.current };
+            let note = match r.state {
+                State::Match => "  ✔ Vorgabe".to_string(),
+                State::Differs => format!("  ≠ Vorgabe: {}", r.expected),
+                State::Unset => format!("  Vorgabe: {}", r.expected),
+                State::Plain => String::new(),
+            };
+            out += &format!("{:<18} {}{}\n", r.label, current, note);
+        }
+        if self.mikos {
+            out += &match self.deviations() {
+                0 => "\nKeine Abweichung von den MikOS-Vorgaben.\n".to_string(),
+                1 => "\n1 Einstellung weicht von den MikOS-Vorgaben ab.\n".to_string(),
+                n => format!("\n{n} Einstellungen weichen von den MikOS-Vorgaben ab.\n"),
+            };
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// Ein Wegwerf-Ordner je Test.
+    struct Dir(PathBuf);
+    impl Dir {
+        fn new(name: &str) -> Self {
+            let p = std::env::temp_dir().join(format!("desktop-studio-test-{}-{name}", std::process::id()));
+            let _ = fs::remove_dir_all(&p);
+            fs::create_dir_all(&p).unwrap();
+            Self(p)
+        }
+        fn write(&self, rel: &str, text: &str) {
+            let p = self.0.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, text).unwrap();
+        }
+        fn env(&self) -> Env {
+            Env::with_dirs(self.0.join("home/.config"), vec![self.0.join("etc/xdg")],
+                           self.0.join("usr/share/mikos/defaults.conf"), self.0.join("etc/os-release"))
+        }
+    }
+    impl Drop for Dir {
+        fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
+    }
+
+    fn repo_defaults() -> String {
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../branding/defaults.conf")).unwrap()
+    }
+    fn repo_lookandfeel() -> String {
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../branding/look-and-feel/org.mikos.desktop/contents/defaults")).unwrap()
+    }
+
+    /// Ein System, wie es nach `mikos-look` aussieht: Plasma hat die Werte des Global Theme in
+    /// kdedefaults abgelegt, Kvantum und GTK sind gesetzt.
+    fn mikos_system(name: &str) -> Dir {
+        let d = Dir::new(name);
+        d.write("usr/share/mikos/defaults.conf", &repo_defaults());
+        d.write("etc/os-release", "NAME=\"MikOS\"\nPRETTY_NAME=\"MikOS\"\nID=mikos\n");
+        d.write("home/.config/kdeglobals", "[KDE]\nLookAndFeelPackage=org.mikos.desktop\n");
+        d.write("home/.config/kdedefaults/kdeglobals",
+                "[General]\nColorScheme=ColloidDarkNord\n[Icons]\nTheme=Colloid-Nord-Dark\n[KDE]\nwidgetStyle=kvantum\n");
+        d.write("home/.config/kdedefaults/plasmarc", "[Theme]\nname=Colloid-dark-nord\n");
+        d.write("home/.config/kdedefaults/kcminputrc", "[Mouse]\ncursorTheme=Colloid-cursors\n");
+        d.write("home/.config/kdedefaults/kwinrc",
+                "[org.kde.kdecoration2]\nlibrary=org.kde.kwin.aurorae\ntheme=kwin4_decoration_qml_plastik\n");
+        d.write("home/.config/Kvantum/kvantum.kvconfig", "[General]\ntheme=ColloidNordDark\n");
+        d.write("home/.config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Colloid-Dark-Nord\n");
+        d
+    }
+
+    #[test]
+    fn mikos_im_auslieferungszustand_hat_keine_abweichung() {
+        let d = mikos_system("frisch");
+        let o = Overview::read(&d.env());
+        assert!(o.mikos);
+        assert_eq!(o.system_name, "MikOS");
+        assert_eq!(o.defaults_version, "1");
+        for r in &o.rows {
+            assert_eq!(r.state, State::Match, "{}: eingestellt {:?}, Vorgabe {:?}", r.label, r.current, r.expected);
+        }
+        assert_eq!(o.deviations(), 0);
+        assert!(o.to_text().contains("Keine Abweichung"));
+    }
+
+    #[test]
+    fn eigene_wahl_des_benutzers_geht_vor_und_wird_als_abweichung_gezeigt() {
+        let d = mikos_system("eigen");
+        d.write("home/.config/kdeglobals", "[General]\nColorScheme=BreezeLight\n[KDE]\nLookAndFeelPackage=org.mikos.desktop\n");
+        d.write("home/.config/kwinrc", "[org.kde.kdecoration2]\ntheme=Breeze\n");
+        let o = Overview::read(&d.env());
+        let row = |id: &str| o.rows.iter().find(|r| r.id == id).unwrap().clone();
+        assert_eq!(row("color-scheme").state, State::Differs);
+        assert_eq!(row("color-scheme").current, "BreezeLight");
+        assert_eq!(row("color-scheme").expected, "ColloidDarkNord");
+        // Bibliothek kommt weiter aus dem Global Theme, das Theme vom Benutzer
+        assert_eq!(row("decoration").current, "org.kde.kwin.aurorae / Breeze");
+        assert_eq!(row("decoration").state, State::Differs);
+        assert_eq!(row("icons").state, State::Match);
+        assert_eq!(o.deviations(), 2);
+        assert!(o.to_text().contains("2 Einstellungen weichen"));
+    }
+
+    #[test]
+    fn systemweite_werte_gelten_wenn_der_benutzer_nichts_gesetzt_hat() {
+        let d = Dir::new("systemweit");
+        d.write("usr/share/mikos/defaults.conf", &repo_defaults());
+        d.write("etc/xdg/kdeglobals", "[KDE]\nLookAndFeelPackage=org.mikos.desktop\n");
+        d.write("etc/xdg/Kvantum/kvantum.kvconfig", "[General]\ntheme=ColloidNordDark\n");
+        let o = Overview::read(&d.env());
+        let row = |id: &str| o.rows.iter().find(|r| r.id == id).unwrap().clone();
+        assert_eq!(row("look-and-feel").state, State::Match);
+        assert_eq!(row("kvantum").state, State::Match);
+        assert_eq!(row("icons").state, State::Unset);
+        assert_eq!(row("icons").current, "");
+        assert_eq!(o.system_name, "Linux");
+    }
+
+    #[test]
+    fn ohne_vorgaben_datei_ist_es_kein_mikos_und_nichts_wird_verglichen() {
+        let d = Dir::new("fremd");
+        d.write("etc/os-release", "NAME=\"CachyOS Linux\"\nPRETTY_NAME=\"CachyOS\"\n");
+        d.write("home/.config/kdeglobals", "[General]\nColorScheme=BreezeDark\n");
+        let o = Overview::read(&d.env());
+        assert!(!o.mikos);
+        assert_eq!(o.system_name, "CachyOS");
+        assert!(o.rows.iter().all(|r| r.state == State::Plain && r.expected.is_empty()));
+        assert_eq!(o.rows.iter().find(|r| r.id == "color-scheme").unwrap().current, "BreezeDark");
+        assert!(o.to_text().contains("Kein MikOS-System"));
+    }
+
+    #[test]
+    fn json_fuer_die_oberflaeche() {
+        let d = mikos_system("json");
+        let json = Overview::read(&d.env()).rows_json();
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let first = &v.as_array().unwrap()[0];
+        assert_eq!(first["id"], "look-and-feel");
+        assert_eq!(first["label"], "Globales Design");
+        assert_eq!(first["current"], "org.mikos.desktop");
+        assert_eq!(first["state"], "match");
+        assert_eq!(v.as_array().unwrap().len(), SETTINGS.len());
+    }
+
+    /// Die Vorgaben-Datei und das Global Theme im Repo müssen zu dem passen, was die Übersicht
+    /// vergleicht: Jede Vorgabe, die hier abgefragt wird, steht in der Datei, und die Werte des
+    /// Global Theme ergeben auf einem frischen System keine Abweichung.
+    #[test]
+    fn passt_zu_vorgaben_datei_und_global_theme_im_repo() {
+        let defaults = Defaults::parse(&repo_defaults());
+        for s in SETTINGS {
+            for key in s.defaults {
+                assert!(defaults.get(key).is_some(), "{}: Schlüssel {key} fehlt in branding/defaults.conf", s.label);
+            }
+        }
+        // Plasma legt die Datei "defaults" des Global Theme nach kdedefaults um: Gruppen der Form
+        // [kdeglobals][General] werden zu [General] in kdedefaults/kdeglobals.
+        let d = Dir::new("lookandfeel");
+        d.write("usr/share/mikos/defaults.conf", &repo_defaults());
+        let mut files: std::collections::BTreeMap<String, String> = Default::default();
+        let mut target: Option<String> = None;
+        for line in repo_lookandfeel().lines() {
+            let l = line.trim();
+            if l.starts_with('[') && l.ends_with(']') {
+                let inner = &l[1..l.len() - 1];
+                target = inner.split_once("][").map(|(file, group)| {
+                    files.entry(file.to_string()).or_default().push_str(&format!("[{group}]\n"));
+                    file.to_string()
+                });
+            } else if let Some(file) = &target {
+                files.get_mut(file).unwrap().push_str(&format!("{l}\n"));
+            }
+        }
+        for (file, text) in &files {
+            d.write(&format!("home/.config/kdedefaults/{file}"), text);
+        }
+        let o = Overview::read(&d.env());
+        for id in ["color-scheme", "plasma-theme", "widget-style", "icons", "cursor", "decoration"] {
+            let r = o.rows.iter().find(|r| r.id == id).unwrap();
+            assert_eq!(r.state, State::Match, "{}: Global Theme setzt {:?}, die Vorgaben-Datei nennt {:?}", r.label, r.current, r.expected);
+        }
+    }
+}

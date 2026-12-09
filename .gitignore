@@ -7,3 +7,8 @@ packages/*/src/
 *.pkg.tar.*
 /.cache/
 __pycache__/
+
+# Rust-Bauordner
+target/
+# von cxx-qt beim Bau erzeugt (enthält Pfade des Bau-Rechners)
+.qmlls.ini

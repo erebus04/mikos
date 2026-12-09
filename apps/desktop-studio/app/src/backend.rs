@@ -1,0 +1,81 @@
+//! Die Verbindung zwischen Oberfläche und Logik: ein Objekt `Studio`, das QML anlegt und dessen
+//! Eigenschaften es anzeigt. Die Logik selbst steht in `desktop-studio-core`.
+
+#[cxx_qt::bridge]
+pub mod qobject {
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        /// Zeichenkette von Qt
+        type QString = cxx_qt_lib::QString;
+    }
+
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qproperty(bool, mikos)]
+        #[qproperty(QString, system_name, cxx_name = "systemName")]
+        #[qproperty(QString, defaults_version, cxx_name = "defaultsVersion")]
+        #[qproperty(QString, rows_json, cxx_name = "rowsJson")]
+        #[qproperty(i32, deviations)]
+        #[qproperty(QString, app_version, cxx_name = "appVersion")]
+        #[qproperty(bool, self_test, cxx_name = "selfTest")]
+        #[qproperty(QString, shot_dir, cxx_name = "shotDir")]
+        type Studio = super::StudioRust;
+
+        /// Den Stand des Systems neu einlesen.
+        #[qinvokable]
+        fn refresh(self: Pin<&mut Self>);
+    }
+}
+
+use core::pin::Pin;
+use cxx_qt_lib::QString;
+use desktop_studio_core::{Env, Overview};
+
+/// Die Daten hinter dem Objekt `Studio`.
+pub struct StudioRust {
+    /// Ist das ein MikOS-System?
+    mikos: bool,
+    /// Name des Systems
+    system_name: QString,
+    /// Fassung der MikOS-Vorgaben
+    defaults_version: QString,
+    /// Zeilen der Übersicht als JSON-Liste
+    rows_json: QString,
+    /// Zahl der Abweichungen von den Vorgaben
+    deviations: i32,
+    /// Fassung der Anwendung
+    app_version: QString,
+    /// Selbsttest: alle Seiten einmal öffnen, dann beenden (`--selftest`)
+    self_test: bool,
+    /// Im Selbsttest: Ordner für Bildschirmfotos der Seiten (`DESKTOP_STUDIO_SHOTS`), sonst leer
+    shot_dir: QString,
+}
+
+impl Default for StudioRust {
+    fn default() -> Self {
+        let overview = Overview::read(&Env::from_system());
+        Self {
+            mikos: overview.mikos,
+            system_name: QString::from(&overview.system_name),
+            defaults_version: QString::from(&overview.defaults_version),
+            rows_json: QString::from(&overview.rows_json()),
+            deviations: overview.deviations() as i32,
+            app_version: QString::from(desktop_studio_core::VERSION),
+            self_test: std::env::args().any(|a| a == "--selftest"),
+            shot_dir: QString::from(&std::env::var("DESKTOP_STUDIO_SHOTS").unwrap_or_default()),
+        }
+    }
+}
+
+impl qobject::Studio {
+    /// Den Stand des Systems neu einlesen und die Eigenschaften aktualisieren.
+    pub fn refresh(mut self: Pin<&mut Self>) {
+        let overview = Overview::read(&Env::from_system());
+        self.as_mut().set_mikos(overview.mikos);
+        self.as_mut().set_system_name(QString::from(&overview.system_name));
+        self.as_mut().set_defaults_version(QString::from(&overview.defaults_version));
+        self.as_mut().set_rows_json(QString::from(&overview.rows_json()));
+        self.as_mut().set_deviations(overview.deviations() as i32);
+    }
+}

@@ -1,0 +1,62 @@
+//! Wo die Einstellungen liegen. Aus der Umgebung gelesen; in Tests von Hand gesetzt.
+
+use std::path::PathBuf;
+
+/// Orte, an denen Desktop Studio liest.
+#[derive(Debug, Clone)]
+pub struct Env {
+    /// Einstellungen des Benutzers (`$XDG_CONFIG_HOME`, sonst `~/.config`).
+    pub config_home: PathBuf,
+    /// Systemweite Einstellungen in der Reihenfolge ihrer Geltung (`$XDG_CONFIG_DIRS`, sonst `/etc/xdg`).
+    pub config_dirs: Vec<PathBuf>,
+    /// Die Vorgaben-Datei von MikOS (docs/VORGABEN.md).
+    pub defaults_file: PathBuf,
+    /// `/etc/os-release` – Name des Systems.
+    pub os_release: PathBuf,
+}
+
+impl Env {
+    /// Die Orte des laufenden Systems.
+    ///
+    /// `DESKTOP_STUDIO_DEFAULTS` nennt zum Testen eine andere Vorgaben-Datei.
+    pub fn from_system() -> Self {
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
+        let config_home = absolute_var("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
+        let mut config_dirs: Vec<PathBuf> = std::env::var_os("XDG_CONFIG_DIRS")
+            .map(|v| std::env::split_paths(&v).filter(|p| p.is_absolute()).collect())
+            .unwrap_or_default();
+        if config_dirs.is_empty() {
+            config_dirs.push(PathBuf::from("/etc/xdg"));
+        }
+        Self::with_dirs(
+            config_home,
+            config_dirs,
+            absolute_var("DESKTOP_STUDIO_DEFAULTS").unwrap_or_else(|| PathBuf::from("/usr/share/mikos/defaults.conf")),
+            PathBuf::from("/etc/os-release"),
+        )
+    }
+
+    /// Orte von Hand festlegen.
+    ///
+    /// Plasma legt die Werte des gewählten Global Theme in `kdedefaults` im Ordner des Benutzers
+    /// ab und liest sie nach dessen eigenen Einstellungen, aber vor den systemweiten. Der Ordner
+    /// wird deshalb vorn in die Reihenfolge aufgenommen, wenn er dort nicht schon steht.
+    pub fn with_dirs(config_home: PathBuf, mut config_dirs: Vec<PathBuf>, defaults_file: PathBuf, os_release: PathBuf) -> Self {
+        let kdedefaults = config_home.join("kdedefaults");
+        if !config_dirs.contains(&kdedefaults) {
+            config_dirs.insert(0, kdedefaults);
+        }
+        Self { config_home, config_dirs, defaults_file, os_release }
+    }
+
+    /// Alle Fundstellen einer Einstellungsdatei, die wichtigste zuerst.
+    pub fn candidates(&self, file: &str) -> Vec<PathBuf> {
+        let mut out = vec![self.config_home.join(file)];
+        out.extend(self.config_dirs.iter().map(|d| d.join(file)));
+        out
+    }
+}
+
+fn absolute_var(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute())
+}

@@ -1,0 +1,17 @@
+# Desktop Studio – Arbeitsbereich mit zwei Teilen:
+#   core/  reine Programmlogik in Rust, ohne Qt (lässt sich überall bauen und testen: cargo test -p desktop-studio-core)
+#   app/   die Oberfläche: Kirigami/QML, über cxx-qt mit der Logik verbunden (braucht Qt 6 und Kirigami)
+[workspace]
+resolver = "2"
+members = ["core", "app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+rust-version = "1.85"
+repository = "https://github.com/erebus04/mikos"
+
+[profile.release]
+lto = "thin"
+strip = true

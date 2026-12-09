@@ -1,0 +1,66 @@
+# Desktop Studio – die MikOS-App für das Aussehen des Desktops (Rust, Oberfläche mit Kirigami).
+# Baut direkt aus dem Repo-Klon: apps/desktop-studio (keine Downloads außer den Rust-Bausteinen
+# von crates.io, deren Versionen in Cargo.lock festgeschrieben sind).
+#
+# Die Version ist die der App (Cargo.toml) plus die Zahl der Commits, die die App oder dieses
+# Paket geändert haben. Andere Änderungen im Repo ergeben keine neue Version und keinen Neubau.
+pkgname=mikos-desktop-studio
+pkgver=0.1.0.r0
+pkgrel=1
+pkgdesc="MikOS: Desktop Studio – Aussehen des Plasma-Desktops verwalten"
+arch=('x86_64')
+url="https://github.com/erebus04/mikos"
+license=('GPL-3.0-or-later')
+depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons')
+makedepends=('git' 'rust')
+# !lto: Der C++-Teil (von cxx-qt erzeugt) und der Rust-Teil werden gemeinsam gelinkt; mit den
+# LTO-Vorgaben aus makepkg.conf passt das nicht zusammen.
+options=('!debug' '!lto')
+_root="$startdir/../.."
+_app="$_root/apps/desktop-studio"
+
+pkgver() {
+  local version count
+  version=$(sed -nE '/^\[workspace\.package\]/,/^\[/ s/^version[[:space:]]*=[[:space:]]*"([0-9]+(\.[0-9]+)+)".*/\1/p' "$_app/Cargo.toml" | head -n 1)
+  [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "mikos-desktop-studio: Version in Cargo.toml nicht gefunden" >&2; return 1; }
+  count=$(git -C "$_root" rev-list --count HEAD -- apps/desktop-studio packages/mikos-desktop-studio) || return 1
+  printf '%s.r%s' "$version" "$count"
+}
+
+_cargo() {
+  # Bauordner und Zwischenspeicher im Bauverzeichnis halten, nichts im Benutzerordner ablegen
+  CARGO_TARGET_DIR="$srcdir/target" CARGO_HOME="$srcdir/cargo-home" cargo "$@" --locked --manifest-path "$_app/Cargo.toml"
+}
+
+build() {
+  _cargo build --release -p desktop-studio
+}
+
+check() {
+  # Programmlogik
+  _cargo test --release -p desktop-studio-core
+  # Oberfläche: ohne Bildschirm laden und jede Seite einmal öffnen. Schlägt fehl, wenn QML oder
+  # Kirigami nicht zusammenpassen.
+  local out="$srcdir/selftest.log"
+  install -dm700 "$srcdir/home" "$srcdir/run"
+  if ! HOME="$srcdir/home" XDG_RUNTIME_DIR="$srcdir/run" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+       timeout 120 "$srcdir/target/release/desktop-studio" --selftest > "$out" 2>&1; then
+    cat "$out"
+    echo "mikos-desktop-studio: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
+    return 1
+  fi
+  grep -q 'Selbsttest: 4 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
+  # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
+  # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
+  if grep -F 'qrc:/qt/qml/io/github/erebus04/desktopstudio/' "$out"; then
+    echo "mikos-desktop-studio: QML meldet Fehler (siehe oben)." >&2
+    return 1
+  fi
+}
+
+package() {
+  install -Dm755 "$srcdir/target/release/desktop-studio" "$pkgdir/usr/bin/desktop-studio"
+  install -Dm644 "$_app/data/io.github.erebus04.desktopstudio.desktop" \
+    "$pkgdir/usr/share/applications/io.github.erebus04.desktopstudio.desktop"
+  install -Dm644 "$_app/README.md" "$pkgdir/usr/share/doc/mikos-desktop-studio/README.md"
+}

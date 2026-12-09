@@ -1,0 +1,17 @@
+//! Bindet die Oberfläche ein: Die QML-Dateien werden ins Programm eingebettet (qrc), und aus
+//! src/backend.rs erzeugt cxx-qt die Klasse, über die QML die Rust-Logik anspricht.
+
+use cxx_qt_build::{CxxQtBuilder, QmlModule};
+
+fn main() {
+    CxxQtBuilder::new_qml_module(
+        // Dieselbe Kennung wie desktop_studio_core::APP_ID; QML importiert sie unter diesem Namen.
+        QmlModule::new("io.github.erebus04.desktopstudio").qml_files([
+            "qml/Main.qml",
+            "qml/OverviewPage.qml",
+            "qml/PlaceholderPage.qml",
+        ]),
+    )
+    .files(["src/backend.rs"])
+    .build();
+}
