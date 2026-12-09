@@ -202,9 +202,15 @@ def patch_partition(modules, report):
     path = modules / "partition.conf"
     c = load(path)
 
+    # Zweimal "btrfs" ist Absicht. Mit nur einem Eintrag stürzt der Installer von CachyOS ab,
+    # sobald der Bootmanager gewählt ist: Die Auswahlfelder für das Dateisystem legt er erst ab
+    # zwei Einträgen an (ChoicePage.cpp: eraseFsTypes().count() > 1), greift nach der Wahl des
+    # Bootmanagers aber in jedem Fall darauf zu (ChoicePage::onConfigurationChanged). So gibt es
+    # die Felder, und beide Einträge bedeuten dasselbe. Aufgefallen beim ersten echten
+    # Installationsversuch am 09.12.2026.
     def btrfs_only(m):
         m["defaultFileSystemType"] = "btrfs"
-        m["availableFileSystemTypes"] = ["btrfs"]
+        m["availableFileSystemTypes"] = ["btrfs", "btrfs"]
 
     btrfs_only(c)
     for o in c.get("bootloaderOverrides", []) or []:
