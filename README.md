@@ -23,7 +23,11 @@ Stand, Entscheidungen und offene Punkte des Projekts: [docs/STAND.md](docs/STAND
 | `system/` | Bausteine für Installationen vom ISO: Einrichtung im Installer, beim ersten Start, beim ersten Anmelden |
 | `iso/` | Bauskript und Profil für das MikOS-ISO, siehe [iso/README.md](iso/README.md) |
 
-Die Schritt-für-Schritt-Anleitung für den ersten Test steht in [docs/TESTEN.md](docs/TESTEN.md).
+Anleitungen zum Testen:
+
+- [docs/ISO-TEST.md](docs/ISO-TEST.md) – das ISO in einer virtuellen Maschine, danach das Notebook.
+  Die Checkliste dazu lässt sich abhaken: [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=iso-test.md).
+- [docs/TESTEN.md](docs/TESTEN.md) – MikOS auf einem bestehenden CachyOS-Rechner einrichten.
 
 Die verbindlichen Grundeinstellungen (Theme-Namen, Fensterdekoration, Wallpaper, Anmeldebildschirm)
 stehen in `branding/defaults.conf`, installiert als `/usr/share/mikos/defaults.conf`. Desktop Studio

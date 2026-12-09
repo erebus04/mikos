@@ -85,8 +85,10 @@ Anmeldung, 5 Snapshots eingestellt.
 
 ## Offen, in dieser Reihenfolge
 
-1. **Test des ISO in einer VM** (Mike, VMware). Das ISO baut GitHub; Checkliste in
-   [iso/README.md](../iso/README.md). Bisher nur mit Attrappen bzw. im Bau geprüft, nicht an einer
+1. **Test des ISO in einer VM** (Mike, VMware). Das ISO baut GitHub; Anleitung in
+   [ISO-TEST.md](ISO-TEST.md), die Checkliste dazu als Protokoll zum Abhaken (Issue-Vorlage
+   „ISO-Test“ – in Dateien lassen sich Kästchen auf GitHub nicht anklicken). Ergebnisse stehen
+   danach in den Issues dieses Repos. Bisher nur mit Attrappen bzw. im Bau geprüft, nicht an einer
    echten Installation: der umgestellte Installer, `mikos-apply` in der Installationsumgebung,
    die Umstellung von Systemkennung und Limine-Eintrag, `mikos-firstboot`,
    `mikos-look --first-login`, die Begrüßung im Live-System.
