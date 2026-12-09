@@ -37,19 +37,58 @@ die Fassung der MikOS-Vorgaben.
 
 ## C. Übersicht
 
-- Oben steht ein Satz zum Stand: „Alles entspricht den Vorgaben von MikOS“ oder die Zahl der
-  Abweichungen.
-- Darunter neun Zeilen: Globales Design, Farbschema, Plasma-Stil, Anwendungsstil, Kvantum-Theme,
+**Das Bild oben**
+
+- Links eine kleine Zeichnung des Desktops: das eingestellte Wallpaper als Hintergrund, die
+  Leisten dort, wo sie wirklich sind (oben, unten, schwebend oder nicht), und ein Fenster in den
+  Farben des Farbschemas.
+- Rechts daneben der Stand in Worten – im Auslieferungszustand „MikOS, wie ausgeliefert“ – und
+  ein Feld „9 von 9 wie MikOS-Vorgabe“.
+
+**Die drei Kacheln**
+
+- Wallpaper, Layout und Theme, jede mit Vorschau und Namen. Auf einem frischen MikOS:
+  „MikOS Gipfel“, „MikOS-Standard“ (darunter „Leiste unten, schwebend“) und „MikOS“.
+- Ein Klick auf eine Kachel öffnet die zugehörige Seite; in der Seitenleiste ist danach diese
+  Seite markiert.
+
+**Abweichungen**
+
+- Ohne Abweichung steht unten „Nichts weicht von MikOS ab“. „Alle 9 Einstellungen anzeigen“
+  klappt die Liste auf: Globales Design, Farbschema, Plasma-Stil, Anwendungsstil, Kvantum-Theme,
   GTK-Theme, Icons, Mauszeiger, Fensterdekoration – jeweils mit dem eingestellten Wert.
 - Gegenprobe: `mikos-info` nennt für Globales Design, Farbschema, Anwendungsstil, Icons,
   Plasma-Stil, Dekoration und Kvantum dieselben Werte.
+- Eine Abweichung herstellen: in den Systemeinstellungen ein anderes Farbschema wählen (zum
+  Beispiel „Breeze Hell“), in Desktop Studio oben rechts „Neu einlesen“. Erwartet: Die
+  Überschrift lautet „MikOS, mit einer eigenen Änderung“, daneben „8 von 9 …“ und „1 weicht ab“;
+  das Fenster in der Zeichnung ist hell; unten steht die Zeile Farbschema mit der Vorgabe und
+  dem Knopf „Vorgabe übernehmen“.
+- „Vorgabe übernehmen“ drücken: Das Farbschema springt zurück, oben erscheint eine grüne
+  Meldung, die Zeile verschwindet aus den Abweichungen.
 
-Zum Ausprobieren eine Abweichung herstellen: in den Systemeinstellungen ein anderes Farbschema
-wählen (zum Beispiel „Breeze Hell“), in Desktop Studio oben rechts „Neu einlesen“ – die Zeile
-Farbschema zeigt jetzt den neuen Wert und daneben die Vorgabe. Zurück geht es über die
-Systemeinstellungen oder mit `mikos-look`.
+**Die zwei Knöpfe**
 
-Dieselbe Übersicht gibt es als Text:
+- „Als Theme sichern …“ fragt nach einem Namen; danach steht das Theme auf der Seite Theme unter
+  „Eigene Themes“, und Überschrift und Theme-Kachel der Übersicht tragen diesen Namen, solange
+  der Stand dazu passt.
+- „Zurück zur MikOS-Vorgabe …“ erscheint nur, wenn etwas abweicht. Nach der Rückfrage stellt es
+  Design und Wallpaper von MikOS wieder her; die Leisten bleiben, wie sie sind.
+
+**Zusammenspiel mit den anderen Seiten**
+
+- Auf der Seite Layout „Fokus“ anwenden, zurück zur Übersicht: Die Zeichnung zeigt eine Leiste
+  oben und ein Dock unten, die Layout-Kachel nennt „Fokus“ und „1 Sicherung“. Plasma schreibt
+  seine Dateien mit etwas Verzug – stimmt das Bild noch nicht, nach ein paar Sekunden „Neu
+  einlesen“. Danach auf der Layout-Seite „Rückgängig“.
+- Auf der Seite Wallpaper ein anderes Bild setzen, zurück zur Übersicht: Zeichnung und
+  Wallpaper-Kachel zeigen das neue Bild.
+
+Die Layout-Kachel vergleicht nur die Form der Leisten (Kante, volle Breite oder Dock, schwebend,
+Ausblenden) mit den Vorlagen der Layout-Seite, nicht deren Inhalt. Passt keine Vorlage, steht dort
+„Eigene Anordnung“.
+
+Dieselbe Übersicht gibt es als Text, am Ende mit Theme, Wallpaper und Layout:
 ```bash
 desktop-studio --print
 ```

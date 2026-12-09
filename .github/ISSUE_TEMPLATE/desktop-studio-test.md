@@ -22,11 +22,16 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] „Info“ unten in der Seitenleiste zeigt die Fassung der App und die Lizenz
 
 ### C. Übersicht
-- [ ] Oben steht der Satz zum Stand
-- [ ] Neun Zeilen mit eingestellten Werten, alles lesbar, nichts abgeschnitten
-- [ ] Die Werte stimmen mit `mikos-info` überein
-- [ ] Anderes Farbschema gewählt → „Neu einlesen“ zeigt die Abweichung mit der Vorgabe daneben
-- [ ] `desktop-studio --print` gibt dieselbe Übersicht als Text aus
+- [ ] Oben eine Zeichnung des Desktops: Wallpaper, Leisten an der richtigen Stelle, Fenster in den Farben des Farbschemas
+- [ ] Daneben der Stand in Worten („MikOS, wie ausgeliefert“ oder die Zahl der Änderungen) und „… von 9 wie MikOS-Vorgabe“
+- [ ] Drei Kacheln Wallpaper, Layout, Theme mit Vorschau und richtigem Namen; ein Klick öffnet die Seite, die Seitenleiste zieht mit
+- [ ] „Alle 9 Einstellungen anzeigen“ klappt die Liste auf; die Werte stimmen mit `mikos-info` überein
+- [ ] Anderes Farbschema gewählt → „Neu einlesen“ zeigt die Abweichung mit Vorgabe und dem Knopf „Vorgabe übernehmen“
+- [ ] „Vorgabe übernehmen“ stellt das Farbschema zurück, die Zeile verschwindet
+- [ ] „Als Theme sichern …“ legt ein eigenes Theme an; die Übersicht nennt danach seinen Namen
+- [ ] „Zurück zur MikOS-Vorgabe …“ (nur bei Abweichungen) stellt Design und Wallpaper wieder her, die Leisten bleiben
+- [ ] Nach einem Layout-Wechsel zeigt die Übersicht die neuen Leisten (gegebenenfalls nach „Neu einlesen“)
+- [ ] `desktop-studio --print` gibt die Übersicht als Text aus, am Ende mit Theme, Wallpaper und Layout
 
 ### D. Wallpaper
 - [ ] „MikOS Gipfel“ ist der erste Eintrag, als „gesetzt“ markiert und vorausgewählt

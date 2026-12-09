@@ -357,10 +357,14 @@ Kirigami.ScrollablePage {
             }
         }
 
-        // Die drei Teile des Desktops, jede Kachel führt zu ihrer Seite
+        // Die drei Teile des Desktops, jede Kachel führt zu ihrer Seite. In einem sehr breiten
+        // Fenster bleiben die Kacheln handlich: Die Reihe bekommt dann mehr als drei Plätze, die
+        // übrigen bleiben leer.
         GridLayout {
+            id: tiles
+
             Layout.fillWidth: true
-            columns: page.stacked ? 1 : 3
+            columns: page.stacked ? 1 : Math.max(3, Math.floor((width + columnSpacing) / (Kirigami.Units.gridUnit * 24 + columnSpacing)))
             columnSpacing: Kirigami.Units.largeSpacing
             rowSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true
@@ -415,6 +419,14 @@ Kirigami.ScrollablePage {
                 target: "theme"
                 preview: ThemeSketch {
                     colors: page.desk.colors
+                }
+            }
+            Repeater {
+                model: page.stacked ? 0 : tiles.columns - 3
+
+                delegate: Item {
+                    Layout.fillWidth: true
+                    implicitHeight: 0
                 }
             }
         }

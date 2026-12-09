@@ -236,7 +236,10 @@ Kirigami.ApplicationWindow {
                     shoot(root.pageStack, "1-uebersicht", function () { current.showAll = true })
                     return
                 }
-                // einen Takt später steht die aufgeklappte Liste
+                // einen Takt später steht die aufgeklappte Liste; fürs Foto ans Ende der Seite
+                if (current.flickable) {
+                    current.flickable.contentY = Math.max(0, current.flickable.contentHeight - current.flickable.height)
+                }
                 overviewState = 4
                 return
             }

@@ -6,11 +6,19 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
-Fassung 0.4:
+Fassung 0.5:
 
-- **Übersicht** – zeigt, was eingestellt ist (Globales Design, Farbschema, Plasma-Stil,
-  Anwendungsstil, Kvantum, GTK, Icons, Mauszeiger, Fensterdekoration), und vergleicht es mit den
-  Vorgaben von MikOS (`/usr/share/mikos/defaults.conf`). Liest nur.
+- **Übersicht** – der Desktop auf einen Blick. Oben ein gezeichnetes Bild des jetzigen Stands:
+  das eingestellte Wallpaper, die Leisten, wie sie in Plasmas Dateien stehen
+  (`plasma-org.kde.plasma.desktop-appletsrc`, `plasmashellrc`), und ein Fenster in den Farben des
+  Farbschemas; daneben der Vergleich mit den Vorgaben von MikOS (`/usr/share/mikos/defaults.conf`)
+  in Worten. Drei Kacheln führen zu Wallpaper, Layout und Theme. Was von den Vorgaben abweicht,
+  steht einzeln da und lässt sich einzeln zurücksetzen („Vorgabe übernehmen“, über dieselben
+  Werkzeuge wie die Theme-Seite); die ganze Liste der neun Einstellungen (Globales Design,
+  Farbschema, Plasma-Stil, Anwendungsstil, Kvantum, GTK, Icons, Mauszeiger, Fensterdekoration)
+  klappt auf Wunsch auf. „Als Theme sichern“ und „Zurück zur MikOS-Vorgabe“ sind dieselben
+  Vorgänge wie auf der Theme-Seite. Der Name in der Layout-Kachel ergibt sich aus der Form der
+  Leisten, nicht aus ihrem Inhalt.
 - **Wallpaper** – Auswahl aus den installierten Wallpaper-Paketen und Hintergrundbildern oder ein
   eigenes Bild. Einzelbilder werden für den gewählten Bildschirm zugeschnitten; die Lage des
   Ausschnitts lässt sich mit Vorschau verschieben. Gesetzt wird als Desktop-Hintergrund und
