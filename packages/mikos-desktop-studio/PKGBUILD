@@ -52,7 +52,9 @@ check() {
   grep -q 'Selbsttest: 4 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
-  if grep -F 'qrc:/qt/qml/io/github/erebus04/desktopstudio/' "$out"; then
+  # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.
+  if grep -F 'qrc:/qt/qml/io/github/erebus04/desktopstudio/' "$out" \
+     | grep -vF 'Created graphical object was not placed in the graphics scene'; then
     echo "mikos-desktop-studio: QML meldet Fehler (siehe oben)." >&2
     return 1
   fi
