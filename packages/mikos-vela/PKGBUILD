@@ -11,12 +11,13 @@
 #   - Die Qt-Version steht in der Paketversion: Vela nutzt interne Qt-Schnittstellen und soll nach
 #     jedem Qt-Update neu gebaut werden. Der Paketbau bemerkt ein neues Qt und baut von selbst.
 #
-# Die Version kommt aus dem Fork, nicht aus diesem Repo. Wer an diesem Ordner etwas ändert, muss
-# deshalb pkgrel erhöhen – sonst gilt das Paket als schon veröffentlicht und wird nicht neu gebaut.
+#   - Am Ende der Version steht, wie oft dieser Ordner hier geändert wurde (.m5 = fünf Commits).
+#     So wird auch dann neu gebaut, wenn sich nur am Paket etwas ändert und nicht an Vela.
+#     (pkgrel taugt dafür nicht: makepkg setzt es zurück, sobald pkgver() die Version einträgt.)
 pkgname=mikos-vela
 _name=vela
-pkgver=0.3.0.r0.0.g0000000.qt0
-pkgrel=2
+pkgver=0.3.0.r0.0.g0000000.qt0.m0
+pkgrel=1
 pkgdesc="MikOS: Vela, eine moderne Desktop-Umgebung für Wayland (Beta, mit deutscher Übersetzung)"
 arch=('x86_64')
 url="https://github.com/erebus04/vela"
@@ -86,11 +87,11 @@ prepare() {
 }
 
 pkgver() {
-    # <Version von Vela>.r<Datum.Uhrzeit des neuesten Commits, UTC>.g<Commit von main>.qt<Qt-Version>
+    # <Version von Vela>.r<Datum.Uhrzeit des neuesten Commits, UTC>.g<Commit von main>.qt<Qt-Version>.m<Paketstand>
     # Das Datum steigt mit jeder Änderung – auch wenn ein eingearbeiteter Branch nachträglich
     # geändert wird (amend, rebase) –, sodass pacman die neue Fassung sicher als neuer erkennt.
     cd "$_name" || return 1
-    local version stamp revision qt
+    local version stamp revision qt pack
     version=$(sed -nE 's/^[[:space:]]*VERSION[[:space:]]+([0-9]+(\.[0-9]+)+)([[:space:]]*(#.*|\))?)?$/\1/p' CMakeLists.txt | head -n 1)
     if [[ ! $version =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
         printf 'mikos-vela: Version in CMakeLists.txt nicht gefunden\n' >&2
@@ -105,7 +106,10 @@ pkgver() {
         printf 'mikos-vela: qt6-base ist nicht installiert, die Qt-Version ist unbekannt\n' >&2
         return 1
     fi
-    printf '%s.r%s.g%s.qt%s' "$version" "$stamp" "$revision" "$qt"
+    # Paketstand: Zahl der Commits im MikOS-Repo, die diesen Ordner geändert haben
+    pack=$(git -C "$startdir" rev-list --count HEAD -- . 2> /dev/null) || pack=0
+    [[ $pack =~ ^[0-9]+$ ]] || pack=0
+    printf '%s.r%s.g%s.qt%s.m%s' "$version" "$stamp" "$revision" "$qt" "$pack"
 }
 
 build() {

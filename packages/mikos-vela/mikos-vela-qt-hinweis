@@ -4,7 +4,7 @@
 # Vela-Sitzung Fehler zeigen oder nicht starten, bis das neu gebaute Paket aus der MikOS-Paketquelle
 # da ist.
 
-gebaut=$(pacman -Q mikos-vela 2> /dev/null | sed -nE 's/.*\.qt([0-9.]+)-[0-9]+$/\1/p')
+gebaut=$(pacman -Q mikos-vela 2> /dev/null | sed -nE 's/.*\.qt([0-9]+(\.[0-9]+)*)(\.m[0-9]+)?-[0-9]+$/\1/p')
 jetzt=$(pacman -Q qt6-base 2> /dev/null | awk '{ print $2 }' | sed -E 's/^[0-9]+://; s/-[^-]*$//')
 [ -n "$gebaut" ] && [ -n "$jetzt" ] || exit 0
 [ "$gebaut" = "$jetzt" ] && exit 0
