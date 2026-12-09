@@ -12,7 +12,7 @@
 #     jedem Qt-Update neu gebaut werden. Der Paketbau bemerkt ein neues Qt und baut von selbst.
 pkgname=mikos-vela
 _name=vela
-pkgver=0.3.0.r0.g0000000.qt0
+pkgver=0.3.0.r0.0.g0000000.qt0
 pkgrel=1
 pkgdesc="MikOS: Vela, eine moderne Desktop-Umgebung für Wayland (Beta, mit deutscher Übersetzung)"
 arch=('x86_64')
@@ -83,22 +83,26 @@ prepare() {
 }
 
 pkgver() {
+    # <Version von Vela>.r<Datum.Uhrzeit des neuesten Commits, UTC>.g<Commit von main>.qt<Qt-Version>
+    # Das Datum steigt mit jeder Änderung – auch wenn ein eingearbeiteter Branch nachträglich
+    # geändert wird (amend, rebase) –, sodass pacman die neue Fassung sicher als neuer erkennt.
     cd "$_name" || return 1
-    local version count revision qt
+    local version stamp revision qt
     version=$(sed -nE 's/^[[:space:]]*VERSION[[:space:]]+([0-9]+(\.[0-9]+)+)([[:space:]]*(#.*|\))?)?$/\1/p' CMakeLists.txt | head -n 1)
     if [[ ! $version =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
         printf 'mikos-vela: Version in CMakeLists.txt nicht gefunden\n' >&2
         return 1
     fi
-    count=$(git rev-list --count HEAD) || return 1
-    revision=$(git rev-parse --short=7 HEAD) || return 1
-    # Die Qt-Version, gegen die gebaut wird (ohne Paket-Zähler): 6.10.1
+    # HEAD ist der Stand samt eingearbeiteter Branches; sein Datum ist das des neuesten Commits.
+    stamp=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d.%H%M HEAD) || return 1
+    revision=$(git rev-parse --short=7 origin/main) || return 1
+    # Die Qt-Version, gegen die gebaut wird (ohne Paket-Zähler): 6.12.1
     qt=$(pacman -Q qt6-base 2> /dev/null | awk '{ print $2 }' | sed -E 's/^[0-9]+://; s/-[^-]*$//')
     if [[ ! $qt =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
         printf 'mikos-vela: qt6-base ist nicht installiert, die Qt-Version ist unbekannt\n' >&2
         return 1
     fi
-    printf '%s.r%s.g%s.qt%s' "$version" "$count" "$revision" "$qt"
+    printf '%s.r%s.g%s.qt%s' "$version" "$stamp" "$revision" "$qt"
 }
 
 build() {
@@ -130,6 +134,13 @@ check() {
     grep -q '^export VELA_UPDATE_DAEMON=' build/session/vela-session
     sh -n build/session/vela-session
     sh -n mikos-vela-qt-hinweis
+    # Die deutsche Übersetzung muss für alle fünf Programme übersetzt worden sein.
+    local qm
+    qm=$(find build -name 'vela-*_de.qm' -size +1k | wc -l)
+    if (( qm < 5 )); then
+        printf 'mikos-vela: deutsche Übersetzung unvollständig gebaut (%s von 5 Dateien)\n' "$qm" >&2
+        return 1
+    fi
 }
 
 package() {
