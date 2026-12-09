@@ -1,0 +1,378 @@
+12System:
+  12Kernel 7.3.7-2-cachyos 12arch x86_64 12bits 64
+  12Desktop KDE Plasma 12v 6.8.4 12Distro MikOS
+12Machine:
+  12Type Convertible 12System HP 12product HP EliteBook x360 1040 G8 Notebook PC 12v SBKPFV3
+    12serial <superuser required>
+  12Mobo HP 12model 8720 12v KBC Version 38.4B.00 12serial <superuser required> 12Firmware UEFI 12vendor HP
+    12v T93 Ver. 01.25.00 12date 06/09/2026
+12Battery:
+  12ID-1 BAT0 12charge 40 Wh (99.3%) 12condition 40.3/54 Wh (74.6%)
+12CPU:
+  12Info quad core 12model 11th Gen Intel Core i7-1165G7 12bits 64 12type MT MCP 12cache 12L2 5 MiB
+  12Speed (MHz) 12avg 400 12min/max 400/4700 12cores 121 400 122 400 123 400 124 400 125 400 126 400 127 400 128 400
+12Graphics:
+  12Device-1 Intel TigerLake-LP GT2 [Iris Xe Graphics] 12driver i915 12v kernel
+  12Device-2 Chicony HP HD Camera 12driver uvcvideo 12type USB
+  12Device-3 Microsoft LifeCam HD-3000 12driver snd-usb-audio,uvcvideo 12type USB
+  12Display wayland 12server Xwayland 12v 24.1.15 12compositor kwin_wayland 12driver 12gpu i915 12resolution
+    121 5120x1440~60Hz 122 1920x1080~60Hz
+  12API EGL 12v 1.5 12drivers iris,swrast 12platforms gbm,wayland,x11,surfaceless,device
+  12API OpenGL 12v 4.6 12vendor intel mesa 12v 26.3.1-arch3.5 12renderer Mesa Intel Iris Xe Graphics (TGL
+    GT2)
+  12API Vulkan 12Message No Vulkan data available.
+  12Info 12Tools 12api clinfo, eglinfo, glxinfo, vulkaninfo 12de kscreen-console,kscreen-doctor
+    12gpu nvidia-smi 12wl wayland-info 12x11 xdpyinfo, xprop, xrandr
+12Audio:
+  12Device-1 Intel 500 Series Family On-Package High Definition Audio 12driver sof-audio-pci-intel-tgl
+  12Device-2 HP USB Audio 12driver hid-generic,snd-usb-audio,usbhid 12type USB
+  12Device-3 Microsoft LifeCam HD-3000 12driver snd-usb-audio,uvcvideo 12type USB
+  12API ALSA 12v k7.3.7-2-cachyos 12status kernel-api
+  12Server-1 PipeWire 12v 1.6.12 12status active
+12Network:
+  12Device-1 Intel Wi-Fi 6 AX201 12driver iwlwifi
+  12IF wlan0 12state down 12mac <filter>
+  12Device-2 Realtek RTL8153 Gigabit Ethernet Adapter 12driver r8152 12type USB
+  12IF enp0s13f0u2u4 12state up 12speed 1000 Mbps 12duplex full 12mac <filter>
+  12IF-ID-1 wwan0 12state down 12mac N/A
+12Bluetooth:
+  12Device-1 Intel AX201 Bluetooth 12driver btusb 12type USB
+  12Report rfkill 12ID hci0 12state up 12address see --recommends
+12RAID:
+  12Hardware-1 Intel Volume Management Device NVMe RAID Controller 12driver vmd
+12Drives:
+  12Local Storage 12total 534.24 GiB 12used 0 KiB (0.0%)
+  12ID-1 /dev/nvme0n1 12vendor Western Digital 12model PC SN530 SDBPNPZ-512G-1006 12size 476.94 GiB
+  12ID-2 /dev/sda 12vendor SanDisk 12model USB 3.2Gen1 12size 57.3 GiB 12type USB
+12Partition:
+  12ID-1 / 12size 10 GiB 12used 83.7 MiB (0.8%) 12fs overlay 12source ERR-102
+12Swap:
+  12ID-1 swap-1 12type zram 12size 15.3 GiB 12used 0 KiB (0.0%) 12dev /dev/zram0
+12Sensors:
+  12System Temperatures 12cpu 42.0 C 12mobo N/A
+  12Fan Speeds (rpm) N/A
+12Info:
+  12Memory 12total 16 GiB 12note est. 12available 15.3 GiB 12used 4.81 GiB (31.5%)
+  12Processes 272 12Uptime 2m 12Client shell wrapper 12inxi 3.3.41
+########## /home/liveuser/cachy-install.log by calamares-online.sh
+########## Started (UTC): 12/09/26 16:33:38
+########## ISO version: 261209
+########## System: UEFI SYSTEM
+mikos-installer-config: Installer auf MikOS umgestellt
+  - Name MikOS, Bilder ersetzt: logo.png, icon.png, welcome.png
+  - Pakete: 17 andere Desktops entfernt, Plasma fest gewählt, gestrichen: cachyos-emerald-kde-theme-git, cachyos-kde-settings, cachyos-nord-kde-theme-git, plasma-login-manager, cachyos-hello, cachyos-wallpapers; MikOS-Gruppe ergänzt
+  - Bootmanager: nur Limine
+  - Dateisystem: nur Btrfs
+  - Angepasst: Limine-Hintergrund, Rechnername, Texte in 2 Dateien
+  - Konfiguration der beiden MikOS-Schritte geschrieben
+  - Seite Desktop-Auswahl entfernt (MikOS: nur KDE Plasma)
+  - Schritte 'mikos_repo' und 'mikos_setup' eingefügt (vor 'gucc@btrfs_snapshot')
+16:33:39 [6]: Calamares::Settings::Settings(const QString&, bool)
+    Using Calamares settings file at "/etc/calamares/settings.conf" 
+16:33:39 [6]: void Logger::setupLogfile()
+    Using log file: "/home/liveuser/.cache/calamares/session.log" 
+16:33:39 [6]: void CalamaresApplication::init()
+    Calamares version: 3.4.1 
+    .. Using Qt version: 6.12.1 
+    .. Build type: Release 
+    .. Using Boost Python 
+    .. Using CachyOS installer libraries 
+    .. Using settings: "/etc/calamares/settings.conf" 
+    .. Using log file: "/home/liveuser/.cache/calamares/session.log" 
+    .. Languages: QList("ar", "as", "ast", "az", "az_AZ", "be", "bg", "bn", "ca", "ca@valencia", "cs_CZ", "da", "de", "el", "en", "en_GB", "eo", "es", "es_AR", "es_MX", "et", "eu", "fa", "fi_FI", "fr", "fur", "gl", "he", "hi", "hr", "hu", "ia", "id", "is", "it_IT", "ja", "ka", "ko", "lt", "ml", "mr", "nb", "nl", "oc", "pl", "pt_BR", "pt_PT", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sr@latin", "sv", "tg", "th", "tr_TR", "uk", "uz", "vi", "zh_CN", "zh_TW") 
+16:33:39 [6]: bool Calamares::initQmlModulesDir()
+    Using Calamares QML directory "/usr/share/calamares/qml" 
+16:33:39 [6]: Calamares::Branding::Branding(const QString&, QObject*, qreal)
+    Using Calamares branding file at "/etc/calamares/branding/mikos/branding.desc" 
+16:33:39 [2]: Calamares::Branding::Branding(const QString&, QObject*, qreal)
+    WARNING: the branding component "/etc/calamares/branding/mikos" does not ship translations. 
+16:33:39 [6]: Calamares::Branding::Branding(const QString&, QObject*, qreal)
+    Loaded branding component "mikos" 
+    .. No translation for "tz_" "C" using default (en) 
+    .. No translation for "calamares_" "C" using default (en) 
+    .. STARTUP: initSettings, initQmlPath, initBranding done 
+    .. STARTUP: initModuleManager: module init started 
+16:33:39 [6]: void Calamares::ModuleManager::doInit()
+    Found 39 modules 
+16:33:39 [6]: void CalamaresApplication::initView()
+    STARTUP: initModuleManager: all modules init done 
+16:33:39 [6]: void CalamaresApplication::initView()
+    STARTUP: initJobQueue done 
+16:33:39 [6]: CalamaresWindow::CalamaresWindow(QWidget*)
+    Available desktop QSize(5120, 1440) minimum size QSize(1024, 520) 
+    .. Proposed window size: 1100 520 
+16:33:39 [6]: QString Calamares::searchQmlFile(QmlSearch, const QString&)
+    Looking for QML for "calamares-sidebar" 
+    .. Looking at QML file "/etc/calamares/branding/mikos/calamares-sidebar.qml" 
+16:33:39 [2]: WARNING (Qt): file:///etc/calamares/branding/mikos/calamares-sidebar.qml:26:5: TypeError: Cannot read property 'width' of null
+16:33:39 [6]: void CalamaresApplication::initView()
+    STARTUP: CalamaresWindow created; loadModules started 
+16:33:39 [2]: WARNING (Qt): Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: App info not found for 'io.calamares.calamares'")
+16:33:39 [2]: WARNING (Qt): Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: App info not found for 'io.calamares.calamares'")
+16:33:39 [6]: void Config::initLanguages()
+    Trying to match locale "C" 
+16:33:39 [6]: void Config::initLanguages()
+    Trying to match locale QLocale::system()/* C, Default, Default */ 
+    .. Trying to match approximate locale QLocale::C 
+    .. Trying to match English (US) 
+16:33:39 [6]: void Config::setLocaleIndex(int)
+    Index 14 Selected locale "en" 
+    .. Loaded QRC translation "tz_" "en" 
+    .. Loaded QRC translation "calamares_" "en" 
+16:33:39 [6]: virtual void Calamares::ViewModule::loadSelf()
+    ViewModule "welcome@online" loading complete. 
+16:33:40 [6]: QStringList loadLocales(const QString&)
+    Loading locales from "/usr/share/i18n/SUPPORTED" 
+    ..  Read 503 lines 
+    ..  After filtering 328 lines 
+16:33:40 [6]: virtual void Calamares::ViewModule::loadSelf()
+    ViewModule "locale@locale" loading complete. 
+16:33:40 [6]: KeyboardModelsModel::KeyboardModelsModel(QObject*)
+    Loaded 184 keyboard models 
+16:33:40 [6]: KeyboardGroupsSwitchersModel::KeyboardGroupsSwitchersModel(QObject*)
+    Loaded 45 keyboard groups 
+16:33:40 [6]: KeyboardPage::KeyboardPage(Config*, QWidget*)
+    Variants now total= 0 selected= -1 
+16:33:40 [6]: KeyboardPage::KeyboardPage(Config*, QWidget*)
+    Groups now total= 45 selected= -1 
+    .. Loaded QRC translation "kb_" "en" 
+16:33:40 [6]: virtual void Calamares::ViewModule::loadSelf()
+    ViewModule "keyboard@keyboard" loading complete. 
+16:33:40 [6]: virtual void Config::setConfigurationMap(const QVariantMap&)
+    Using module ID "packagechooser@bootloader" 
+16:33:40 [6]: QStringList Calamares::GeoIP::getElementTexts(const QByteArray&, const QString&)
+    GeoIP found 1 elements 
+16:33:40 [6]: void fillModel(PackageListModel*, const QVariantList&)
+    Loading PackageChooser model items from config 
+    .. Loaded PackageChooser with 1 entries. 
+16:33:40 [6]: virtual void Calamares::ViewModule::loadSelf()
+    ViewModule "packagechooser@bootloader" loading complete. 
+16:33:40 [6]: Calamares::Partition::InternalManager::InternalManager()
+    KPMCore backend starting .. 
+16:33:40 [6]: DEBUG (Qt): Loaded backend plugin:  "pmsfdiskbackendplugin"
+    .. Backend @0x564ce408a240 "pmsfdiskbackendplugin" "1" 
+16:33:40 [6]: virtual void Calamares::ViewModule::loadSelf()
+    ViewModule "partition@partition" loading complete. 
+16:33:40 [6]: void Config::setConfigurationMap(const QVariantMap&)
+    Loading netinstall from 1 alternate sources. 
+16:33:40 [6]: virtual void Calamares::ViewModule::loadSelf()
+    ViewModule "netinstall@netinstall" loading complete. 
+    .. minLength set to 4 
+16:33:40 [6]: virtual void Calamares::ViewModule::loadSelf()
+    ViewModule "users@users" loading complete. 
+16:33:40 [6]: virtual void Calamares::ViewModule::loadSelf()
+    ViewModule "summary@summary" loading complete. 
+16:33:40 [6]: void Calamares::ModuleManager::loadModules()
+    Module "partition@partition" already loaded. 
+16:33:40 [6]: Calamares::SlideshowQML::SlideshowQML(QWidget*)
+    QML import paths: 
+     "/usr/share/calamares/qml" 
+     "/usr/bin" 
+     "qrc:/qt-project.org/imports" 
+     "qrc:/qt/qml" 
+     "/usr/lib/qt6/qml" 
+16:33:40 [6]: Calamares::SlideshowQML::SlideshowQML(QWidget*)
+    QML load on startup, API 2. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "zfs@zfs" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "gucc@modify_mk_hook" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "shellprocess@initialize_pacman" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "shellprocess@before-online" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "shellprocess@mikos_repo" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "machineid@machineid" loading complete. 
+16:33:40 [6]: void Calamares::ModuleManager::loadModules()
+    Module "users@users" already loaded. 
+16:33:40 [6]: void Calamares::ModuleManager::loadModules()
+    Module "locale@locale" already loaded. 
+16:33:40 [6]: void Calamares::ModuleManager::loadModules()
+    Module "keyboard@keyboard" already loaded. 
+16:33:40 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+    WARNING: No config file for "chwd" found anywhere at 
+     "/etc/calamares/modules/chwd.conf" 
+     "/usr/share/calamares/modules/chwd.conf" 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "luksbootkeyfile@luksbootkeyfile" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "luksopenswaphookcfg@luksopenswaphookcfg" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "gucc@zfshostid" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "initcpio@initcpio" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "gucc@hwclock" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "gucc@reset_mk_hook" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "shellprocess@shellprocess" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "gucc@enable_ufw" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "shellprocess@greetd" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "shellprocess@mikos_setup" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "gucc@btrfs_snapshot" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "shellprocess@cleanup_calamares" loading complete. 
+16:33:40 [6]: virtual void Calamares::CppJobModule::loadSelf()
+    CppJobModule "umount@umount" loading complete. 
+16:33:40 [6]: virtual void Calamares::ViewModule::loadSelf()
+    ViewModule "finished@finished" loading complete. 
+16:33:40 [2]: WARNING (Qt): Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: App info not found for 'io.calamares.calamares'")
+16:33:40 [6]: setGeoIP(Config*, const QVariantMap&)::<lambda()>
+    GeoIP result for welcome= "DE" 
+16:33:40 [6]: void Config::setLocaleIndex(int)
+    Index 12 Selected locale "de" 
+    .. No translation for "tz_" "de" using default (en) 
+    .. Loaded QRC translation "calamares_" "de" 
+16:33:40 [6]: void LoaderQueue::fetch(const QUrl&)
+    NetInstall loading groups from QUrl("file:///etc/calamares/modules/netinstall_mikos.yaml") 
+16:33:40 [6]: void CalamaresApplication::initViewSteps()
+    STARTUP: loadModules for all modules done 
+16:33:40 [6]: void Calamares::ModuleManager::checkRequirements()
+    Checking module requirements .. 
+16:33:40 [6]: void CalamaresApplication::initViewSteps()
+    STARTUP: Window now visible and ProgressTreeView populated 
+    .. 10 view steps loaded. 
+    .. No translation for "kb_" "de" using default (en) 
+16:33:40 [6]: void LoaderQueue::dataArrived()
+    NetInstall group data received 11956 bytes from QUrl("file:///etc/calamares/modules/netinstall_mikos.yaml") 
+16:33:40 [2]: bool applyLocale1(const BasicLayoutInfo&, AdditionalLayoutInfo&)
+    WARNING: Could not set keyboard config through org.freedesktop.locale1.X11Keyboard. QDBusError("org.freedesktop.DBus.Error.InvalidArgs", "Specified keymap cannot be compiled, refusing as invalid.") 
+16:33:40 [6]: bool GeneralRequirements::checkHasPower()
+    A battery exists, checking for mains power. 
+16:33:40 [6]: void applyXkb(const BasicLayoutInfo&, AdditionalLayoutInfo&)
+    xkbmap selection changed to:  "custom" - "" 
+    .. No translation for "kb_" "de" using default (en) 
+16:33:40 [6]: void Calamares::SlideshowQML::loadQmlV2Complete()
+    QML component complete, API 2 
+    .. Loading "/etc/calamares/branding/mikos/show.qml" 
+16:33:40 [6]: Calamares::RequirementsList GeneralRequirements::checkRequirements()
+    GeneralRequirements output: 
+     storage :   8589934592 
+     enoughStorage :   true 
+     RAM :   2684354560 
+     enoughRam :   true 
+     hasPower :   true 
+     hasInternet :   true 
+     isRoot :   true 
+16:33:40 [6]: void Calamares::RequirementsChecker::addCheckedRequirements(Calamares::Module*)
+    Got 6 requirement results from "welcome" 
+16:33:41 [6]: DEBUG (Qt): getting temp failed for  "/dev/nvme0n1" :  No such file or directory
+16:33:41 [6]: DEBUG (Qt): getting powered on time failed for  "/dev/nvme0n1" :  No such file or directory
+16:33:41 [6]: DEBUG (Qt): getting power cycles failed for  "/dev/nvme0n1" :  No such file or directory
+16:33:41 [6]: DEBUG (Qt): smartctl initialization failed for  "/dev/sda" :  No such file or directory
+16:33:41 [6]: DEBUG (Qt): error during smart output parsing for  "/dev/sda" :  No such file or directory
+16:33:41 [2]: WARNING (Qt): unknown file system type  "dos"  on  "/dev/sda"
+16:33:41 [6]: DEBUG (Qt): smartctl initialization failed for  "/dev/zram0" :  No such file or directory
+16:33:41 [6]: DEBUG (Qt): error during smart output parsing for  "/dev/zram0" :  No such file or directory
+16:33:41 [6]: QList<Device*> PartUtils::getDevices(DeviceType)
+    Removing unsuitable devices: 3 candidates. 
+    .. Running QList("blkid", "/dev/nvme0n1") 
+    .. Running QList("blkid", "") 
+    .. Target cmd: QList("blkid", "") Exit code: 2 (no output) 
+    .. Running QList("blkid", "/dev/nvme0n1p1") 
+    .. Running QList("blkid", "/dev/nvme0n1p2") 
+    .. Running QList("blkid", "/dev/sda") 
+    .. Running QList("blkid", "/dev/sda1") 
+    .. Running QList("blkid", "/dev/sda2") 
+    .. Removing zram "/dev/zram0" 
+    .. there are 2 devices left. 
+16:33:41 [6]: void PartitionCoreModule::doInit()
+    LIST OF DETECTED DEVICES: 
+    .. node	capacity	name	prettyName 
+    .. "/dev/nvme0n1" 512110190592 DevName$4bb5483c DevNamePretty$4eb7c1e0 
+    .. "/dev/sda" 61524148224 DevName$ec282514 DevNamePretty$b1825fe7 
+    .. 2 devices detected. 
+16:33:41 [6]: void Calamares::RequirementsChecker::reportProgress()
+    Remaining modules: 1 
+     "partition" 
+16:33:42 [6]: void Calamares::RequirementsChecker::reportProgress()
+    Remaining modules: 1 
+     "partition" 
+16:33:43 [6]: OsproberEntryList PartUtils::runOsprober(DeviceModel*)
+    os-prober gave no output. 
+16:33:43 [2]: WARNING (Qt): beginResetModel called on BootLoaderModel(0x564ce408d690) without calling endResetModel first
+16:33:43 [2]: WARNING (Qt): endResetModel called on BootLoaderModel(0x564ce408d690) without calling beginResetModel first
+16:33:43 [6]: void PartitionCoreModule::scanForEfiSystemPartitions()
+    system is EFI and new EFI system partition has been found. 
+16:33:43 [6]: void Calamares::RequirementsChecker::addCheckedRequirements(Calamares::Module*)
+    Got 1 requirement results from "partition" 
+16:33:43 [2]: void ChoicePage::updateActionDescriptionsTr()
+    WARNING: Invalid osprober count, labels and buttons not updated. 
+16:33:43 [6]: bool ChoicePage::calculateNextEnabled() const
+    No partitioning choice has been made yet 
+16:33:43 [6]: void ChoicePage::updateDeviceStatePreview()
+    Updating partitioning state widgets. 
+16:33:43 [6]: void ChoicePage::setupActions()
+    Setting up actions for "/dev/nvme0n1" with 0 entries. 
+    ..  Can not resize "/dev/nvme0n1" , filesystem "unknown" does not support resize. 
+    ..  Checking if "/dev/nvme0n1" can be replaced. 
+    ..  NO, insufficient storage 
+     Required  storage B: 9126805504 "(8GiB)" 
+     Available storage B: 1048576 "(0GiB)" 
+    ..  NO, insufficient storage 
+     Required  storage B: 11274289152 "(10.5GiB)" 
+     Available storage B: 4016312320 "(3GiB)" for "/dev/nvme0n1p1" length: 8388608 sectorsUsed: 544248 fsType: "fat32" 
+    ..  Checking if "/dev/nvme0n1p1" can be replaced. 
+    ..  NO, insufficient storage 
+     Required  storage B: 9126805504 "(8GiB)" 
+     Available storage B: 4294967296 "(4GiB)" 
+    ..  Partition "/dev/nvme0n1p2" authorized for resize + autopartition install. 
+    .. contains resizable "/dev/nvme0n1p2" 
+    ..  Checking if "/dev/nvme0n1p2" can be replaced. 
+    ..  Partition "/dev/nvme0n1p2" authorized for replace install. 
+    .. contains replaceable "/dev/nvme0n1p2" 
+16:33:43 [6]: void ChoicePage::updateActionDescriptionsTr()
+    Setting texts for 0 osprober entries 
+16:33:43 [6]: void ChoicePage::continueApplyDeviceChoice()
+    Previous device -1 new device 0 
+16:33:43 [6]: void ChoicePage::applyActionChoice(InstallChoice)
+    InstallChoice Config::NoChoice "none" 
+16:33:43 [6]: bool ChoicePage::calculateNextEnabled() const
+    No partitioning choice has been made yet 
+16:33:43 [6]: void ChoicePage::updateActionChoicePreview(InstallChoice)
+    Updating partitioning preview widgets. 
+16:33:43 [6]: bool ChoicePage::calculateNextEnabled() const
+    No partitioning choice has been made yet 
+16:33:43 [6]: bool ChoicePage::calculateNextEnabled() const
+    No partitioning choice has been made yet 
+16:33:43 [6]: void Calamares::RequirementsChecker::finished()
+    All requirements have been checked. 
+16:33:43 [6]: void Calamares::RequirementsModel::describe() const
+    Requirements model has 7 items 
+    .. requirement 0 "storage" satisfied? true mandatory? false 
+    .. requirement 1 "ram" satisfied? true mandatory? true 
+    .. requirement 2 "power" satisfied? true mandatory? false 
+    .. requirement 3 "internet" satisfied? true mandatory? true 
+    .. requirement 4 "root" satisfied? true mandatory? false 
+    .. requirement 5 "screen" satisfied? true mandatory? false 
+    .. requirement 6 "partitions" satisfied? true mandatory? true 
+16:33:47 [6]: static LocaleConfiguration LocaleConfiguration::fromLanguageAndLocation(const QString&, const QStringList&, const QString&)
+    Mapping "de" in "DE" to locale. 
+    .. Got best match for "de" as "de_AT.UTF-8" 
+    .. Got best match for "de_DE" as "de_DE.UTF-8" 
+17:33:47 [6]: static LocaleConfiguration LocaleConfiguration::fromLanguageAndLocation(const QString&, const QStringList&, const QString&)
+    Mapping "de" in "DE" to locale. 
+    .. Got best match for "de" as "de_AT.UTF-8" 
+    .. Got best match for "de_DE" as "de_DE.UTF-8" 
+17:33:47 [6]: static LocaleConfiguration LocaleConfiguration::fromLanguageAndLocation(const QString&, const QStringList&, const QString&)
+    Mapping "de" in "DE" to locale. 
+    .. Got best match for "de" as "de_AT.UTF-8" 
+    .. Got best match for "de_DE" as "de_DE.UTF-8" 
+17:33:51 [6]: void Config::guessLocaleKeyboardLayout()
+    Got locale language "de_DE.UTF-8" 
+    .. looking for locale part "DE" 
+    .. matched "de" 
+17:33:51 [6]: void guessLayout(const QStringList&, KeyboardLayoutModel*, KeyboardVariantsModel*)
+    Next level: "de" 
+17:33:55 [6]: void Config::updateGlobalStorage(const QStringList&) const
+    "packagechooser@bootloader" selected "limine" 
+17:33:55 [2]: void Config::setConfigurationMap(const QVariantMap&)
+    WARNING: Configuration for *initialSwapChoice* is not one of the *userSwapChoices* 
+    .. Choice "none" added. 
