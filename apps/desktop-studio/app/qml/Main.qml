@@ -253,6 +253,12 @@ Kirigami.ApplicationWindow {
                 case 4:
                     themes.remove(themes.lastId)
                     break
+                case 5:
+                    // fürs Bildschirmfoto: einen Eintrag auswählen, damit seine Bestandteile zu sehen sind
+                    if (current.entries.length > 0) {
+                        current.selectedId = current.entries[current.entries.length - 1].id
+                    }
+                    break
                 }
                 themeState++
                 themeTicks = 0
