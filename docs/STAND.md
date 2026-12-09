@@ -19,6 +19,7 @@ Vorinstalliert: OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer.
 | `erebus04/mikos` | Quelltext: Design, Werkzeuge, PKGBUILDs, ISO-Profil, Dokumentation |
 | `erebus04/mikos-repo` | Bauabläufe (GitHub Actions) und Ergebnisse: Pakete im Release `x86_64`, das ISO im Release `iso` |
 | `erebus04/Colloid-kde`, `Colloid-gtk-theme`, `Colloid-icon-theme`, `SilentSDDM` | Forks; die MikOS-Anpassungen liegen jeweils im Branch `mikos`, der Standard-Branch bleibt unberührt |
+| `erebus04/vela` | Fork der Desktop-Umgebung Vela. `main` wird mit dem Original abgeglichen; eigene Änderungen liegen in eigenen Branches (bisher `i18n-de`, die deutsche Übersetzung). Das Paket `mikos-vela` baut `main` plus diese Branches |
 | `erebus04/Linux` | Desktop Studio in der ersten Fassung (Python + Kirigami). Wird abgelöst, siehe unten |
 
 Alle Repos sind öffentlich.
@@ -34,6 +35,10 @@ Alle Repos sind öffentlich.
 
 Die Paketversion von `mikos-settings`, `mikos-desktop`, `mikos-boot` ist die Zahl der Commits
 in `mikos` (`r28` = 28. Commit).
+
+Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, oder `main` über
+„Sync fork“): Der Paketbau arbeitet die eigenen Branches in den Stand von `main` ein und baut
+`mikos-vela` neu. Dasselbe passiert von selbst, wenn CachyOS eine neue Qt-Version ausliefert.
 
 ## Werkzeuge
 
@@ -64,6 +69,15 @@ in `mikos` (`r28` = 28. Commit).
 - **ISO und Pakete baut GitHub** (`mikos-repo`: Abläufe „Pakete bauen“, „ISO bauen“, dazu „Probe“
   als Werkzeug, um Fragen an ein echtes Arch/CachyOS zu klären). Die Pakete entstehen automatisch
   bei jeder Änderung; das ISO **nur auf Anforderung von Mike** (Run workflow), nie von selbst.
+- **Vela als Paket aus dem eigenen Fork** (`mikos-vela`, nicht Teil von `mikos-desktop`): eine
+  zweite Sitzung neben Plasma, zum Testen. Aktualisiert wird über die MikOS-Paketquelle; Velas
+  eigener Updater (`vela-update`, Hintergrunddienst) ist im Paket abgeschaltet, weil er den Stand
+  des Originals ohne die eigenen Änderungen installieren würde. Vela ist an genau eine Qt-Version
+  gebunden – sie steht in der Paketversion, und der Paketbau baut bei neuem Qt von selbst neu.
+  Eigene Branches werden beim Bau eingearbeitet (`_merge` im PKGBUILD), nicht in einem
+  `mikos`-Branch des Forks gepflegt: So bleibt `i18n-de` sauber für den Pull Request ans Original.
+- **Gebaut wird gegen die Pakete von CachyOS** (Stufe x86-64-v3), nicht gegen die von Arch, damit
+  übersetzte Pakete zu den Bibliotheken auf den Rechnern passen.
 - **Anmelde-Hintergrund** ist nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).
 
 ## Erledigt und von Mike am Notebook bestätigt (08.12.)
