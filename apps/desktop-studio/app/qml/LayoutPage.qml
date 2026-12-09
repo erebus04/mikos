@@ -106,9 +106,10 @@ Kirigami.ScrollablePage {
         GridLayout {
             Layout.fillWidth: true
             columns: Math.max(1, Math.floor(page.width / (Kirigami.Units.gridUnit * 22)))
-            // alle Karten gleich breit und gleich hoch, auch wenn ihre Texte verschieden lang sind
+            // Alle Karten gleich breit; in einer Reihe sind sie durch fillHeight auch gleich hoch,
+            // selbst wenn ihre Texte verschieden lang sind. (uniformCellHeights taugt hier nicht:
+            // Es rechnet mit der Höhe der Texte vor dem Umbruch und schneidet sie dann ab.)
             uniformCellWidths: true
-            uniformCellHeights: true
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
 
