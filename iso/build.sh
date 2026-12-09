@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Baut das MikOS-ISO. Aufruf als normaler Benutzer auf einem CachyOS-Rechner aus einem Klon des
-# MikOS-Repos; sudo wird für pacman und mkarchiso benötigt.
+# Baut das MikOS-ISO. Im Normalfall erledigt das der automatische Bau auf GitHub
+# (github.com/erebus04/mikos-repo, Release "iso"); dieses Skript ist derselbe Bau von Hand.
+# Aufruf als normaler Benutzer auf einem CachyOS-Rechner aus einem Klon des MikOS-Repos;
+# sudo wird für pacman und mkarchiso benötigt.
 #
 #   iso/build.sh                    ISO bauen, Ergebnis in iso/out/
 #   iso/build.sh --prepare-only     nur Profil erzeugen und prüfen, nichts bauen (wenige Minuten)
@@ -16,7 +18,7 @@ ISO_DIR="$MIKOS_DIR/iso"
 CACHE="$ISO_DIR/.cache"
 WORK="$ISO_DIR/work"
 OUT="$ISO_DIR/out"
-NEED_GB=25
+NEED_GB="${MIKOS_ISO_NEED_GB:-25}"    # der automatische Bau auf GitHub kommt mit weniger aus
 
 step() { printf '\n==> %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
@@ -28,7 +30,7 @@ while (($#)); do
     --prepare-only) PREPARE_ONLY=1 ;;
     --keep-work)    KEEP_WORK=1 ;;
     --upstream)     shift; UPSTREAM_OVERRIDE="${1:-}"; [[ -n "$UPSTREAM_OVERRIDE" ]] || die "--upstream braucht einen Commit oder 'latest'" ;;
-    -h|--help)      sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)      sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *)              die "Unbekannte Option: $1 (siehe --help)" ;;
   esac
   shift

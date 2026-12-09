@@ -61,7 +61,7 @@ case "$server" in file://*) row "Hinweis" "lokale Ablage – mikos-update stellt
 pending="$(pacman -Qu 2>/dev/null | grep -c '^mikos-' || true)"
 row "Updates" "$([[ "$pending" == 0 ]] && echo "keine bekannt (Stand der letzten Abfrage)" || echo "$pending MikOS-Paket(e) – mikos-update ausführen")"
 if [[ -d "$MIKOS_DIR/.git" ]]; then
-  row "Klon (nur fürs ISO)" "$MIKOS_DIR, $(git -C "$MIKOS_DIR" log -1 --format='%h vom %cd' --date=format:'%d.%m. %H:%M' 2>/dev/null)"
+  row "Klon (Quelltext)" "$MIKOS_DIR, $(git -C "$MIKOS_DIR" log -1 --format='%h vom %cd' --date=format:'%d.%m. %H:%M' 2>/dev/null)"
 fi
 
 echo "Pakete"
