@@ -41,9 +41,12 @@ Kirigami.ScrollablePage {
                + (backend.undoCount > 1 ? "  (" + backend.undoCount + " Sicherungen, „Rückgängig“ geht jeweils einen Schritt zurück)" : "")
     }
 
-    // Für den Selbsttest im Paketbau: derselbe Weg wie „Anwenden“ nach der Rückfrage.
+    // Für den Selbsttest im Paketbau: die Rückfrage einmal öffnen und schließen (ein Fehler darin
+    // fiele sonst erst beim Bedienen auf), dann derselbe Weg wie „Anwenden“ nach der Rückfrage.
     function selfTestApply(id) {
         selectedId = id
+        confirmDialog.open()
+        confirmDialog.close()
         backend.apply(id)
     }
 
@@ -103,6 +106,7 @@ Kirigami.ScrollablePage {
         GridLayout {
             Layout.fillWidth: true
             columns: Math.max(1, Math.floor(page.width / (Kirigami.Units.gridUnit * 22)))
+            uniformCellWidths: true
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
 
