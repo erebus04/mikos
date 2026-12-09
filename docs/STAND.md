@@ -62,7 +62,8 @@ in `mikos` (`r28` = 28. Commit).
   Paketinstaller) werten die Kennung nicht aus. Die Limine-Werkzeuge suchen ihren Eintrag über
   `TARGET_OS_NAME` bzw. die Kennung des Rechners in `limine.conf`; beides setzt `branding`.
 - **ISO und Pakete baut GitHub** (`mikos-repo`: Abläufe „Pakete bauen“, „ISO bauen“, dazu „Probe“
-  als Werkzeug, um Fragen an ein echtes Arch/CachyOS zu klären).
+  als Werkzeug, um Fragen an ein echtes Arch/CachyOS zu klären). Die Pakete entstehen automatisch
+  bei jeder Änderung; das ISO **nur auf Anforderung von Mike** (Run workflow), nie von selbst.
 - **Anmelde-Hintergrund** ist nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).
 
 ## Erledigt und von Mike am Notebook bestätigt (08.12.)

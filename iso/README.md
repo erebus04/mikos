@@ -24,9 +24,8 @@ Paketquellen und die Pakete `cachyos-*` kommen unverändert von dort; `os-releas
 
 ## Bauen
 
-Das ISO baut GitHub automatisch: bei jeder Änderung am Ordner `iso/`, sonst einmal im Monat, und
-jederzeit von Hand unter *Actions → ISO bauen → Run workflow* im Repo
-[mikos-repo](https://github.com/erebus04/mikos-repo). Das fertige ISO liegt dort im Release
+Das ISO baut GitHub, aber nur auf Anforderung: unter *Actions → ISO bauen → Run workflow* im Repo
+[mikos-repo](https://github.com/erebus04/mikos-repo). Änderungen hier lösen keinen Bau aus. Das fertige ISO liegt dort im Release
 [`iso`](https://github.com/erebus04/mikos-repo/releases/tag/iso), mit Prüfsumme und einer Anleitung
 zum Zusammensetzen (GitHub nimmt je Datei höchstens 2 GiB an, deshalb liegt es in Teilen dort).
 
