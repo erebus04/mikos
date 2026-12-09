@@ -1,0 +1,10 @@
+# Vela nutzt interne Qt-Schnittstellen, die sich mit jeder Qt-Version ändern können.
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = qt6-base
+
+[Action]
+Description = Vela: Hinweis nach einem Qt-Update
+When = PostTransaction
+Exec = /usr/lib/vela/mikos-vela-qt-hinweis

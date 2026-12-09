@@ -1,0 +1,150 @@
+# Vela – eine eigenständige Desktop-Umgebung für Wayland – als Paket für MikOS, gebaut aus dem
+# MikOS-Fork (https://github.com/erebus04/vela). Vorlage ist packaging/arch/PKGBUILD von Vela.
+#
+# Was gebaut wird: der Stand des Branches "main" im Fork (dort mit dem Original abgeglichen), dazu
+# die unter _merge genannten Branches mit eigenen Änderungen, die im Original noch nicht stecken.
+#
+# Anders als beim Original:
+#   - Aktualisiert wird über die MikOS-Paketquelle (pacman), nicht über "vela-update". Velas eigener
+#     Updater würde den Stand des Originals installieren und die eigenen Änderungen überschreiben;
+#     er ist deshalb nicht im Paket, und sein Hintergrunddienst startet nicht.
+#   - Die Qt-Version steht in der Paketversion: Vela nutzt interne Qt-Schnittstellen und muss nach
+#     jedem Qt-Update neu gebaut werden. Der Paketbau bemerkt ein neues Qt und baut von selbst.
+pkgname=mikos-vela
+_name=vela
+pkgver=0.3.0.r0.g0000000.qt0
+pkgrel=1
+pkgdesc="MikOS: Vela, eine moderne Desktop-Umgebung für Wayland (Beta, mit deutscher Übersetzung)"
+arch=('x86_64')
+url="https://github.com/erebus04/vela"
+license=('GPL-3.0-or-later')
+# MikOS-Neubau-bei: qt6-base
+depends=(
+    'wlroots0.20' 'wayland' 'libxkbcommon' 'pixman' 'libinput' 'libdrm' 'mesa' 'vulkan-icd-loader'
+    'freetype2' 'harfbuzz' 'fontconfig' 'librsvg' 'cairo'
+    'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland' 'layer-shell-qt'
+    'pam' 'polkit' 'hicolor-icon-theme' 'python>=3.13' 'xorg-xwayland'
+    'konsole' 'breeze-icons' 'xdg-desktop-portal' 'xdg-desktop-portal-gtk' 'xdg-desktop-portal-wlr' 'xdg-utils'
+    'xdg-terminal-exec' 'util-linux'
+    'pipewire' 'wireplumber'
+    'systemd-libs'
+)
+makedepends=('git' 'cmake' 'shaderc' 'vulkan-headers' 'wayland-protocols>=1.37' 'qt6-tools' 'qt6-multimedia')
+optdepends=(
+    'networkmanager: Netzwerk und WLAN (Schnelleinstellungen und Einstellungen)'
+    'bluez: Bluetooth'
+    'pipewire-pulse: Ton für Programme, die noch PulseAudio nutzen'
+    'power-profiles-daemon: Energiesparmodus'
+    'udisks2: nicht eingehängte Laufwerke im Dateimanager'
+    'kimageformats: AVIF, HEIF, JPEG XL und weitere Bilder im Dateimanager'
+    'qt6-multimedia: Videos und Töne in der Schnellvorschau des Dateimanagers'
+    'kdeconnect: mit dem Telefon teilen'
+    'bluedevil: Dateien über Bluetooth senden'
+)
+provides=('vela')
+conflicts=('vela' 'vela-git')
+backup=('etc/pam.d/vela-lock' 'etc/xdg/xdg-desktop-portal-wlr/Vela')
+# Zusätzlich eingearbeitete Branches des Forks. Die volle Schreibweise sorgt dafür, dass der
+# Paketbau auch Änderungen an diesen Branches bemerkt. Ist ein Branch im Original angekommen
+# (und im Fork gelöscht), hier streichen.
+_merge=(
+    'git+https://github.com/erebus04/vela.git#branch=i18n-de'
+)
+source=("$_name::git+https://github.com/erebus04/vela.git#branch=main"
+        'mikos-vela-qt.hook'
+        'mikos-vela-qt-hinweis')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+prepare() {
+    cd "$_name" || return 1
+    local ref branch t_branch t_head when
+    for ref in "${_merge[@]}"; do
+        branch="${ref##*#branch=}"
+        if ! git rev-parse -q --verify "origin/$branch" > /dev/null; then
+            printf 'mikos-vela: Den Branch "%s" gibt es im Fork nicht (mehr). Aus _merge streichen?\n' "$branch" >&2
+            return 1
+        fi
+        # schon im Stand enthalten: nichts zu tun
+        git merge-base --is-ancestor "origin/$branch" HEAD && continue
+        # Feste Angaben, damit derselbe Stand immer denselben Commit und dieselbe Paketversion ergibt.
+        t_branch=$(git log -1 --format=%ct "origin/$branch") || return 1
+        t_head=$(git log -1 --format=%ct HEAD) || return 1
+        when=$(( t_branch > t_head ? t_branch : t_head ))
+        if ! GIT_AUTHOR_DATE="@$when +0000" GIT_COMMITTER_DATE="@$when +0000" \
+            git -c user.name='MikOS Paketbau' -c user.email='noreply@github.com' \
+                merge --quiet --no-ff --no-edit -m "MikOS: $branch eingearbeitet" "origin/$branch"; then
+            printf 'mikos-vela: "%s" lässt sich nicht mehr ohne Konflikt in den Stand von Vela einarbeiten.\n' "$branch" >&2
+            printf 'mikos-vela: Den Branch im Fork auf den neuen Stand bringen (rebase oder merge von main).\n' >&2
+            git merge --abort || true
+            return 1
+        fi
+        printf '    eingearbeitet: %s\n' "$branch"
+    done
+}
+
+pkgver() {
+    cd "$_name" || return 1
+    local version count revision qt
+    version=$(sed -nE 's/^[[:space:]]*VERSION[[:space:]]+([0-9]+(\.[0-9]+)+)([[:space:]]*(#.*|\))?)?$/\1/p' CMakeLists.txt | head -n 1)
+    if [[ ! $version =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+        printf 'mikos-vela: Version in CMakeLists.txt nicht gefunden\n' >&2
+        return 1
+    fi
+    count=$(git rev-list --count HEAD) || return 1
+    revision=$(git rev-parse --short=7 HEAD) || return 1
+    # Die Qt-Version, gegen die gebaut wird (ohne Paket-Zähler): 6.10.1
+    qt=$(pacman -Q qt6-base 2> /dev/null | awk '{ print $2 }' | sed -E 's/^[0-9]+://; s/-[^-]*$//')
+    if [[ ! $qt =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+        printf 'mikos-vela: qt6-base ist nicht installiert, die Qt-Version ist unbekannt\n' >&2
+        return 1
+    fi
+    printf '%s.r%s.g%s.qt%s' "$version" "$count" "$revision" "$qt"
+}
+
+build() {
+    # MikOS: Velas eigener Update-Dienst startet nicht (siehe oben). Die Zeile steht in dem Skript,
+    # das die Sitzung startet; wer den Dienst doch will, setzt VELA_UPDATE_DAEMON selbst.
+    # Geändert wird hier und nicht in prepare(), damit die Paketversion vom unveränderten Stand kommt.
+    local session="$_name/session/vela-session.in"
+    if ! grep -q 'VELA_UPDATE_DAEMON' "$session"; then
+        sed -i 's|^exec "@CMAKE_INSTALL_FULL_BINDIR@/vela-compositor" |export VELA_UPDATE_DAEMON="${VELA_UPDATE_DAEMON:-0}"   # MikOS: Updates kommen über pacman\n&|' "$session"
+    fi
+    grep -q '^export VELA_UPDATE_DAEMON=' "$session" || {
+        printf 'mikos-vela: Das Startskript der Sitzung sieht anders aus als erwartet (%s)\n' "$session" >&2
+        return 1
+    }
+
+    cmake -B build -S "$_name" \
+        -DCMAKE_BUILD_TYPE=None \
+        -DVELA_CPU_TARGET="${VELA_CPU_TARGET:-x86-64-v3}" \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBEXECDIR=lib/vela \
+        -DVELA_BUILD_TOOLS=OFF \
+        -Wno-dev
+    cmake --build build
+}
+
+check() {
+    test -x build/compositor/vela-compositor
+    test -x build/shell/vela-shell
+    grep -q '^export VELA_UPDATE_DAEMON=' build/session/vela-session
+    sh -n build/session/vela-session
+    sh -n mikos-vela-qt-hinweis
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 mikos-vela-qt.hook "$pkgdir/usr/share/libalpm/hooks/mikos-vela-qt.hook"
+    install -Dm755 mikos-vela-qt-hinweis "$pkgdir/usr/lib/vela/mikos-vela-qt-hinweis"
+    # Aus welchem Stand das Paket gebaut ist (zum Nachsehen: cat /usr/share/doc/mikos-vela/STAND)
+    {
+        printf 'Vela für MikOS, gebaut aus https://github.com/erebus04/vela\n\n'
+        git -C "$_name" log -1 --format='Stand:  %h  %s%n        vom %cd' --date=format:'%d.%m.%Y %H:%M' origin/main
+        local ref branch
+        for ref in "${_merge[@]}"; do
+            branch="${ref##*#branch=}"
+            git -C "$_name" log -1 --format="dazu:   %h  %s  (Branch $branch)" "origin/$branch"
+        done
+        printf 'Qt:     %s\n' "$(pacman -Q qt6-base | awk '{ print $2 }')"
+    } | install -Dm644 /dev/stdin "$pkgdir/usr/share/doc/mikos-vela/STAND"
+}
