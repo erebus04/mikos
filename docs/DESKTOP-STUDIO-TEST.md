@@ -124,6 +124,16 @@ der Anmeldebildschirm aus wie vorher – ihn fasst die App nicht an.
 
 ## Wenn etwas nicht geht
 
+**Das Fenster hat keine Seite „Übersicht“, oder die Layout-Seite zeigt eine einfache Liste ohne
+Vorschau:** Dann startet aus dem Startmenü noch die frühere Python-Fassung. Ihr Starter liegt in
+deinem Benutzerordner unter demselben Namen wie der des Pakets und hat Vorrang:
+```bash
+grep Exec ~/.local/share/applications/io.github.erebus04.desktopstudio.desktop
+```
+Zeigt das auf einen Ordner statt auf `desktop-studio`, die Datei löschen
+(`rm ~/.local/share/applications/io.github.erebus04.desktopstudio.desktop`) – danach startet das
+Startmenü die Fassung aus dem Paket.
+
 Im Terminal starten und die Ausgabe ansehen:
 ```bash
 desktop-studio

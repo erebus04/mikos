@@ -116,6 +116,14 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
   App wird vom Ablauf „Desktop Studio prüfen“ gebaut und getestet, mit demselben Skript wie in der
   Paketquelle. Ein Baustein unter einer bisher nicht vorkommenden Lizenz bricht den Bau ab.
   Was Mike einstellt und was bei einem Pull Request zu tun ist: [DEPENDABOT.md](DEPENDABOT.md).
+- **Gebaut wird für die Stufe x86-64-v3, nicht für den Bau-Rechner.** Das pacman von CachyOS
+  stellt makepkg auf `-march=native` (C/C++) und `target-cpu=native` (Rust). In der Bauumgebung bei
+  GitHub hieß das: Die Pakete liefen nur auf Prozessoren, die können, was der zufällige Bau-Rechner
+  kann – `mikos-desktop-studio` enthielt bis 09.12.2026 AVX-512-Befehle und stürzte auf einem
+  Rechner ohne AVX-512 mit „Illegal instruction“ ab (auf Mikes Notebook fiel es nicht auf, dessen
+  Prozessor kann AVX-512). Seitdem ersetzt die Bauumgebung die Schalter
+  (`scripts/lib-cachyos.sh`, `portable_build_flags`), der Bau bricht bei „native“ ab, und die
+  Probe der Paketquelle sucht in Desktop Studio und Vela nach AVX-512-Befehlen.
 - **Gebaut wird gegen die Pakete von CachyOS** (Stufe x86-64-v3), nicht gegen die von Arch, damit
   übersetzte Pakete zu den Bibliotheken auf den Rechnern passen.
 - **Anmelde-Hintergrund** ist nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).

@@ -49,6 +49,16 @@ build() {
 }
 
 check() {
+  # Das Paket ist für alle Rechner der Stufe x86-64-v3 gedacht. Übersetzt makepkg nicht eigens
+  # für den eigenen Rechner (-march=native, target-cpu=native – so stellt es CachyOS für den
+  # Hausgebrauch ein), dürfen im Programm keine AVX-512-Befehle stehen.
+  if [[ " $CFLAGS $CXXFLAGS $RUSTFLAGS " != *native* ]] && command -v objdump > /dev/null; then
+    if objdump -d "$srcdir/target/release/desktop-studio" | grep -q '%zmm'; then
+      echo "mikos-desktop-studio: Das Programm enthält AVX-512-Befehle, obwohl nicht für den eigenen Rechner gebaut wird." >&2
+      return 1
+    fi
+  fi
+
   # Programmlogik
   _cargo test --release -p desktop-studio-core
 
