@@ -142,6 +142,118 @@ Kirigami.ScrollablePage {
             }
         }
 
+        // Das gewählte Bild: große Vorschau, Lage des Ausschnitts, wohin setzen
+        Kirigami.AbstractCard {
+            Layout.fillWidth: true
+            visible: page.selected !== null
+
+            contentItem: ColumnLayout {
+                spacing: Kirigami.Units.largeSpacing
+
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    level: 3
+                    text: page.selected ? page.selected.name : ""
+                    elide: Text.ElideMiddle
+                }
+
+                CropPreview {
+                    id: bigPreview
+
+                    Layout.fillWidth: true
+                    // nicht höher als 14 Zeilen, damit die Auswahl darunter sichtbar bleibt
+                    Layout.maximumWidth: Math.min(Kirigami.Units.gridUnit * 60, Kirigami.Units.gridUnit * 14 / page.targetAspect)
+                    Layout.alignment: Qt.AlignHCenter
+                    source: page.selected ? page.backend.fileUrl(page.selected.preview) : ""
+                    targetAspect: page.targetAspect
+                    offset: page.offset
+                    decodeWidth: 1920
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.selected !== null && page.selected.kind === "image" && bigPreview.movable
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Label {
+                        text: "Lage des Ausschnitts:"
+                    }
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+                        from: -1
+                        to: 1
+                        stepSize: 0.01
+                        value: page.offset
+                        enabled: !page.backend.busy
+                        onMoved: page.offset = value
+                    }
+                    QQC2.Button {
+                        text: "Mittig"
+                        enabled: page.offset !== 0 && !page.backend.busy
+                        onClicked: page.offset = 0
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.selected !== null && page.selected.kind === "package"
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Wallpaper-Paket: Plasma wählt daraus selbst die Größe, die zum jeweiligen Bildschirm passt."
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.selected !== null && page.selected.kind === "image"
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Das Bild wird auf " + page.screen.width + " × " + page.screen.height
+                          + " zugeschnitten und unter ~/.local/share/wallpapers/desktop-studio abgelegt. Das Original bleibt unverändert."
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.largeSpacing
+
+                    QQC2.Label {
+                        text: "Setzen als:"
+                    }
+                    QQC2.CheckBox {
+                        id: desktopBox
+                        text: "Desktop-Hintergrund"
+                        checked: true
+                        enabled: !page.backend.busy
+                    }
+                    QQC2.CheckBox {
+                        id: lockBox
+                        text: "Sperrbildschirm"
+                        checked: true
+                        enabled: !page.backend.busy
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.backend.mikos
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Der Anmeldebildschirm bleibt, wie MikOS ihn vorgibt."
+                }
+            }
+        }
+
+        Kirigami.Heading {
+            Layout.fillWidth: true
+            level: 4
+            text: "Auswahl"
+        }
+
         // Auswahl
         GridLayout {
             Layout.fillWidth: true
@@ -228,110 +340,6 @@ Kirigami.ScrollablePage {
                   + "Im Terminal: sudo pacman -S archlinux-wallpaper – danach erscheinen sie hier."
         }
 
-        // Das gewählte Bild: große Vorschau, Lage des Ausschnitts, wohin setzen
-        Kirigami.AbstractCard {
-            Layout.fillWidth: true
-            visible: page.selected !== null
-
-            contentItem: ColumnLayout {
-                spacing: Kirigami.Units.largeSpacing
-
-                Kirigami.Heading {
-                    Layout.fillWidth: true
-                    level: 3
-                    text: page.selected ? page.selected.name : ""
-                    elide: Text.ElideMiddle
-                }
-
-                CropPreview {
-                    id: bigPreview
-
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: Kirigami.Units.gridUnit * 60
-                    Layout.alignment: Qt.AlignHCenter
-                    source: page.selected ? page.backend.fileUrl(page.selected.preview) : ""
-                    targetAspect: page.targetAspect
-                    offset: page.offset
-                    decodeWidth: 1920
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: page.selected !== null && page.selected.kind === "image" && bigPreview.movable
-                    spacing: Kirigami.Units.smallSpacing
-
-                    QQC2.Label {
-                        text: "Lage des Ausschnitts:"
-                    }
-                    QQC2.Slider {
-                        Layout.fillWidth: true
-                        Layout.maximumWidth: Kirigami.Units.gridUnit * 24
-                        from: -1
-                        to: 1
-                        stepSize: 0.01
-                        value: page.offset
-                        enabled: !page.backend.busy
-                        onMoved: page.offset = value
-                    }
-                    QQC2.Button {
-                        text: "Mittig"
-                        enabled: page.offset !== 0 && !page.backend.busy
-                        onClicked: page.offset = 0
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                }
-
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    visible: page.selected !== null && page.selected.kind === "package"
-                    wrapMode: Text.WordWrap
-                    color: Kirigami.Theme.disabledTextColor
-                    text: "Wallpaper-Paket: Plasma wählt daraus selbst die Größe, die zum jeweiligen Bildschirm passt."
-                }
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    visible: page.selected !== null && page.selected.kind === "image"
-                    wrapMode: Text.WordWrap
-                    color: Kirigami.Theme.disabledTextColor
-                    text: "Das Bild wird auf " + page.screen.width + " × " + page.screen.height
-                          + " zugeschnitten und unter ~/.local/share/wallpapers/desktop-studio abgelegt. Das Original bleibt unverändert."
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.largeSpacing
-
-                    QQC2.Label {
-                        text: "Setzen als:"
-                    }
-                    QQC2.CheckBox {
-                        id: desktopBox
-                        text: "Desktop-Hintergrund"
-                        checked: true
-                        enabled: !page.backend.busy
-                    }
-                    QQC2.CheckBox {
-                        id: lockBox
-                        text: "Sperrbildschirm"
-                        checked: true
-                        enabled: !page.backend.busy
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                }
-
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    visible: page.backend.mikos
-                    wrapMode: Text.WordWrap
-                    color: Kirigami.Theme.disabledTextColor
-                    text: "Der Anmeldebildschirm bleibt, wie MikOS ihn vorgibt."
-                }
-            }
-        }
     }
 
     FileDialog {
