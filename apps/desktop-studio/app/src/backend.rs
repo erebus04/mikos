@@ -25,6 +25,10 @@ pub mod qobject {
         /// Den Stand des Systems neu einlesen.
         #[qinvokable]
         fn refresh(self: Pin<&mut Self>);
+
+        /// Eine Zeile auf die Standardausgabe schreiben (Meldungen des Selbsttests).
+        #[qinvokable]
+        fn report(self: &Studio, message: &QString);
     }
 }
 
@@ -69,6 +73,12 @@ impl Default for StudioRust {
 }
 
 impl qobject::Studio {
+    /// Eine Zeile auf die Standardausgabe schreiben. Der Selbsttest meldet sich so, weil Qt eigene
+    /// Meldungen ohne Terminal ins Systemprotokoll statt in die Ausgabe schreibt.
+    pub fn report(&self, message: &QString) {
+        println!("{message}");
+    }
+
     /// Den Stand des Systems neu einlesen und die Eigenschaften aktualisieren.
     pub fn refresh(mut self: Pin<&mut Self>) {
         let overview = Overview::read(&Env::from_system());

@@ -40,6 +40,12 @@ fn main() {
         return;
     }
 
+    if has("--selftest") {
+        // Ohne Terminal schreibt Qt seine Meldungen ins Systemprotokoll. Im Selbsttest sollen
+        // Warnungen aus QML in der Ausgabe stehen, damit der Paketbau sie sieht.
+        std::env::set_var("QT_ASSUME_STDERR_HAS_CONSOLE", "1");
+    }
+
     let mut app = QApplication::new();
     if let Some(app) = app.as_mut() {
         app.set_application_name(&QString::from("desktop-studio"));

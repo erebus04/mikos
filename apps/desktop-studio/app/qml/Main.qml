@@ -115,7 +115,7 @@ Kirigami.ApplicationWindow {
                 root.openPage(pages[step])
                 step++
             } else {
-                console.log("Selbsttest: " + pages.length + " Seiten geöffnet")
+                root.studio.report("Selbsttest: " + pages.length + " Seiten geöffnet")
                 Qt.exit(0)
             }
         }
