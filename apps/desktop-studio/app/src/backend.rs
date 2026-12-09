@@ -16,6 +16,7 @@ pub mod qobject {
         #[qproperty(QString, system_name, cxx_name = "systemName")]
         #[qproperty(QString, defaults_version, cxx_name = "defaultsVersion")]
         #[qproperty(QString, rows_json, cxx_name = "rowsJson")]
+        #[qproperty(QString, desk_json, cxx_name = "deskJson")]
         #[qproperty(i32, deviations)]
         #[qproperty(bool, all_match, cxx_name = "allMatch")]
         #[qproperty(QString, summary)]
@@ -24,6 +25,7 @@ pub mod qobject {
         #[qproperty(QString, self_test_apply, cxx_name = "selfTestApply")]
         #[qproperty(QString, self_test_layout, cxx_name = "selfTestLayout")]
         #[qproperty(QString, self_test_theme, cxx_name = "selfTestTheme")]
+        #[qproperty(QString, self_test_reset, cxx_name = "selfTestReset")]
         #[qproperty(QString, shot_dir, cxx_name = "shotDir")]
         #[qproperty(i32, self_test_width, cxx_name = "selfTestWidth")]
         #[qproperty(i32, self_test_height, cxx_name = "selfTestHeight")]
@@ -41,7 +43,7 @@ pub mod qobject {
 
 use core::pin::Pin;
 use cxx_qt_lib::QString;
-use desktop_studio_core::{Env, Overview};
+use desktop_studio_core::{Desk, Env, Overview};
 
 /// Die Daten hinter dem Objekt `Studio`.
 pub struct StudioRust {
@@ -53,6 +55,8 @@ pub struct StudioRust {
     defaults_version: QString,
     /// Zeilen der Übersicht als JSON-Liste
     rows_json: QString,
+    /// Das Gesamtbild für Vorschau und Kacheln der Übersicht als JSON (`desktop_studio_core::Desk`)
+    desk_json: QString,
     /// Zahl der Abweichungen von den Vorgaben
     deviations: i32,
     /// Entspricht alles den Vorgaben?
@@ -74,6 +78,9 @@ pub struct StudioRust {
     /// exportieren, wieder importieren und das Importierte löschen
     /// (`DESKTOP_STUDIO_SELFTEST_THEME=/pfad/export.json`), sonst leer. Ebenfalls nur für den Paketbau.
     self_test_theme: QString,
+    /// Im Selbsttest zusätzlich diese Einstellung der Übersicht auf die Vorgabe setzen
+    /// (`DESKTOP_STUDIO_SELFTEST_RESET=widget-style`), sonst leer. Ebenfalls nur für den Paketbau.
+    self_test_reset: QString,
     /// Im Selbsttest: Ordner für Bildschirmfotos der Seiten (`DESKTOP_STUDIO_SHOTS`), sonst leer
     shot_dir: QString,
     /// Im Selbsttest: Fenstergröße in Pixeln (`DESKTOP_STUDIO_SELFTEST_SIZE=2400x1100`), sonst 0.
@@ -85,7 +92,8 @@ pub struct StudioRust {
 
 impl Default for StudioRust {
     fn default() -> Self {
-        let overview = Overview::read(&Env::from_system());
+        let env = Env::from_system();
+        let overview = Overview::read(&env);
         let (self_test_width, self_test_height) = std::env::var("DESKTOP_STUDIO_SELFTEST_SIZE")
             .ok()
             .and_then(|v| {
@@ -98,6 +106,7 @@ impl Default for StudioRust {
             system_name: QString::from(&overview.system_name),
             defaults_version: QString::from(&overview.defaults_version),
             rows_json: QString::from(&overview.rows_json()),
+            desk_json: QString::from(&Desk::read(&env, &overview).to_json()),
             deviations: overview.deviations() as i32,
             all_match: overview.all_match(),
             summary: QString::from(&overview.summary()),
@@ -106,6 +115,7 @@ impl Default for StudioRust {
             self_test_apply: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_APPLY").unwrap_or_default()),
             self_test_layout: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_LAYOUT").unwrap_or_default()),
             self_test_theme: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_THEME").unwrap_or_default()),
+            self_test_reset: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_RESET").unwrap_or_default()),
             shot_dir: QString::from(&std::env::var("DESKTOP_STUDIO_SHOTS").unwrap_or_default()),
             self_test_width,
             self_test_height,
@@ -122,11 +132,13 @@ impl qobject::Studio {
 
     /// Den Stand des Systems neu einlesen und die Eigenschaften aktualisieren.
     pub fn refresh(mut self: Pin<&mut Self>) {
-        let overview = Overview::read(&Env::from_system());
+        let env = Env::from_system();
+        let overview = Overview::read(&env);
         self.as_mut().set_mikos(overview.mikos);
         self.as_mut().set_system_name(QString::from(&overview.system_name));
         self.as_mut().set_defaults_version(QString::from(&overview.defaults_version));
         self.as_mut().set_rows_json(QString::from(&overview.rows_json()));
+        self.as_mut().set_desk_json(QString::from(&Desk::read(&env, &overview).to_json()));
         self.as_mut().set_deviations(overview.deviations() as i32);
         self.as_mut().set_all_match(overview.all_match());
         self.as_mut().set_summary(QString::from(&overview.summary()));

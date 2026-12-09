@@ -75,8 +75,8 @@ check() {
   file "$cropped" | grep -q 'PNG image data, 5120 x 1440' \
     || { file "$cropped"; echo "mikos-desktop-studio: Der Zuschnitt hat nicht die verlangte Größe." >&2; return 1; }
 
-  # Oberfläche: ohne Bildschirm laden, jede Seite einmal öffnen, auf der Wallpaper-Seite ein
-  # eigenes Bild zuschneiden und setzen, auf der Layout-Seite ein Layout anwenden und zurücknehmen,
+  # Oberfläche: ohne Bildschirm laden, jede Seite einmal öffnen, auf der Übersicht eine Einstellung
+  # auf die Vorgabe setzen, auf der Wallpaper-Seite ein eigenes Bild zuschneiden und setzen, auf der Layout-Seite ein Layout anwenden und zurücknehmen,
   # auf der Theme-Seite ein Theme sichern, anwenden, exportieren, importieren und löschen. Statt der Plasma-Werkzeuge stehen Attrappen im Pfad, die
   # nur mitschreiben, womit sie aufgerufen werden. Schlägt fehl, wenn QML, Kirigami und die
   # Programmlogik nicht zusammenpassen.
@@ -103,7 +103,12 @@ STUB
   printf '#!/bin/sh\necho "systemctl $*" >> "%s"\n' "$calls" > "$srcdir/stubs/systemctl"
   chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl"
   install -dm755 "$srcdir/home/.config"
-  echo "vor dem Wechsel" > "$applets"
+  # Die Leisten-Datei, wie Plasma sie schreibt: das MikOS-Wallpaper als Hintergrund und eine Leiste
+  # unten. Daraus zeichnet die Übersicht ihre Vorschau.
+  local before="$srcdir/applets.before"
+  printf '[Containments][1]\nplugin=org.kde.plasma.folder\nlocation=0\n[Containments][1][Wallpaper][org.kde.image][General]\nImage=file://%s\n[Containments][2]\nplugin=org.kde.panel\nlocation=4\nlastScreen=0\n[Containments][2][Applets][3]\nplugin=org.kde.plasma.kickoff\n[Containments][2][Applets][4]\nplugin=org.kde.plasma.icontasks\n[Containments][2][Applets][5]\nplugin=org.kde.plasma.systemtray\n[Containments][2][Applets][6]\nplugin=org.kde.plasma.digitalclock\n' \
+    "$_root/branding/wallpaper/MikOS/contents/images/3840x2160.png" > "$applets"
+  cp "$applets" "$before"
   # Theme-Seite: ein eingestelltes Aussehen, dessen Bestandteile "installiert" sind. Der Selbsttest
   # sichert es als Theme, wendet es an, exportiert es, importiert die Datei und löscht das Importierte.
   local data="$srcdir/home/.local/share" exported="$srcdir/home/export/selbsttest.json"
@@ -116,12 +121,19 @@ STUB
   rm -f "$script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
+  # Was die Übersicht aus diesen Dateien liest, steht auch in der Textausgabe.
+  local printed
+  printed=$(HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
+            DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" "$app" --print)
+  grep -qxF 'Wallpaper: 3840x2160' <<< "$printed" && grep -qxF 'Layout:    MikOS-Standard (Leiste unten, schwebend)' <<< "$printed" \
+    && grep -qxF 'Theme:     Eigene Zusammenstellung' <<< "$printed" \
+    || { echo "$printed"; echo "mikos-desktop-studio: Die Übersicht erkennt Wallpaper, Leisten oder Theme nicht wie erwartet." >&2; return 1; }
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
        XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$PATH" \
        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
        DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" \
        DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
-       DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus \
+       DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus DESKTOP_STUDIO_SELFTEST_RESET=widget-style \
        DESKTOP_STUDIO_SELFTEST_THEME="$exported" DESKTOP_STUDIO_CHANGE_ICONS="$srcdir/stubs/plasma-changeicons" \
        timeout 180 "$app" --selftest > "$out" 2>&1; then
     cat "$out"
@@ -137,6 +149,10 @@ STUB
     echo "mikos-desktop-studio: QML meldet Fehler (siehe oben)." >&2
     return 1
   fi
+  # Die Übersicht: eine einzelne Einstellung zurück auf die Vorgabe von MikOS
+  grep -qF 'Selbsttest Vorgabe: „Anwendungsstil“ steht wieder auf der Vorgabe „kvantum“.' "$out" \
+    && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle kvantum' "$calls" \
+    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Zurücksetzen auf die Vorgabe im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Setzen: Meldung der Oberfläche, Aufrufe der Werkzeuge, die zugeschnittene Datei
   grep -qF 'Selbsttest Wallpaper: „Mein Testbild.png“ ist gesetzt als Desktop-Hintergrund und Sperrbildschirm.' "$out" \
     || { cat "$out"; echo "mikos-desktop-studio: Das Setzen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
@@ -155,7 +171,7 @@ STUB
     || { cat "$out"; echo "mikos-desktop-studio: Das Zurücknehmen des Layouts im Selbsttest hat nicht geklappt." >&2; return 1; }
   grep -qF 'top.height = 30;' "$script" && grep -qF 'writeConfig("icon", "mikos-logo")' "$script" \
     || { cat "$script"; echo "mikos-desktop-studio: An Plasma ging nicht das erwartete Skript." >&2; return 1; }
-  [[ $(cat "$applets") == "vor dem Wechsel" ]] \
+  cmp -s "$applets" "$before" \
     || { cat "$applets"; echo "mikos-desktop-studio: Die Sicherung der Leisten wurde nicht zurückgespielt." >&2; return 1; }
   grep -qxF 'busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s' "$calls" \
     && [[ $(grep -c '^systemctl --user \(is-active --quiet\|stop\|start\) plasma-plasmashell.service$' "$calls") == 3 ]] \
@@ -174,13 +190,14 @@ STUB
   done
   grep -qF '"color-scheme": "Probe"' "$exported" && grep -qF '"icons": "ProbeIcons"' "$exported" \
     || { cat "$exported"; echo "mikos-desktop-studio: Die exportierte Theme-Datei stimmt nicht." >&2; return 1; }
-  [[ $(ls "$data/desktop-studio/themes") == selbsttest.json ]] \
+  # (dazu der Stand, den die Übersicht vor dem Zurücksetzen festgehalten hat)
+  [[ $(ls "$data/desktop-studio/themes" | tr '\n' ' ') == "selbsttest.json vor-dem-letzten-wechsel.json " ]] \
     || { ls "$data/desktop-studio/themes"; echo "mikos-desktop-studio: unerwartete Dateien unter den eigenen Themes." >&2; return 1; }
   grep -qxF 'plasma-apply-colorscheme Probe' "$calls" && grep -qxF 'plasma-apply-desktoptheme default' "$calls" \
     && grep -qxF 'plasma-changeicons ProbeIcons' "$calls" \
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Fusion' "$calls" \
     || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Anwenden des Themes." >&2; return 1; }
-  [[ $(wc -l < "$calls") == 12 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
+  [[ $(wc -l < "$calls") == 13 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
 }
 
 package() {

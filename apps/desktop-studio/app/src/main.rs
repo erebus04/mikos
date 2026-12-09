@@ -13,7 +13,7 @@ mod wallpapers;
 
 use cxx_qt_lib::{QCoreApplication, QGuiApplication, QQmlApplicationEngine, QQuickStyle, QString, QUrl};
 use cxx_qt_lib_extras::QApplication;
-use desktop_studio_core::{Env, Overview, APP_ID, VERSION};
+use desktop_studio_core::{Desk, Env, Overview, APP_ID, VERSION};
 
 const MAIN_QML: &str = "qrc:/qt/qml/io/github/erebus04/desktopstudio/qml/Main.qml";
 
@@ -76,7 +76,9 @@ fn main() {
         return;
     }
     if has("--print") {
-        print!("{}", Overview::read(&Env::from_system()).to_text());
+        let env = Env::from_system();
+        let overview = Overview::read(&env);
+        print!("{}\n{}", overview.to_text(), Desk::read(&env, &overview).to_text());
         return;
     }
 

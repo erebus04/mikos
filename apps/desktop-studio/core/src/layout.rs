@@ -13,6 +13,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
+use crate::ini::Ini;
 use crate::run::Runner;
 use crate::{Defaults, Env};
 
@@ -29,7 +30,7 @@ const PLASMASHELL_SERVICE: &str = "plasma-plasmashell.service";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelSketch {
-    /// Bildschirmkante: `top` oder `bottom`
+    /// Bildschirmkante: `top` oder `bottom`; bei erkannten Leisten ([`current_panels`]) auch `left` und `right`
     pub edge: &'static str,
     /// über die volle Breite (sonst: so lang wie der Inhalt, mittig)
     pub fill: bool,
@@ -37,7 +38,8 @@ pub struct PanelSketch {
     pub height: u32,
     /// schwebend (mit Abstand zum Rand)
     pub floating: bool,
-    /// `none` bleibt stehen, `autohide` blendet sich aus, `dodgewindows` weicht Fenstern aus
+    /// `none` bleibt stehen, `autohide` blendet sich aus, `dodgewindows` weicht Fenstern aus;
+    /// bei erkannten Leisten auch `below` (Fenster dürfen darüber liegen)
     pub hiding: &'static str,
     /// Zahl der Elemente links, in der Mitte und rechts
     pub left: u8,
@@ -157,6 +159,155 @@ pub fn script(id: &str, defaults: Option<&Defaults>) -> Option<String> {
         .filter(|v| v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')))
         .unwrap_or(fallback_icon);
     Some(script.replace("@START_ICON@", icon))
+}
+
+// --- Was ist gerade eingerichtet? --------------------------------------------------------------
+
+/// Wert einer Leiste aus `plasmashellrc`. Plasma legt das meiste unter `[PlasmaViews][Panel N]` ab,
+/// die Höhe unter `…[Defaults]`; ältere Fassungen schrieben einiges in Gruppen je Auflösung
+/// (`…[Horizontal1920]`). Gesucht wird in dieser Reihenfolge.
+fn view_value<'a>(views: &'a Ini, id: &str, key: &str) -> Option<&'a str> {
+    let main = format!("PlasmaViews][Panel {id}");
+    let sub = format!("{main}][");
+    views.get(&main, key)
+        .or_else(|| views.get(&format!("{main}][Defaults"), key))
+        .or_else(|| views.group_names().into_iter().filter(|g| g.starts_with(&sub)).find_map(|g| views.get(g, key)))
+}
+
+/// Wahrheitswert, wie KDE ihn ablegt: als Zahl oder als Wort.
+fn flag(value: &str) -> Option<bool> {
+    match value.trim() {
+        "1" | "true" => Some(true),
+        "0" | "false" => Some(false),
+        _ => None,
+    }
+}
+
+/// Zahl der Elemente einer Leiste links, in der Mitte und rechts. Abstandhalter teilen die Leiste;
+/// ohne Abstandhalter steht alles bis zur Fensterleiste links, der Rest rechts.
+fn applet_counts(applets: &Ini, id: &str, fill: bool) -> (u8, u8, u8) {
+    let prefix = format!("Containments][{id}][Applets][");
+    let plugin_of = |applet: &str| applets.get(&format!("{prefix}{applet}"), "plugin").filter(|p| !p.is_empty());
+    let ordered: Vec<&str> = applets.get(&format!("Containments][{id}][General"), "AppletOrder")
+        .map(|order| order.split(';').filter_map(|a| plugin_of(a.trim())).collect())
+        .unwrap_or_default();
+    let plugins: Vec<&str> = if ordered.is_empty() {
+        // ohne Reihenfolge: nach der Nummer des Elements
+        let mut found: Vec<(u64, &str)> = applets.group_names().into_iter()
+            .filter_map(|g| g.strip_prefix(prefix.as_str()))
+            .filter(|rest| !rest.contains("]["))
+            .filter_map(|n| Some((n.parse().ok()?, plugin_of(n)?)))
+            .collect();
+        found.sort();
+        found.into_iter().map(|(_, p)| p).collect()
+    } else {
+        ordered
+    };
+    // Trenner ohne eigenen Inhalt zählen nicht mit
+    let plugins: Vec<&str> = plugins.into_iter().filter(|p| *p != "org.kde.plasma.marginsseparator").collect();
+    let cap = |n: usize| n.min(8) as u8;
+    let is_spacer = |p: &&str| *p == "org.kde.plasma.panelspacer";
+    if !fill {
+        return (0, cap(plugins.iter().filter(|p| !is_spacer(p)).count()).max(1), 0);
+    }
+    let parts: Vec<usize> = plugins.split(is_spacer).map(<[&str]>::len).collect();
+    match parts[..] {
+        [all] => match plugins.iter().position(|p| p.contains("icontasks") || p.contains("taskmanager")) {
+            Some(tasks) => (cap(tasks + 1), 0, cap(all - tasks - 1)),
+            None => (cap(all), 0, 0),
+        },
+        [left, right] => (cap(left), 0, cap(right)),
+        [left, ref middle @ .., right] => (cap(left), cap(middle.iter().sum()), cap(right)),
+        [] => (0, 0, 0),
+    }
+}
+
+/// Die Leisten, wie sie jetzt in den Dateien von Plasma stehen – für die Vorschau der Übersicht.
+/// Bei mehreren Bildschirmen die des ersten. Plasma schreibt seine Dateien mit etwas Verzug; kurz
+/// nach einer Änderung kann hier noch der alte Stand stehen.
+pub fn current_panels(env: &Env) -> Vec<PanelSketch> {
+    let Some(applets) = Ini::load(&env.config_home.join(CONFIG_FILES[0])) else {
+        return Vec::new();
+    };
+    let views = Ini::load(&env.config_home.join(CONFIG_FILES[1])).unwrap_or_default();
+    let mut found: Vec<(i64, u8, u64, PanelSketch)> = Vec::new();
+    for group in applets.group_names() {
+        let Some(id) = group.strip_prefix("Containments][").filter(|id| !id.contains("][")) else { continue };
+        if applets.get(group, "plugin") != Some("org.kde.panel") {
+            continue;
+        }
+        let (rank, edge) = match applets.get(group, "location") {
+            Some("3") => (0, "top"),
+            Some("4") => (1, "bottom"),
+            Some("5") => (2, "left"),
+            Some("6") => (3, "right"),
+            _ => continue,
+        };
+        let screen = applets.get(group, "lastScreen").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+        let number = |key: &str| view_value(&views, id, key).and_then(|v| v.trim().parse::<i64>().ok());
+        let fill = number("panelLengthMode").unwrap_or(0) == 0;
+        let (left, center, right) = applet_counts(&applets, id, fill);
+        found.push((screen, rank, id.parse().unwrap_or(u64::MAX), PanelSketch {
+            edge,
+            fill,
+            height: number("thickness").filter(|h| (8..=400).contains(h)).unwrap_or(44) as u32,
+            // Plasma 6 lässt Leisten schweben, solange nichts anderes eingestellt ist
+            floating: view_value(&views, id, "floating").and_then(flag).unwrap_or(true),
+            hiding: match number("panelVisibility") {
+                Some(1) => "autohide",
+                Some(2) => "dodgewindows",
+                Some(3) => "below",
+                _ => "none",
+            },
+            left,
+            center,
+            right,
+        }));
+    }
+    let first_screen = found.iter().map(|f| f.0).filter(|s| *s >= 0).min().unwrap_or(-1);
+    found.retain(|f| f.0 == first_screen || first_screen < 0);
+    found.sort_by_key(|f| (f.1, f.2));
+    found.into_iter().map(|f| f.3).collect()
+}
+
+/// Die Leisten in Worten: „Leiste oben · Dock unten, blendet sich aus“.
+pub fn describe(panels: &[PanelSketch]) -> String {
+    if panels.is_empty() {
+        return "Keine Leiste gefunden".to_string();
+    }
+    panels.iter().map(|p| {
+        let kind = if p.fill { "Leiste" } else { "Dock" };
+        let edge = match p.edge {
+            "top" => "oben",
+            "left" => "links",
+            "right" => "rechts",
+            _ => "unten",
+        };
+        let floating = if p.fill && p.floating { ", schwebend" } else { "" };
+        let hiding = match p.hiding {
+            "autohide" => ", blendet sich aus",
+            "dodgewindows" => ", weicht Fenstern aus",
+            "below" => ", Fenster liegen darüber",
+            _ => "",
+        };
+        format!("{kind} {edge}{floating}{hiding}")
+    }).collect::<Vec<_>>().join(" · ")
+}
+
+/// Name des Layouts der Auswahl, dessen Leisten in der Form den übergebenen gleichen: dieselben
+/// Kanten, volle Breite oder Dock, schwebend oder nicht, dasselbe Ausblenden. Was in den Leisten
+/// steckt, wird nicht verglichen. Bei gleicher Form gewinnt der frühere Eintrag der Auswahl.
+pub fn matching_title(panels: &[PanelSketch], defaults: Option<&Defaults>) -> Option<&'static str> {
+    fn shape(panels: &[PanelSketch]) -> Vec<(&'static str, bool, bool, &'static str)> {
+        let mut out: Vec<_> = panels.iter().map(|p| (p.edge, p.fill, p.floating, p.hiding)).collect();
+        out.sort_unstable();
+        out
+    }
+    if panels.is_empty() {
+        return None;
+    }
+    let wanted = shape(panels);
+    catalog(defaults).into_iter().find(|l| shape(&l.panels) == wanted).map(|l| l.title)
 }
 
 // --- Sicherungen -----------------------------------------------------------------------------
@@ -589,5 +740,106 @@ mod tests {
         assert!(read_config(&env).contains("neu"));
         assert_eq!(backups(&env).len(), 1, "die Sicherung bleibt liegen");
         fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Dateien, wie Plasma 6 sie nach dem Layout „Fokus“ schreibt: Leiste oben, Dock unten.
+    const FOKUS_APPLETS: &str = "[Containments][1]\nplugin=org.kde.plasma.folder\nlocation=0\nlastScreen=0\n\
+        [Containments][2]\nplugin=org.kde.panel\nlocation=3\nformfactor=2\nlastScreen=0\n\
+        [Containments][2][General]\nAppletOrder=3;4;5;6;7;8\n\
+        [Containments][2][Applets][3]\nplugin=org.kde.plasma.kickoff\n\
+        [Containments][2][Applets][3][Configuration][General]\nicon=mikos-logo\n\
+        [Containments][2][Applets][4]\nplugin=org.kde.plasma.pager\n\
+        [Containments][2][Applets][5]\nplugin=org.kde.plasma.panelspacer\n\
+        [Containments][2][Applets][6]\nplugin=org.kde.plasma.digitalclock\n\
+        [Containments][2][Applets][7]\nplugin=org.kde.plasma.panelspacer\n\
+        [Containments][2][Applets][8]\nplugin=org.kde.plasma.systemtray\n\
+        [Containments][9]\nplugin=org.kde.panel\nlocation=4\nformfactor=2\nlastScreen=0\n\
+        [Containments][9][Applets][10]\nplugin=org.kde.plasma.icontasks\n\
+        [Containments][20]\nplugin=org.kde.plasma.private.systemtray\nlocation=3\n";
+    const FOKUS_VIEWS: &str = "[PlasmaViews][Panel 2]\nfloating=0\npanelVisibility=0\n\
+        [PlasmaViews][Panel 2][Defaults]\nthickness=30\n\
+        [PlasmaViews][Panel 9]\nalignment=132\nfloating=1\npanelLengthMode=1\npanelVisibility=1\n\
+        [PlasmaViews][Panel 9][Defaults]\nthickness=56\n";
+
+    fn write_panels(env: &Env, applets: &str, views: &str) {
+        fs::write(env.config_home.join(CONFIG_FILES[0]), applets).unwrap();
+        fs::write(env.config_home.join(CONFIG_FILES[1]), views).unwrap();
+    }
+
+    #[test]
+    fn erkennt_die_eingerichteten_leisten() {
+        let (env, root) = scratch("erkennen");
+        assert!(current_panels(&env).is_empty(), "ohne Dateien keine Leisten");
+        write_panels(&env, FOKUS_APPLETS, FOKUS_VIEWS);
+        let panels = current_panels(&env);
+        assert_eq!(panels, vec![
+            PanelSketch { edge: "top", fill: true, height: 30, floating: false, hiding: "none", left: 2, center: 1, right: 1 },
+            PanelSketch { edge: "bottom", fill: false, height: 56, floating: true, hiding: "autohide", left: 0, center: 1, right: 0 },
+        ]);
+        assert_eq!(describe(&panels), "Leiste oben · Dock unten, blendet sich aus");
+        // die Form entspricht der Vorlage „Fokus“
+        assert_eq!(matching_title(&panels, None), Some("Fokus"));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn voreinstellungen_von_plasma_und_aeltere_ablage() {
+        let (env, root) = scratch("voreinstellung");
+        // Eine frische Leiste: Plasma hat zu ihr noch nichts in plasmashellrc geschrieben.
+        let standard = "[Containments][3]\nplugin=org.kde.panel\nlocation=4\n\
+            [Containments][3][Applets][4]\nplugin=org.kde.plasma.kickoff\n\
+            [Containments][3][Applets][5]\nplugin=org.kde.plasma.icontasks\n\
+            [Containments][3][Applets][6]\nplugin=org.kde.plasma.marginsseparator\n\
+            [Containments][3][Applets][7]\nplugin=org.kde.plasma.systemtray\n\
+            [Containments][3][Applets][8]\nplugin=org.kde.plasma.digitalclock\n";
+        write_panels(&env, standard, "");
+        let panels = current_panels(&env);
+        assert_eq!(panels, vec![PanelSketch { edge: "bottom", fill: true, height: 44, floating: true, hiding: "none", left: 2, center: 0, right: 2 }]);
+        assert_eq!(describe(&panels), "Leiste unten, schwebend");
+        // dieselbe Form haben „MikOS-Standard“ und „Klassisch“; auf MikOS steht der Standard vorn
+        assert_eq!(matching_title(&panels, None), Some("Klassisch"));
+        assert_eq!(matching_title(&panels, Some(&Defaults::parse(DEFAULTS))), Some("MikOS-Standard"));
+
+        // Ältere Fassungen legten Werte je Auflösung ab; eine Leiste links, über der Fenster liegen dürfen.
+        write_panels(&env, "[Containments][3]\nplugin=org.kde.panel\nlocation=5\n",
+                     "[PlasmaViews][Panel 3][Vertical1080]\npanelVisibility=3\nthickness=64\n[PlasmaViews][Panel 3]\nfloating=false\n");
+        let panels = current_panels(&env);
+        assert_eq!(panels, vec![PanelSketch { edge: "left", fill: true, height: 64, floating: false, hiding: "below", left: 0, center: 0, right: 0 }]);
+        assert_eq!(describe(&panels), "Leiste links, Fenster liegen darüber");
+        assert_eq!(matching_title(&panels, None), None);
+        assert_eq!(describe(&[]), "Keine Leiste gefunden");
+        assert_eq!(matching_title(&[], None), None);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn bei_mehreren_bildschirmen_zaehlt_der_erste() {
+        let (env, root) = scratch("bildschirme");
+        write_panels(&env, "[Containments][7]\nplugin=org.kde.panel\nlocation=3\nlastScreen=1\n\
+                            [Containments][5]\nplugin=org.kde.panel\nlocation=4\nlastScreen=0\n\
+                            [Containments][6]\nplugin=org.kde.panel\nlocation=0\nlastScreen=0\n", "");
+        let panels = current_panels(&env);
+        assert_eq!(panels.len(), 1);
+        assert_eq!(panels[0].edge, "bottom");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    /// Jede Vorlage der Auswahl wird nach dem Anwenden an ihrer Form wiedererkannt: Die Zeichnung
+    /// in der Auswahl und das, was das Skript einstellt, müssen zusammenpassen.
+    #[test]
+    fn vorlagen_setzen_was_ihre_zeichnung_zeigt() {
+        for layout in catalog(None) {
+            let Source::Script { script, .. } = layout.source else { continue };
+            let mut seen = Vec::new();
+            for block in script.split("new Panel").skip(1) {
+                let value = |key: &str| block.lines().find_map(|l| l.split_once(&format!(".{key} = ")).map(|(_, v)| v.trim_end_matches(';').trim_matches('"').to_string()));
+                seen.push((value("location").unwrap(), value("lengthMode").unwrap_or_else(|| "fill".into()) == "fill",
+                           value("floating").unwrap() == "true", value("hiding").unwrap(), value("height").unwrap()));
+            }
+            let mut drawn: Vec<_> = layout.panels.iter().map(|p| (p.edge.to_string(), p.fill, p.floating, p.hiding.to_string(), p.height.to_string())).collect();
+            seen.sort();
+            drawn.sort();
+            assert_eq!(seen, drawn, "Layout {}", layout.id);
+        }
     }
 }

@@ -5,6 +5,7 @@
 //! etwas ändern, laufen über [`run::Runner`]; in den Tests steht dort eine Attrappe.
 
 pub mod defaults;
+pub mod desk;
 pub mod env;
 pub mod ini;
 pub mod layout;
@@ -14,6 +15,7 @@ pub mod theme;
 pub mod wallpaper;
 
 pub use defaults::Defaults;
+pub use desk::Desk;
 pub use env::Env;
 pub use overview::{Overview, Row, State};
 

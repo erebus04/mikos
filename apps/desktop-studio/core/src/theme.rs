@@ -458,6 +458,14 @@ pub fn catalog_json(entries: &[Entry]) -> String {
     serde_json::to_string(entries).unwrap_or_else(|_| "[]".to_string())
 }
 
+/// Name des Eintrags der Auswahl, dem der jetzige Stand entspricht: MikOS, ein eigenes Theme oder
+/// ein installiertes Design – in dieser Reihenfolge. Der automatisch festgehaltene „Stand vor dem
+/// letzten Wechsel“ zählt nicht. `None`, wenn der Stand zu keinem Eintrag passt.
+pub fn current_name(env: &Env, defaults: Option<&Defaults>) -> Option<String> {
+    let previous = format!("saved:{PREVIOUS_SLUG}");
+    catalog(env, defaults).into_iter().find(|e| e.current && e.id != previous).map(|e| e.name)
+}
+
 /// Exportiert einen Eintrag als Theme-Datei. Fehlt die Endung `.json`, wird sie ergänzt.
 /// Gibt den geschriebenen Pfad zurück.
 pub fn export(env: &Env, defaults: Option<&Defaults>, id: &str, target: &Path, now: u64) -> Result<PathBuf, String> {
@@ -618,6 +626,33 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, id
             }
             (done > 0 && failed.is_empty(), text)
         }
+    }
+}
+
+/// Setzt eine einzelne Einstellung auf die Vorgabe von MikOS zurück (Kennung wie in der
+/// Übersicht). Der jetzige Stand wird vorher festgehalten wie beim Anwenden eines Themes.
+/// Gibt Erfolg und einen Text für die Oberfläche zurück.
+pub fn apply_default(runner: &mut dyn Runner, env: &Env, id: &str, now: u64) -> (bool, String) {
+    let Some(row) = overview::Overview::read(env).rows.into_iter().find(|r| r.id == id) else {
+        return (false, "Diese Einstellung gibt es nicht.".to_string());
+    };
+    let label = row.label;
+    if row.expected.is_empty() {
+        return (false, format!("Für „{label}“ gibt es keine Vorgabe von MikOS."));
+    }
+    if row.current == row.expected {
+        return (true, format!("„{label}“ entspricht schon der Vorgabe."));
+    }
+    let expected = &row.expected;
+    if !is_installed(env, row.id, expected) {
+        return (false, format!("Die Vorgabe für „{label}“ („{expected}“) ist auf diesem Rechner nicht installiert. Nichts geändert."));
+    }
+    let mut target = current_map(env);
+    target.insert(row.id.to_string(), expected.clone());
+    remember_previous(env, &target, now);
+    match apply_component(runner, env, row.id, expected) {
+        None => (true, format!("„{label}“ steht wieder auf der Vorgabe „{expected}“. {RESTART_HINT}")),
+        Some(why) => (false, format!("„{label}“ ließ sich nicht auf die Vorgabe setzen: {why}")),
     }
 }
 
@@ -845,6 +880,49 @@ mod tests {
         let mut r = RecordingRunner { missing: vec!["plasma-apply-lookandfeel".into()], ..Default::default() };
         let (ok, text) = apply(&mut r, &env, Some(&d), "global:org.beispiel.hell", 3);
         assert!(!ok && text.contains("nicht installiert"), "{text}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn einzelne_einstellung_auf_die_vorgabe_setzen() {
+        let (env, root) = scratch("vorgabe");
+        let d = Defaults::load(&env.defaults_file).unwrap();
+        assert_eq!(current_name(&env, Some(&d)).as_deref(), Some("MikOS"));
+        // der Benutzer hat andere Icons gewählt
+        fs::create_dir_all(root.join("usr/share/icons/Anders")).unwrap();
+        fs::write(root.join("usr/share/icons/Anders/index.theme"), "[Icon Theme]\nName=Anders\n").unwrap();
+        let globals = fs::read_to_string(env.config_home.join("kdeglobals")).unwrap().replace("Theme=Eiszapfen", "Theme=Anders");
+        fs::write(env.config_home.join("kdeglobals"), &globals).unwrap();
+        assert_eq!(current_name(&env, Some(&d)), None, "passt zu keinem Eintrag mehr");
+
+        let mut r = RecordingRunner::default();
+        let (ok, text) = apply_default(&mut r, &env, "icons", 500);
+        assert!(ok, "{text}");
+        assert!(text.starts_with("„Icons“ steht wieder auf der Vorgabe „Eiszapfen“."), "{text}");
+        assert_eq!(r.calls, [["kwriteconfig6", "--file", "kdeglobals", "--group", "Icons", "--key", "Theme", "Eiszapfen"]]);
+        // der Stand davor ist festgehalten
+        let previous = saved(&env).pop().unwrap();
+        assert_eq!((previous.0.as_str(), previous.1.components.get("icons").map(String::as_str)), (PREVIOUS_SLUG, Some("Anders")));
+        // … und zählt nicht als der Name des jetzigen Stands
+        assert_eq!(current_name(&env, Some(&d)), None);
+
+        // was schon passt, bleibt unberührt; ohne Vorgabe und bei unbekannter Kennung geschieht nichts
+        let mut r = RecordingRunner::default();
+        assert_eq!(apply_default(&mut r, &env, "color-scheme", 501), (true, "„Farbschema“ entspricht schon der Vorgabe.".to_string()));
+        assert!(!apply_default(&mut r, &env, "cursor", 502).0);
+        assert!(apply_default(&mut r, &env, "cursor", 502).1.contains("keine Vorgabe"));
+        assert!(!apply_default(&mut r, &env, "gibt-es-nicht", 503).0);
+        assert!(r.calls.is_empty());
+
+        // eine Vorgabe, die nicht installiert ist, wird nicht gesetzt
+        fs::write(&env.defaults_file, DEFAULTS.replace("Eiszapfen", "Fehlt")).unwrap();
+        let (ok, text) = apply_default(&mut r, &env, "icons", 504);
+        assert!(!ok && text.contains("„Fehlt“") && text.contains("nicht installiert"), "{text}");
+        assert!(r.calls.is_empty());
+        // scheitert das Werkzeug, steht der Grund in der Meldung
+        fs::write(&env.defaults_file, DEFAULTS).unwrap();
+        let mut r = RecordingRunner { failing: vec![("kwriteconfig6".into(), "geht nicht".into())], ..Default::default() };
+        assert_eq!(apply_default(&mut r, &env, "icons", 505), (false, "„Icons“ ließ sich nicht auf die Vorgabe setzen: geht nicht".to_string()));
         fs::remove_dir_all(root).unwrap();
     }
 }

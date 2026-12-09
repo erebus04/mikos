@@ -50,6 +50,13 @@ impl Ini {
         self.groups.get(group)?.get(key).map(String::as_str)
     }
 
+    /// Die Namen aller Gruppen, sortiert. Geschachtelte Gruppen heißen `"A][B"`.
+    pub fn group_names(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = self.groups.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        names
+    }
+
     /// Werte eines Schlüssels aus allen Gruppen, deren Name auf `group_suffix` endet
     /// (für Dateien, in denen dieselbe Gruppe je Bildschirm einmal vorkommt). Nach Gruppenname sortiert.
     pub fn find_all(&self, group_suffix: &str, key: &str) -> Vec<&str> {
@@ -88,6 +95,12 @@ mod tests {
         let ini = Ini::parse("[Containments][2][Wallpaper][org.kde.image][General]\nImage=b\n[Containments][1][Wallpaper][org.kde.image][General]\nImage=a\n[Containments][1][General]\nImage=nein\n");
         assert_eq!(ini.find_all("][Wallpaper][org.kde.image][General", "Image"), vec!["a", "b"]);
         assert!(ini.find_all("][Wallpaper][org.kde.image][General", "Fehlt").is_empty());
+    }
+
+    #[test]
+    fn namen_der_gruppen_sortiert() {
+        let ini = Ini::parse("[B]\nx=1\n[A][2]\ny=2\n[A]\nz=3\n[Leer]\n");
+        assert_eq!(ini.group_names(), vec!["A", "A][2", "B"]);
     }
 
     #[test]

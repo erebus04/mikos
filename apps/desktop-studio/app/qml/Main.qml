@@ -22,6 +22,20 @@ Kirigami.ApplicationWindow {
         pageStack.push(component)
     }
 
+    // Von der Übersicht aus zu einer Seite springen; die Seitenleiste zieht mit.
+    function go(name) {
+        const targets = {
+            "wallpaper": [wallpaperAction, wallpaperPage],
+            "layout": [layoutAction, layoutPage],
+            "theme": [themeAction, themePage]
+        }
+        const target = targets[name]
+        if (target) {
+            target[0].checked = true
+            openPage(target[1])
+        }
+    }
+
     QQC2.ActionGroup { id: pageGroup }
 
     globalDrawer: Kirigami.GlobalDrawer {
@@ -41,6 +55,8 @@ Kirigami.ApplicationWindow {
                 onTriggered: root.openPage(overviewPage)
             },
             Kirigami.Action {
+                id: wallpaperAction
+
                 text: "Wallpaper"
                 icon.name: "preferences-desktop-wallpaper"
                 checkable: true
@@ -48,6 +64,8 @@ Kirigami.ApplicationWindow {
                 onTriggered: root.openPage(wallpaperPage)
             },
             Kirigami.Action {
+                id: layoutAction
+
                 text: "Layout"
                 icon.name: "preferences-desktop-plasma"
                 checkable: true
@@ -55,6 +73,8 @@ Kirigami.ApplicationWindow {
                 onTriggered: root.openPage(layoutPage)
             },
             Kirigami.Action {
+                id: themeAction
+
                 text: "Theme"
                 icon.name: "preferences-desktop-theme-global"
                 checkable: true
@@ -78,7 +98,10 @@ Kirigami.ApplicationWindow {
 
     Component {
         id: overviewPage
-        OverviewPage { studio: root.studio }
+        OverviewPage {
+            studio: root.studio
+            onOpenRequested: name => root.go(name)
+        }
     }
     Component {
         id: wallpaperPage
@@ -116,6 +139,8 @@ Kirigami.ApplicationWindow {
         property int layoutTicks: 0
         property int themeState: 0   // Theme im Selbsttest: sichern, anwenden, exportieren, importieren, löschen
         property int themeTicks: 0
+        property int overviewState: 0 // Übersicht im Selbsttest: 0 offen, 1 Vorgabe wird gesetzt, 2 Foto, 3 Liste aufklappen, 4 erledigt
+        property int overviewTicks: 0
         readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, infoPage]
         readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "info"]
 
@@ -182,6 +207,39 @@ Kirigami.ApplicationWindow {
                 return
             }
             const current = root.pageStack.currentItem
+            if (names[step - 1] === "uebersicht" && current && current.backend && overviewState < 4) {
+                // Rückfragen öffnen, eine Einstellung auf die Vorgabe setzen, dann die Seite einmal
+                // mit den Abweichungen und einmal mit der ganzen Liste festhalten
+                if (overviewState === 0) {
+                    current.selfTestDialogs()
+                    if (root.studio.selfTestReset.length > 0) {
+                        current.backend.applyDefault(root.studio.selfTestReset)
+                        overviewState = 1
+                        return
+                    }
+                    overviewState = 2
+                }
+                if (overviewState === 1) {
+                    if (current.backend.busy && ++overviewTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Vorgabe: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
+                    overviewState = 2
+                    return
+                }
+                if (overviewState === 2) {
+                    // dem Wallpaper in der Vorschau Zeit zum Laden lassen
+                    if (root.studio.shotDir.length > 0 && ++settle < 5) {
+                        return
+                    }
+                    overviewState = 3
+                    shoot(root.pageStack, "1-uebersicht", function () { current.showAll = true })
+                    return
+                }
+                // einen Takt später steht die aufgeklappte Liste
+                overviewState = 4
+                return
+            }
             if (names[step - 1] === "wallpaper" && current && current.backend) {
                 if (root.studio.selfTestApply.length > 0 && applyState === 0) {
                     current.selfTestApply(root.studio.selfTestApply)
@@ -264,7 +322,7 @@ Kirigami.ApplicationWindow {
                 themeTicks = 0
                 return
             }
-            shoot(root.pageStack, step + "-" + names[step - 1], afterPage)
+            shoot(root.pageStack, step + "-" + names[step - 1] + (names[step - 1] === "uebersicht" ? "-alle" : ""), afterPage)
         }
     }
 }
