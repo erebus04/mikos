@@ -182,20 +182,32 @@ Anmeldung, 5 Snapshots eingestellt.
 3. **Vela auf dem Notebook testen** (Mike). Geht nicht in VMware: Vela braucht Vulkan 1.4 und hat
    keinen Software-Ersatz. Anleitung in [VELA-TEST.md](VELA-TEST.md), Checkliste als Issue-Vorlage
    „Vela-Test“. Voraussetzung ist die eingebundene MikOS-Paketquelle (`mikos-update`).
-4. **Desktop Studio** (Rust). Erledigt: Fassung 0.4 – Seiten „Übersicht“ (eingestellte Werte gegen
-   die MikOS-Vorgaben, liest nur), „Wallpaper“ (Auswahl, eigenes Bild, Zuschnitt mit Vorschau,
-   Setzen als Desktop-Hintergrund und Sperrbildschirm), „Layout“ (vier Leisten-Layouts plus
-   MikOS-Standard, Sicherung vor jedem Wechsel, „Rückgängig“), „Theme“ (MikOS, eigene Themes,
-   installierte Designs; sichern, exportieren, importieren, löschen) und „Info“ (Fassung, Lizenz).
-   Von Mike am 09.12. am Notebook getestet und für gut befunden: Wallpaper und Layout.
-   **Noch nicht an echtem Plasma geprüft:** die Theme-Seite – das Anwenden eigener Themes setzt
-   neun Einstellungen über neun Wege und ist bisher nur mit Attrappen durchgespielt. Test durch
-   Mike: [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Abschnitt F, Checkliste als
-   Issue-Vorlage. Der Knopf „Zurück zur Vorgabe“ auf der Übersicht ist damit entbehrlich: Der
-   Eintrag „MikOS“ auf der Theme-Seite tut dasselbe (`APPLY_COMMAND`).
+4. **Desktop Studio** (Rust). Erledigt: Fassung 0.5 – Seiten „Übersicht“, „Wallpaper“ (Auswahl,
+   eigenes Bild, Zuschnitt mit Vorschau, Setzen als Desktop-Hintergrund und Sperrbildschirm),
+   „Layout“ (vier Leisten-Layouts plus MikOS-Standard, Sicherung vor jedem Wechsel,
+   „Rückgängig“), „Theme“ (MikOS, eigene Themes, installierte Designs; sichern, exportieren,
+   importieren, löschen) und „Info“ (Fassung, Lizenz).
+   Die **Übersicht** ist in 0.5 neu gebaut, nach einem von drei Entwürfen, die Mike am 09.12.
+   gesehen hat (Variante A „Mein Desktop“; angeregt vom Soplos Theme Manager): oben ein
+   gezeichnetes Bild des Desktops (Wallpaper, erkannte Leisten, Fenster in den Farben des
+   Farbschemas) mit dem Stand in Worten, darunter drei Kacheln zu Wallpaper, Layout und Theme,
+   darunter die Abweichungen von den Vorgaben, jede mit „Vorgabe übernehmen“; die ganze Liste
+   klappt auf. „Als Theme sichern“ und „Zurück zur MikOS-Vorgabe“ rufen dieselbe Logik wie die
+   Theme-Seite.
+   Von Mike am 09.12. am Notebook getestet und für gut befunden: Wallpaper und Layout; die
+   Theme-Seite „sieht gut aus“, Test läuft noch.
+   **Noch nicht an echtem Plasma geprüft:** (a) das Anwenden eigener Themes und „Vorgabe
+   übernehmen“ – neun Einstellungen über neun Wege, bisher nur mit Attrappen durchgespielt;
+   (b) das Erkennen der Leisten für die Übersicht. Es liest `plasma-org.kde.plasma.desktop-appletsrc`
+   und `plasmashellrc` so, wie der Quelltext von Plasma (plasma-workspace, `shell/panelview.cpp`,
+   Stand 12/2026) sie schreibt, ist aber nur an nachgestellten Dateien getestet. Plasma schreibt
+   diese Dateien mit Verzug; nach einem Wechsel kann „Neu einlesen“ nötig sein. Test durch Mike:
+   [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Abschnitte C und F, Checkliste als
+   Issue-Vorlage.
    Mögliche nächste Schritte: Themes samt ihrer Dateien exportieren (bisher nur die Namen),
    Vorschaubild für eigene Themes aus einem Bildschirmfoto, Wallpaper und Layout wahlweise ins
-   Theme aufnehmen.
+   Theme aufnehmen; die neun Einstellungen der Übersicht als Kacheln mit kleiner Zeichnung
+   (Entwurf B) statt als Liste.
    Hinweis aus dem Test: Wer früher die Python-Fassung mit `install-local.sh` eingerichtet hat,
    hat in `~/.local/share/applications` einen Starter gleichen Namens, der die neue App verdeckt.
 5. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür
