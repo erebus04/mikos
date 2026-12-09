@@ -106,7 +106,9 @@ Kirigami.ScrollablePage {
         GridLayout {
             Layout.fillWidth: true
             columns: Math.max(1, Math.floor(page.width / (Kirigami.Units.gridUnit * 22)))
+            // alle Karten gleich breit und gleich hoch, auch wenn ihre Texte verschieden lang sind
             uniformCellWidths: true
+            uniformCellHeights: true
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
 
@@ -120,7 +122,7 @@ Kirigami.ScrollablePage {
                     readonly property bool isSelected: page.selectedId === modelData.id
 
                     Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignTop
+                    Layout.fillHeight: true
                     showClickFeedback: true
                     enabled: !page.backend.busy
                     onClicked: {
@@ -164,6 +166,10 @@ Kirigami.ScrollablePage {
                             visible: card.modelData.note.length > 0
                             text: card.modelData.note
                             wrapMode: Text.WordWrap
+                        }
+                        // hält den Inhalt oben, wenn die Karte höher ist als ihr Text
+                        Item {
+                            Layout.fillHeight: true
                         }
                     }
                 }
