@@ -20,7 +20,7 @@ Vorinstalliert: OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer.
 | `erebus04/mikos-repo` | Bauabläufe (GitHub Actions) und Ergebnisse: Pakete im Release `x86_64`, das ISO im Release `iso` |
 | `erebus04/Colloid-kde`, `Colloid-gtk-theme`, `Colloid-icon-theme`, `SilentSDDM` | Forks; die MikOS-Anpassungen liegen jeweils im Branch `mikos`, der Standard-Branch bleibt unberührt |
 | `erebus04/vela` | Fork der Desktop-Umgebung Vela. `main` wird mit dem Original abgeglichen; eigene Änderungen liegen in eigenen Branches (bisher `i18n-de`, die deutsche Übersetzung). Das Paket `mikos-vela` baut `main` plus diese Branches |
-| `erebus04/Linux` | Desktop Studio in der ersten Fassung (Python + Kirigami). Wird abgelöst, siehe unten |
+| `erebus04/Linux` | Desktop Studio in der ersten Fassung (Python + Kirigami) samt den Skripten und Layouts dazu. Abgelöst durch `apps/desktop-studio` in `mikos`; bleibt Vorlage, bis Wallpaper- und Layout-Seite übernommen sind |
 
 Alle Repos sind öffentlich.
 
@@ -77,6 +77,14 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
   Paketversion, und der Paketbau baut bei neuem Qt von selbst neu.
   Eigene Branches werden beim Bau eingearbeitet (`_merge` im PKGBUILD), nicht in einem
   `mikos`-Branch des Forks gepflegt: So bleibt `i18n-de` sauber für den Pull Request ans Original.
+- **Desktop Studio in Rust**, Oberfläche mit Kirigami (QML), verbunden über cxx-qt 0.10 – der Weg,
+  den KDE selbst beschreibt. Quelltext in `apps/desktop-studio`, Paket `mikos-desktop-studio`
+  (nicht Teil von `mikos-desktop`, solange die App im Aufbau ist). Aufteilung: `core/` ist reine
+  Logik ohne Qt und mit Tests, `app/` die Oberfläche. Der Paketbau startet die App ohne Bildschirm
+  und öffnet jede Seite einmal (`--selftest`); lädt eine Seite nicht, gibt es kein Paket.
+  Geprüfte Alternative: „Qt Bridge for Rust“ von der Qt Group (seit Herbst 2026, noch Vorschau,
+  Fassung 0.4) wäre für reine Rust-Programme schlanker, ist aber noch im Fluss – bei Fassung 1.0
+  neu bewerten. Beide lassen sich in einer App mischen, ein späterer Wechsel wäre seitenweise möglich.
 - **Gebaut wird gegen die Pakete von CachyOS** (Stufe x86-64-v3), nicht gegen die von Arch, damit
   übersetzte Pakete zu den Bibliotheken auf den Rechnern passen.
 - **Anmelde-Hintergrund** ist nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).
@@ -101,8 +109,12 @@ Anmeldung, 5 Snapshots eingestellt.
   bestätigt: Sitzung `vela.desktop` vorhanden, alle Programme finden ihre Bibliotheken und lassen
   sich laden, die Qt-Version passt, die deutsche Übersetzung ist in allen fünf Programmen
   eingebettet, Velas eigener Updater ist abgeschaltet.
+- **Desktop Studio:** Bau auf GitHub (rund 6 Minuten), dabei 12 Tests der Logik und der Selbsttest
+  der Oberfläche mit Qt 6.12 und Kirigami 6.32. Im Probebau zusätzlich Bildschirmfotos aller
+  Seiten angesehen (ohne Bildschirm gerendert, helles Standard-Farbschema, ohne Symbole).
 - **Nicht geprüft:** alles, was erst beim Starten passiert – Live-Sitzung, Installer, Installation,
-  erster Start des installierten Systems. Bei Vela: die Sitzung selbst (braucht eine Grafikkarte
+  erster Start des installierten Systems. Bei Desktop Studio: das Fenster in einer echten Plasma-Sitzung (MikOS-Farben, Symbole
+  aus dem Colloid-Thema, Eintrag im Startmenü). Bei Vela: die Sitzung selbst (braucht eine Grafikkarte
   mit Vulkan 1.4, die es im Bau nicht gibt) – ob sie auf Mikes Notebook startet, wie die deutsche
   Oberfläche aussieht.
 
@@ -120,10 +132,17 @@ Anmeldung, 5 Snapshots eingestellt.
 3. **Vela auf dem Notebook testen** (Mike). Geht nicht in VMware: Vela braucht Vulkan 1.4 und hat
    keinen Software-Ersatz. Anleitung in [VELA-TEST.md](VELA-TEST.md), Checkliste als Issue-Vorlage
    „Vela-Test“. Voraussetzung ist die eingebundene MikOS-Paketquelle (`mikos-update`).
-4. **Desktop Studio neu in Rust** mit Kirigami über cxx-qt (von KDE dokumentiert), im Ordner
-   `apps/desktop-studio/` dieses Repos, ausgeliefert über die Paketquelle. Erst ein Minimalgerüst
-   im automatischen Bau, dann die Seiten portieren. Vorbild für den Funktionsumfang:
-   Soplos Theme Manager 3.0 (Karten mit Vorschau, komplette Themes sichern/exportieren/importieren).
+4. **Desktop Studio** (Rust). Erledigt: Grundgerüst, Fassung 0.1 – Seite „Übersicht“ (eingestellte
+   Werte gegen die MikOS-Vorgaben, liest nur), Paket im automatischen Bau. Test durch Mike:
+   [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Checkliste als Issue-Vorlage. Als Nächstes,
+   in dieser Reihenfolge:
+   1. Wallpaper-Seite aus der Python-Fassung übernehmen (Katalog mit Vorschau, Zuschnitt für breite
+      Bildschirme, eigenes Bild). Dazu der Baustein, der Befehle ausführt und ihre Ausgabe anzeigt.
+      Auf MikOS: „MikOS Gipfel“ als Vorauswahl, Anmeldebildschirm nicht anfassen (VORGABEN.md).
+   2. Layout-Seite (vier Leisten-Layouts, zurück zum MikOS-Layout über `LAYOUT_COMMAND`).
+   3. Übersicht: „Zurück zur Vorgabe“ als Knopf (`APPLY_COMMAND`).
+   4. Theme-Seite nach dem Vorbild Soplos Theme Manager 3.0: Karten mit Vorschau, komplette Themes
+      sichern, exportieren, importieren.
 5. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür
    `testiso.sh` mit QEMU in seinem Bauablauf).
 
