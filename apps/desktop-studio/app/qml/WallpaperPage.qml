@@ -183,7 +183,8 @@ Kirigami.ScrollablePage {
                         Layout.maximumWidth: Kirigami.Units.gridUnit * 24
                         from: -1
                         to: 1
-                        stepSize: 0.01
+                        // ohne feste Schritte: der Plasma-Stil zeichnet sonst für jeden einen Strich
+                        stepSize: 0
                         value: page.offset
                         enabled: !page.backend.busy
                         onMoved: page.offset = value

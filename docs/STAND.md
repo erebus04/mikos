@@ -85,6 +85,12 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
   Geprüfte Alternative: „Qt Bridge for Rust“ von der Qt Group (seit Herbst 2026, noch Vorschau,
   Fassung 0.4) wäre für reine Rust-Programme schlanker, ist aber noch im Fluss – bei Fassung 1.0
   neu bewerten. Beide lassen sich in einer App mischen, ein späterer Wechsel wäre seitenweise möglich.
+- **Wallpaper in Desktop Studio:** Der Katalog ist nicht fest eingebaut, sondern das, was
+  installiert ist (Wallpaper-Pakete, Bilder unter `/usr/share/backgrounds`). Der Anmeldebildschirm
+  ist kein Ziel mehr – auf MikOS gehört er `mikos-sddm`, und die App braucht dadurch nirgends
+  Systemrechte. Zugeschnitten wird mit Qt statt mit ImageMagick; Zuschnitte liegen im
+  Benutzerordner und tragen Größe und Lage im Namen, weil Plasma ein Bild unter gleichem Namen
+  nicht neu lädt.
 - **Gebaut wird gegen die Pakete von CachyOS** (Stufe x86-64-v3), nicht gegen die von Arch, damit
   übersetzte Pakete zu den Bibliotheken auf den Rechnern passen.
 - **Anmelde-Hintergrund** ist nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).
@@ -110,11 +116,14 @@ Anmeldung, 5 Snapshots eingestellt.
   sich laden, die Qt-Version passt, die deutsche Übersetzung ist in allen fünf Programmen
   eingebettet, Velas eigener Updater ist abgeschaltet.
 - **Desktop Studio:** Bau auf GitHub (rund 6 Minuten), dabei die Tests der Logik und der Selbsttest
-  der Oberfläche mit Qt 6.12 und Kirigami 6.32. Im Probebau zusätzlich Bildschirmfotos aller
-  Seiten angesehen (ohne Bildschirm gerendert, helles Standard-Farbschema, ohne Symbole).
+  der Oberfläche mit Qt 6.12 und Kirigami 6.32: jede Seite öffnen, ein Bild zuschneiden und über
+  Attrappen der Plasma-Werkzeuge setzen. Der Zuschnitt ist gegen eine unabhängige Rechnung
+  geprüft (richtiger Bildausschnitt, richtige Größe). Im Probebau zusätzlich Bildschirmfotos
+  aller Seiten angesehen (ohne Bildschirm gerendert, helles Standard-Farbschema, ohne Symbole).
 - **Nicht geprüft:** alles, was erst beim Starten passiert – Live-Sitzung, Installer, Installation,
   erster Start des installierten Systems. Bei Desktop Studio: das Fenster in einer echten Plasma-Sitzung (MikOS-Farben, Symbole
-  aus dem Colloid-Thema, Eintrag im Startmenü). Bei Vela: die Sitzung selbst (braucht eine Grafikkarte
+  aus dem Colloid-Thema, Eintrag im Startmenü) und das Setzen eines Wallpapers mit den echten
+  Plasma-Werkzeugen – insbesondere, ob der Sperrbildschirm den Eintrag so annimmt. Bei Vela: die Sitzung selbst (braucht eine Grafikkarte
   mit Vulkan 1.4, die es im Bau nicht gibt) – ob sie auf Mikes Notebook startet, wie die deutsche
   Oberfläche aussieht.
 
@@ -132,16 +141,15 @@ Anmeldung, 5 Snapshots eingestellt.
 3. **Vela auf dem Notebook testen** (Mike). Geht nicht in VMware: Vela braucht Vulkan 1.4 und hat
    keinen Software-Ersatz. Anleitung in [VELA-TEST.md](VELA-TEST.md), Checkliste als Issue-Vorlage
    „Vela-Test“. Voraussetzung ist die eingebundene MikOS-Paketquelle (`mikos-update`).
-4. **Desktop Studio** (Rust). Erledigt: Grundgerüst, Fassung 0.1 – Seite „Übersicht“ (eingestellte
-   Werte gegen die MikOS-Vorgaben, liest nur), Paket im automatischen Bau. Test durch Mike:
+4. **Desktop Studio** (Rust). Erledigt: Fassung 0.2 – Seiten „Übersicht“ (eingestellte Werte gegen
+   die MikOS-Vorgaben, liest nur) und „Wallpaper“ (Auswahl, eigenes Bild, Zuschnitt mit Vorschau,
+   Setzen als Desktop-Hintergrund und Sperrbildschirm). Test durch Mike:
    [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Checkliste als Issue-Vorlage. Als Nächstes,
    in dieser Reihenfolge:
-   1. Wallpaper-Seite aus der Python-Fassung übernehmen (Katalog mit Vorschau, Zuschnitt für breite
-      Bildschirme, eigenes Bild). Dazu der Baustein, der Befehle ausführt und ihre Ausgabe anzeigt.
-      Auf MikOS: „MikOS Gipfel“ als Vorauswahl, Anmeldebildschirm nicht anfassen (VORGABEN.md).
-   2. Layout-Seite (vier Leisten-Layouts, zurück zum MikOS-Layout über `LAYOUT_COMMAND`).
-   3. Übersicht: „Zurück zur Vorgabe“ als Knopf (`APPLY_COMMAND`).
-   4. Theme-Seite nach dem Vorbild Soplos Theme Manager 3.0: Karten mit Vorschau, komplette Themes
+   1. Layout-Seite (vier Leisten-Layouts aus der Python-Fassung, zurück zum MikOS-Layout über
+      `LAYOUT_COMMAND`).
+   2. Übersicht: „Zurück zur Vorgabe“ als Knopf (`APPLY_COMMAND`).
+   3. Theme-Seite nach dem Vorbild Soplos Theme Manager 3.0: Karten mit Vorschau, komplette Themes
       sichern, exportieren, importieren.
 5. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür
    `testiso.sh` mit QEMU in seinem Bauablauf).

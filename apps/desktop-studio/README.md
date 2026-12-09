@@ -6,12 +6,20 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
-Fassung 0.1 ist das Grundgerüst:
+Fassung 0.2:
 
 - **Übersicht** – zeigt, was eingestellt ist (Globales Design, Farbschema, Plasma-Stil,
   Anwendungsstil, Kvantum, GTK, Icons, Mauszeiger, Fensterdekoration), und vergleicht es mit den
-  Vorgaben von MikOS (`/usr/share/mikos/defaults.conf`). Liest nur, ändert nichts.
-- **Wallpaper, Layout, Theme** – Platzhalter; diese Seiten folgen.
+  Vorgaben von MikOS (`/usr/share/mikos/defaults.conf`). Liest nur.
+- **Wallpaper** – Auswahl aus den installierten Wallpaper-Paketen und Hintergrundbildern oder ein
+  eigenes Bild. Einzelbilder werden für den gewählten Bildschirm zugeschnitten; die Lage des
+  Ausschnitts lässt sich mit Vorschau verschieben. Gesetzt wird als Desktop-Hintergrund und
+  Sperrbildschirm, über die Wege, die Plasma dafür vorsieht (`plasma-apply-wallpaperimage`,
+  `kwriteconfig6`) und ohne Systemrechte. Zuschnitte liegen unter
+  `~/.local/share/wallpapers/desktop-studio`; das Original bleibt unverändert.
+  Auf MikOS steht das Standard-Wallpaper an erster Stelle, und der Anmeldebildschirm wird nicht
+  angefasst – anders als in der Python-Fassung, die auch SilentSDDM umgestellt hat.
+- **Layout, Theme** – Platzhalter; diese Seiten folgen.
 
 Auf einem MikOS-System gilt für die App, was in [docs/VORGABEN.md](../../docs/VORGABEN.md) steht:
 nichts überschreiben, was einem Paket gehört; die Wahl des Benutzers ist erlaubt.
@@ -20,8 +28,9 @@ nichts überschreiben, was einem Paket gehört; die Wahl des Benutzers ist erlau
 
 | Ordner | Inhalt |
 |---|---|
-| `core/` | Programmlogik in Rust, ohne Qt: Einstellungsdateien lesen, Vorgaben lesen, vergleichen. Mit Tests. |
-| `app/src/` | Startpunkt (`main.rs`) und die Verbindung zur Oberfläche (`backend.rs`): ein Objekt `Studio`, dessen Eigenschaften QML anzeigt |
+| `core/` | Programmlogik in Rust, ohne Qt: Einstellungsdateien und Vorgaben lesen, vergleichen, Wallpaper-Auswahl, Ausschnitt berechnen, Befehle zum Setzen. Mit Tests; Befehle laufen dort über eine Attrappe. |
+| `app/src/` | Startpunkt (`main.rs`) und die Verbindung zur Oberfläche: je Seite ein Objekt, dessen Eigenschaften QML anzeigt (`backend.rs`, `wallpapers.rs`). Zuschneiden und Setzen laufen in einem eigenen Thread. |
+| `app/cpp/` | Bildverarbeitung mit Qt (lesen, zuschneiden, speichern) – damit gehen alle Bildformate, die KDE anzeigen kann |
 | `app/qml/` | Die Oberfläche. Wird ins Programm eingebettet. |
 | `data/` | Eintrag fürs Startmenü |
 
@@ -34,13 +43,17 @@ nach `backend.rs`, zuletzt als Seite nach `qml/`.
 sudo pacman -S mikos-desktop-studio     # aus der MikOS-Paketquelle
 desktop-studio                          # Oberfläche (auch im Startmenü: Desktop Studio)
 desktop-studio --print                  # dieselbe Übersicht als Text im Terminal
+desktop-studio --crop foto.jpg 5120x1440 -20
+                                        # Bild zuschneiden, ohne es zu setzen (Lage -100 … 100)
 ```
 
 ## Bauen und prüfen
 
 Die Pakete baut GitHub (`mikos-repo`, Ablauf „Pakete bauen“). Dabei laufen die Tests der Logik und
 ein Selbsttest der Oberfläche: Das Programm wird ohne Bildschirm gestartet, öffnet jede Seite
-einmal und beendet sich. Lässt sich eine Seite nicht laden, schlägt der Paketbau fehl.
+einmal, schneidet auf der Wallpaper-Seite ein Bild zu und „setzt“ es – statt der Plasma-Werkzeuge
+stehen dabei Attrappen im Pfad, die nur mitschreiben, womit sie aufgerufen werden. Lässt sich
+eine Seite nicht laden oder stimmen die Aufrufe nicht, schlägt der Paketbau fehl.
 
 Von Hand, auf einem Rechner mit Rust, Qt 6 und Kirigami
 (`sudo pacman -S --needed rust qt6-base qt6-declarative kirigami qqc2-desktop-style`):

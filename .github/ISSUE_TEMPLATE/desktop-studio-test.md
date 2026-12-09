@@ -27,12 +27,25 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Anderes Farbschema gewählt → „Neu einlesen“ zeigt die Abweichung mit der Vorgabe daneben
 - [ ] `desktop-studio --print` gibt dieselbe Übersicht als Text aus
 
-### D. Übrige Seiten
-- [ ] Wallpaper, Layout, Theme zeigen den Hinweis „folgt“
+### D. Wallpaper
+- [ ] „MikOS Gipfel“ ist der erste Eintrag, als „gesetzt“ markiert und vorausgewählt
+- [ ] Vorschaubilder erscheinen, im Seitenverhältnis des Bildschirms
+- [ ] Mehrere Bildschirme: Liste oben, der breiteste ist vorausgewählt; Wechsel ändert die Vorschau
+- [ ] „Eigenes Bild …“: das Foto erscheint oben in der Vorschau
+- [ ] Regler „Lage des Ausschnitts“ verschiebt die Vorschau
+- [ ] „Anwenden“: Desktop-Hintergrund wechselt, grüne Meldung erscheint
+- [ ] Der Ausschnitt auf dem Desktop entspricht der Vorschau
+- [ ] Sperrbildschirm (`Super+L`) zeigt das Bild
+- [ ] Zurück zu „MikOS Gipfel“ klappt
+
+### E. Layout und Theme
+- [ ] Beide Seiten zeigen den Hinweis „folgt“
 - [ ] Seitenleiste lässt sich ein- und ausklappen
 
-### E. Nichts verbogen
-- [ ] `mikos-look` meldet danach keine beiseitegelegten Dateien
+### F. Nichts verbogen
+- [ ] `pacman -Qkk mikos-settings mikos-sddm` meldet keine veränderten Dateien
+- [ ] `mikos-look` meldet keine beiseitegelegten Dateien
+- [ ] Anmeldebildschirm sieht aus wie vorher
 
 ### Aufgefallen / Wünsche für die nächsten Seiten
 
