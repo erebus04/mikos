@@ -8,12 +8,15 @@
 #   - Aktualisiert wird über die MikOS-Paketquelle (pacman), nicht über "vela-update". Velas eigener
 #     Updater würde den Stand des Originals installieren und die eigenen Änderungen überschreiben;
 #     er ist deshalb nicht im Paket, und sein Hintergrunddienst startet nicht.
-#   - Die Qt-Version steht in der Paketversion: Vela nutzt interne Qt-Schnittstellen und muss nach
+#   - Die Qt-Version steht in der Paketversion: Vela nutzt interne Qt-Schnittstellen und soll nach
 #     jedem Qt-Update neu gebaut werden. Der Paketbau bemerkt ein neues Qt und baut von selbst.
+#
+# Die Version kommt aus dem Fork, nicht aus diesem Repo. Wer an diesem Ordner etwas ändert, muss
+# deshalb pkgrel erhöhen – sonst gilt das Paket als schon veröffentlicht und wird nicht neu gebaut.
 pkgname=mikos-vela
 _name=vela
 pkgver=0.3.0.r0.0.g0000000.qt0
-pkgrel=1
+pkgrel=2
 pkgdesc="MikOS: Vela, eine moderne Desktop-Umgebung für Wayland (Beta, mit deutscher Übersetzung)"
 arch=('x86_64')
 url="https://github.com/erebus04/vela"

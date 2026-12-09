@@ -72,8 +72,9 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
 - **Vela als Paket aus dem eigenen Fork** (`mikos-vela`, nicht Teil von `mikos-desktop`): eine
   zweite Sitzung neben Plasma, zum Testen. Aktualisiert wird über die MikOS-Paketquelle; Velas
   eigener Updater (`vela-update`, Hintergrunddienst) ist im Paket abgeschaltet, weil er den Stand
-  des Originals ohne die eigenen Änderungen installieren würde. Vela ist an genau eine Qt-Version
-  gebunden – sie steht in der Paketversion, und der Paketbau baut bei neuem Qt von selbst neu.
+  des Originals ohne die eigenen Änderungen installieren würde. Vela nutzt interne
+  Qt-Schnittstellen und soll nach jedem Qt-Update neu gebaut werden – die Qt-Version steht in der
+  Paketversion, und der Paketbau baut bei neuem Qt von selbst neu.
   Eigene Branches werden beim Bau eingearbeitet (`_merge` im PKGBUILD), nicht in einem
   `mikos`-Branch des Forks gepflegt: So bleibt `i18n-de` sauber für den Pull Request ans Original.
 - **Gebaut wird gegen die Pakete von CachyOS** (Stufe x86-64-v3), nicht gegen die von Arch, damit
@@ -95,8 +96,15 @@ Anmeldung, 5 Snapshots eingestellt.
   (Abbild heruntergeladen und ausgelesen): Bezeichnung und Bootmenü „MikOS“, im Live-System
   `os-release` = MikOS, Rechnername, Design-Vorgaben, alle Skripte ausführbar, der Installer-Start
   ruft die MikOS-Umstellung auf, `cachyos-hello` und `cachyos-kde-settings` fehlen wie beabsichtigt.
+- **Vela:** Das Paket `mikos-vela` baut auf GitHub (rund 6 Minuten) und liegt in der Paketquelle.
+  Die Probe installiert es samt Abhängigkeiten in einen Container mit den CachyOS-Paketen und
+  bestätigt: Sitzung `vela.desktop` vorhanden, alle Programme finden ihre Bibliotheken und lassen
+  sich laden, die Qt-Version passt, die deutsche Übersetzung ist in allen fünf Programmen
+  eingebettet, Velas eigener Updater ist abgeschaltet.
 - **Nicht geprüft:** alles, was erst beim Starten passiert – Live-Sitzung, Installer, Installation,
-  erster Start des installierten Systems.
+  erster Start des installierten Systems. Bei Vela: die Sitzung selbst (braucht eine Grafikkarte
+  mit Vulkan 1.4, die es im Bau nicht gibt) – ob sie auf Mikes Notebook startet, wie die deutsche
+  Oberfläche aussieht.
 
 ## Offen, in dieser Reihenfolge
 
@@ -109,11 +117,14 @@ Anmeldung, 5 Snapshots eingestellt.
    `mikos-look --first-login`, die Begrüßung im Live-System.
 2. **Kennung auf Mikes Notebook:** erst nach bestandenem VM-Test `sudo mikos-apply` ausführen
    (benennt den Limine-Eintrag um; Sicherung `limine.conf.vor-mikos`).
-3. **Desktop Studio neu in Rust** mit Kirigami über cxx-qt (von KDE dokumentiert), im Ordner
+3. **Vela auf dem Notebook testen** (Mike). Geht nicht in VMware: Vela braucht Vulkan 1.4 und hat
+   keinen Software-Ersatz. Anleitung in [VELA-TEST.md](VELA-TEST.md), Checkliste als Issue-Vorlage
+   „Vela-Test“. Voraussetzung ist die eingebundene MikOS-Paketquelle (`mikos-update`).
+4. **Desktop Studio neu in Rust** mit Kirigami über cxx-qt (von KDE dokumentiert), im Ordner
    `apps/desktop-studio/` dieses Repos, ausgeliefert über die Paketquelle. Erst ein Minimalgerüst
    im automatischen Bau, dann die Seiten portieren. Vorbild für den Funktionsumfang:
    Soplos Theme Manager 3.0 (Karten mit Vorschau, komplette Themes sichern/exportieren/importieren).
-4. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür
+5. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür
    `testiso.sh` mit QEMU in seinem Bauablauf).
 
 ## Bekannte Eigenheiten

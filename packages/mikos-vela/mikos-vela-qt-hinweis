@@ -1,6 +1,8 @@
 #!/bin/sh
-# Läuft nach einem Update von qt6-base. Vela ist gegen genau eine Qt-Version gebaut; passt sie nicht
-# mehr, startet die Vela-Sitzung nicht, bis das neu gebaute Paket aus der MikOS-Paketquelle da ist.
+# Läuft nach einem Update von qt6-base. Vela nutzt interne Qt-Schnittstellen, die sich mit jeder
+# Qt-Version ändern können. Ist es für eine andere Qt-Version gebaut als die installierte, kann die
+# Vela-Sitzung Fehler zeigen oder nicht starten, bis das neu gebaute Paket aus der MikOS-Paketquelle
+# da ist.
 
 gebaut=$(pacman -Q mikos-vela 2> /dev/null | sed -nE 's/.*\.qt([0-9.]+)-[0-9]+$/\1/p')
 jetzt=$(pacman -Q qt6-base 2> /dev/null | awk '{ print $2 }' | sed -E 's/^[0-9]+://; s/-[^-]*$//')
@@ -9,7 +11,7 @@ jetzt=$(pacman -Q qt6-base 2> /dev/null | awk '{ print $2 }' | sed -E 's/^[0-9]+
 
 printf '%s\n' \
     ":: Vela ist für Qt $gebaut gebaut, installiert ist jetzt Qt $jetzt." \
-    ':: Bis das neu gebaute Paket da ist, startet die Vela-Sitzung womöglich nicht.' \
+    ':: Bis das neu gebaute Paket da ist, kann die Vela-Sitzung Fehler zeigen oder nicht starten.' \
     ':: Die MikOS-Paketquelle baut es von selbst neu (dauert bis zu einer Stunde). Danach:' \
     '::   sudo pacman -Syu' \
     ':: Solange an der Anmeldung "Plasma" wählen.' >&2

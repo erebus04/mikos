@@ -113,9 +113,10 @@ Zwei Dinge sind deshalb anders als beim Original:
 - **Einstellungen → Updates** meldet, der Update-Dienst laufe nicht. Das ist Absicht: Velas
   eigener Updater würde den Stand des Originals installieren, ohne deine Änderungen. Der Befehl
   `vela-update` ist aus demselben Grund nicht im Paket.
-- **Nach einem Qt-Update** kann Vela kurz nicht starten: Es ist an genau eine Qt-Version
-  gebunden. Die Paketquelle baut dann von selbst neu; pacman weist nach dem Update darauf hin.
-  Bis das neue Paket da ist: Plasma wählen, später noch einmal `sudo pacman -Syu`.
+- **Nach einem Qt-Update** kann Vela vorübergehend Fehler zeigen oder nicht starten: Es nutzt
+  interne Schnittstellen von Qt, die sich mit jeder Qt-Version ändern können, und soll deshalb
+  für jede neu gebaut werden. Die Paketquelle tut das von selbst; pacman weist nach dem Update
+  darauf hin. Bis das neue Paket da ist: Plasma wählen, später noch einmal `sudo pacman -Syu`.
 
 Eine Änderung von dir kommt so ins Paket: in den Branch `i18n-de` des Forks pushen (oder `main`
 über „Sync fork“ auf den Stand des Originals bringen). Weitere eigene Branches lassen sich in
