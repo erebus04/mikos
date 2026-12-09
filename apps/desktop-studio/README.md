@@ -28,6 +28,7 @@ Fassung 0.3:
   jüngste Sicherung zurück und verbraucht sie. „MikOS-Standard“ ist keine Kopie des Layouts,
   sondern ruft den Befehl aus den Vorgaben (`LAYOUT_COMMAND`).
 - **Theme** – Platzhalter; diese Seite folgt.
+- **Info** – Fassung der App, Lizenz, Verweise (die Info-Seite von Kirigami).
 
 Auf einem MikOS-System gilt für die App, was in [docs/VORGABEN.md](../../docs/VORGABEN.md) steht:
 nichts überschreiben, was einem Paket gehört; die Wahl des Benutzers ist erlaubt.

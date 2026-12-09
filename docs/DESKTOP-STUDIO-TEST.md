@@ -31,7 +31,9 @@ Im Startmenü „Desktop Studio“ suchen und öffnen, oder im Terminal:
 desktop-studio
 ```
 Erwartet: ein Fenster im Aussehen der übrigen KDE-Programme (Farben und Stil von MikOS), links
-eine Seitenleiste mit Übersicht, Wallpaper, Layout und Theme.
+eine Seitenleiste mit Übersicht, Wallpaper, Layout und Theme, darunter abgesetzt „Info“. Die
+Info-Seite nennt die Fassung der App (dieselbe wie `desktop-studio --version`), die Lizenz und
+die Fassung der MikOS-Vorgaben.
 
 ## C. Übersicht
 

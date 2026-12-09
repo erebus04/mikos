@@ -19,6 +19,7 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] „Desktop Studio“ steht im Startmenü und öffnet sich
 - [ ] Das Fenster sieht aus wie die übrigen KDE-Programme (Farben, Stil, Symbole)
 - [ ] Seitenleiste mit Übersicht, Wallpaper, Layout, Theme – jeweils mit Symbol
+- [ ] „Info“ unten in der Seitenleiste zeigt die Fassung der App und die Lizenz
 
 ### C. Übersicht
 - [ ] Oben steht der Satz zum Stand

@@ -13,6 +13,7 @@ fn main() {
             "qml/CropPreview.qml",
             "qml/LayoutPage.qml",
             "qml/LayoutSketch.qml",
+            "qml/InfoPage.qml",
             "qml/PlaceholderPage.qml",
         ]),
     )

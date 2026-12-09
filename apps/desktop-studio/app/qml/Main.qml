@@ -60,6 +60,16 @@ Kirigami.ApplicationWindow {
                 checkable: true
                 QQC2.ActionGroup.group: pageGroup
                 onTriggered: root.openPage(themePage)
+            },
+            Kirigami.Action {
+                separator: true
+            },
+            Kirigami.Action {
+                text: "Info"
+                icon.name: "help-about"
+                checkable: true
+                QQC2.ActionGroup.group: pageGroup
+                onTriggered: root.openPage(infoPage)
             }
         ]
     }
@@ -88,6 +98,11 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    Component {
+        id: infoPage
+        InfoPage { studio: root.studio }
+    }
+
     // Selbsttest (desktop-studio --selftest): jede Seite einmal öffnen, dann beenden. Lässt sich eine
     // Seite nicht laden, meldet QML das als Fehler und der Paketbau bemerkt es. Ist ein Ordner für
     // Bildschirmfotos genannt (DESKTOP_STUDIO_SHOTS), wird jede Seite vor dem Weiterblättern
@@ -104,8 +119,8 @@ Kirigami.ApplicationWindow {
         property int settle: 0       // Wartezeit vor einem Bildschirmfoto, bis Vorschaubilder geladen sind
         property int layoutState: 0  // Layout im Selbsttest: 0 offen, 1 Anwenden läuft, 2 Rückgängig läuft, 3 erledigt
         property int layoutTicks: 0
-        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage]
-        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme"]
+        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, infoPage]
+        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "info"]
 
         function advance() {
             waiting = 0
