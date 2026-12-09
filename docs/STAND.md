@@ -137,8 +137,8 @@ Anmeldung, 5 Snapshots eingestellt.
   ruft die MikOS-Umstellung auf, `cachyos-hello` und `cachyos-kde-settings` fehlen wie beabsichtigt.
   **Erster Start des Installers (Mike, 09.12., auf dem Notebook): Absturz** nach der Wahl des
   Bootmanagers. Ursache: Mit „nur Btrfs“ stand ein einziges Dateisystem zur Wahl, und damit stürzt
-  der Installer von CachyOS ab (siehe Kommentar in `mikos-installer-config`). Behoben im Repo;
-  **das ISO vom 09.12. enthält den Fehler noch** – ein neues gibt es erst auf Mikes Anforderung.
+  der Installer von CachyOS ab (siehe Kommentar in `mikos-installer-config`). Behoben; das ISO vom
+  09.12., 18:44 Uhr, enthält die Korrektur (und das berichtigte fastfetch).
   Seitdem gibt es in `mikos-repo` den Ablauf „Installer prüfen“: Er startet den Installer in einem
   Container und klickt bis zur Partitionierung durch (mit Gegenprobe: die alte Einstellung stürzt
   dort nachweislich ab, die neue nicht). Vor jedem ISO-Bau laufen lassen. Alles ab dem
