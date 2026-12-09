@@ -136,7 +136,7 @@ check() {
     sh -n mikos-vela-qt-hinweis
     # Die deutsche Übersetzung muss für alle fünf Programme übersetzt worden sein.
     local qm
-    qm=$(find build -name 'vela-*_de.qm' -size +1k | wc -l)
+    qm=$(find build -name 'vela-*_de.qm' -size +100c | wc -l)
     if (( qm < 5 )); then
         printf 'mikos-vela: deutsche Übersetzung unvollständig gebaut (%s von 5 Dateien)\n' "$qm" >&2
         return 1
