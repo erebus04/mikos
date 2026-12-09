@@ -218,17 +218,14 @@ Kirigami.ScrollablePage {
                     id: grid
 
                     // So viele Spalten, wie Karten von mindestens 18 Einheiten Breite nebeneinander
-                    // passen. Jede Karte ist genau eine Spalte breit – auch wenn in einer Gruppe
-                    // weniger Karten stehen als Spalten da sind (sonst würde eine einzelne Karte
-                    // das ganze Fenster füllen). In einer Reihe sind sie durch fillHeight gleich hoch.
-                    readonly property int fit: Math.max(1, Math.floor((width + columnSpacing) / (Kirigami.Units.gridUnit * 18 + columnSpacing)))
-                    readonly property real cardWidth: Math.floor((width - (fit - 1) * columnSpacing) / fit)
-
+                    // passen; alle Spalten gleich breit. In einer Reihe sind die Karten durch
+                    // fillHeight auch gleich hoch.
                     Layout.fillWidth: true
                     visible: group.shown.length > 0
-                    columns: fit
+                    columns: Math.max(1, Math.floor((width + columnSpacing) / (Kirigami.Units.gridUnit * 18 + columnSpacing)))
                     rowSpacing: Kirigami.Units.largeSpacing
                     columnSpacing: Kirigami.Units.largeSpacing
+                    uniformCellWidths: true
 
                     Repeater {
                         model: group.shown
@@ -239,10 +236,8 @@ Kirigami.ScrollablePage {
                             required property var modelData
                             readonly property bool isSelected: page.selectedId === modelData.id
 
-                            Layout.preferredWidth: grid.cardWidth
-                            Layout.maximumWidth: grid.cardWidth
+                            Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.alignment: Qt.AlignLeft | Qt.AlignTop
                             showClickFeedback: true
                             enabled: !page.backend.busy
                             onClicked: {
@@ -316,6 +311,16 @@ Kirigami.ScrollablePage {
                                     Layout.fillHeight: true
                                 }
                             }
+                        }
+                    }
+                    // Stehen in der Gruppe weniger Karten als Spalten da sind, füllen leere Plätze
+                    // die Reihe auf – sonst würde sich eine einzelne Karte über das Fenster dehnen.
+                    Repeater {
+                        model: Math.max(0, grid.columns - group.shown.length)
+
+                        delegate: Item {
+                            Layout.fillWidth: true
+                            implicitHeight: 0
                         }
                     }
                 }
