@@ -24,6 +24,8 @@ pub mod qobject {
         #[qproperty(QString, self_test_apply, cxx_name = "selfTestApply")]
         #[qproperty(QString, self_test_layout, cxx_name = "selfTestLayout")]
         #[qproperty(QString, shot_dir, cxx_name = "shotDir")]
+        #[qproperty(i32, self_test_width, cxx_name = "selfTestWidth")]
+        #[qproperty(i32, self_test_height, cxx_name = "selfTestHeight")]
         type Studio = super::StudioRust;
 
         /// Den Stand des Systems neu einlesen.
@@ -69,11 +71,23 @@ pub struct StudioRust {
     self_test_layout: QString,
     /// Im Selbsttest: Ordner für Bildschirmfotos der Seiten (`DESKTOP_STUDIO_SHOTS`), sonst leer
     shot_dir: QString,
+    /// Im Selbsttest: Fenstergröße in Pixeln (`DESKTOP_STUDIO_SELFTEST_SIZE=2400x1100`), sonst 0.
+    /// Damit lassen sich Seiten in einem breiten Fenster fotografieren.
+    self_test_width: i32,
+    /// siehe `self_test_width`
+    self_test_height: i32,
 }
 
 impl Default for StudioRust {
     fn default() -> Self {
         let overview = Overview::read(&Env::from_system());
+        let (self_test_width, self_test_height) = std::env::var("DESKTOP_STUDIO_SELFTEST_SIZE")
+            .ok()
+            .and_then(|v| {
+                let (w, h) = v.split_once('x')?;
+                Some((w.parse::<i32>().ok().filter(|v| (200..=16_000).contains(v))?, h.parse::<i32>().ok().filter(|v| (200..=16_000).contains(v))?))
+            })
+            .unwrap_or((0, 0));
         Self {
             mikos: overview.mikos,
             system_name: QString::from(&overview.system_name),
@@ -87,6 +101,8 @@ impl Default for StudioRust {
             self_test_apply: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_APPLY").unwrap_or_default()),
             self_test_layout: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_LAYOUT").unwrap_or_default()),
             shot_dir: QString::from(&std::env::var("DESKTOP_STUDIO_SHOTS").unwrap_or_default()),
+            self_test_width,
+            self_test_height,
         }
     }
 }

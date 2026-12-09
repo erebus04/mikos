@@ -12,8 +12,8 @@ Kirigami.ApplicationWindow {
     readonly property Studio studio: Studio {}
 
     title: "Desktop Studio"
-    width: Kirigami.Units.gridUnit * 56
-    height: Kirigami.Units.gridUnit * 38
+    width: studio.selfTest && studio.selfTestWidth > 0 ? studio.selfTestWidth : Kirigami.Units.gridUnit * 56
+    height: studio.selfTest && studio.selfTestHeight > 0 ? studio.selfTestHeight : Kirigami.Units.gridUnit * 38
     minimumWidth: Kirigami.Units.gridUnit * 34
     minimumHeight: Kirigami.Units.gridUnit * 24
 
