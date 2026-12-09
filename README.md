@@ -1,6 +1,11 @@
 # MikOS
 
-Private Distribution auf Basis von CachyOS mit KDE Plasma.
+Eigene Distribution auf Basis von CachyOS mit KDE Plasma.
+
+Dieses Repo enthält den Quelltext: Design, Werkzeuge, Paketbeschreibungen, ISO-Profil. Die fertig
+gebauten Pakete liegen in der öffentlichen Paketquelle [mikos-repo](https://github.com/erebus04/mikos-repo);
+GitHub baut sie automatisch, sobald sich hier oder in einem der Forks etwas ändert.
+Stand, Entscheidungen und offene Punkte des Projekts: [docs/STAND.md](docs/STAND.md).
 
 ## Aufbau
 
@@ -17,7 +22,6 @@ Private Distribution auf Basis von CachyOS mit KDE Plasma.
 | `bin/` | Die Werkzeuge im Quelltext |
 | `system/` | Bausteine für Installationen vom ISO: Einrichtung im Installer, beim ersten Start, beim ersten Anmelden |
 | `iso/` | Bauskript und Profil für das MikOS-ISO, siehe [iso/README.md](iso/README.md) |
-| `repo/` | Lokal gebaute Pakete (nicht in Git) |
 
 Die Schritt-für-Schritt-Anleitung für den ersten Test steht in [docs/TESTEN.md](docs/TESTEN.md).
 
@@ -27,9 +31,16 @@ und die MikOS-Werkzeuge lesen sie dort; die Regeln dazu stehen in [docs/VORGABEN
 
 ## Erste Einrichtung auf einem CachyOS-Rechner
 
+In `/etc/pacman.conf` am Ende die Paketquelle eintragen:
+
+```ini
+[mikos]
+SigLevel = Optional TrustAll
+Server = https://github.com/erebus04/mikos-repo/releases/download/x86_64
+```
+
 ```bash
-git clone git@github.com:erebus04/mikos.git ~/MikOS
-~/MikOS/bin/mikos-update
+sudo pacman -Syu mikos-desktop mikos-boot   # mikos-boot nur mit Limine
 mikos-look                # Design für den eigenen Benutzer
 sudo mikos-apply          # Plymouth, Snapshots im Bootmenü, Flatpak-Apps
 sudo mikos-apply --sddm   # zusätzlich: Anmeldebildschirm auf SDDM umstellen
@@ -38,7 +49,7 @@ sudo mikos-apply --sddm   # zusätzlich: Anmeldebildschirm auf SDDM umstellen
 ## Laufender Betrieb
 
 ```bash
-mikos-update      # neuesten Stand holen, Pakete bauen und einspielen
+mikos-update      # System und MikOS-Pakete aktualisieren (auch: sudo pacman -Syu)
 sudo mikos-apply  # nur nötig, wenn sich Systemeinstellungen geändert haben
 ```
 

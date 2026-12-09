@@ -1,29 +1,24 @@
 #!/usr/bin/env bash
 # Installer-Schritt des MikOS-ISO (läuft im Live-System, nicht im Zielsystem):
-# legt die MikOS-Pakete und die Arbeitskopie des MikOS-Repos ins Zielsystem und trägt dort
-# die Paketquelle [mikos] ein. Danach kann der Installer mikos-desktop und mikos-boot
-# wie jedes andere Paket installieren.
+# trägt im Zielsystem die öffentliche Paketquelle [mikos] ein. Danach installiert der Installer
+# mikos-desktop und mikos-boot wie jedes andere Paket aus dem Netz, und das installierte System
+# bekommt ihre Updates mit der normalen Systemaktualisierung.
 #   mikos-installer-repo <Wurzel des Zielsystems>
 set -euo pipefail
 root="${1:-}"
-src=/var/lib/mikos
+url="https://github.com/erebus04/mikos-repo/releases/download/x86_64"
 die() { echo "mikos-installer-repo: $*" >&2; exit 1; }
 
 [[ -n "$root" && "$root" != "/" && -d "$root" ]] || die "ungültiges Zielsystem: '$root'"
-[[ -f "$src/repo/mikos.db" ]] || die "MikOS-Pakete fehlen auf diesem ISO ($src/repo)"
 conf="$root/etc/pacman.conf"
 [[ -f "$conf" ]] || die "pacman.conf fehlt im Zielsystem ($conf)"
 
-install -d -m 755 "$root/var/lib/mikos/repo"
-cp -rL "$src/repo/." "$root/var/lib/mikos/repo/"
-chmod 644 "$root/var/lib/mikos/repo"/*
+# Erreichbarkeit jetzt prüfen: Fehlt die Paketquelle, soll die Installation hier mit einer
+# verständlichen Meldung enden und nicht später mitten in der Paketinstallation.
+curl -fsSL --retry 3 --max-time 60 -o /dev/null "$url/mikos.db" \
+  || die "Die MikOS-Paketquelle ist nicht erreichbar ($url). Besteht eine Internetverbindung?"
 
 if ! grep -q '^\[mikos\]' "$conf"; then
-  printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = file:///var/lib/mikos/repo\n' >> "$conf"
+  printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = %s\n' "$url" >> "$conf"
 fi
-
-if [[ -d "$src/src" ]]; then
-  install -d -m 755 "$root/var/lib/mikos/src"
-  cp -rL "$src/src/." "$root/var/lib/mikos/src/"
-fi
-echo "mikos-installer-repo: $(find "$root/var/lib/mikos/repo" -name '*.pkg.tar.*' ! -name '*.sig' | wc -l) Pakete bereitgestellt"
+echo "mikos-installer-repo: Paketquelle [mikos] eingetragen ($url)"

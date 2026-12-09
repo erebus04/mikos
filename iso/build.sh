@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Baut das MikOS-ISO. Aufruf als normaler Benutzer auf einem CachyOS-Rechner, auf dem
-# mikos-update gelaufen ist; sudo wird für pacman und mkarchiso benötigt.
+# Baut das MikOS-ISO. Aufruf als normaler Benutzer auf einem CachyOS-Rechner aus einem Klon des
+# MikOS-Repos; sudo wird für pacman und mkarchiso benötigt.
 #
 #   iso/build.sh                    ISO bauen, Ergebnis in iso/out/
 #   iso/build.sh --prepare-only     nur Profil erzeugen und prüfen, nichts bauen (wenige Minuten)
@@ -16,7 +16,6 @@ ISO_DIR="$MIKOS_DIR/iso"
 CACHE="$ISO_DIR/.cache"
 WORK="$ISO_DIR/work"
 OUT="$ISO_DIR/out"
-REPO_DIR=/var/lib/mikos/repo
 NEED_GB=25
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -65,17 +64,23 @@ fi
 sudo pacman -S --needed --noconfirm archiso mkinitcpio-archiso git squashfs-tools grub python-ruamel-yaml curl libarchive
 
 # ---------------------------------------------------------------------------------------------
-step "MikOS-Pakete"
-# Aufs ISO kommen die Pakete, die mikos-update gebaut und auf diesem Rechner eingespielt hat.
-[[ -e "$REPO_DIR/mikos.db" ]] || die "Keine Paketablage unter $REPO_DIR – zuerst mikos-update ausführen."
-want="r$(git -C "$MIKOS_DIR" rev-list --count HEAD)"
-have="$(find "$REPO_DIR" -maxdepth 1 -name 'mikos-settings-r*.pkg.tar.*' ! -name '*.sig' -printf '%f\n' | sed -E 's/^mikos-settings-(r[0-9]+)-.*/\1/' | sort -V | tail -n 1)"
-[[ -n "$have" ]] || die "mikos-settings fehlt in $REPO_DIR – zuerst mikos-update ausführen."
-if [[ "$have" != "$want" ]]; then
-  die "Die gebauten Pakete (Stand $have) passen nicht zum Stand des Klons ($want).
-       Zuerst mikos-update ausführen, dann iso/build.sh erneut starten."
+step "MikOS-Paketquelle"
+# Das ISO bringt keine MikOS-Pakete mit: Der Installer holt sie wie alle anderen Pakete aus dem
+# Netz. Hier nur die Probe, dass die Paketquelle erreichbar ist und zum Stand des Klons passt.
+# shellcheck disable=SC1091
+. "$MIKOS_DIR/branding/defaults.conf"
+state="$(curl -fsSL --retry 3 --max-time 60 "$PACKAGE_REPO_URL/state.txt")" \
+  || die "Die MikOS-Paketquelle ist nicht erreichbar: $PACKAGE_REPO_URL"
+curl -fsSL --retry 3 --max-time 60 -o /dev/null "$PACKAGE_REPO_URL/mikos.db" \
+  || die "In der MikOS-Paketquelle fehlt die Paketdatenbank: $PACKAGE_REPO_URL/mikos.db"
+published="$(awk '$1 == "quelle" && $2 ~ /\/mikos(\.git)?$/ { print $4 }' <<<"$state")"
+note "$PACKAGE_REPO_URL"
+if [[ "$published" == "$(git -C "$MIKOS_DIR" rev-parse HEAD)" ]]; then
+  note "Pakete sind auf dem Stand dieses Klons (${published:0:7})"
+else
+  note "Hinweis: Die Pakete stammen aus Commit ${published:0:7}, der Klon steht auf $(git -C "$MIKOS_DIR" rev-parse --short HEAD)."
+  note "Installiert wird immer der Stand der Paketquelle zum Zeitpunkt der Installation."
 fi
-note "Stand $have, $(find "$REPO_DIR" -maxdepth 1 -name '*.pkg.tar.*' ! -name '*.sig' | wc -l) Pakete aus $REPO_DIR"
 
 # ---------------------------------------------------------------------------------------------
 step "CachyOS-Live-ISO-Profil holen"
@@ -101,7 +106,7 @@ fi
 step "MikOS-Profil erzeugen"
 clean_work
 mkdir -p "$WORK"
-bash "$ISO_DIR/lib/prepare-profile.sh" "$up" "$WORK/profile" "$MIKOS_DIR" "$REPO_DIR"
+bash "$ISO_DIR/lib/prepare-profile.sh" "$up" "$WORK/profile" "$MIKOS_DIR"
 
 # ---------------------------------------------------------------------------------------------
 step "Installer-Probe"

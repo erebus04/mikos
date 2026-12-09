@@ -1,24 +1,31 @@
 #!/usr/bin/env bash
-# MikOS aktualisieren: neuesten Stand holen, Pakete bauen, einspielen.
-# Aufruf als normaler Benutzer; sudo wird nur für pacman und die Paketablage benötigt.
+# MikOS aktualisieren: das System und die MikOS-Pakete auf den neuesten Stand bringen.
+# Die Pakete kommen fertig gebaut aus der öffentlichen Paketquelle (github.com/erebus04/mikos-repo);
+# gebaut wird auf diesem Rechner nichts mehr, und ein Klon des MikOS-Repos ist nicht nötig.
+#
+# Aufruf als normaler Benutzer; sudo wird für pacman benötigt.
+#   mikos-update
 set -euo pipefail
 
-# Klon-Ordner: der Ordner, aus dem das Skript läuft, sonst ~/MikOS.
-SELF_DIR="$(cd "$(dirname "$(realpath "$0")")/.." && pwd)"
-if [[ -z "${MIKOS_DIR:-}" ]]; then
-  if [[ -d "$SELF_DIR/.git" && -d "$SELF_DIR/packages" ]]; then MIKOS_DIR="$SELF_DIR"; else MIKOS_DIR="$HOME/MikOS"; fi
-fi
-REPO_DIR=/var/lib/mikos/repo          # für pacman lesbar (Home-Ordner sind es nicht)
-BUILD_OUT="$MIKOS_DIR/repo"
-CACHE="$MIKOS_DIR/.cache"
+# Paketquelle. Der Wert aus den MikOS-Vorgaben gilt, sobald mikos-settings installiert ist.
+PACKAGE_REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64"
+# shellcheck disable=SC1091
+[[ -r /usr/share/mikos/defaults.conf ]] && . /usr/share/mikos/defaults.conf
+CONF=/etc/pacman.conf
+OLD_REPO_DIR=/var/lib/mikos/repo      # Ablage der früher auf dem Rechner gebauten Pakete
 
 step() { printf '\n==> %s\n' "$*"; }
 die()  { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 
+case "${1:-}" in
+  "") ;;
+  -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) die "Unbekannte Option: $1 (siehe --help)" ;;
+esac
 [[ $EUID -ne 0 ]] || die "Bitte ohne sudo starten."
-[[ -d "$MIKOS_DIR/.git" ]] || die "Kein MikOS-Klon unter $MIKOS_DIR gefunden (MIKOS_DIR setzen?)."
 command -v pacman >/dev/null || die "pacman nicht gefunden – MikOS setzt CachyOS voraus."
 
+# ---------------------------------------------------------------------------------------------
 step "Voraussetzungen prüfen"
 missing=()
 for p in onlyoffice-bin helium-browser-bin; do
@@ -30,48 +37,32 @@ if ((${#missing[@]})); then
 fi
 echo "    CachyOS-Paketquellen vorhanden"
 
-if [[ -z "${MIKOS_REEXEC:-}" ]]; then
-  step "Neuesten Stand holen"
-  # Ein abgebrochener früherer Lauf kann geänderte PKGBUILDs hinterlassen (makepkg trägt dort
-  # die Version ein); sie würden 'git pull' blockieren. Der Klon ist nur Arbeitskopie.
-  git -C "$MIKOS_DIR" checkout -q -- packages
-  before="$(git -C "$MIKOS_DIR" rev-parse --short HEAD)"
-  git -C "$MIKOS_DIR" pull --ff-only
-  echo "    Stand: $before -> $(git -C "$MIKOS_DIR" log -1 --format='%h vom %cd' --date=format:'%d.%m. %H:%M')"
-  # Mit der frisch geholten Fassung dieses Skripts weitermachen. Sonst liefe bis zum Ende
-  # die alte Fassung, und eine Korrektur am Skript griffe erst beim übernächsten Aufruf.
-  export MIKOS_REEXEC=1 MIKOS_DIR
-  exec "$MIKOS_DIR/bin/mikos-update" "$@"
+# ---------------------------------------------------------------------------------------------
+step "MikOS-Paketquelle"
+# Server-Zeile des Abschnitts [mikos], falls es ihn gibt
+current="$(awk '/^\[mikos\]/{s=1;next} /^\[/{s=0} s && /^[[:space:]]*Server[[:space:]]*=/{sub(/^[^=]*=[[:space:]]*/,""); print; exit}' "$CONF")"
+if ! grep -q '^\[mikos\]' "$CONF"; then
+  printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = %s\n' "$PACKAGE_REPO_URL" | sudo tee -a "$CONF" >/dev/null
+  echo "    eingetragen: $PACKAGE_REPO_URL"
+elif [[ "$current" != "$PACKAGE_REPO_URL" ]]; then
+  # Umstellung von der lokalen Ablage (file://…) auf die öffentliche Paketquelle
+  [[ -e "$CONF.vor-mikos-repo" ]] || sudo cp -p "$CONF" "$CONF.vor-mikos-repo"
+  sudo sed -i "/^\[mikos\]/,/^\[/ s|^[[:space:]]*Server[[:space:]]*=.*|Server = $PACKAGE_REPO_URL|" "$CONF"
+  after="$(awk '/^\[mikos\]/{s=1;next} /^\[/{s=0} s && /^[[:space:]]*Server[[:space:]]*=/{sub(/^[^=]*=[[:space:]]*/,""); print; exit}' "$CONF")"
+  [[ "$after" == "$PACKAGE_REPO_URL" ]] || die "Der Abschnitt [mikos] in $CONF ließ sich nicht umstellen.
+       Bitte von Hand eintragen:  Server = $PACKAGE_REPO_URL"
+  echo "    umgestellt:  ${current:-(kein Server eingetragen)}"
+  echo "            ->   $PACKAGE_REPO_URL"
+  echo "    Sicherung der bisherigen Datei: $CONF.vor-mikos-repo"
+else
+  echo "    $PACKAGE_REPO_URL"
+fi
+if [[ -d "$OLD_REPO_DIR" ]]; then
+  sudo rm -rf -- "$OLD_REPO_DIR"
+  echo "    lokale Paketablage $OLD_REPO_DIR entfernt (wird nicht mehr gebraucht)"
 fi
 
-step "Bauwerkzeuge sicherstellen"
-sudo pacman -S --needed --noconfirm base-devel git sassc gtk-update-icon-cache
-
-step "Pakete bauen (Theme-Quellen werden aus den Forks geholt)"
-mkdir -p "$BUILD_OUT" "$CACHE/sources" "$CACHE/build"
-rm -f "$BUILD_OUT"/*.pkg.tar.*
-for dir in "$MIKOS_DIR"/packages/*/; do
-  dir="${dir%/}"
-  echo "--> $(basename "$dir")"
-  ( cd "$dir" && PKGDEST="$BUILD_OUT" SRCDEST="$CACHE/sources" BUILDDIR="$CACHE/build" \
-      makepkg --force --nodeps --clean --noconfirm )
-  # makepkg trägt die ermittelte Version in den PKGBUILD ein; das soll nicht als Änderung im Repo stehen
-  git -C "$MIKOS_DIR" checkout -q -- "packages/$(basename "$dir")/PKGBUILD"
-done
-
-step "Paketablage aktualisieren ($REPO_DIR)"
-sudo install -d -m 755 /var/lib/mikos "$REPO_DIR"
-# Alles entfernen, auch die Verknüpfungen mikos.db und mikos.files der alten Datenbank
-sudo find "$REPO_DIR" -mindepth 1 -maxdepth 1 -delete
-sudo cp "$BUILD_OUT"/*.pkg.tar.* "$REPO_DIR"/
-sudo chmod 644 "$REPO_DIR"/*.pkg.tar.*
-sudo repo-add -q "$REPO_DIR/mikos.db.tar.zst" "$REPO_DIR"/*.pkg.tar.*
-
-if ! grep -q '^\[mikos\]' /etc/pacman.conf; then
-  step "Paketquelle [mikos] in /etc/pacman.conf eintragen"
-  printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$REPO_DIR" | sudo tee -a /etc/pacman.conf >/dev/null
-fi
-
+# ---------------------------------------------------------------------------------------------
 # Von Hand installierte Themes (z. B. durch colloid-nord-setup.sh) liegen an denselben
 # Stellen wie die Pakete und würden die Installation mit "existiert im Dateisystem" abbrechen.
 # zz-silent-theme.conf aus demselben Skript wird nach zz-mikos.conf gelesen und würde die
@@ -97,7 +88,9 @@ for p in \
 done
 if ((moved)); then echo "    Sicherung unter $backup"; else echo "    nichts zu tun"; fi
 
+# ---------------------------------------------------------------------------------------------
 step "System aktualisieren und MikOS-Pakete installieren"
+before="$(pacman -Q mikos-settings 2>/dev/null | awk '{print $2}')"
 targets=(mikos-desktop)
 if command -v limine >/dev/null 2>&1 || compgen -G "/boot/limine.conf" >/dev/null || compgen -G "/boot/EFI/*/limine.conf" >/dev/null; then
   targets+=(mikos-boot)
@@ -106,12 +99,17 @@ else
 fi
 sudo pacman -Syu --needed "${targets[@]}"
 
+# ---------------------------------------------------------------------------------------------
 step "Fertig"
-echo "    Repo-Stand: $(git -C "$MIKOS_DIR" log -1 --format='%h vom %cd' --date=format:'%d.%m. %H:%M')"
 pacman -Q | grep '^mikos-' | sed 's/^/    /'
-cat <<'EOF'
-    Nächste Schritte:
+after="$(pacman -Q mikos-settings 2>/dev/null | awk '{print $2}')"
+if [[ "$before" == "$after" ]]; then
+  echo "    Die MikOS-Pakete waren bereits aktuell."
+else
+  cat <<'EOF'
+    MikOS-Pakete aktualisiert. Damit die Änderungen greifen:
       mikos-look            Design für den eigenen Benutzer anwenden
       sudo mikos-apply      Systemeinstellungen anwenden (Plymouth, Snapshots, Flatpak-Apps)
       sudo mikos-apply --sddm   zusätzlich den Anmeldebildschirm auf SDDM umstellen
 EOF
+fi

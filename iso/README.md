@@ -21,18 +21,19 @@ im Installer, im Info-Center, im Startbild, am Anmeldebildschirm und auf dem Des
 
 ## Bauen
 
-Auf einem CachyOS-Rechner, auf dem `mikos-update` gelaufen ist. Gebraucht werden rund 25 GB
-freier Platz und eine Internetverbindung; der Bau dauert 20 bis 60 Minuten.
+Auf einem CachyOS-Rechner aus einem Klon dieses Repos. Gebraucht werden rund 25 GB freier Platz
+und eine Internetverbindung; der Bau dauert 20 bis 60 Minuten.
 
 ```bash
-mikos-update                        # Pakete auf dem aktuellen Stand bauen
+git clone https://github.com/erebus04/mikos.git ~/MikOS   # einmalig; später: git -C ~/MikOS pull
 ~/MikOS/iso/build.sh --prepare-only # Probelauf: Profil erzeugen und prüfen, wenige Minuten
 ~/MikOS/iso/build.sh                # ISO bauen
 ```
 
 Das Ergebnis liegt in `~/MikOS/iso/out/`: `mikos-JJJJ.MM.TT-x86_64.iso`, die Prüfsumme, die Liste
-der Pakete des Live-Systems und das Bauprotokoll. Aufs ISO kommen genau die MikOS-Pakete, die
-`mikos-update` zuletzt gebaut hat, dazu eine Arbeitskopie des MikOS-Repos.
+der Pakete des Live-Systems und das Bauprotokoll. Das ISO bringt keine MikOS-Pakete mit: Der
+Installer holt sie wie alle anderen Pakete aus dem Netz, aus der öffentlichen Paketquelle
+[mikos-repo](https://github.com/erebus04/mikos-repo). Installiert wird also immer deren aktueller Stand.
 
 Bricht `build.sh` mit einer Meldung ab, ist nichts am System verändert außer den nachinstallierten
 Bauwerkzeugen (`archiso`, `grub`, `python-ruamel-yaml` u. a.).
@@ -101,9 +102,8 @@ sudo dd if=mikos-JJJJ.MM.TT-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=s
 - **Erster Start:** `mikos-firstboot` holt im Hintergrund nach, was im Installer nicht geht
   (Orca Slicer über Flatpak, Abgleich der Snapshots im Bootmenü) und schaltet sich danach ab.
 - **Erstes Anmelden:** `mikos-look` richtet einmalig GTK- und Flatpak-Programme auf das Design ein.
-- **Updates:** Die Arbeitskopie liegt unter `~/MikOS`. Damit `mikos-update` den neuesten Stand
-  holen kann, braucht der Rechner einmalig einen Zugang zum privaten Repo
-  (SSH-Schlüssel, siehe [docs/TESTEN.md](../docs/TESTEN.md), Abschnitt 2).
+- **Updates:** Die Paketquelle `[mikos]` ist eingetragen. MikOS-Pakete kommen mit der normalen
+  Systemaktualisierung (`mikos-update` oder `sudo pacman -Syu`), ohne Klon und ohne GitHub-Zugang.
 
 ## Aufbau
 
@@ -113,10 +113,10 @@ sudo dd if=mikos-JJJJ.MM.TT-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=s
 | `upstream.conf` | Festgelegter Stand des CachyOS-Live-ISO-Profils |
 | `lib/prepare-profile.sh` | Macht aus dem CachyOS-Profil das MikOS-Profil |
 | `overlay/airootfs/usr/local/bin/mikos-installer-config` | Stellt im Live-System den Installer auf MikOS um |
-| `overlay/airootfs/usr/local/bin/mikos-installer-repo` | Installer-Schritt: MikOS-Pakete und Paketquelle ins Zielsystem |
+| `overlay/airootfs/usr/local/bin/mikos-installer-repo` | Installer-Schritt: Paketquelle `[mikos]` im Zielsystem eintragen |
 | `overlay/airootfs/usr/share/mikos/installer/` | Logo und Willkommensbild des Installers |
 | `overlay/boot/` | Hintergrund für das Bootmenü des Mediums |
-| `../system/installer-setup` | Installer-Schritt im Zielsystem: `mikos-apply --sddm`, erster Start, erstes Anmelden, `~/MikOS` |
+| `../system/installer-setup` | Installer-Schritt im Zielsystem: `mikos-apply --sddm`, erster Start, erstes Anmelden |
 | `../system/firstboot`, `mikos-firstboot.service` | Einrichtung beim ersten Start |
 
 Es gibt keinen eigenen Fork des CachyOS-ISO und keinen eigenen Installer. `build.sh` holt das

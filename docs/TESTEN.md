@@ -47,36 +47,36 @@ cp ~/.config/plasma-org.kde.plasma.desktop-appletsrc ~/plasma-layout-sicherung
 
 - [ ] Snapshot „vor MikOS-Test“ steht in `sudo snapper -c root list`
 
-## 2. Repo holen
+## 2. Paketquelle
 
-Das Repo ist privat, der Rechner braucht einmalig einen Zugang zu GitHub.
+Die MikOS-Pakete kommen fertig gebaut aus der öffentlichen Paketquelle
+[mikos-repo](https://github.com/erebus04/mikos-repo). Ein Zugang zu GitHub oder ein Klon des
+Repos ist dafür nicht nötig.
 
-```bash
-ssh-keygen -t ed25519 -C "mikos-$(hostname)"    # Eingabetaste für alle Fragen genügt
-cat ~/.ssh/id_ed25519.pub
+Auf einem Rechner, der noch kein MikOS-Paket hat, in `/etc/pacman.conf` am Ende eintragen:
+
+```ini
+[mikos]
+SigLevel = Optional TrustAll
+Server = https://github.com/erebus04/mikos-repo/releases/download/x86_64
 ```
 
-Die ausgegebene Zeile auf GitHub unter *Settings → SSH and GPG keys → New SSH key*
-einfügen. Danach:
+- [ ] `pacman -Sl mikos` listet nach `sudo pacman -Sy` sieben Pakete
+
+Auf einem Rechner, der die Pakete bisher selbst gebaut hat, stellt `mikos-update` den
+Eintrag um.
+
+## 3. Pakete installieren
 
 ```bash
-ssh -T git@github.com          # Begrüßung mit dem Benutzernamen = Zugang klappt
-git clone git@github.com:erebus04/mikos.git ~/MikOS
+sudo pacman -Syu mikos-desktop mikos-boot 2>&1 | tee ~/mikos-update.log   # erstes Mal
+mikos-update 2>&1 | tee ~/mikos-update.log                                # danach
 ```
 
-- [ ] `~/MikOS` ist vorhanden
-
-## 3. Pakete bauen und installieren
-
-```bash
-~/MikOS/bin/mikos-update 2>&1 | tee ~/mikos-update.log
-```
-
-Was dabei passiert:
+Was `mikos-update` dabei tut:
 
 1. Prüfung, ob die CachyOS-Paketquellen vorhanden sind.
-2. Bau von sieben Paketen. Die Theme-Quellen kommen aus den vier Forks; am
-   längsten dauert `mikos-icons`.
+2. Eintrag der Paketquelle `[mikos]` prüfen und bei Bedarf umstellen.
 3. Von Hand installierte Theme-Dateien an denselben Stellen (zum Beispiel durch
    `colloid-nord-setup.sh`) werden nach `/var/lib/mikos/backup-…` verschoben,
    sonst würde pacman die Installation verweigern. Das Skript nennt jede
@@ -227,10 +227,12 @@ journalctl -b -1 -u sddm --no-pager | tail -40
 
 ## 7. Update-Weg prüfen
 
-`mikos-update` im Suchpfad ist nur ein Starter für `~/MikOS/bin/mikos-update`.
-Verhält sich das Update seltsam, hilft deshalb immer der direkte Aufruf
-`~/MikOS/bin/mikos-update` – er holt zuerst den neuesten Stand und macht dann
-mit der frisch geholten Fassung weiter.
+`mikos-update` ist ein dünner Aufruf von `sudo pacman -Syu` mit ein paar Prüfungen davor.
+Verhält es sich seltsam, bringt `sudo pacman -Syu` allein dieselben Pakete – auch eine
+korrigierte Fassung von `mikos-update`.
+
+Ob eine Änderung schon als Paket bereitsteht, zeigt die Seite der Paketquelle:
+<https://github.com/erebus04/mikos-repo/releases/tag/x86_64> (Tabelle mit Versionen und Bauzeit).
 
 ```bash
 mikos-update

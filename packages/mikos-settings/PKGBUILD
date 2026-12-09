@@ -7,7 +7,7 @@ pkgdesc="MikOS: Branding, Plymouth-Theme und Systemvoreinstellungen"
 arch=('any')
 license=('GPL-3.0-or-later')
 options=('!debug')
-depends=('plymouth' 'git' 'base-devel' 'breeze' 'breeze-icons' 'plasma-workspace')
+depends=('plymouth' 'breeze' 'breeze-icons' 'plasma-workspace')
 install=mikos-settings.install
 _root="$startdir/../.."
 
@@ -41,16 +41,7 @@ package() {
   install -Dm644 "$_root/system/mikos-firstboot.service" "$pkgdir/usr/lib/systemd/system/mikos-firstboot.service"
   install -Dm644 "$_root/system/first-login.desktop" "$pkgdir/usr/share/mikos/first-login.desktop"
   install -Dm644 "$_root/iso/README.md" "$pkgdir/usr/share/doc/mikos/ISO.md"
-  # mikos-update wird nicht als Kopie installiert, sondern als Starter für die Fassung im Klon.
-  # Eine installierte Kopie mit einem Fehler könnte sich sonst nie selbst ersetzen.
-  install -Dm755 /dev/stdin "$pkgdir/usr/bin/mikos-update" <<'STARTER'
-#!/usr/bin/env bash
-dir="${MIKOS_DIR:-$HOME/MikOS}"
-if [[ ! -x "$dir/bin/mikos-update" ]]; then
-  echo "MikOS-Klon nicht gefunden unter $dir." >&2
-  echo "Einrichten mit: git clone git@github.com:erebus04/mikos.git ~/MikOS" >&2
-  exit 1
-fi
-exec "$dir/bin/mikos-update" "$@"
-STARTER
+  # mikos-update ist seit der öffentlichen Paketquelle nur noch ein dünner Aufruf von pacman.
+  # Hat eine installierte Fassung einen Fehler, bringt "sudo pacman -Syu" die korrigierte.
+  install -Dm755 "$_root/bin/mikos-update" "$pkgdir/usr/bin/mikos-update"
 }

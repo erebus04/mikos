@@ -11,7 +11,7 @@ diese Datei, statt Namen fest einzubauen. Ändert sich in MikOS ein Theme, eine
 Fensterdekoration oder das Wallpaper, ändert sich nur diese Datei; alle Leser ziehen mit.
 
 Beim Paketbau wird geprüft, dass die Datei und das Global Theme dieselben Werte nennen.
-Weichen sie voneinander ab, bricht `mikos-update` beim Bauen mit einer Meldung ab.
+Weichen sie voneinander ab, bricht der Paketbau auf GitHub mit einer Meldung ab.
 
 ## Format
 
@@ -39,6 +39,7 @@ ersten `=`.
 | `LAYOUT_COMMAND` | Befehl, der das Standardlayout herstellt |
 | `SDDM_THEME`, `SDDM_PRESET`, `SDDM_THEME_DIR` | Anmeldebildschirm: Theme, Preset, Ordner |
 | `SDDM_BACKGROUND_CHANGE` | Ob der Anmelde-Hintergrund von außen änderbar ist (`no`) |
+| `PACKAGE_REPO_NAME`, `PACKAGE_REPO_URL` | Öffentliche Paketquelle der MikOS-Pakete |
 | `APPLY_COMMAND`, `INFO_COMMAND` | Design wiederherstellen, Stand anzeigen |
 
 ## Regeln für Programme auf einem MikOS-System

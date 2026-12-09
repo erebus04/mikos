@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Erzeugt aus dem Live-ISO-Profil von CachyOS das MikOS-Profil. Aufgerufen von iso/build.sh.
 #
-#   prepare-profile.sh <CachyOS-Live-ISO> <Zielordner> <MikOS-Klon> <Paketablage>
+#   prepare-profile.sh <CachyOS-Live-ISO> <Zielordner> <MikOS-Klon>
 #
 # Das CachyOS-Profil wird kopiert und an festgelegten Stellen geändert. Jede Änderung prüft,
 # ob die Stelle noch so aussieht wie erwartet; wenn nicht, bricht das Skript ab, statt ein
@@ -11,8 +11,8 @@ set -euo pipefail
 die()  { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 note() { printf '    %s\n' "$*"; }
 
-[[ $# -eq 4 ]] || die "Aufruf: prepare-profile.sh <CachyOS-Live-ISO> <Zielordner> <MikOS-Klon> <Paketablage>"
-up="$1/archiso"; out="$2"; mikos="$3"; repo="$4"
+[[ $# -eq 3 ]] || die "Aufruf: prepare-profile.sh <CachyOS-Live-ISO> <Zielordner> <MikOS-Klon>"
+up="$1/archiso"; out="$2"; mikos="$3"
 overlay="$mikos/iso/overlay"
 version="${MIKOS_ISO_VERSION:-$(date +%y%m%d)}"
 mirrorlist_url="${MIKOS_MIRRORLIST_URL:-https://github.com/CachyOS/CachyOS-PKGBUILDS/raw/master/cachyos-mirrorlist/cachyos-mirrorlist}"
@@ -28,8 +28,6 @@ for f in packages_desktop.x86_64 profiledef.sh pacman.conf grub/grub.cfg syslinu
 done
 [[ -d "$overlay/airootfs" ]] || die "MikOS-Overlay fehlt: $overlay"
 [[ ! -e "$out" ]] || die "Zielordner existiert bereits: $out"
-compgen -G "$repo/*.pkg.tar.*" >/dev/null || die "Keine MikOS-Pakete in $repo"
-[[ -e "$repo/mikos.db" ]] || die "Paketdatenbank mikos.db fehlt in $repo"
 
 mkdir -p "$(dirname "$out")"
 cp -a "$up" "$out"
@@ -93,27 +91,6 @@ cp -a "$overlay/airootfs/." "$a/"
 for f in mikos-installer-config mikos-installer-repo; do
   [[ -f "$a/usr/local/bin/$f" ]] || die "Overlay unvollständig: $f fehlt"
 done
-
-# --- MikOS-Pakete und Arbeitskopie des Repos für das Zielsystem -------------------------------
-install -d "$a/var/lib/mikos/repo" "$a/var/lib/mikos/src"
-cp -rL "$repo/." "$a/var/lib/mikos/repo/"
-for pkg in mikos-desktop mikos-boot mikos-settings mikos-theme-kde mikos-theme-gtk mikos-icons mikos-sddm; do
-  compgen -G "$a/var/lib/mikos/repo/$pkg-*.pkg.tar.*" >/dev/null || die "Paket $pkg fehlt in $repo"
-done
-branch="$(git -C "$mikos" rev-parse --abbrev-ref HEAD)"
-[[ "$branch" != HEAD ]] || die "Der MikOS-Klon steht auf keinem Branch (detached HEAD)"
-# HEAD gehört mit ins Bündel: ohne ihn weiß "git clone" nicht, welcher Branch ausgecheckt wird.
-git -C "$mikos" bundle create -q "$a/var/lib/mikos/src/mikos.bundle" HEAD "$branch"
-printf '%s\n' "$branch" > "$a/var/lib/mikos/src/branch"
-# Die Prüfung braucht einen Git-Ordner als Bezug, deshalb -C auf den Klon.
-verify="$(git -C "$mikos" bundle verify "$a/var/lib/mikos/src/mikos.bundle" 2>&1)" \
-  || die "Git-Bündel des MikOS-Repos ist fehlerhaft: $verify"
-# Adresse des Originals, ohne eventuell eingebettete Zugangsdaten
-git -C "$mikos" remote get-url origin 2>/dev/null | sed -E 's#(https?://)[^/@]+@#\1#' > "$a/var/lib/mikos/src/origin-url" || true
-note "MikOS-Pakete: $(find "$a/var/lib/mikos/repo" -name '*.pkg.tar.*' ! -name '*.sig' | wc -l), Repo-Stand $(git -C "$mikos" log -1 --format=%h) ($branch)"
-if [[ -n "$(git -C "$mikos" status --porcelain --untracked-files=no)" ]]; then
-  note "Hinweis: Der MikOS-Klon enthält nicht eingecheckte Änderungen; sie kommen nicht aufs ISO."
-fi
 
 # --- Installer-Start: nach dem Auffrischen von Calamares auf MikOS umstellen -------------------
 launcher="$a/usr/local/bin/calamares-online.sh"

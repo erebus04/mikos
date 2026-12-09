@@ -1,0 +1,90 @@
+# Stand des Projekts
+
+Kurzfassung für alle, die hier weiterarbeiten – Mensch oder KI. Diese Datei wird bei jeder
+größeren Änderung nachgeführt. Einzelheiten stehen in den verlinkten Dokumenten.
+
+Zuletzt nachgeführt: 09.12.2026
+
+## Was MikOS ist
+
+Eigene Distribution von Mike auf Basis von CachyOS: nur KDE Plasma, Limine als Bootmanager,
+Btrfs mit Snapper, die letzten 5 Snapshots im Bootmenü, eigenes Design (Colloid-Nord mit
+Eisblau `#6CB4EE`, Fensterdekoration Plastik, Gipfel-Logo), SDDM mit SilentSDDM.
+Vorinstalliert: OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer.
+
+## Repos
+
+| Repo | Inhalt |
+|---|---|
+| `erebus04/mikos` | Quelltext: Design, Werkzeuge, PKGBUILDs, ISO-Profil, Dokumentation |
+| `erebus04/mikos-repo` | Öffentliche Paketquelle: Bauablauf (GitHub Actions) und die fertigen Pakete im Release `x86_64` |
+| `erebus04/Colloid-kde`, `Colloid-gtk-theme`, `Colloid-icon-theme`, `SilentSDDM` | Forks; die MikOS-Anpassungen liegen jeweils im Branch `mikos`, der Standard-Branch bleibt unberührt |
+| `erebus04/Linux` | Desktop Studio in der ersten Fassung (Python + Kirigami). Wird abgelöst, siehe unten |
+
+Alle Repos sind öffentlich.
+
+## Wie eine Änderung auf die Rechner kommt
+
+1. Änderung nach `mikos` (oder in einen Fork-Branch `mikos`) pushen.
+2. `mikos-repo` bemerkt die Änderung (Prüfung zweimal je Stunde; sofort über
+   *Actions → Pakete bauen → Run workflow*), baut alle Pakete in einem Arch-Container,
+   veröffentlicht sie und prüft die Paketquelle in einem zweiten Container.
+3. Auf dem Rechner: `mikos-update` (oder `sudo pacman -Syu`), danach je nach Änderung
+   `mikos-look` bzw. `sudo mikos-apply`.
+
+Die Paketversion von `mikos-settings`, `mikos-desktop`, `mikos-boot` ist die Zahl der Commits
+in `mikos` (`r28` = 28. Commit).
+
+## Werkzeuge
+
+| Befehl | Aufgabe |
+|---|---|
+| `mikos-update` | Paketquelle prüfen, System und MikOS-Pakete aktualisieren |
+| `sudo mikos-apply [--sddm]` | Systemeinstellungen: Plymouth, früher Grafikstart, Snapshots, Design-Standard, Info-Center, Flatpak-Apps, auf Wunsch SDDM |
+| `mikos-look [--layout]` | Design für den angemeldeten Benutzer |
+| `mikos-info [--boot]` | Diagnose, ändert nichts |
+| `iso/build.sh` | ISO bauen, siehe [iso/README.md](../iso/README.md) |
+
+## Entscheidungen
+
+- **Grundeinstellungen an einer Stelle:** `branding/defaults.conf` → `/usr/share/mikos/defaults.conf`.
+  Werkzeuge und Desktop Studio lesen sie dort ([VORGABEN.md](VORGABEN.md)).
+- **Kein eigener Fork von ISO und Installer:** `iso/build.sh` holt das CachyOS-Profil in einem
+  festgelegten Stand und ändert es an geprüften Stellen; der Installer (Calamares) wird beim Start
+  im Live-System umgestellt. Passt eine Stelle nicht mehr, bricht es mit einer Meldung ab.
+- **Pakete zentral gebaut, nicht auf den Rechnern.** Unsigniert, Übertragung über HTTPS.
+- **Kein echter Fork von CachyOS:** Kernel, Paketquellen und Paketnamen bleiben die von CachyOS.
+  MikOS ist eine Marken- und Konfigurationsschicht darüber.
+- **Anmelde-Hintergrund** ist nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).
+
+## Erledigt und von Mike am Notebook bestätigt (08.12.)
+
+Dunkle Leiste in Fensterfarbe, Plastik-Dekoration, eisblaue Icons und Logo, deutsche Hilfetexte am
+Anmeldebildschirm, Startbild ohne Flackern, kürzere Ladezeit von SDDM, kein Startbild nach der
+Anmeldung, 5 Snapshots eingestellt.
+
+## Offen, in dieser Reihenfolge
+
+1. **ISO-Test in der VM** (Mike). Das ISO vom 09.12. ist gebaut, aber noch nicht installiert worden.
+   Checkliste in [iso/README.md](../iso/README.md). Ungetestet sind: der umgestellte Installer,
+   `mikos-apply` in der Installationsumgebung, `mikos-firstboot`, `mikos-look --first-login`.
+2. **MikOS-Kennung durchgängig.** CachyOS legt seine Kennung selbst per pacman-Hook über die von
+   Arch (`cachyos-hooks`: os-release, lsb-release, issue). MikOS legt denselben Mechanismus eine
+   Ebene darüber. Dazu: Eintragsname im Limine-Menü und `TARGET_OS_NAME` von limine-snapper-sync,
+   Live-Umgebung im MikOS-Design, eigene Bilderfolge im Installer, „CachyOS Hello“ entfällt.
+   Vorher klären, welche CachyOS-Werkzeuge die Kennung `ID=cachyos` auswerten. Test nur in der VM.
+3. **Desktop Studio neu in Rust** mit Kirigami über cxx-qt (von KDE dokumentiert), im Ordner
+   `apps/desktop-studio/` dieses Repos, ausgeliefert über die Paketquelle. Erst ein Minimalgerüst
+   im automatischen Bau, dann die Seiten portieren. Vorbild für den Funktionsumfang:
+   Soplos Theme Manager 3.0 (Karten mit Vorschau, komplette Themes sichern/exportieren/importieren).
+4. **Später:** Pakete signieren; Limine-Menü im MikOS-Look; ISO-Ablage (Datei-Obergrenze bei
+   GitHub-Releases: 2 GiB).
+
+## Bekannte Eigenheiten
+
+- Mikes Testrechner: Notebook mit Intel-Grafik, CachyOS, Limine, Btrfs; internes Display plus
+  5120×1440-Monitor an einer USB-Dockingstation. Beim Start blinkt das Bild einmal kurz, wenn der
+  zweite Monitor erkannt wird; zwischen Startbild und Anmeldung vergehen rund 3 Sekunden.
+- Skripte hier werden vor dem Push mit Attrappen durchgespielt (pacman, sudo, Plasma-Befehle),
+  weil in der Entwicklungsumgebung kein Arch läuft. Der echte Test ist der Paketbau auf GitHub
+  und danach Mikes Rechner bzw. die VM.

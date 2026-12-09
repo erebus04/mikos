@@ -31,24 +31,8 @@ if [[ -n "$home" && -d "$home" ]]; then
   echo "-- Benutzer $user ($home)"
   install -d -o "$user" -g "$group" "$home/.config" "$home/.config/autostart"
   install -m644 -o "$user" -g "$group" /usr/share/mikos/first-login.desktop "$home/.config/autostart/mikos-first-login.desktop"
-  # Arbeitskopie des MikOS-Repos für mikos-update. Das ISO bringt sie als Git-Bündel mit;
-  # die Adresse des Originals wird wieder eingetragen, damit "git pull" später funktioniert.
-  bundle=/var/lib/mikos/src/mikos.bundle
-  if [[ -f "$bundle" && ! -e "$home/MikOS" ]]; then
-    chmod 644 "$bundle"
-    branch="$(cat /var/lib/mikos/src/branch 2>/dev/null)"
-    if runuser -u "$user" -- git clone -q -b "${branch:-main}" "$bundle" "$home/MikOS" \
-       && [[ -x "$home/MikOS/bin/mikos-update" ]]; then
-      url="$(cat /var/lib/mikos/src/origin-url 2>/dev/null)"
-      [[ -n "$url" ]] && runuser -u "$user" -- git -C "$home/MikOS" remote set-url origin "$url"
-      echo "   MikOS-Klon nach $home/MikOS gelegt (Stand $(runuser -u "$user" -- git -C "$home/MikOS" log -1 --format=%h))"
-      rm -rf /var/lib/mikos/src
-    else
-      echo "   MikOS-Klon ließ sich nicht anlegen – später von Hand: git clone … ~/MikOS"
-    fi
-  fi
 else
-  echo "-- Kein Benutzerordner für '$user' gefunden – Autostart und MikOS-Klon übersprungen"
+  echo "-- Kein Benutzerordner für '$user' gefunden – Autostart übersprungen"
 fi
 echo "== fertig =="
 exit 0

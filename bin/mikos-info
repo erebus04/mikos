@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Zeigt auf einen Blick, welcher MikOS-Stand installiert und welches Design aktiv ist.
 # Ändert nichts. Gedacht für die Fehlersuche: Ausgabe abfotografieren oder kopieren.
-#   mikos-info          Repo, Pakete, Design, System
+#   mikos-info          Paketquelle, Pakete, Design, System
 #   mikos-info --boot   Ablauf des Systemstarts: Grafiktreiber, Initramfs, Plymouth
 set -uo pipefail
 
@@ -53,14 +53,15 @@ fi
 
 echo "MikOS-Stand ($(date '+%d.%m.%Y %H:%M'))"
 
-echo "Repo"
+echo "Paketquelle"
+server="$(awk '/^\[mikos\]/{s=1;next} /^\[/{s=0} s && /^[[:space:]]*Server[[:space:]]*=/{sub(/^[^=]*=[[:space:]]*/,""); print; exit}' /etc/pacman.conf 2>/dev/null)"
+row "[mikos]" "${server:-nicht eingetragen – mikos-update ausführen}"
+case "$server" in file://*) row "Hinweis" "lokale Ablage – mikos-update stellt auf die öffentliche Paketquelle um" ;; esac
+# Vergleich mit dem zuletzt geladenen Stand der Paketquelle (kein Netzzugriff)
+pending="$(pacman -Qu 2>/dev/null | grep -c '^mikos-' || true)"
+row "Updates" "$([[ "$pending" == 0 ]] && echo "keine bekannt (Stand der letzten Abfrage)" || echo "$pending MikOS-Paket(e) – mikos-update ausführen")"
 if [[ -d "$MIKOS_DIR/.git" ]]; then
-  row "Klon" "$MIKOS_DIR"
-  row "Commit" "$(git -C "$MIKOS_DIR" log -1 --format='%h vom %cd' --date=format:'%d.%m. %H:%M' 2>/dev/null)"
-  dirty="$(git -C "$MIKOS_DIR" status --porcelain 2>/dev/null | wc -l)"
-  [[ "$dirty" != 0 ]] && row "lokale Änderungen" "$dirty Datei(en) – kann 'git pull' blockieren"
-else
-  row "Klon" "nicht gefunden unter $MIKOS_DIR"
+  row "Klon (nur fürs ISO)" "$MIKOS_DIR, $(git -C "$MIKOS_DIR" log -1 --format='%h vom %cd' --date=format:'%d.%m. %H:%M' 2>/dev/null)"
 fi
 
 echo "Pakete"
