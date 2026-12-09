@@ -1,12 +1,15 @@
 //! Programmlogik von Desktop Studio, ohne Oberfläche und ohne Qt.
 //!
-//! Alles hier liest nur. Was die Oberfläche anzeigt, wird in diesem Teil ermittelt und lässt sich
-//! deshalb ohne Bildschirm prüfen (`cargo test -p desktop-studio-core`).
+//! Was die Oberfläche anzeigt und was sie am System ändert, wird in diesem Teil ermittelt und
+//! lässt sich deshalb ohne Bildschirm prüfen (`cargo test -p desktop-studio-core`). Befehle, die
+//! etwas ändern, laufen über [`run::Runner`]; in den Tests steht dort eine Attrappe.
 
 pub mod defaults;
 pub mod env;
 pub mod ini;
 pub mod overview;
+pub mod run;
+pub mod wallpaper;
 
 pub use defaults::Defaults;
 pub use env::Env;

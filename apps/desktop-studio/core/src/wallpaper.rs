@@ -1,0 +1,669 @@
+//! Wallpaper: was zur Auswahl steht, wie ein Bild für den Bildschirm zugeschnitten wird und wie
+//! es als Desktop-Hintergrund und Sperrbildschirm gesetzt wird.
+//!
+//! Auf einem MikOS-System (docs/VORGABEN.md): Das Wallpaper aus der Vorgaben-Datei steht an erster
+//! Stelle und ist die Vorauswahl. Gesetzt wird nur über die üblichen Plasma-Wege, als Wahl des
+//! Benutzers; der Anmeldebildschirm gehört `mikos-sddm` und wird nicht angefasst.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+
+use crate::ini::Ini;
+use crate::run::Runner;
+use crate::{Defaults, Env};
+
+/// Dateiendungen, die als Bild gelten (was Qt mit den KDE-Bildformaten lesen kann).
+const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "avif", "jxl"];
+
+/// Art eines Eintrags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// Plasma-Wallpaper-Paket: ein Ordner mit dem Bild in mehreren Größen; Plasma wählt die passende.
+    Package,
+    /// Einzelnes Bild; wird für den Bildschirm zugeschnitten.
+    Image,
+}
+
+/// Ein Wallpaper zur Auswahl.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Entry {
+    /// feste Kennung
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub kind: Kind,
+    /// Ordner des Pakets (mit `/` am Ende) oder Bilddatei
+    pub path: String,
+    /// Bilddatei für die Vorschau
+    pub preview: String,
+    /// vorgeschlagene Lage des Ausschnitts, −1 (oben/links) … 1 (unten/rechts), 0 = mittig
+    pub offset: f64,
+    /// das Standard-Wallpaper von MikOS
+    pub is_default: bool,
+    /// passt gut zum dunklen Design
+    pub recommended: bool,
+    /// ist gerade als Desktop-Hintergrund gesetzt
+    pub current: bool,
+}
+
+/// Bekannte Bilder aus dem Paket `archlinux-wallpaper`, die zum dunklen Design passen:
+/// (Unterordner, Dateiname ohne Endung, Beschreibung, Lage des Ausschnitts).
+const HINTS: &[(&str, &str, &str, f64)] = &[
+    ("archlinux", "small", "Nord-Grau, kleines Logo mittig", 0.0),
+    ("archlinux", "simple", "dunkelgrau, Logo und Schriftzug mittig", 0.0),
+    ("archlinux", "split", "fast schwarz, geometrische Linie", 0.0),
+    ("archlinux", "geowaves", "schwarz, feine Höhenlinien, Logo links", 0.0),
+    ("archlinux", "geolanes", "schwarz, feine Linien, Logo links oben", -0.45),
+    ("archlinux", "archwave", "schwarz, Neon-Gitter", 0.0),
+];
+
+fn is_image(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str())
+        .is_some_and(|e| IMAGE_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+fn sorted_children(dir: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    out.sort();
+    out
+}
+
+fn stem(path: &Path) -> String {
+    path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// Größe aus einem Dateinamen der Form `5120x1440.png`.
+fn size_from_name(path: &Path) -> Option<(u32, u32)> {
+    let s = stem(path);
+    let (w, h) = s.split_once('x')?;
+    Some((w.parse().ok().filter(|&v| v > 0)?, h.parse().ok().filter(|&v| v > 0)?))
+}
+
+/// Das Bild eines Pakets, das am besten zum Bildschirm passt: zuerst nach Seitenverhältnis,
+/// bei Gleichstand das größere.
+pub fn best_package_image(package: &Path, target: (u32, u32)) -> Option<PathBuf> {
+    let images: Vec<PathBuf> = sorted_children(&package.join("contents/images")).into_iter().filter(|p| is_image(p)).collect();
+    let want = target.0.max(1) as f64 / target.1.max(1) as f64;
+    let score = |p: &PathBuf| -> (f64, f64) {
+        match size_from_name(p) {
+            Some((w, h)) => (((w as f64 / h as f64) / want).ln().abs(), -((w as f64) * (h as f64))),
+            None => (f64::MAX, 0.0),
+        }
+    };
+    images.into_iter().min_by(|a, b| score(a).partial_cmp(&score(b)).unwrap_or(std::cmp::Ordering::Equal))
+}
+
+/// Name und Autor eines Pakets aus `metadata.json` (oder dem älteren `metadata.desktop`).
+fn package_metadata(package: &Path) -> (Option<String>, Option<String>) {
+    if let Ok(text) = std::fs::read_to_string(package.join("metadata.json")) {
+        if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
+            let plugin = &json["KPlugin"];
+            let name = plugin["Name[de]"].as_str().or_else(|| plugin["Name"].as_str()).map(str::to_string);
+            let author = plugin["Authors"][0]["Name"].as_str().map(str::to_string);
+            return (name, author);
+        }
+    }
+    if let Some(ini) = Ini::load(&package.join("metadata.desktop")) {
+        let get = |k: &str| ini.get("Desktop Entry", k).map(str::to_string);
+        return (get("Name[de]").or_else(|| get("Name")), get("X-KDE-PluginInfo-Author"));
+    }
+    (None, None)
+}
+
+fn package_entry(dir: &Path, target: (u32, u32)) -> Option<Entry> {
+    let preview = best_package_image(dir, target)?;
+    let (name, author) = package_metadata(dir);
+    let dir_name = dir.file_name()?.to_string_lossy().into_owned();
+    let path = format!("{}/", dir.to_string_lossy().trim_end_matches('/'));
+    Some(Entry {
+        id: format!("package:{path}"),
+        name: name.filter(|n| !n.trim().is_empty()).unwrap_or(dir_name),
+        description: match author {
+            Some(a) if !a.trim().is_empty() => format!("Wallpaper-Paket von {a}"),
+            _ => "Wallpaper-Paket".to_string(),
+        },
+        kind: Kind::Package,
+        path,
+        preview: preview.to_string_lossy().into_owned(),
+        offset: 0.0,
+        is_default: false,
+        recommended: false,
+        current: false,
+    })
+}
+
+fn image_entry(file: &Path, group: Option<&str>) -> Entry {
+    let name = stem(file);
+    let hint = HINTS.iter().find(|(g, n, _, _)| Some(*g) == group && *n == name);
+    let path = file.to_string_lossy().into_owned();
+    Entry {
+        id: format!("image:{path}"),
+        description: match (hint, group) {
+            (Some((_, _, text, _)), _) => (*text).to_string(),
+            (None, Some("archlinux")) => "aus archlinux-wallpaper".to_string(),
+            (None, Some(g)) => format!("aus {g}"),
+            (None, None) => "eigenes Bild".to_string(),
+        },
+        name,
+        kind: Kind::Image,
+        preview: path.clone(),
+        path,
+        offset: hint.map(|h| h.3).unwrap_or(0.0),
+        is_default: false,
+        recommended: hint.is_some(),
+        current: false,
+    }
+}
+
+/// Alles, was zur Auswahl steht, in der Reihenfolge der Anzeige: das MikOS-Wallpaper, die
+/// empfohlenen Bilder, die installierten Wallpaper-Pakete, die übrigen Bilder.
+///
+/// `target` ist die Größe des Bildschirms in Pixeln; danach richtet sich, welches Bild eines
+/// Pakets als Vorschau dient.
+pub fn catalog(env: &Env, defaults: Option<&Defaults>, target: (u32, u32)) -> Vec<Entry> {
+    let mut seen: HashSet<PathBuf> = HashSet::new();
+    let mut first = |p: &Path| seen.insert(std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()));
+    let own_output = env.wallpaper_output_dir();
+
+    let mut default_entry: Vec<Entry> = Vec::new();
+    if let Some(dir) = defaults.and_then(|d| d.get("WALLPAPER_PATH")).map(PathBuf::from) {
+        if let Some(mut e) = package_entry(&dir, target) {
+            first(&dir);
+            if let Some(name) = defaults.and_then(|d| d.get("WALLPAPER_NAME")) {
+                e.name = name.to_string();
+            }
+            e.description = "Standard-Wallpaper von MikOS".to_string();
+            e.is_default = true;
+            default_entry.push(e);
+        }
+    }
+
+    let mut packages: Vec<Entry> = Vec::new();
+    let mut images: Vec<Entry> = Vec::new();
+    let wallpaper_dirs = std::iter::once(env.data_home.join("wallpapers")).chain(env.data_dirs.iter().map(|d| d.join("wallpapers")));
+    for dir in wallpaper_dirs {
+        for child in sorted_children(&dir) {
+            if child == own_output {
+                continue; // die eigenen Zuschnitte sind keine Vorlagen
+            }
+            if child.is_dir() {
+                if let Some(e) = package_entry(&child, target).filter(|_| first(&child)) {
+                    packages.push(e);
+                }
+            } else if is_image(&child) && first(&child) {
+                images.push(image_entry(&child, None));
+            }
+        }
+    }
+    for dir in &env.background_dirs {
+        for child in sorted_children(dir) {
+            if child.is_dir() {
+                let group = child.file_name().map(|n| n.to_string_lossy().into_owned());
+                for file in sorted_children(&child).into_iter().filter(|p| p.is_file() && is_image(p)) {
+                    if first(&file) {
+                        images.push(image_entry(&file, group.as_deref()));
+                    }
+                }
+            } else if is_image(&child) && first(&child) {
+                images.push(image_entry(&child, None));
+            }
+        }
+    }
+
+    let by_name = |a: &Entry, b: &Entry| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.path.cmp(&b.path));
+    packages.sort_by(by_name);
+    let (mut recommended, mut others): (Vec<Entry>, Vec<Entry>) = images.into_iter().partition(|e| e.recommended);
+    let rank = |e: &Entry| HINTS.iter().position(|h| h.1 == e.name).unwrap_or(usize::MAX);
+    recommended.sort_by_key(rank);
+    others.sort_by(by_name);
+
+    let mut all = default_entry;
+    all.extend(recommended);
+    all.extend(packages);
+    all.extend(others);
+
+    let current = current_images(env);
+    for e in &mut all {
+        e.current = is_current(env, e, &current);
+    }
+    all
+}
+
+/// Die Liste als JSON für die Oberfläche.
+pub fn catalog_json(entries: &[Entry]) -> String {
+    serde_json::to_string(entries).unwrap_or_else(|_| "[]".to_string())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Was ist gerade gesetzt?
+
+/// Pfad aus einem Wert, wie Plasma ihn ablegt: mit oder ohne `file://`, Sonderzeichen als `%XX`.
+fn normalize(value: &str) -> String {
+    let raw = value.strip_prefix("file://").unwrap_or(value);
+    let bytes = raw.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok());
+            if let Some(v) = hex {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    let text = String::from_utf8_lossy(&out).into_owned();
+    if text.len() > 1 { text.trim_end_matches('/').to_string() } else { text }
+}
+
+/// Die Bilder, die Plasma gerade als Desktop-Hintergrund zeigt (eines je Bildschirm), als Pfade.
+pub fn current_images(env: &Env) -> Vec<String> {
+    let Some(ini) = Ini::load(&env.config_home.join("plasma-org.kde.plasma.desktop-appletsrc")) else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = ini.find_all("][Wallpaper][org.kde.image][General", "Image").into_iter().map(normalize).collect();
+    out.dedup();
+    out
+}
+
+fn is_current(env: &Env, entry: &Entry, current: &[String]) -> bool {
+    let own = normalize(&entry.path);
+    let output_dir = env.wallpaper_output_dir();
+    let slug = slug(&stem(Path::new(&entry.path)));
+    current.iter().any(|c| {
+        if *c == own {
+            return true;
+        }
+        // ein Zuschnitt dieses Bildes aus dem eigenen Ordner
+        let p = Path::new(c);
+        entry.kind == Kind::Image
+            && p.parent() == Some(output_dir.as_path())
+            && p.file_name().and_then(|n| parse_output_name(&n.to_string_lossy())).is_some_and(|(s, _, _)| s == slug)
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Zuschnitt
+
+/// Ausschnitt in Pixeln des Quellbilds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Crop {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Der größte Ausschnitt des Quellbilds im Seitenverhältnis des Ziels.
+///
+/// Ist das Bild höher als nötig, bleibt die volle Breite und `offset` schiebt den Ausschnitt
+/// zwischen oben (−1) und unten (1); ist es breiter, entsprechend zwischen links und rechts.
+/// 0 ist die Mitte. Die Vorschau in der Oberfläche rechnet genauso.
+pub fn crop_rect(source: (u32, u32), target: (u32, u32), offset: f64) -> Crop {
+    let (sw, sh) = (source.0.max(1) as u64, source.1.max(1) as u64);
+    let (tw, th) = (target.0.max(1) as u64, target.1.max(1) as u64);
+    let offset = if offset.is_finite() { offset.clamp(-1.0, 1.0) } else { 0.0 };
+    let place = |free: u64| -> u32 { ((free as f64) / 2.0 * (1.0 + offset)).round().clamp(0.0, free as f64) as u32 };
+    if sh * tw >= sw * th {
+        // höher als das Ziel: volle Breite
+        let height = ((sw * th + tw / 2) / tw).clamp(1, sh);
+        Crop { x: 0, y: place(sh - height), width: sw as u32, height: height as u32 }
+    } else {
+        let width = ((sh * tw + th / 2) / th).clamp(1, sw);
+        Crop { x: place(sw - width), y: 0, width: width as u32, height: sh as u32 }
+    }
+}
+
+/// Macht aus einem Namen einen Dateinamen-Teil: Buchstaben, Ziffern, `_` bleiben, alles andere wird `-`.
+pub fn slug(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if c.is_alphanumeric() || c == '_' {
+            out.push(c);
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out = out.trim_matches('-').to_string();
+    if out.is_empty() { "bild".to_string() } else { out }
+}
+
+/// Datei für einen Zuschnitt: `<Name>-<Breite>x<Höhe>-<Lage>.png` im eigenen Wallpaper-Ordner.
+///
+/// Die Lage steht im Namen, weil Plasma ein Bild nicht neu lädt, wenn sich nur sein Inhalt ändert.
+pub fn output_file(env: &Env, source: &Path, target: (u32, u32), offset: f64) -> PathBuf {
+    let pct = (offset.clamp(-1.0, 1.0) * 100.0).round() as i32;
+    let lage = format!("{}{:03}", if pct < 0 { 'm' } else { 'p' }, pct.abs());
+    env.wallpaper_output_dir().join(format!("{}-{}x{}-{}.png", slug(&stem(source)), target.0, target.1, lage))
+}
+
+/// Zerlegt einen Dateinamen aus [`output_file`] in Name, Breite, Höhe.
+fn parse_output_name(name: &str) -> Option<(String, u32, u32)> {
+    let base = name.strip_suffix(".png")?;
+    let (rest, lage) = base.rsplit_once('-')?;
+    let mut chars = lage.chars();
+    if !(lage.len() == 4 && matches!(chars.next(), Some('m' | 'p')) && chars.all(|c| c.is_ascii_digit())) {
+        return None;
+    }
+    let (slug, size) = rest.rsplit_once('-')?;
+    let (w, h) = size.split_once('x')?;
+    Some((slug.to_string(), w.parse().ok()?, h.parse().ok()?))
+}
+
+/// Ältere Zuschnitte desselben Bildes, die nach dem Setzen von `keep` nicht mehr gebraucht werden.
+pub fn stale_outputs(env: &Env, keep: &Path) -> Vec<PathBuf> {
+    let Some((slug, _, _)) = keep.file_name().and_then(|n| parse_output_name(&n.to_string_lossy())) else {
+        return Vec::new();
+    };
+    sorted_children(&env.wallpaper_output_dir()).into_iter()
+        .filter(|p| p != keep && p.is_file())
+        .filter(|p| p.file_name().and_then(|n| parse_output_name(&n.to_string_lossy())).is_some_and(|(s, _, _)| s == slug))
+        .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Setzen
+
+/// Ein Schritt beim Setzen und sein Ergebnis.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Step {
+    pub label: &'static str,
+    pub ok: bool,
+    /// Fehlermeldung, leer bei Erfolg
+    pub detail: String,
+}
+
+fn run_step(runner: &mut dyn Runner, label: &'static str, program: &str, args: &[&str], hint: &str) -> Step {
+    let args: Vec<String> = args.iter().map(|a| (*a).to_string()).collect();
+    match runner.run(program, &args) {
+        Ok(out) if out.code == 0 => Step { label, ok: true, detail: String::new() },
+        Ok(out) => {
+            let last = out.text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string();
+            let detail = match (last.is_empty(), hint.is_empty()) {
+                (true, true) => format!("{program} meldet einen Fehler (Code {})", out.code),
+                (true, false) => hint.to_string(),
+                (false, true) => last,
+                (false, false) => format!("{last} – {hint}"),
+            };
+            Step { label, ok: false, detail }
+        }
+        Err(e) => Step { label, ok: false, detail: e },
+    }
+}
+
+/// Setzt ein Wallpaper als Desktop-Hintergrund (alle Bildschirme) und/oder Sperrbildschirm.
+///
+/// `path` ist eine Bilddatei oder der Ordner eines Wallpaper-Pakets. Benutzt werden nur die Wege,
+/// die Plasma dafür vorsieht; beides sind Einstellungen des Benutzers und brauchen keine
+/// Systemrechte.
+pub fn apply(runner: &mut dyn Runner, path: &str, kind: Kind, desktop: bool, lock: bool) -> Vec<Step> {
+    let mut steps = Vec::new();
+    let target = match kind {
+        Kind::Package => format!("{}/", path.trim_end_matches('/')),
+        Kind::Image => path.to_string(),
+    };
+    if desktop {
+        steps.push(run_step(runner, "Desktop-Hintergrund", "plasma-apply-wallpaperimage", &[&target],
+                            "läuft eine Plasma-Sitzung?"));
+    }
+    if lock {
+        let value = match kind {
+            Kind::Package => target.clone(),
+            Kind::Image => format!("file://{target}"),
+        };
+        let group = ["--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper",
+                     "--group", "org.kde.image", "--group", "General"];
+        let mut step = Step { label: "Sperrbildschirm", ok: true, detail: String::new() };
+        let calls: [Vec<&str>; 3] = [
+            [&group[..], &["--key", "Image", &value]].concat(),
+            [&group[..], &["--key", "PreviewImage", &value]].concat(),
+            vec!["--file", "kscreenlockerrc", "--group", "Greeter", "--key", "WallpaperPlugin", "org.kde.image"],
+        ];
+        for args in &calls {
+            let s = run_step(runner, "Sperrbildschirm", "kwriteconfig6", args, "");
+            if !s.ok {
+                step = s;
+                break;
+            }
+        }
+        steps.push(step);
+    }
+    steps
+}
+
+/// Das Ergebnis in einem Satz: ob alles geklappt hat, und der Text für die Anzeige.
+pub fn summarize(name: &str, steps: &[Step]) -> (bool, String) {
+    let done: Vec<&str> = steps.iter().filter(|s| s.ok).map(|s| s.label).collect();
+    let failed: Vec<String> = steps.iter().filter(|s| !s.ok).map(|s| format!("{}: {}", s.label, s.detail)).collect();
+    let mut text = String::new();
+    if !done.is_empty() {
+        text = format!("„{name}“ ist gesetzt als {}.", done.join(" und "));
+    }
+    if !failed.is_empty() {
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        text.push_str(&format!("Nicht geklappt – {}.", failed.join("; ")));
+    }
+    if steps.is_empty() {
+        text = "Nichts ausgewählt: weder Desktop-Hintergrund noch Sperrbildschirm.".to_string();
+    }
+    (failed.is_empty() && !steps.is_empty(), text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::run::RecordingRunner;
+    use std::fs;
+
+    struct Dir(PathBuf);
+    impl Dir {
+        fn new(name: &str) -> Self {
+            let p = std::env::temp_dir().join(format!("desktop-studio-wp-{}-{name}", std::process::id()));
+            let _ = fs::remove_dir_all(&p);
+            fs::create_dir_all(&p).unwrap();
+            Self(p)
+        }
+        fn write(&self, rel: &str, text: &str) -> PathBuf {
+            let p = self.0.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(&p, text).unwrap();
+            p
+        }
+        fn env(&self) -> Env {
+            let mut env = Env::with_dirs(self.0.join("home/.config"), vec![self.0.join("etc/xdg")],
+                                         self.0.join("usr/share/mikos/defaults.conf"), self.0.join("etc/os-release"));
+            env.data_dirs = vec![self.0.join("usr/share")];
+            env.background_dirs = vec![self.0.join("usr/share/backgrounds")];
+            env
+        }
+        fn s(&self, rel: &str) -> String { self.0.join(rel).to_string_lossy().into_owned() }
+    }
+    impl Drop for Dir {
+        fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
+    }
+
+    /// Ein MikOS-System mit dem Gipfel-Wallpaper, einem weiteren Paket und archlinux-wallpaper.
+    fn system(name: &str) -> (Dir, Defaults) {
+        let d = Dir::new(name);
+        for size in ["3440x1440", "5120x1440", "3840x2160"] {
+            d.write(&format!("usr/share/wallpapers/MikOS/contents/images/{size}.png"), "x");
+        }
+        d.write("usr/share/wallpapers/MikOS/metadata.json", r#"{"KPlugin":{"Authors":[{"Name":"MikOS"}],"Id":"MikOS","Name":"MikOS Gipfel"}}"#);
+        d.write("usr/share/wallpapers/Next/contents/images/1920x1080.png", "x");
+        d.write("usr/share/wallpapers/Next/contents/images/5120x2880.png", "x");
+        d.write("usr/share/wallpapers/Next/metadata.json", r#"{"KPlugin":{"Authors":[{"Name":"KDE"}],"Name":"Next","Name[de]":"Nächstes"}}"#);
+        d.write("usr/share/wallpapers/leer/metadata.json", "{}");
+        for n in ["small", "geolanes", "awesome", "split"] {
+            d.write(&format!("usr/share/backgrounds/archlinux/{n}.png"), "x");
+        }
+        d.write("usr/share/backgrounds/archlinux/liesmich.txt", "x");
+        d.write("home/.local/share/wallpapers/Urlaub am See.jpg", "x");
+        d.write("home/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png", "x");
+        let defaults = Defaults::parse(&format!("WALLPAPER_NAME=\"MikOS Gipfel\"\nWALLPAPER_PATH=\"{}\"\n", d.s("usr/share/wallpapers/MikOS")));
+        (d, defaults)
+    }
+
+    #[test]
+    fn katalog_auf_mikos_gipfel_zuerst_dann_empfohlene_pakete_bilder() {
+        let (d, defaults) = system("katalog");
+        let c = catalog(&d.env(), Some(&defaults), (5120, 1440));
+        let names: Vec<&str> = c.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["MikOS Gipfel", "small", "split", "geolanes", "Nächstes", "awesome", "Urlaub am See"]);
+        let gipfel = &c[0];
+        assert!(gipfel.is_default && gipfel.kind == Kind::Package);
+        assert_eq!(gipfel.path, format!("{}/", d.s("usr/share/wallpapers/MikOS")));
+        assert_eq!(gipfel.preview, d.s("usr/share/wallpapers/MikOS/contents/images/5120x1440.png"));
+        assert_eq!(gipfel.description, "Standard-Wallpaper von MikOS");
+        // nur einmal, obwohl der Ordner auch unter den Paketen liegt
+        assert_eq!(c.iter().filter(|e| e.path.contains("/MikOS/")).count(), 1);
+        let geolanes = c.iter().find(|e| e.name == "geolanes").unwrap();
+        assert!(geolanes.recommended && geolanes.offset < 0.0 && geolanes.kind == Kind::Image);
+        assert_eq!(c.iter().find(|e| e.name == "awesome").unwrap().description, "aus archlinux-wallpaper");
+        assert_eq!(c.iter().find(|e| e.name == "Nächstes").unwrap().description, "Wallpaper-Paket von KDE");
+        assert_eq!(c.iter().find(|e| e.name == "Urlaub am See").unwrap().description, "eigenes Bild");
+        // eigene Zuschnitte und Ordner ohne Bilder tauchen nicht auf
+        assert!(!c.iter().any(|e| e.path.contains("/wallpapers/desktop-studio/") || e.name == "leer"));
+    }
+
+    #[test]
+    fn vorschau_eines_pakets_richtet_sich_nach_dem_bildschirm() {
+        let (d, _) = system("vorschau");
+        let pkg = d.0.join("usr/share/wallpapers/MikOS");
+        let name = |t| best_package_image(&pkg, t).unwrap().file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(name((5120, 1440)), "5120x1440.png");
+        assert_eq!(name((3440, 1440)), "3440x1440.png");
+        assert_eq!(name((1920, 1080)), "3840x2160.png");
+        assert_eq!(name((2560, 1600)), "3840x2160.png");
+        // gleiches Seitenverhältnis: das größere
+        assert_eq!(best_package_image(&d.0.join("usr/share/wallpapers/Next"), (2560, 1440)).unwrap().file_name().unwrap(), "5120x2880.png");
+        assert!(best_package_image(&d.0.join("usr/share/wallpapers/leer"), (1, 1)).is_none());
+    }
+
+    #[test]
+    fn ohne_mikos_gibt_es_keinen_standard_eintrag() {
+        let (d, _) = system("fremd");
+        let c = catalog(&d.env(), None, (1920, 1080));
+        assert!(!c.iter().any(|e| e.is_default));
+        assert_eq!(c[0].name, "small");
+        assert_eq!(c.iter().find(|e| e.path.contains("/MikOS/")).unwrap().description, "Wallpaper-Paket von MikOS");
+    }
+
+    #[test]
+    fn erkennt_das_gesetzte_wallpaper() {
+        let (d, defaults) = system("aktuell");
+        let env = d.env();
+        let current = |image: &str| {
+            d.write("home/.config/plasma-org.kde.plasma.desktop-appletsrc",
+                    &format!("[Containments][1][Wallpaper][org.kde.image][General]\nImage={image}\n[Containments][7][Wallpaper][org.kde.image][General]\nImage={image}\n"));
+            catalog(&env, Some(&defaults), (5120, 1440)).into_iter().filter(|e| e.current).map(|e| e.name).collect::<Vec<_>>()
+        };
+        assert_eq!(current(&d.s("usr/share/wallpapers/MikOS/")), ["MikOS Gipfel"]);
+        assert_eq!(current(&format!("file://{}", d.s("usr/share/wallpapers/Next"))), ["Nächstes"]);
+        assert_eq!(current(&format!("file://{}", d.s("home/.local/share/wallpapers/Urlaub%20am%20See.jpg"))), ["Urlaub am See"]);
+        // ein Zuschnitt aus dem eigenen Ordner gehört zu seinem Quellbild
+        assert_eq!(current(&format!("file://{}", d.s("home/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png"))), ["small"]);
+        assert_eq!(current(&d.s("home/.local/share/wallpapers/desktop-studio/geolanes-5120x1440-m045.png")), ["geolanes"]);
+        assert!(current("/irgendwo/anders.png").is_empty());
+    }
+
+    #[test]
+    fn pfade_wie_plasma_sie_ablegt() {
+        assert_eq!(normalize("file:///a/b%20c/d.png"), "/a/b c/d.png");
+        assert_eq!(normalize("/usr/share/wallpapers/MikOS/"), "/usr/share/wallpapers/MikOS");
+        assert_eq!(normalize("/a/100%.png"), "/a/100%.png");
+        assert_eq!(normalize("/a/%zz/ä%"), "/a/%zz/ä%");
+        assert_eq!(normalize("file:///a/J%C3%B6rg.png"), "/a/Jörg.png");
+    }
+
+    #[test]
+    fn ausschnitt_fuer_hohe_und_breite_bilder() {
+        // 16:9 auf 32:9: volle Breite, halbe Höhe
+        assert_eq!(crop_rect((5120, 2880), (5120, 1440), 0.0), Crop { x: 0, y: 720, width: 5120, height: 1440 });
+        assert_eq!(crop_rect((5120, 2880), (5120, 1440), -1.0), Crop { x: 0, y: 0, width: 5120, height: 1440 });
+        assert_eq!(crop_rect((5120, 2880), (5120, 1440), 1.0), Crop { x: 0, y: 1440, width: 5120, height: 1440 });
+        // die Verschiebung des alten Skripts für „geolanes“: 320 Pixel nach oben bei 5120 Breite
+        assert_eq!(crop_rect((5120, 2880), (5120, 1440), -0.45).y, 396);
+        // kleineres Quellbild, gleiches Verhältnis: der Ausschnitt bleibt im Bild
+        assert_eq!(crop_rect((3840, 2160), (5120, 1440), 0.0), Crop { x: 0, y: 540, width: 3840, height: 1080 });
+        // breiter als das Ziel: volle Höhe, seitlich schieben
+        assert_eq!(crop_rect((5120, 1440), (1920, 1080), 0.0), Crop { x: 1280, y: 0, width: 2560, height: 1440 });
+        assert_eq!(crop_rect((5120, 1440), (1920, 1080), 1.0).x, 2560);
+        // passt genau
+        assert_eq!(crop_rect((1920, 1080), (3840, 2160), 0.7), Crop { x: 0, y: 0, width: 1920, height: 1080 });
+        // unsinnige Eingaben
+        assert_eq!(crop_rect((100, 100), (0, 0), f64::NAN), Crop { x: 0, y: 0, width: 100, height: 100 });
+        assert_eq!(crop_rect((100, 50), (100, 50), 5.0), Crop { x: 0, y: 0, width: 100, height: 50 });
+    }
+
+    #[test]
+    fn dateinamen_der_zuschnitte() {
+        let (d, _) = system("namen");
+        let env = d.env();
+        let out = output_file(&env, Path::new("/x/Urlaub am See.jpg"), (5120, 1440), -0.444);
+        assert_eq!(out, d.0.join("home/.local/share/wallpapers/desktop-studio/Urlaub-am-See-5120x1440-m044.png"));
+        assert_eq!(output_file(&env, Path::new("/x/small.png"), (5120, 1440), 0.0).file_name().unwrap(), "small-5120x1440-p000.png");
+        assert_eq!(output_file(&env, Path::new("/x/!!!.png"), (10, 20), 1.0).file_name().unwrap(), "bild-10x20-p100.png");
+        assert_eq!(parse_output_name("Urlaub-am-See-5120x1440-m044.png"), Some(("Urlaub-am-See".to_string(), 5120, 1440)));
+        assert_eq!(parse_output_name("small-5120x1440.png"), None);
+        assert_eq!(parse_output_name("fremd.png"), None);
+        // ältere Zuschnitte desselben Bildes werden gefunden, andere Bilder und fremde Dateien nicht
+        d.write("home/.local/share/wallpapers/desktop-studio/small-3440x1440-p020.png", "x");
+        d.write("home/.local/share/wallpapers/desktop-studio/small-2-5120x1440-p000.png", "x");
+        d.write("home/.local/share/wallpapers/desktop-studio/notiz.txt", "x");
+        let keep = d.0.join("home/.local/share/wallpapers/desktop-studio/small-5120x1440-m010.png");
+        let stale: Vec<String> = stale_outputs(&env, &keep).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        assert_eq!(stale, ["small-3440x1440-p020.png", "small-5120x1440-p000.png"]);
+    }
+
+    #[test]
+    fn setzen_ruft_die_plasma_werkzeuge_und_sonst_nichts() {
+        let mut r = RecordingRunner::default();
+        let steps = apply(&mut r, "/home/mb/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png", Kind::Image, true, true);
+        assert!(steps.iter().all(|s| s.ok));
+        assert_eq!(r.calls.len(), 4);
+        assert_eq!(r.calls[0], ["plasma-apply-wallpaperimage", "/home/mb/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png"]);
+        assert_eq!(r.calls[1].join(" "), "kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image file:///home/mb/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png");
+        assert!(r.calls[2].join(" ").contains("--key PreviewImage file:///home/mb/"));
+        assert_eq!(r.calls[3].join(" "), "kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.image");
+        // kein sudo, nichts am Anmeldebildschirm
+        assert!(!r.calls.iter().flatten().any(|a| a.contains("sudo") || a.contains("sddm")));
+        assert_eq!(summarize("small", &steps), (true, "„small“ ist gesetzt als Desktop-Hintergrund und Sperrbildschirm.".to_string()));
+    }
+
+    #[test]
+    fn pakete_werden_als_ordner_gesetzt_und_nur_das_gewaehlte() {
+        let mut r = RecordingRunner::default();
+        let steps = apply(&mut r, "/usr/share/wallpapers/MikOS", Kind::Package, true, false);
+        assert_eq!(r.calls, [vec!["plasma-apply-wallpaperimage".to_string(), "/usr/share/wallpapers/MikOS/".to_string()]]);
+        assert_eq!(summarize("MikOS Gipfel", &steps).1, "„MikOS Gipfel“ ist gesetzt als Desktop-Hintergrund.");
+        let mut r = RecordingRunner::default();
+        apply(&mut r, "/usr/share/wallpapers/MikOS/", Kind::Package, false, true);
+        assert_eq!(r.calls.len(), 3);
+        assert!(r.calls[0].ends_with(&["Image".to_string(), "/usr/share/wallpapers/MikOS/".to_string()]));
+        assert_eq!(summarize("x", &apply(&mut RecordingRunner::default(), "/x", Kind::Image, false, false)),
+                   (false, "Nichts ausgewählt: weder Desktop-Hintergrund noch Sperrbildschirm.".to_string()));
+    }
+
+    #[test]
+    fn fehler_werden_benannt() {
+        let mut r = RecordingRunner { failing: vec![("plasma-apply-wallpaperimage".into(), "Fehler A\nAn error occurred\n\n".into())], ..Default::default() };
+        let steps = apply(&mut r, "/x.png", Kind::Image, true, true);
+        assert!(!steps[0].ok && steps[1].ok);
+        let (ok, text) = summarize("x", &steps);
+        assert!(!ok);
+        assert_eq!(text, "„x“ ist gesetzt als Sperrbildschirm. Nicht geklappt – Desktop-Hintergrund: An error occurred – läuft eine Plasma-Sitzung?.");
+        let mut r = RecordingRunner { missing: vec!["kwriteconfig6".into()], ..Default::default() };
+        let steps = apply(&mut r, "/x.png", Kind::Image, false, true);
+        assert_eq!(steps[0].detail, "„kwriteconfig6“ ist nicht installiert");
+        assert_eq!(r.calls.len(), 1, "nach dem ersten Fehler keine weiteren Aufrufe");
+    }
+}

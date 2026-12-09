@@ -1,0 +1,351 @@
+// Wallpaper: aus den installierten Hintergründen oder einem eigenen Bild wählen, den Ausschnitt
+// für den Bildschirm festlegen und als Desktop-Hintergrund und Sperrbildschirm setzen.
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import QtQuick.Dialogs
+import org.kde.kirigami as Kirigami
+
+import io.github.erebus04.desktopstudio
+
+Kirigami.ScrollablePage {
+    id: page
+
+    // Die Verbindung zur Programmlogik (app/src/wallpapers.rs)
+    readonly property Wallpapers backend: Wallpapers {}
+    // [{ id, name, description, kind, path, preview, offset, isDefault, recommended, current }]
+    readonly property var entries: JSON.parse(backend.entriesJson.length > 0 ? backend.entriesJson : "[]")
+
+    // Die angeschlossenen Bildschirme in echten Pixeln, jede Größe einmal, der breiteste zuerst
+    readonly property var screens: {
+        const seen = {}
+        const list = []
+        for (const s of Qt.application.screens) {
+            const w = Math.round(s.width * s.devicePixelRatio)
+            const h = Math.round(s.height * s.devicePixelRatio)
+            if (w > 0 && h > 0 && !seen[w + "x" + h]) {
+                seen[w + "x" + h] = true
+                list.push({ label: w + " × " + h + (s.name ? "  (" + s.name + ")" : ""), width: w, height: h })
+            }
+        }
+        list.sort((a, b) => b.width / b.height - a.width / a.height || b.width - a.width)
+        return list.length > 0 ? list : [{ label: "1920 × 1080", width: 1920, height: 1080 }]
+    }
+    property int screenIndex: 0
+    readonly property var screen: screens[Math.min(screenIndex, screens.length - 1)]
+    readonly property real targetAspect: screen.height / screen.width
+
+    property string selectedId: ""
+    property string customPath: ""
+    property real offset: 0
+    property bool showAll: false
+
+    readonly property var customEntry: customPath.length > 0 ? ({
+        id: "custom", name: customPath.split("/").pop(), description: "eigenes Bild", kind: "image",
+        path: customPath, preview: customPath, offset: 0, isDefault: false, recommended: false, current: false
+    }) : null
+    readonly property var selected: customEntry ? customEntry : (entries.find(e => e.id === selectedId) ?? null)
+    readonly property var shown: showAll ? entries
+        : entries.filter(e => e.isDefault || e.recommended || e.current || e.kind === "package" || e.id === selectedId)
+    readonly property int hiddenCount: entries.length - shown.length
+    readonly property bool hasRecommended: entries.some(e => e.recommended)
+
+    function select(entry) {
+        customPath = ""
+        selectedId = entry.id
+        offset = entry.offset
+        backend.dismissMessage()
+    }
+
+    // Vorauswahl: was gerade gesetzt ist, sonst das Standard-Wallpaper von MikOS, sonst der erste Eintrag
+    function pickInitial() {
+        if (selectedId.length > 0 || customPath.length > 0 || entries.length === 0) {
+            return
+        }
+        const first = entries.find(e => e.current) ?? entries.find(e => e.isDefault) ?? entries[0]
+        selectedId = first.id
+        offset = first.offset
+    }
+
+    function reload() {
+        backend.load(screen.width, screen.height)
+    }
+
+    // Für den Selbsttest im Paketbau: `path` als eigenes Bild wählen, den Ausschnitt verschieben
+    // und setzen – derselbe Weg wie über „Eigenes Bild …“ und „Anwenden“.
+    function selfTestApply(path) {
+        customPath = path
+        offset = -0.2
+        backend.apply(selected.path, selected.name, selected.kind === "package", screen.width, screen.height,
+                      offset, true, true)
+    }
+
+    title: "Wallpaper"
+    onEntriesChanged: pickInitial()
+    onScreenChanged: reload()
+    Component.onCompleted: reload()
+
+    actions: [
+        Kirigami.Action {
+            text: "Eigenes Bild …"
+            icon.name: "document-open"
+            enabled: !page.backend.busy
+            onTriggered: fileDialog.open()
+        },
+        Kirigami.Action {
+            text: "Anwenden"
+            icon.name: "dialog-ok-apply"
+            enabled: !page.backend.busy && page.selected !== null && (desktopBox.checked || lockBox.checked)
+            onTriggered: page.backend.apply(page.selected.path, page.selected.name, page.selected.kind === "package",
+                                            page.screen.width, page.screen.height, page.offset,
+                                            desktopBox.checked, lockBox.checked)
+        }
+    ]
+
+    ColumnLayout {
+        spacing: Kirigami.Units.largeSpacing
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.backend.message.length > 0
+            type: page.backend.messageOk ? Kirigami.MessageType.Positive : Kirigami.MessageType.Error
+            text: page.backend.message
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                text: "Zuschnitt für den Bildschirm:"
+            }
+            QQC2.ComboBox {
+                visible: page.screens.length > 1
+                model: page.screens
+                textRole: "label"
+                currentIndex: page.screenIndex
+                onActivated: index => page.screenIndex = index
+            }
+            QQC2.Label {
+                visible: page.screens.length === 1
+                text: page.screen.label
+                font.weight: Font.DemiBold
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            QQC2.BusyIndicator {
+                Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                running: page.backend.busy
+                visible: running
+            }
+        }
+
+        // Auswahl
+        GridLayout {
+            Layout.fillWidth: true
+            columns: Math.max(1, Math.floor(page.width / (Kirigami.Units.gridUnit * 20)))
+            rowSpacing: Kirigami.Units.largeSpacing
+            columnSpacing: Kirigami.Units.largeSpacing
+
+            Repeater {
+                model: page.shown
+
+                delegate: Kirigami.AbstractCard {
+                    id: card
+
+                    required property var modelData
+                    readonly property bool isSelected: page.customPath.length === 0 && page.selectedId === modelData.id
+
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    showClickFeedback: true
+                    enabled: !page.backend.busy
+                    onClicked: page.select(modelData)
+
+                    contentItem: ColumnLayout {
+                        spacing: Kirigami.Units.smallSpacing
+
+                        CropPreview {
+                            Layout.fillWidth: true
+                            source: page.backend.fileUrl(card.modelData.preview)
+                            targetAspect: page.targetAspect
+                            offset: card.isSelected ? page.offset : card.modelData.offset
+                            decodeWidth: 640
+
+                            Rectangle {
+                                anchors.fill: parent
+                                color: "transparent"
+                                border.width: card.isSelected ? 3 : 0
+                                border.color: Kirigami.Theme.highlightColor
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            Kirigami.Heading {
+                                Layout.fillWidth: true
+                                level: 4
+                                text: card.modelData.name
+                                elide: Text.ElideRight
+                            }
+                            QQC2.Label {
+                                visible: card.modelData.current
+                                text: "gesetzt"
+                                color: Kirigami.Theme.positiveTextColor
+                            }
+                            QQC2.Label {
+                                visible: card.modelData.isDefault && !card.modelData.current
+                                text: "Vorgabe"
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: card.modelData.description
+                            color: Kirigami.Theme.disabledTextColor
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+        }
+
+        QQC2.Button {
+            visible: page.hiddenCount > 0 || page.showAll
+            text: page.showAll ? "Nur die Auswahl zeigen" : "Alle Bilder zeigen (" + page.hiddenCount + " weitere)"
+            icon.name: page.showAll ? "view-list-icons" : "view-list-details"
+            onClicked: page.showAll = !page.showAll
+        }
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: !page.hasRecommended
+            type: Kirigami.MessageType.Information
+            text: "Mehr Auswahl: Das Paket „archlinux-wallpaper“ bringt dunkle Hintergründe mit, die zum Design passen. "
+                  + "Im Terminal: sudo pacman -S archlinux-wallpaper – danach erscheinen sie hier."
+        }
+
+        // Das gewählte Bild: große Vorschau, Lage des Ausschnitts, wohin setzen
+        Kirigami.AbstractCard {
+            Layout.fillWidth: true
+            visible: page.selected !== null
+
+            contentItem: ColumnLayout {
+                spacing: Kirigami.Units.largeSpacing
+
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    level: 3
+                    text: page.selected ? page.selected.name : ""
+                    elide: Text.ElideMiddle
+                }
+
+                CropPreview {
+                    id: bigPreview
+
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 60
+                    Layout.alignment: Qt.AlignHCenter
+                    source: page.selected ? page.backend.fileUrl(page.selected.preview) : ""
+                    targetAspect: page.targetAspect
+                    offset: page.offset
+                    decodeWidth: 1920
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.selected !== null && page.selected.kind === "image" && bigPreview.movable
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Label {
+                        text: "Lage des Ausschnitts:"
+                    }
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+                        from: -1
+                        to: 1
+                        stepSize: 0.01
+                        value: page.offset
+                        enabled: !page.backend.busy
+                        onMoved: page.offset = value
+                    }
+                    QQC2.Button {
+                        text: "Mittig"
+                        enabled: page.offset !== 0 && !page.backend.busy
+                        onClicked: page.offset = 0
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.selected !== null && page.selected.kind === "package"
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Wallpaper-Paket: Plasma wählt daraus selbst die Größe, die zum jeweiligen Bildschirm passt."
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.selected !== null && page.selected.kind === "image"
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Das Bild wird auf " + page.screen.width + " × " + page.screen.height
+                          + " zugeschnitten und unter ~/.local/share/wallpapers/desktop-studio abgelegt. Das Original bleibt unverändert."
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.largeSpacing
+
+                    QQC2.Label {
+                        text: "Setzen als:"
+                    }
+                    QQC2.CheckBox {
+                        id: desktopBox
+                        text: "Desktop-Hintergrund"
+                        checked: true
+                        enabled: !page.backend.busy
+                    }
+                    QQC2.CheckBox {
+                        id: lockBox
+                        text: "Sperrbildschirm"
+                        checked: true
+                        enabled: !page.backend.busy
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.backend.mikos
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Der Anmeldebildschirm bleibt, wie MikOS ihn vorgibt."
+                }
+            }
+        }
+    }
+
+    FileDialog {
+        id: fileDialog
+
+        title: "Eigenes Bild wählen"
+        nameFilters: ["Bilder (*.png *.jpg *.jpeg *.webp *.avif *.jxl)", "Alle Dateien (*)"]
+        onAccepted: {
+            const path = page.backend.localPath(selectedFile)
+            if (path.length > 0) {
+                page.customPath = path
+                page.offset = 0
+                page.backend.dismissMessage()
+            }
+        }
+    }
+}

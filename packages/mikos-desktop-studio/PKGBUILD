@@ -12,6 +12,13 @@ arch=('x86_64')
 url="https://github.com/erebus04/mikos"
 license=('GPL-3.0-or-later')
 depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons')
+optdepends=(
+  'plasma-workspace: Wallpaper als Desktop-Hintergrund setzen (plasma-apply-wallpaperimage)'
+  'kconfig: Wallpaper als Sperrbildschirm setzen (kwriteconfig6)'
+  'archlinux-wallpaper: dunkle Hintergründe, die zum Design passen'
+  'qt6-imageformats: Bilder im Format WebP'
+  'kimageformats: Bilder in den Formaten AVIF und JPEG XL'
+)
 makedepends=('git' 'rust')
 # !lto: Der C++-Teil (von cxx-qt erzeugt) und der Rust-Teil werden gemeinsam gelinkt; mit den
 # LTO-Vorgaben aus makepkg.conf passt das nicht zusammen.
@@ -39,12 +46,37 @@ build() {
 check() {
   # Programmlogik
   _cargo test --release -p desktop-studio-core
-  # Oberfläche: ohne Bildschirm laden und jede Seite einmal öffnen. Schlägt fehl, wenn QML oder
-  # Kirigami nicht zusammenpassen.
-  local out="$srcdir/selftest.log"
+
+  local app="$srcdir/target/release/desktop-studio"
+  local out="$srcdir/selftest.log" calls="$srcdir/stubs.log"
+  rm -rf "$srcdir/home" "$srcdir/run" "$srcdir/stubs"
   install -dm700 "$srcdir/home" "$srcdir/run"
-  if ! HOME="$srcdir/home" XDG_RUNTIME_DIR="$srcdir/run" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-       timeout 120 "$srcdir/target/release/desktop-studio" --selftest > "$out" 2>&1; then
+
+  # Zuschneiden ohne Oberfläche: 16:9 auf 32:9
+  local image="$_root/branding/wallpaper/MikOS/contents/images/3840x2160.png" cropped
+  cropped=$(HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" "$app" --crop "$image" 5120x1440 -20)
+  [[ $cropped == */wallpapers/desktop-studio/3840x2160-5120x1440-m020.png ]] \
+    || { echo "mikos-desktop-studio: unerwarteter Pfad des Zuschnitts: $cropped" >&2; return 1; }
+  file "$cropped" | grep -q 'PNG image data, 5120 x 1440' \
+    || { file "$cropped"; echo "mikos-desktop-studio: Der Zuschnitt hat nicht die verlangte Größe." >&2; return 1; }
+
+  # Oberfläche: ohne Bildschirm laden, jede Seite einmal öffnen und auf der Wallpaper-Seite ein
+  # eigenes Bild zuschneiden und setzen. Statt der Plasma-Werkzeuge stehen Attrappen im Pfad, die
+  # nur mitschreiben, womit sie aufgerufen werden. Schlägt fehl, wenn QML, Kirigami und die
+  # Programmlogik nicht zusammenpassen.
+  install -dm755 "$srcdir/stubs"
+  local tool
+  for tool in plasma-apply-wallpaperimage kwriteconfig6; do
+    printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$tool" "$calls" > "$srcdir/stubs/$tool"
+    chmod 755 "$srcdir/stubs/$tool"
+  done
+  : > "$calls"
+  install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
+  if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
+       XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$PATH" \
+       QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+       DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
+       timeout 180 "$app" --selftest > "$out" 2>&1; then
     cat "$out"
     echo "mikos-desktop-studio: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
     return 1
@@ -58,6 +90,17 @@ check() {
     echo "mikos-desktop-studio: QML meldet Fehler (siehe oben)." >&2
     return 1
   fi
+  # Das Setzen: Meldung der Oberfläche, Aufrufe der Werkzeuge, die zugeschnittene Datei
+  grep -qF 'Selbsttest Wallpaper: „Mein Testbild.png“ ist gesetzt als Desktop-Hintergrund und Sperrbildschirm.' "$out" \
+    || { cat "$out"; echo "mikos-desktop-studio: Das Setzen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
+  local set_file
+  set_file=$(sed -n 's/^plasma-apply-wallpaperimage //p' "$calls")
+  [[ $set_file == "$srcdir"/home/.local/share/wallpapers/desktop-studio/Mein-Testbild-*x*-m020.png && -f $set_file ]] \
+    || { cat "$calls"; echo "mikos-desktop-studio: Als Desktop-Hintergrund wurde nicht der Zuschnitt gesetzt." >&2; return 1; }
+  [[ $(grep -c '^kwriteconfig6 --file kscreenlockerrc ' "$calls") == 3 ]] \
+    && grep -qF -- "--key Image file://$set_file" "$calls" \
+    || { cat "$calls"; echo "mikos-desktop-studio: Der Sperrbildschirm wurde nicht wie erwartet gesetzt." >&2; return 1; }
+  [[ $(wc -l < "$calls") == 4 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Setzen." >&2; return 1; }
 }
 
 package() {

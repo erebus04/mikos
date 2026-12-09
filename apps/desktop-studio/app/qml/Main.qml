@@ -72,12 +72,7 @@ Kirigami.ApplicationWindow {
     }
     Component {
         id: wallpaperPage
-        PlaceholderPage {
-            title: "Wallpaper"
-            iconName: "preferences-desktop-wallpaper"
-            text: "Die Wallpaper-Seite folgt"
-            explanation: "Auswahl mit Vorschau, zugeschnitten auf breite Bildschirme – wie in der ersten Fassung der App."
-        }
+        WallpaperPage {}
     }
     Component {
         id: layoutPage
@@ -109,11 +104,15 @@ Kirigami.ApplicationWindow {
         property int waiting: 0      // > 0: ein Bildschirmfoto steht aus (zählt die Wartezeit)
         property int ticket: 0       // macht verspätete Antworten auf alte Fotos unwirksam
         property bool drawerDone: false
+        property int applyState: 0   // Wallpaper im Selbsttest setzen: 0 offen, 1 läuft, 2 erledigt
+        property int applyTicks: 0
+        property int settle: 0       // Wartezeit vor einem Bildschirmfoto, bis Vorschaubilder geladen sind
         readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage]
         readonly property var names: ["uebersicht", "wallpaper", "layout", "theme"]
 
         function advance() {
             waiting = 0
+            settle = 0
             if (step < pages.length) {
                 root.openPage(pages[step])
                 step++
@@ -171,9 +170,28 @@ Kirigami.ApplicationWindow {
             }
             if (step === 0) {
                 advance()
-            } else {
-                shoot(root.pageStack, step + "-" + names[step - 1], afterPage)
+                return
             }
+            const current = root.pageStack.currentItem
+            if (names[step - 1] === "wallpaper" && current && current.backend) {
+                if (root.studio.selfTestApply.length > 0 && applyState === 0) {
+                    current.selfTestApply(root.studio.selfTestApply)
+                    applyState = 1
+                    return
+                }
+                if (applyState === 1) {
+                    if (current.backend.busy && ++applyTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Wallpaper: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
+                    applyState = 2
+                    return
+                }
+                if (root.studio.shotDir.length > 0 && ++settle < 5) {
+                    return
+                }
+            }
+            shoot(root.pageStack, step + "-" + names[step - 1], afterPage)
         }
     }
 }

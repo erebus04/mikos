@@ -21,6 +21,7 @@ pub mod qobject {
         #[qproperty(QString, summary)]
         #[qproperty(QString, app_version, cxx_name = "appVersion")]
         #[qproperty(bool, self_test, cxx_name = "selfTest")]
+        #[qproperty(QString, self_test_apply, cxx_name = "selfTestApply")]
         #[qproperty(QString, shot_dir, cxx_name = "shotDir")]
         type Studio = super::StudioRust;
 
@@ -58,6 +59,10 @@ pub struct StudioRust {
     app_version: QString,
     /// Selbsttest: alle Seiten einmal öffnen, dann beenden (`--selftest`)
     self_test: bool,
+    /// Im Selbsttest zusätzlich dieses Bild als „eigenes Bild“ zuschneiden und setzen
+    /// (`DESKTOP_STUDIO_SELFTEST_APPLY=/pfad/bild.png`), sonst leer. Nur für den Paketbau gedacht,
+    /// wo Attrappen der Plasma-Werkzeuge im Pfad stehen.
+    self_test_apply: QString,
     /// Im Selbsttest: Ordner für Bildschirmfotos der Seiten (`DESKTOP_STUDIO_SHOTS`), sonst leer
     shot_dir: QString,
 }
@@ -75,6 +80,7 @@ impl Default for StudioRust {
             summary: QString::from(&overview.summary()),
             app_version: QString::from(desktop_studio_core::VERSION),
             self_test: std::env::args().any(|a| a == "--selftest"),
+            self_test_apply: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_APPLY").unwrap_or_default()),
             shot_dir: QString::from(&std::env::var("DESKTOP_STUDIO_SHOTS").unwrap_or_default()),
         }
     }

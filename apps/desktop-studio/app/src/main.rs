@@ -6,8 +6,10 @@
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
 
 mod backend;
+mod imaging;
+mod wallpapers;
 
-use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QQuickStyle, QString, QUrl};
+use cxx_qt_lib::{QCoreApplication, QGuiApplication, QQmlApplicationEngine, QQuickStyle, QString, QUrl};
 use cxx_qt_lib_extras::QApplication;
 use desktop_studio_core::{Env, Overview, APP_ID, VERSION};
 
@@ -19,10 +21,46 @@ Aufruf: desktop-studio [Option]
 
   (ohne Option)   Oberfläche öffnen
   --print         Übersicht als Text ausgeben
+  --crop BILD BxH [LAGE]
+                  Bild für einen Bildschirm der Größe BxH zuschneiden (z. B. 5120x1440) und im
+                  eigenen Wallpaper-Ordner ablegen, ohne es zu setzen. LAGE verschiebt den
+                  Ausschnitt: -100 (oben/links) bis 100 (unten/rechts), 0 = mittig
   --version       Fassung ausgeben
   --help          diese Hilfe
   --selftest      Oberfläche laden, jede Seite einmal öffnen, beenden (Prüfung im Paketbau)
 ";
+
+/// `--crop BILD BxH [LAGE]`: zuschneiden ohne Oberfläche. Gibt den Pfad des Ergebnisses aus.
+fn crop(args: &[String]) -> i32 {
+    let parse_size = |s: &str| -> Option<(u32, u32)> {
+        let (w, h) = s.split_once('x')?;
+        Some((w.parse().ok().filter(|&v| v > 0)?, h.parse().ok().filter(|&v| v > 0)?))
+    };
+    let (Some(image), Some(target)) = (args.first(), args.get(1).and_then(|s| parse_size(s))) else {
+        eprintln!("Aufruf: desktop-studio --crop BILD BxH [LAGE]   (Beispiel: --crop foto.jpg 5120x1440 -20)");
+        return 2;
+    };
+    let offset = match args.get(2).map(|s| s.parse::<f64>()) {
+        None => 0.0,
+        Some(Ok(v)) if (-100.0..=100.0).contains(&v) => v / 100.0,
+        Some(_) => {
+            eprintln!("desktop-studio: LAGE muss eine Zahl von -100 bis 100 sein.");
+            return 2;
+        }
+    };
+    // Qt braucht ein Anwendungsobjekt, um seine Bildformate zu finden; ein Bildschirm ist nicht nötig.
+    let _app = QCoreApplication::new();
+    match imaging::render_wallpaper(&Env::from_system(), std::path::Path::new(image), target, offset) {
+        Ok(out) => {
+            println!("{}", out.display());
+            0
+        }
+        Err(e) => {
+            eprintln!("desktop-studio: {e}");
+            1
+        }
+    }
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -40,6 +78,9 @@ fn main() {
         return;
     }
 
+    if let Some(pos) = args.iter().position(|a| a == "--crop") {
+        std::process::exit(crop(&args[pos + 1..]));
+    }
     if has("--selftest") {
         // Ohne Terminal schreibt Qt seine Meldungen ins Systemprotokoll. Im Selbsttest sollen
         // Warnungen aus QML in der Ausgabe stehen, damit der Paketbau sie sieht.

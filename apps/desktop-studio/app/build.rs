@@ -9,9 +9,14 @@ fn main() {
         QmlModule::new("io.github.erebus04.desktopstudio").qml_files([
             "qml/Main.qml",
             "qml/OverviewPage.qml",
+            "qml/WallpaperPage.qml",
+            "qml/CropPreview.qml",
             "qml/PlaceholderPage.qml",
         ]),
     )
-    .files(["src/backend.rs"])
+    .files(["src/backend.rs", "src/wallpapers.rs", "src/imaging.rs"])
+    // Bildverarbeitung mit Qt (lesen, zuschneiden, speichern)
+    .include_dir("cpp")
+    .cpp_files(["cpp/imaging.cpp", "cpp/imaging.h"])
     .build();
 }

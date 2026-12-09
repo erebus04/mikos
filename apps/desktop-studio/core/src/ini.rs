@@ -49,6 +49,17 @@ impl Ini {
     pub fn get(&self, group: &str, key: &str) -> Option<&str> {
         self.groups.get(group)?.get(key).map(String::as_str)
     }
+
+    /// Werte eines Schlüssels aus allen Gruppen, deren Name auf `group_suffix` endet
+    /// (für Dateien, in denen dieselbe Gruppe je Bildschirm einmal vorkommt). Nach Gruppenname sortiert.
+    pub fn find_all(&self, group_suffix: &str, key: &str) -> Vec<&str> {
+        let mut hits: Vec<(&str, &str)> = self.groups.iter()
+            .filter(|(name, _)| name.ends_with(group_suffix))
+            .filter_map(|(name, values)| values.get(key).map(|v| (name.as_str(), v.as_str())))
+            .collect();
+        hits.sort();
+        hits.into_iter().map(|(_, v)| v).collect()
+    }
 }
 
 #[cfg(test)]
@@ -70,6 +81,13 @@ mod tests {
         let ini = Ini::parse("[Containments][1][Wallpaper]\nImage[$i]=file:///x.png\n[org.kde.kdecoration2]\nlibrary[$ie]=org.kde.kwin.aurorae\n");
         assert_eq!(ini.get("Containments][1][Wallpaper", "Image"), Some("file:///x.png"));
         assert_eq!(ini.get("org.kde.kdecoration2", "library"), Some("org.kde.kwin.aurorae"));
+    }
+
+    #[test]
+    fn werte_aus_allen_gruppen_mit_gleichem_ende() {
+        let ini = Ini::parse("[Containments][2][Wallpaper][org.kde.image][General]\nImage=b\n[Containments][1][Wallpaper][org.kde.image][General]\nImage=a\n[Containments][1][General]\nImage=nein\n");
+        assert_eq!(ini.find_all("][Wallpaper][org.kde.image][General", "Image"), vec!["a", "b"]);
+        assert!(ini.find_all("][Wallpaper][org.kde.image][General", "Fehlt").is_empty());
     }
 
     #[test]
