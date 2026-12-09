@@ -10,7 +10,8 @@ pkgrel=1
 pkgdesc="MikOS: Desktop Studio – Aussehen des Plasma-Desktops verwalten"
 arch=('x86_64')
 url="https://github.com/erebus04/mikos"
-license=('GPL-3.0-or-later')
+# Das Programm selbst: GPL-3.0-or-later. Die übrigen Angaben gelten für eingebaute Rust-Bausteine.
+license=('GPL-3.0-or-later' 'MIT' 'Apache-2.0' 'Zlib' 'Unicode-3.0')
 depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons')
 optdepends=(
   'plasma-workspace: Wallpaper als Desktop-Hintergrund setzen (plasma-apply-wallpaperimage)'
@@ -108,4 +109,33 @@ package() {
   install -Dm644 "$_app/data/io.github.erebus04.desktopstudio.desktop" \
     "$pkgdir/usr/share/applications/io.github.erebus04.desktopstudio.desktop"
   install -Dm644 "$_app/README.md" "$pkgdir/usr/share/doc/mikos-desktop-studio/README.md"
+
+  # Lizenzen. Ins Programm eingebaut sind Rust-Bausteine anderer Projekte (MIT, Apache-2.0 und
+  # ähnliche); ihre Lizenztexte und Urheberhinweise gehören zum Paket. Die Liste kommt von cargo,
+  # die Texte aus den Quellpaketen der Bausteine.
+  local lic="$pkgdir/usr/share/licenses/$pkgname" name version license dir f n
+  install -Dm644 "$_root/LICENSE" "$lic/LICENSE"
+  install -dm755 "$lic/rust"
+  printf 'Rust-Bausteine in desktop-studio (Name, Fassung, Lizenz). Die Texte liegen in den Ordnern daneben.\n\n' > "$lic/rust/LISTE.txt"
+  while read -r name version license; do
+    [[ -n $name && $name != desktop-studio* ]] || continue
+    version=${version#v}
+    printf '%-24s %-10s %s\n' "$name" "$version" "$license" >> "$lic/rust/LISTE.txt"
+    dir=$(compgen -G "$srcdir/cargo-home/registry/src/*/$name-$version" | head -n 1)
+    n=0
+    for f in "$dir"/LICEN[SC]E* "$dir"/COPYING* "$dir"/NOTICE* "$dir"/UNLICENSE*; do
+      [[ -n $dir && -e $f ]] || continue
+      install -dm755 "$lic/rust/$name-$version"
+      cp -r "$f" "$lic/rust/$name-$version/"
+      n=$((n + 1))
+    done
+    if (( n == 0 )); then
+      case $name in
+        cxx-qt*) install -Dm644 -t "$lic/rust/$name-$version" "$_app"/licenses/cxx-qt/* ;;
+        *) echo "mikos-desktop-studio: Für den Baustein $name $version liegt kein Lizenztext vor." >&2; return 1 ;;
+      esac
+    fi
+  done < <(_cargo tree --offline -p desktop-studio -e normal --prefix none --format '{p} {l}' \
+             | sed -E 's/ \((proc-macro|\*|\/[^)]*)\)//g' | sort -u)
+  find "$lic" -type d -exec chmod 755 {} + ; find "$lic" -type f -exec chmod 644 {} +
 }

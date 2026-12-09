@@ -5,7 +5,8 @@ pkgver=1
 pkgrel=1
 pkgdesc="MikOS: Branding, Plymouth-Theme und Systemvoreinstellungen"
 arch=('any')
-license=('GPL-3.0-or-later')
+# Alles GPL-3.0-or-later; das Wallpaper „MikOS Gipfel“ CC-BY-SA-4.0 (docs/LIZENZEN.md)
+license=('GPL-3.0-or-later' 'CC-BY-SA-4.0')
 options=('!debug')
 depends=('plymouth' 'breeze' 'breeze-icons' 'plasma-workspace')
 install=mikos-settings.install
@@ -45,6 +46,10 @@ package() {
   install -Dm644 "$_root/system/mikos-firstboot.service" "$pkgdir/usr/lib/systemd/system/mikos-firstboot.service"
   install -Dm644 "$_root/system/first-login.desktop" "$pkgdir/usr/share/mikos/first-login.desktop"
   install -Dm644 "$_root/iso/README.md" "$pkgdir/usr/share/doc/mikos/ISO.md"
+  # Lizenzen, Quellen und Marken – auch auf dem installierten System nachzulesen
+  install -Dm644 "$_root/docs/LIZENZEN.md" "$pkgdir/usr/share/doc/mikos/LIZENZEN.md"
+  install -Dm644 "$_root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$_root/LICENSES/CC-BY-SA-4.0.txt" "$pkgdir/usr/share/licenses/$pkgname/CC-BY-SA-4.0.txt"
   # mikos-update ist seit der öffentlichen Paketquelle nur noch ein dünner Aufruf von pacman.
   # Hat eine installierte Fassung einen Fehler, bringt "sudo pacman -Syu" die korrigierte.
   install -Dm755 "$_root/bin/mikos-update" "$pkgdir/usr/bin/mikos-update"

@@ -627,12 +627,12 @@ mod tests {
     #[test]
     fn setzen_ruft_die_plasma_werkzeuge_und_sonst_nichts() {
         let mut r = RecordingRunner::default();
-        let steps = apply(&mut r, "/home/mb/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png", Kind::Image, true, true);
+        let steps = apply(&mut r, "/home/anna/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png", Kind::Image, true, true);
         assert!(steps.iter().all(|s| s.ok));
         assert_eq!(r.calls.len(), 4);
-        assert_eq!(r.calls[0], ["plasma-apply-wallpaperimage", "/home/mb/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png"]);
-        assert_eq!(r.calls[1].join(" "), "kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image file:///home/mb/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png");
-        assert!(r.calls[2].join(" ").contains("--key PreviewImage file:///home/mb/"));
+        assert_eq!(r.calls[0], ["plasma-apply-wallpaperimage", "/home/anna/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png"]);
+        assert_eq!(r.calls[1].join(" "), "kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image file:///home/anna/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png");
+        assert!(r.calls[2].join(" ").contains("--key PreviewImage file:///home/anna/"));
         assert_eq!(r.calls[3].join(" "), "kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.image");
         // kein sudo, nichts am Anmeldebildschirm
         assert!(!r.calls.iter().flatten().any(|a| a.contains("sudo") || a.contains("sddm")));

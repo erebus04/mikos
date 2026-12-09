@@ -1,0 +1,9 @@
+CXX-Qt (Rust-Bausteine cxx-qt, cxx-qt-gen, cxx-qt-macro, cxx-qt-lib, cxx-qt-lib-extras)
+https://github.com/KDAB/cxx-qt
+
+Copyright (C) Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+and the CXX-Qt contributors.
+
+Licensed under either of the MIT license (LICENSE-MIT) or the Apache License, Version 2.0
+(LICENSE-APACHE), at your option. The crates as published on crates.io carry no license file
+of their own; the texts here are the ones from the LICENSES directory of the CXX-Qt repository.

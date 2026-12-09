@@ -21,7 +21,8 @@ pkgrel=1
 pkgdesc="MikOS: Vela, eine moderne Desktop-Umgebung für Wayland (Beta, mit deutscher Übersetzung)"
 arch=('x86_64')
 url="https://github.com/erebus04/vela"
-license=('GPL-3.0-or-later')
+# Vela: GPL-3.0-or-later. Die Wayland-Protokolldateien und ein aus wlroots übernommener Teil: MIT.
+license=('GPL-3.0-or-later' 'MIT')
 # MikOS-Neubau-bei: qt6-base
 depends=(
     'wlroots0.20' 'wayland' 'libxkbcommon' 'pixman' 'libinput' 'libdrm' 'mesa' 'vulkan-icd-loader'
@@ -165,4 +166,28 @@ package() {
         done
         printf 'Qt:     %s\n' "$(pacman -Q qt6-base | awk '{ print $2 }')"
     } | install -Dm644 /dev/stdin "$pkgdir/usr/share/doc/mikos-vela/STAND"
+
+    # Lizenz von Vela und die Urheber- und Lizenzhinweise der übernommenen Teile unter MIT,
+    # so wie sie in den Quelldateien stehen
+    local lic="$pkgdir/usr/share/licenses/$pkgname" file
+    install -Dm644 "$_name/LICENSE" "$lic/LICENSE"
+    {
+        printf 'Vela enthält Teile anderer Projekte unter MIT-artigen Lizenzen.\n'
+        printf 'Hier stehen ihre Urheber- und Lizenzhinweise, so wie sie in den Quelldateien stehen.\n'
+        for file in "$_name"/protocols/*.xml; do
+            grep -q '<copyright>' "$file" || continue
+            # Velas eigene Protokolle stehen unter der GPL wie der Rest
+            grep -q 'SPDX-License-Identifier: GPL-3.0-or-later' "$file" && continue
+            printf '\n===== protocols/%s =====\n' "${file##*/}"
+            sed -n '/<copyright>/,/<\/copyright>/p' "$file" | sed -e '/<\/\{0,1\}copyright>/d' -e 's/^    //'
+        done
+        while read -r file; do
+            printf '\n===== %s =====\n' "${file#"$_name"/}"
+            awk '/^#include/ { exit } { print }' "$file"
+        done < <(grep -rl --include='*.c' --include='*.h' --include='*.cpp' 'SPDX-License-Identifier: MIT' "$_name" | sort)
+    } | install -Dm644 /dev/stdin "$lic/MIT-Hinweise.txt"
+    if (( $(grep -c 'Permission is hereby granted' "$lic/MIT-Hinweise.txt") < 2 )); then
+        printf 'mikos-vela: Die Lizenzhinweise der übernommenen Teile wurden nicht gefunden.\n' >&2
+        return 1
+    fi
 }

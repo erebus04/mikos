@@ -6,7 +6,7 @@ pkgrel=1
 pkgdesc="MikOS: Colloid-Nord für Plasma und Kvantum (Eisblau)"
 arch=('any')
 url="https://github.com/erebus04/Colloid-kde"
-license=('GPL-3.0-or-later')
+license=('GPL-3.0-only')   # wie das Original: GPL-3.0, dort ohne den Zusatz „oder später“
 depends=('kvantum' 'aurorae')
 optdepends=('kvantum-qt5: einheitliches Aussehen für ältere Qt5-Programme')
 options=('!strip' '!debug')
@@ -43,6 +43,12 @@ package() {
   # Paketversion als Theme-Version: Plasma verwirft damit bei jedem Update seinen Grafik-Cache
   sed -i "s/^X-KDE-PluginInfo-Version=.*/X-KDE-PluginInfo-Version=$pkgver/" "$plasma/metadata.desktop"
   [[ -f "$plasma/metadata.json" ]] && sed -i "s/\"Version\": *\"[^\"]*\"/\"Version\": \"$pkgver\"/" "$plasma/metadata.json"
+
+  # Lizenz, Urheber und die Liste der MikOS-Änderungen gehören zum Paket
+  local f
+  for f in LICENSE AUTHORS MIKOS.md; do
+    [[ -f $f ]] && install -Dm644 "$f" "$pkgdir/usr/share/licenses/$pkgname/$f"
+  done
 
   find "$pkgdir" -type d -exec chmod 755 {} + ; find "$pkgdir" -type f -exec chmod 644 {} +
 }

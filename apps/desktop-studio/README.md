@@ -66,3 +66,12 @@ cargo run -p desktop-studio             # App aus dem Quelltext starten
 
 Zum Ausprobieren ohne MikOS nennt `DESKTOP_STUDIO_DEFAULTS=/pfad/zu/defaults.conf` eine
 Vorgaben-Datei.
+
+## Lizenz
+
+GPL-3.0-or-later, siehe [LICENSE](../../LICENSE). Ins Programm eingebaut sind Rust-Bausteine
+anderer Projekte unter MIT, Apache-2.0 und ähnlichen Lizenzen, allen voran
+[cxx-qt](https://github.com/KDAB/cxx-qt) von KDAB und [cxx](https://github.com/dtolnay/cxx); das
+Paket bringt ihre Lizenztexte unter `/usr/share/licenses/mikos-desktop-studio` mit. Qt und KDE
+Frameworks (LGPL) lädt das Programm zur Laufzeit vom System. Mehr in
+[docs/LIZENZEN.md](../../docs/LIZENZEN.md).

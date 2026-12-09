@@ -5,7 +5,9 @@ pkgrel=1
 pkgdesc="MikOS: SDDM-Anmeldebildschirm (SilentSDDM mit MikOS-Preset)"
 arch=('any')
 url="https://github.com/erebus04/SilentSDDM"
-license=('GPL-3.0-or-later')
+# Theme: GPL-3.0 wie das Original (dort ohne den Zusatz „oder später“);
+# mitgelieferte Schriften „Red Hat“: OFL-1.1
+license=('GPL-3.0-only' 'OFL-1.1')
 depends=('sddm' 'layer-shell-qt' 'qt6-svg' 'qt6-virtualkeyboard' 'qt6-multimedia-ffmpeg' 'qt6-imageformats' 'mikos-icons')
 makedepends=('git')
 options=('!strip' '!debug')
@@ -20,11 +22,46 @@ pkgver() {
 
 package() {
   local theme="$pkgdir/usr/share/sddm/themes/silent"
-  install -d "$theme" "$pkgdir/usr/share/fonts/silent-sddm"
-  cp -r silentsddm/. "$theme/"
-  rm -rf "$theme/.git" "$theme/.github" "$theme/nix" "$theme"/flake.* "$theme/default.nix"
-  rm -f "$theme"/backgrounds/*.mp4
+  local src="$srcdir/silentsddm" item preset
+  install -d "$theme/backgrounds" "$theme/configs" "$pkgdir/usr/share/fonts/silent-sddm"
+
+  # Nur was das Theme zum Laufen braucht – ausdrücklich aufgezählt, damit nichts Unbesehenes
+  # ins Paket gerät.
+  for item in Main.qml qmldir metadata.desktop components icons fonts README.md; do
+    [[ -e "$src/$item" ]] || { echo "mikos-sddm: $item fehlt im Fork" >&2; return 1; }
+    cp -r "$src/$item" "$theme/"
+  done
+
+  # Hintergrund: nur der eigene. Das Original bringt Bilder und Videos von Wallpaper-Seiten mit,
+  # deren Weitergabe nicht geklärt ist; sie bleiben draußen, ebenso die Presets, die sie brauchen,
+  # und die Vorschaubilder davon (docs/).
+  install -m644 "$src/backgrounds/mikos.png" "$theme/backgrounds/mikos.png"
+  for item in "$src"/configs/*.conf; do
+    preset="${item##*/}"
+    case "${preset%.conf}" in
+      default|default-left|default-right|ken|rei|silvia)
+        sed -i "/^# ConfigFile=configs\/${preset%.conf}\.conf\$/d" "$theme/metadata.desktop" ;;
+      *)
+        install -m644 "$item" "$theme/configs/$preset" ;;
+    esac
+  done
+  # Kein ausgeliefertes Preset darf auf ein Bild verweisen, das fehlt.
+  if grep -hE '^[[:space:]]*(background|animated-background-placeholder)[[:space:]]*=[[:space:]]*"?[^"[:space:]]' "$theme"/configs/*.conf \
+       | grep -vq 'mikos\.png'; then
+    echo "mikos-sddm: Ein Preset verweist auf ein Hintergrundbild, das nicht ausgeliefert wird:" >&2
+    grep -nE '^[[:space:]]*(background|animated-background-placeholder)[[:space:]]*=[[:space:]]*"?[^"[:space:]]' "$theme"/configs/*.conf \
+      | grep -v 'mikos\.png' >&2
+    return 1
+  fi
+  grep -qx 'ConfigFile=configs/mikos.conf' "$theme/metadata.desktop" \
+    || { echo "mikos-sddm: Das MikOS-Preset ist in metadata.desktop nicht gewählt" >&2; return 1; }
+
   cp -r "$theme"/fonts/* "$pkgdir/usr/share/fonts/silent-sddm/"
+
+  # Lizenz, die Liste der MikOS-Änderungen und die Lizenz der Schriften
+  for item in LICENSE MIKOS.md fonts/OFL.txt; do
+    [[ -f "$src/$item" ]] && install -Dm644 "$src/$item" "$pkgdir/usr/share/licenses/$pkgname/${item##*/}"
+  done
 
   # "zz-", damit die Datei nach kde_settings.conf gelesen wird und deren Theme-Wahl überstimmt
   install -Dm644 /dev/stdin "$pkgdir/etc/sddm.conf.d/zz-mikos.conf" <<CONF

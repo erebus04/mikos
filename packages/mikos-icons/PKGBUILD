@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc="MikOS: Colloid-Icons (Nord) und Mauszeiger"
 arch=('any')
 url="https://github.com/erebus04/Colloid-icon-theme"
-license=('GPL-3.0-or-later')
+license=('GPL-3.0-only')   # wie das Original: GPL-3.0, dort ohne den Zusatz „oder später“
 depends=('hicolor-icon-theme')
 makedepends=('git' 'gtk-update-icon-cache')
 options=('!strip' '!debug')
@@ -23,4 +23,11 @@ package() {
   HOME="$srcdir/fakehome" ./install.sh --dest "$pkgdir/usr/share/icons" --scheme nord
   cp -r cursors/dist "$pkgdir/usr/share/icons/Colloid-cursors"
   cp -r cursors/dist-dark "$pkgdir/usr/share/icons/Colloid-dark-cursors"
+
+  # Lizenz und die Liste der MikOS-Änderungen gehören zum Paket
+  local f
+  for f in LICENSE MIKOS.md; do
+    [[ -f $f ]] && install -Dm644 "$f" "$pkgdir/usr/share/licenses/$pkgname/$f"
+  done
+  return 0
 }

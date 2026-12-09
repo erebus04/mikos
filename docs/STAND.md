@@ -91,6 +91,12 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
   Systemrechte. Zugeschnitten wird mit Qt statt mit ImageMagick; Zuschnitte liegen im
   Benutzerordner und tragen Größe und Lage im Namen, weil Plasma ein Bild unter gleichem Namen
   nicht neu lädt.
+- **Lizenzen und Quellen** (seit die Repos öffentlich sind): `mikos` und `mikos-repo` stehen unter
+  GPL-3.0-or-later, das Wallpaper unter CC-BY-SA-4.0. [LIZENZEN.md](LIZENZEN.md) nennt, was von
+  wem stammt, die Lizenzen der Pakete und des ISO und wo der Quelltext liegt. Jedes Paket bringt
+  seine Lizenztexte mit; die Theme-Forks beschreiben ihre Änderungen in `MIKOS.md`. `mikos-sddm`
+  liefert die Hintergrundbilder des Originals nicht mit aus, weil ihre Weitergabe nicht geklärt
+  ist. Kommt ein neues Paket oder übernommenes Material dazu, gehört es in LIZENZEN.md.
 - **Gebaut wird gegen die Pakete von CachyOS** (Stufe x86-64-v3), nicht gegen die von Arch, damit
   übersetzte Pakete zu den Bibliotheken auf den Rechnern passen.
 - **Anmelde-Hintergrund** ist nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).

@@ -97,3 +97,15 @@ Das Farbschema „MikOS Nord“ (Breeze-basiert) bleibt als Rückfalloption inst
 Der Anmeldebildschirm ist SDDM mit SilentSDDM (Preset `mikos`). `sudo mikos-apply --sddm`
 stellt vom Plasma Login Manager auf SDDM um; wirksam wird das nach einem Neustart.
 Ohne installierten X-Server läuft SDDM dabei unter Wayland.
+
+## Lizenz und Quellen
+
+MikOS steht unter der [GPL-3.0-or-later](LICENSE), das Wallpaper „MikOS Gipfel“ unter
+[CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt). Es baut auf [CachyOS](https://cachyos.org) und damit auf
+[Arch Linux](https://archlinux.org) auf und verwendet die Themes
+[Colloid](https://github.com/vinceliuice) von vinceliuice und
+[SilentSDDM](https://github.com/uiriansan/SilentSDDM) von uiriansan in eigenen Fassungen. MikOS
+ist ein privates Projekt und steht in keiner Verbindung zu diesen Projekten.
+
+Was im Einzelnen von wem stammt, unter welcher Lizenz die verteilten Pakete und das ISO stehen
+und wo ihr Quelltext liegt: [docs/LIZENZEN.md](docs/LIZENZEN.md).
