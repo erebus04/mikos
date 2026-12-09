@@ -215,13 +215,20 @@ Kirigami.ScrollablePage {
                     text: group.modelData.empty
                 }
                 GridLayout {
+                    id: grid
+
+                    // So viele Spalten, wie Karten von mindestens 18 Einheiten Breite nebeneinander
+                    // passen. Jede Karte ist genau eine Spalte breit – auch wenn in einer Gruppe
+                    // weniger Karten stehen als Spalten da sind (sonst würde eine einzelne Karte
+                    // das ganze Fenster füllen). In einer Reihe sind sie durch fillHeight gleich hoch.
+                    readonly property int fit: Math.max(1, Math.floor((width + columnSpacing) / (Kirigami.Units.gridUnit * 18 + columnSpacing)))
+                    readonly property real cardWidth: Math.floor((width - (fit - 1) * columnSpacing) / fit)
+
                     Layout.fillWidth: true
                     visible: group.shown.length > 0
-                    columns: Math.max(1, Math.floor(page.width / (Kirigami.Units.gridUnit * 18)))
+                    columns: fit
                     rowSpacing: Kirigami.Units.largeSpacing
                     columnSpacing: Kirigami.Units.largeSpacing
-                    // alle Karten gleich breit; in einer Reihe durch fillHeight auch gleich hoch
-                    uniformCellWidths: true
 
                     Repeater {
                         model: group.shown
@@ -232,8 +239,10 @@ Kirigami.ScrollablePage {
                             required property var modelData
                             readonly property bool isSelected: page.selectedId === modelData.id
 
-                            Layout.fillWidth: true
+                            Layout.preferredWidth: grid.cardWidth
+                            Layout.maximumWidth: grid.cardWidth
                             Layout.fillHeight: true
+                            Layout.alignment: Qt.AlignLeft | Qt.AlignTop
                             showClickFeedback: true
                             enabled: !page.backend.busy
                             onClicked: {
