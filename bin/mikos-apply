@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Wendet die MikOS-Systemeinstellungen an. Mehrfach ausführbar.
-#   sudo mikos-apply          Plymouth, früher Grafikstart, Snapshots im Bootmenü, Design-Standard, Info-Center, Flatpak-Apps
+#   sudo mikos-apply          Plymouth, früher Grafikstart, Snapshots im Bootmenü, Design-Standard, Info-Center,
+#                             Systemkennung MikOS samt Eintrag im Bootmenü, Flatpak-Apps
 #   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (SilentSDDM) umstellen
 # Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
 set -uo pipefail
@@ -52,6 +53,21 @@ if have kwriteconfig6 && [[ -f /usr/share/icons/hicolor/scalable/apps/mikos-logo
     || warn "Info-Center-Angaben konnten nicht geschrieben werden"
 else
   warn "kwriteconfig6 oder das MikOS-Logo fehlt – Info-Center unverändert"
+fi
+
+# ---------------------------------------------------------------------------
+step "Systemkennung und Bootmenü"
+# MikOS statt CachyOS als Name des Systems (os-release, Terminal-Begrüßung) und des Eintrags im
+# Limine-Menü. Die Systemkennung hält ein pacman-Hook über Updates hinweg; das Bootmenü wird nur
+# hier angefasst. Vor der ersten Änderung entsteht eine Sicherung limine.conf.vor-mikos.
+if [[ -x /usr/lib/mikos/branding ]]; then
+  /usr/lib/mikos/branding all
+  case $? in
+    0) ok "MikOS" ;;
+    *) warn "Systemkennung bzw. Bootmenü nicht vollständig umgestellt (Meldung siehe oben)" ;;
+  esac
+else
+  warn "/usr/lib/mikos/branding fehlt – ist mikos-settings aktuell?"
 fi
 
 # ---------------------------------------------------------------------------

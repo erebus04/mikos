@@ -13,13 +13,16 @@ Was umgestellt wird:
   - Desktop: nur KDE Plasma, die Auswahlseite entfällt
   - Pakete: MikOS-Pakete kommen hinzu; CachyOS-Design und Plasma-Anmeldemanager entfallen
   - zwei zusätzliche Schritte: MikOS-Paketquelle bereitstellen, MikOS einrichten
-  - Name und Logo des Installers
+  - Name und Logo des Installers, eigene Bilderfolge, Texte der Schritte
+  - Begrüßungsfenster und Hintergrundbilder von CachyOS werden nicht installiert
+  - Hintergrund des Limine-Menüs und vorgeschlagener Rechnername
 
 Aufruf:
   mikos-installer-config                  im Live-System
   mikos-installer-config --root ORDNER    gegen einen entpackten Dateibaum (Probe beim ISO-Bau)
 """
 import argparse
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -36,6 +39,13 @@ REMOVE_FROM_PLASMA = {
     "cachyos-nord-kde-theme-git",
     "plasma-login-manager",
 }
+# Aus allen Gruppen gestrichen: Begrüßungsfenster und Hintergrundbilder von CachyOS. MikOS bringt
+# eigene mit; kein anderes Paket der Installation hängt von diesen beiden ab.
+REMOVE_EVERYWHERE = {
+    "cachyos-hello",
+    "cachyos-wallpapers",
+}
+LIMINE_SPLASH = "/usr/share/mikos/branding/limine-splash.png"
 PLASMA_GROUP = "KDE-Desktop"
 NETINSTALL_FILE = "netinstall_mikos.yaml"
 
@@ -204,8 +214,55 @@ def patch_partition(modules, report):
     report.append("Dateisystem: nur Btrfs")
 
 
+def patch_misc(modules, report):
+    """Hintergrund des Limine-Menüs, vorgeschlagener Rechnername, Name in den Texten der Schritte."""
+    done = []
+    path = modules / "bootloader.conf"
+    c = load(path)
+    if "limineSplashLogo" in c:
+        c["limineSplashLogo"] = LIMINE_SPLASH
+        dump(c, path, "Geändert von mikos-installer-config: Hintergrund des Limine-Menüs")
+        done.append("Limine-Hintergrund")
+
+    path = modules / "users.conf"
+    c = load(path)
+    host = c.get("hostname")
+    if isinstance(host, dict) and "cachyos" in str(host.get("template", "")):
+        host["template"] = str(host["template"]).replace("cachyos", "mikos")
+        dump(c, path, "Geändert von mikos-installer-config: vorgeschlagener Rechnername")
+        done.append("Rechnername")
+
+    # Anzeigetexte der Schritte ("Vorbereiten Ihres Systems für CachyOS"): nur Zeilen der Form
+    #   name: "…"   bzw.   name[de]: "…"
+    n = 0
+    for f in sorted(modules.glob("*.conf")):
+        text = f.read_text(encoding="utf-8")
+        new = re.sub(r"(?m)^(\s*name(?:\[[A-Za-z_@]+\])?:\s.*)$",
+                     lambda m: m.group(1).replace("CachyOS", "MikOS"), text)
+        if new != text:
+            f.write_text(new, encoding="utf-8")
+            n += 1
+    if n:
+        done.append(f"Texte in {n} Dateien")
+    report.append("Angepasst: " + (", ".join(done) or "nichts"))
+
+
 def pkg_name(entry):
     return entry.get("name") if isinstance(entry, dict) else str(entry)
+
+
+def strip_packages(groups, names):
+    """Streicht Pakete aus allen Gruppen und Untergruppen; gibt die gefundenen Namen zurück."""
+    found = set()
+    for g in groups:
+        if "packages" in g and g["packages"] is not None:
+            keep = [p for p in g["packages"] if pkg_name(p) not in names]
+            found |= {pkg_name(p) for p in g["packages"]} & names
+            if len(keep) != len(g["packages"]):
+                g["packages"] = keep
+        if g.get("subgroups"):
+            found |= strip_packages(g["subgroups"], names)
+    return found
 
 
 def patch_netinstall(modules, report):
@@ -239,6 +296,8 @@ def patch_netinstall(modules, report):
     plasma["selected"] = True
     plasma["immutable"] = True
 
+    gone = sorted(strip_packages(kept, REMOVE_EVERYWHERE))
+
     mikos = CommentedMap()
     mikos["name"] = "MikOS"
     mikos["description"] = "MikOS design, default software and snapshots in the boot menu"
@@ -261,7 +320,7 @@ def patch_netinstall(modules, report):
     conf["groupsUrl"] = [f"file:///etc/calamares/modules/{NETINSTALL_FILE}"]
     dump(conf, conf_path, "Geändert von mikos-installer-config: Paketliste von MikOS")
     report.append(f"Pakete: {len(dropped)} andere Desktops entfernt, Plasma fest gewählt, "
-                  f"gestrichen: {', '.join(removed) or 'nichts'}; MikOS-Gruppe ergänzt")
+                  f"gestrichen: {', '.join(removed + gone) or 'nichts'}; MikOS-Gruppe ergänzt")
 
 
 def patch_branding(root, report):
@@ -304,6 +363,14 @@ def patch_branding(root, report):
     dump(d, desc_path, "Erzeugt von mikos-installer-config aus dem Branding 'cachyos'")
 
     assets = root / "usr/share/mikos/installer"
+    # Eigene Bilderfolge statt der von CachyOS
+    if (assets / "show.qml").is_file():
+        for old in dst.glob("slide*"):
+            old.unlink()
+        shutil.copyfile(assets / "show.qml", dst / "show.qml")
+        d["slideshow"] = "show.qml"
+        d["slideshowAPI"] = 2
+        dump(d, desc_path, "Erzeugt von mikos-installer-config aus dem Branding 'cachyos'")
     images = d.get("images", {})
     replaced = []
     for key, asset in (("productLogo", "logo.png"), ("productIcon", "icon.png"), ("productWelcome", "welcome.png")):
@@ -331,6 +398,7 @@ def main():
         patch_netinstall(modules, report)
         patch_bootloader(modules, report)
         patch_partition(modules, report)
+        patch_misc(modules, report)
         write_steps(modules, report)
         patch_settings(root, report)
     except Abbruch as e:

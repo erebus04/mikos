@@ -13,34 +13,43 @@ Installer. Installiert wird ein CachyOS-System mit den MikOS-Vorgaben:
 | Anmeldebildschirm | Plasma Login Manager | SDDM mit SilentSDDM |
 | Software | CachyOS-Auswahl | zusätzlich OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer |
 | Browser | Firefox vorgewählt | Helium; Firefox bleibt wählbar |
+| Name des Systems | CachyOS | MikOS (Systemkennung, Bootmenü, Info-Center, Terminal) |
+| Begrüßung | CachyOS Hello | im Live-System eine kurze Rückfrage, im installierten System keine |
 
-Unverändert von CachyOS bleiben: die Live-Umgebung selbst, Kernel, Treibererkennung, Paketquellen
-und die Systemkennung (`/etc/os-release`). Die Kennung bleibt bewusst „CachyOS“, weil Limine, die
-Snapshot-Einträge und die CachyOS-Werkzeuge sich darauf verlassen. Name und Logo „MikOS“ erscheinen
-im Installer, im Info-Center, im Startbild, am Anmeldebildschirm und auf dem Desktop.
+MikOS ist durchgängig der Name: im Bootmenü des Mediums, in der Live-Umgebung, im Installer,
+im Limine-Menü des installierten Systems, in der Systemkennung (`/etc/os-release`), im Info-Center
+und in der Terminal-Begrüßung. Die Basis bleibt CachyOS: Kernel (`linux-cachyos`), Treibererkennung,
+Paketquellen und die Pakete `cachyos-*` kommen unverändert von dort; `os-release` nennt die Basis in
+`ID_LIKE`.
 
 ## Bauen
 
-Auf einem CachyOS-Rechner aus einem Klon dieses Repos. Gebraucht werden rund 25 GB freier Platz
-und eine Internetverbindung; der Bau dauert 20 bis 60 Minuten.
+Das ISO baut GitHub automatisch: bei jeder Änderung am Ordner `iso/`, sonst einmal im Monat, und
+jederzeit von Hand unter *Actions → ISO bauen → Run workflow* im Repo
+[mikos-repo](https://github.com/erebus04/mikos-repo). Das fertige ISO liegt dort im Release
+[`iso`](https://github.com/erebus04/mikos-repo/releases/tag/iso), mit Prüfsumme und einer Anleitung
+zum Zusammensetzen (GitHub nimmt je Datei höchstens 2 GiB an, deshalb liegt es in Teilen dort).
+
+Das ISO bringt keine MikOS-Pakete für das Zielsystem mit: Der Installer holt sie wie alle anderen
+Pakete aus dem Netz, aus der öffentlichen Paketquelle. Installiert wird also immer deren aktueller Stand.
+
+Von Hand bauen geht weiterhin, auf einem CachyOS-Rechner aus einem Klon dieses Repos (rund 25 GB
+freier Platz, 20 bis 60 Minuten):
 
 ```bash
 git clone https://github.com/erebus04/mikos.git ~/MikOS   # einmalig; später: git -C ~/MikOS pull
 ~/MikOS/iso/build.sh --prepare-only # Probelauf: Profil erzeugen und prüfen, wenige Minuten
-~/MikOS/iso/build.sh                # ISO bauen
+~/MikOS/iso/build.sh                # ISO bauen, Ergebnis in ~/MikOS/iso/out/
 ```
-
-Das Ergebnis liegt in `~/MikOS/iso/out/`: `mikos-JJJJ.MM.TT-x86_64.iso`, die Prüfsumme, die Liste
-der Pakete des Live-Systems und das Bauprotokoll. Das ISO bringt keine MikOS-Pakete mit: Der
-Installer holt sie wie alle anderen Pakete aus dem Netz, aus der öffentlichen Paketquelle
-[mikos-repo](https://github.com/erebus04/mikos-repo). Installiert wird also immer deren aktueller Stand.
-
-Bricht `build.sh` mit einer Meldung ab, ist nichts am System verändert außer den nachinstallierten
-Bauwerkzeugen (`archiso`, `grub`, `python-ruamel-yaml` u. a.).
 
 ## Testen
 
 Zuerst in einer virtuellen Maschine, nicht auf einem Rechner mit Daten.
+
+**VMware:** neue virtuelle Maschine mit dem ISO als CD-Laufwerk, als Gastsystem ein 64-Bit-Linux,
+Firmware **UEFI**, mindestens 4 GB Arbeitsspeicher, 2 Prozessorkerne und 40 GB Platte.
+
+**QEMU** unter Linux:
 
 ```bash
 sudo pacman -S --needed qemu-desktop edk2-ovmf
@@ -60,19 +69,25 @@ Nach der Installation dieselbe Zeile ohne `-cdrom mikos-*.iso` starten.
 Im Live-System:
 
 - [ ] Bootmenü des Mediums zeigt „MikOS“ und den Gipfel-Hintergrund
-- [ ] Der Installer startet aus dem Begrüßungsfenster und heißt „MikOS“
+- [ ] Die Live-Umgebung startet im MikOS-Design; es erscheint die Frage
+      „MikOS installieren / Live-System ausprobieren“
+- [ ] Der Installer heißt „MikOS“; nirgends steht „CachyOS Hello“
 - [ ] Seite Bootmanager: nur Limine
 - [ ] Partitionierung „Festplatte löschen“: als Dateisystem nur Btrfs
 - [ ] Keine Seite „Desktop“; auf der Seite Pakete stehen „MikOS“ und „KDE-Desktop“ fest angehakt
+- [ ] Während der Installation läuft die MikOS-Bilderfolge
 - [ ] Die Installation läuft bis „Alles erledigt“ durch
 
 Im installierten System:
 
-- [ ] Limine-Menü, danach das Gipfel-Startbild
+- [ ] Limine-Menü mit dem Eintrag „MikOS“ und dunklem Gipfel-Hintergrund, danach das Gipfel-Startbild
 - [ ] Anmeldebildschirm SilentSDDM mit deutschen Hilfetexten
 - [ ] Desktop im MikOS-Design: dunkle Leiste, Gipfel-Startknopf, Plastik-Fensterrahmen
 - [ ] `mikos-info` zeigt die Vorgaben-Datei und „Snapshots im Bootmenü 5“
-- [ ] Info-Center: „MikOS“ mit Gipfel-Logo
+- [ ] Info-Center: „MikOS“ mit Gipfel-Logo; ein neues Terminal begrüßt mit dem Gipfel-Logo
+- [ ] `mikos-info` zeigt unter „System“ die Systemkennung MikOS und genau einen Bootmenü-Eintrag
+      „MikOS“ (kein zweiter Eintrag „CachyOS“)
+- [ ] Nach `sudo pacman -Syu` und einem Neustart heißt das System weiter MikOS und startet normal
 - [ ] OnlyOffice, Helium und FreeCAD sind im Startmenü; Orca Slicer erscheint einige Minuten
       nach dem ersten Start (wird im Hintergrund geladen)
 - [ ] Nach einem zweiten Neustart: Im Limine-Menü erscheinen Snapshot-Einträge
@@ -114,10 +129,13 @@ sudo dd if=mikos-JJJJ.MM.TT-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=s
 | `lib/prepare-profile.sh` | Macht aus dem CachyOS-Profil das MikOS-Profil |
 | `overlay/airootfs/usr/local/bin/mikos-installer-config` | Stellt im Live-System den Installer auf MikOS um |
 | `overlay/airootfs/usr/local/bin/mikos-installer-repo` | Installer-Schritt: Paketquelle `[mikos]` im Zielsystem eintragen |
-| `overlay/airootfs/usr/share/mikos/installer/` | Logo und Willkommensbild des Installers |
+| `overlay/airootfs/usr/local/bin/mikos-live-welcome` | Begrüßung im Live-System, startet den Installer |
+| `overlay/airootfs/usr/share/mikos/installer/` | Logo, Willkommensbild und Bilderfolge des Installers |
+| `overlay/airootfs/etc/` | Design-Vorgaben, Rechnername und Autostart des Live-Systems |
 | `overlay/boot/` | Hintergrund für das Bootmenü des Mediums |
 | `../system/installer-setup` | Installer-Schritt im Zielsystem: `mikos-apply --sddm`, erster Start, erstes Anmelden |
 | `../system/firstboot`, `mikos-firstboot.service` | Einrichtung beim ersten Start |
+| `../system/branding`, `zz-mikos-branding.hook` | MikOS als Name des Systems und des Eintrags im Bootmenü |
 
 Es gibt keinen eigenen Fork des CachyOS-ISO und keinen eigenen Installer. `build.sh` holt das
 Profil von CachyOS in einem festgelegten Stand und ändert es an wenigen, geprüften Stellen. Der
@@ -140,9 +158,8 @@ Meldung ab, statt still ein unverändertes CachyOS zu installieren.
 
 ## Bekannte Grenzen
 
-- Die Live-Umgebung und die Bilderfolge während der Installation zeigen das Design von CachyOS.
+- Sichtbar bleibt CachyOS dort, wo es die Basis ist: Kernel-Name, Paketquellen, Paketnamen und
+  einzelne Werkzeuge wie der „CachyOS Kernel Manager“.
 - Bei „Manuelle Partitionierung“ lässt der Installer weiterhin andere Dateisysteme zu; die
   Snapshots im Bootmenü gibt es nur mit Btrfs.
 - Die Installation braucht eine Internetverbindung.
-- Das installierte System enthält die Werkzeuge von CachyOS, darunter das Begrüßungsfenster
-  „CachyOS Hello“, das sich beim ersten Anmelden öffnet (dort abschaltbar).

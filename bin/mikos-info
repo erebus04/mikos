@@ -103,6 +103,16 @@ done
 row "Überdeckende Kopien" "${shadow:-keine}"
 
 echo "System"
+row "Systemkennung" "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-?} (ID=${ID:-?}, Basis: ${ID_LIKE:-?})")"
+lconf=""; for d in "$(sed -nE 's/^ESP_PATH="?([^"]*)"?$/\1/p' /etc/default/limine 2>/dev/null | tail -n 1)" /efi /boot /boot/efi /limine; do
+  [[ -n "$d" && -r "$d/limine.conf" ]] && { lconf="$d/limine.conf"; break; }
+done
+if [[ -n "$lconf" ]]; then
+  row "Bootmenü-Einträge" "$(sed -nE 's|^/\+?([^/].*)$|\1|p' "$lconf" | tr '\n' ',' | sed 's/,$//; s/,/, /g')"
+  row "Limine sucht" "$(grep -hsE '^TARGET_OS_NAME=' /etc/default/limine /etc/limine-snapper-sync.conf | sort -u | tr '\n' ' ')"
+else
+  row "Bootmenü-Einträge" "limine.conf nicht lesbar (mit sudo aufrufen) oder kein Limine"
+fi
 dm=""
 for s in sddm plasmalogin; do systemctl is-enabled --quiet "$s.service" 2>/dev/null && dm+="$s "; done
 row "Anmeldebildschirm" "${dm:-unbekannt}"

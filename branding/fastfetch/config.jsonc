@@ -1,0 +1,15 @@
+// MikOS: Logo und Farben der Terminal-Begrüßung (fastfetch).
+// Diese Datei gehört zu mikos-settings und wird bei Updates ersetzt. Eigene Einstellungen
+// gehören nach ~/.config/fastfetch/config.jsonc; die haben Vorrang.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/mikos/fastfetch/logo.txt",
+    "color": { "1": "38;2;108;180;238", "2": "38;2;63;111;181" },
+    "padding": { "top": 1, "left": 1, "right": 3 }
+  },
+  "display": {
+    "color": { "keys": "38;2;108;180;238", "title": "38;2;108;180;238" }
+  }
+}

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Begrüßung im Live-System des MikOS-ISO und Start des Installers.
+#   mikos-live-welcome            fragt: installieren oder das Live-System ausprobieren
+#   mikos-live-welcome --install  startet den Installer ohne Rückfrage
+# Der Installer selbst ist der von CachyOS (Calamares); calamares-online.sh frischt ihn auf und
+# stellt ihn auf MikOS um (mikos-installer-config).
+set -u
+TITLE="MikOS"
+PROBE_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64/mikos.db"
+LOG="$HOME/cachy-install.log"
+
+msg()  { kdialog --title "$TITLE" "$@" 2>/dev/null; }
+
+if [[ "${1:-}" != "--install" ]]; then
+  msg --yesno "Willkommen bei MikOS.\n\nDies ist das Live-System. Von hier aus lässt sich MikOS auf diesem Rechner installieren; bis dahin wird nichts verändert.\n\nDie Installation braucht eine Internetverbindung." \
+      --yes-label "MikOS installieren" --no-label "Live-System ausprobieren" || exit 0
+fi
+
+# Schon geöffnet? Dann nicht ein zweites Mal starten.
+if pgrep -x calamares >/dev/null 2>&1 || pgrep -f calamares-online.sh >/dev/null 2>&1; then
+  msg --sorry "Der Installer läuft bereits."
+  exit 0
+fi
+
+while ! curl -fsSL --max-time 20 -o /dev/null "$PROBE_URL"; do
+  msg --warningyesno "Die MikOS-Paketquelle ist nicht erreichbar.\n\nBitte die Internetverbindung herstellen (Netzwerk-Symbol in der Leiste) und es erneut versuchen." \
+      --yes-label "Erneut versuchen" --no-label "Abbrechen" || exit 0
+done
+
+kdialog --title "$TITLE" --passivepopup "Der Installer wird vorbereitet. Das dauert bis zu einer Minute." 60 2>/dev/null &
+/usr/local/bin/calamares-online.sh
+rc=$?
+if (( rc != 0 )); then
+  msg --error "Der Installer wurde mit einem Fehler beendet (Code $rc).\nEinzelheiten stehen in $LOG"
+fi
+exit "$rc"

@@ -21,4 +21,8 @@ curl -fsSL --retry 3 --max-time 60 -o /dev/null "$url/mikos.db" \
 if ! grep -q '^\[mikos\]' "$conf"; then
   printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = %s\n' "$url" >> "$conf"
 fi
+# Marke für die Dauer der Installation: Der Hook, der MikOS als Namen des Systems einträgt, wartet
+# damit, bis der Bootmanager eingerichtet ist (siehe /usr/lib/mikos/branding).
+install -d -m 755 "$root/var/lib/mikos"
+: > "$root/var/lib/mikos/installing"
 echo "mikos-installer-repo: Paketquelle [mikos] eingetragen ($url)"

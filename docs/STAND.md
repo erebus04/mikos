@@ -17,7 +17,7 @@ Vorinstalliert: OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer.
 | Repo | Inhalt |
 |---|---|
 | `erebus04/mikos` | Quelltext: Design, Werkzeuge, PKGBUILDs, ISO-Profil, Dokumentation |
-| `erebus04/mikos-repo` | Öffentliche Paketquelle: Bauablauf (GitHub Actions) und die fertigen Pakete im Release `x86_64` |
+| `erebus04/mikos-repo` | Bauabläufe (GitHub Actions) und Ergebnisse: Pakete im Release `x86_64`, das ISO im Release `iso` |
 | `erebus04/Colloid-kde`, `Colloid-gtk-theme`, `Colloid-icon-theme`, `SilentSDDM` | Forks; die MikOS-Anpassungen liegen jeweils im Branch `mikos`, der Standard-Branch bleibt unberührt |
 | `erebus04/Linux` | Desktop Studio in der ersten Fassung (Python + Kirigami). Wird abgelöst, siehe unten |
 
@@ -40,10 +40,10 @@ in `mikos` (`r28` = 28. Commit).
 | Befehl | Aufgabe |
 |---|---|
 | `mikos-update` | Paketquelle prüfen, System und MikOS-Pakete aktualisieren |
-| `sudo mikos-apply [--sddm]` | Systemeinstellungen: Plymouth, früher Grafikstart, Snapshots, Design-Standard, Info-Center, Flatpak-Apps, auf Wunsch SDDM |
+| `sudo mikos-apply [--sddm]` | Systemeinstellungen: Plymouth, früher Grafikstart, Snapshots, Design-Standard, Systemkennung und Bootmenü-Eintrag MikOS, Flatpak-Apps, auf Wunsch SDDM |
 | `mikos-look [--layout]` | Design für den angemeldeten Benutzer |
 | `mikos-info [--boot]` | Diagnose, ändert nichts |
-| `iso/build.sh` | ISO bauen, siehe [iso/README.md](../iso/README.md) |
+| `iso/build.sh` | ISO von Hand bauen (sonst automatisch), siehe [iso/README.md](../iso/README.md) |
 
 ## Entscheidungen
 
@@ -55,6 +55,14 @@ in `mikos` (`r28` = 28. Commit).
 - **Pakete zentral gebaut, nicht auf den Rechnern.** Unsigniert, Übertragung über HTTPS.
 - **Kein echter Fork von CachyOS:** Kernel, Paketquellen und Paketnamen bleiben die von CachyOS.
   MikOS ist eine Marken- und Konfigurationsschicht darüber.
+- **Name des Systems ist MikOS**, auch in `/etc/os-release` (`ID=mikos`, `ID_LIKE="cachyos arch"`).
+  Mechanismus wie bei CachyOS gegenüber Arch: ein pacman-Hook (`zz-mikos-branding.hook`) trägt den
+  Namen nach jedem Update von `filesystem`, `lsb-release`, `cachyos-hooks` neu ein
+  (`/usr/lib/mikos/branding`). Geprüft: Die CachyOS-Werkzeuge (Settings, Hello, chwd, Kernel Manager,
+  Paketinstaller) werten die Kennung nicht aus. Die Limine-Werkzeuge suchen ihren Eintrag über
+  `TARGET_OS_NAME` bzw. die Kennung des Rechners in `limine.conf`; beides setzt `branding`.
+- **ISO und Pakete baut GitHub** (`mikos-repo`: Abläufe „Pakete bauen“, „ISO bauen“, dazu „Probe“
+  als Werkzeug, um Fragen an ein echtes Arch/CachyOS zu klären).
 - **Anmelde-Hintergrund** ist nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).
 
 ## Erledigt und von Mike am Notebook bestätigt (08.12.)
@@ -65,20 +73,19 @@ Anmeldung, 5 Snapshots eingestellt.
 
 ## Offen, in dieser Reihenfolge
 
-1. **ISO-Test in der VM** (Mike). Das ISO vom 09.12. ist gebaut, aber noch nicht installiert worden.
-   Checkliste in [iso/README.md](../iso/README.md). Ungetestet sind: der umgestellte Installer,
-   `mikos-apply` in der Installationsumgebung, `mikos-firstboot`, `mikos-look --first-login`.
-2. **MikOS-Kennung durchgängig.** CachyOS legt seine Kennung selbst per pacman-Hook über die von
-   Arch (`cachyos-hooks`: os-release, lsb-release, issue). MikOS legt denselben Mechanismus eine
-   Ebene darüber. Dazu: Eintragsname im Limine-Menü und `TARGET_OS_NAME` von limine-snapper-sync,
-   Live-Umgebung im MikOS-Design, eigene Bilderfolge im Installer, „CachyOS Hello“ entfällt.
-   Vorher klären, welche CachyOS-Werkzeuge die Kennung `ID=cachyos` auswerten. Test nur in der VM.
+1. **Test des ISO in einer VM** (Mike, VMware). Das ISO baut GitHub; Checkliste in
+   [iso/README.md](../iso/README.md). Bisher nur mit Attrappen bzw. im Bau geprüft, nicht an einer
+   echten Installation: der umgestellte Installer, `mikos-apply` in der Installationsumgebung,
+   die Umstellung von Systemkennung und Limine-Eintrag, `mikos-firstboot`,
+   `mikos-look --first-login`, die Begrüßung im Live-System.
+2. **Kennung auf Mikes Notebook:** erst nach bestandenem VM-Test `sudo mikos-apply` ausführen
+   (benennt den Limine-Eintrag um; Sicherung `limine.conf.vor-mikos`).
 3. **Desktop Studio neu in Rust** mit Kirigami über cxx-qt (von KDE dokumentiert), im Ordner
    `apps/desktop-studio/` dieses Repos, ausgeliefert über die Paketquelle. Erst ein Minimalgerüst
    im automatischen Bau, dann die Seiten portieren. Vorbild für den Funktionsumfang:
    Soplos Theme Manager 3.0 (Karten mit Vorschau, komplette Themes sichern/exportieren/importieren).
-4. **Später:** Pakete signieren; Limine-Menü im MikOS-Look; ISO-Ablage (Datei-Obergrenze bei
-   GitHub-Releases: 2 GiB).
+4. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür
+   `testiso.sh` mit QEMU in seinem Bauablauf).
 
 ## Bekannte Eigenheiten
 

@@ -17,9 +17,12 @@ overlay="$mikos/iso/overlay"
 version="${MIKOS_ISO_VERSION:-$(date +%y%m%d)}"
 mirrorlist_url="${MIKOS_MIRRORLIST_URL:-https://github.com/CachyOS/CachyOS-PKGBUILDS/raw/master/cachyos-mirrorlist/cachyos-mirrorlist}"
 
-# Zusätzliche Pakete im Live-System: YAML-Bibliothek für mikos-installer-config, kdialog für
-# dessen Fehlermeldung.
-extra_packages=(python-ruamel-yaml kdialog)
+# Zusätzliche Pakete im Live-System: YAML-Bibliothek für mikos-installer-config, kdialog für die
+# Begrüßung und Fehlermeldungen, die MikOS-Pakete für Design und Systemkennung.
+extra_packages=(python-ruamel-yaml kdialog mikos-settings mikos-theme-kde mikos-theme-gtk mikos-icons)
+# Aus der Liste von CachyOS gestrichen: Begrüßungsfenster und Plasma-Voreinstellungen von CachyOS.
+# An ihre Stelle treten mikos-live-welcome und das MikOS-Design.
+drop_packages=(cachyos-hello cachyos-kde-settings)
 
 need() { [[ -e "$up/$1" ]] || die "Im CachyOS-Profil fehlt '$1' – der Aufbau hat sich geändert."; }
 for f in packages_desktop.x86_64 profiledef.sh pacman.conf grub/grub.cfg syslinux/archiso_head.cfg \
@@ -34,8 +37,18 @@ cp -a "$up" "$out"
 a="$out/airootfs"
 
 # --- Paketliste des Live-Systems -------------------------------------------------------------
-{ cat "$up/packages_desktop.x86_64"; printf '%s\n' "${extra_packages[@]}"; } | sed '/^[[:space:]]*$/d' | sort -u > "$out/packages.x86_64"
-note "Paketliste: $(wc -l < "$out/packages.x86_64") Pakete (CachyOS-Liste + ${extra_packages[*]})"
+for pkg in "${drop_packages[@]}"; do
+  grep -qxF "$pkg" "$up/packages_desktop.x86_64" || die "Paketliste von CachyOS enthält '$pkg' nicht mehr – bitte prüfen."
+done
+{ grep -vxFf <(printf '%s\n' "${drop_packages[@]}") "$up/packages_desktop.x86_64"; printf '%s\n' "${extra_packages[@]}"; } \
+  | sed '/^[[:space:]]*$/d' | sort -u > "$out/packages.x86_64"
+note "Paketliste: $(wc -l < "$out/packages.x86_64") Pakete (CachyOS-Liste ohne ${drop_packages[*]}, dazu ${extra_packages[*]})"
+
+# Die MikOS-Pakete des Live-Systems kommen aus der öffentlichen Paketquelle.
+# shellcheck disable=SC1091
+. "$mikos/branding/defaults.conf"
+grep -q '^\[cachyos\]' "$out/pacman.conf" || die "pacman.conf des Profils: Abschnitt [cachyos] nicht gefunden"
+printf '\n[%s]\nSigLevel = Optional TrustAll\nServer = %s\n' "$PACKAGE_REPO_NAME" "$PACKAGE_REPO_URL" >> "$out/pacman.conf"
 
 # --- Was das Bauskript von CachyOS vor dem Bau am Profil erledigt (prepare_profile) -----------
 grep -q '^CACHYOS_VERSION=' "$out/grub/grub.cfg" || die "grub.cfg: Zeile CACHYOS_VERSION nicht gefunden"
@@ -74,7 +87,7 @@ sed -i \
   -e 's/^iso_label="COS_/iso_label="MIKOS_/' \
   -e 's|^iso_publisher=.*|iso_publisher="MikOS (privat), auf Basis von CachyOS <https://cachyos.org>"|' \
   -e 's|^iso_application=.*|iso_application="MikOS Live/Install"|' \
-  -e '/^file_permissions=(/a\  ["/usr/local/bin/mikos-installer-config"]="0:0:755"\n  ["/usr/local/bin/mikos-installer-repo"]="0:0:755"' \
+  -e '/^file_permissions=(/a\  ["/usr/local/bin/mikos-installer-config"]="0:0:755"\n  ["/usr/local/bin/mikos-installer-repo"]="0:0:755"\n  ["/usr/local/bin/mikos-live-welcome"]="0:0:755"\n  ["/etc/skel/Desktop/mikos-install.desktop"]="0:0:755"' \
   "$p"
 bash -n "$p" || die "profiledef.sh ist nach der Änderung fehlerhaft"
 # shellcheck disable=SC1090,SC2154  # die Variablen kommen aus profiledef.sh
@@ -88,9 +101,10 @@ note "Medium heißt mikos"
 
 # --- MikOS-Dateien für das Live-System --------------------------------------------------------
 cp -a "$overlay/airootfs/." "$a/"
-for f in mikos-installer-config mikos-installer-repo; do
+for f in mikos-installer-config mikos-installer-repo mikos-live-welcome; do
   [[ -f "$a/usr/local/bin/$f" ]] || die "Overlay unvollständig: $f fehlt"
 done
+[[ "$(cat "$a/etc/hostname")" == mikos ]] || die "Rechnername des Live-Systems nicht gesetzt"
 
 # --- Installer-Start: nach dem Auffrischen von Calamares auf MikOS umstellen -------------------
 launcher="$a/usr/local/bin/calamares-online.sh"

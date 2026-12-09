@@ -37,7 +37,11 @@ package() {
   install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-apply" "$_root/bin/mikos-look" "$_root/bin/mikos-info"
   # Für Installationen vom MikOS-ISO: Einrichtung im Installer, beim ersten Start und beim ersten
   # Anmelden. Auf einem bestehenden System bleibt das alles inaktiv (der Dienst ist nicht aktiviert).
-  install -Dm755 -t "$pkgdir/usr/lib/mikos" "$_root/system/installer-setup" "$_root/system/firstboot"
+  install -Dm755 -t "$pkgdir/usr/lib/mikos" "$_root/system/installer-setup" "$_root/system/firstboot" "$_root/system/branding"
+  # MikOS als Name des Systems: Hook nach denen von CachyOS, Terminal-Logo, Hintergrund fürs Bootmenü
+  install -Dm644 "$_root/system/zz-mikos-branding.hook" "$pkgdir/usr/share/libalpm/hooks/zz-mikos-branding.hook"
+  install -Dm644 -t "$pkgdir/usr/share/mikos/fastfetch" "$_root/branding/fastfetch/config.jsonc" "$_root/branding/fastfetch/logo.txt"
+  install -Dm644 "$_root/branding/limine-splash.png" "$pkgdir/usr/share/mikos/branding/limine-splash.png"
   install -Dm644 "$_root/system/mikos-firstboot.service" "$pkgdir/usr/lib/systemd/system/mikos-firstboot.service"
   install -Dm644 "$_root/system/first-login.desktop" "$pkgdir/usr/share/mikos/first-login.desktop"
   install -Dm644 "$_root/iso/README.md" "$pkgdir/usr/share/doc/mikos/ISO.md"

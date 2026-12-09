@@ -1,0 +1,16 @@
+# Nach Updates, die die Systemkennung zurücksetzen, wieder MikOS eintragen.
+# Der Dateiname sorgt dafür, dass dieser Hook nach denen von CachyOS läuft
+# (cachyos-branding.hook, lsb-release.hook, os-release.hook).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = lsb-release
+Target = cachyos-hooks
+Target = mikos-settings
+
+[Action]
+Description = MikOS als Namen des Systems eintragen
+When = PostTransaction
+Exec = /usr/lib/mikos/branding hook

@@ -27,6 +27,7 @@ ersten `=`.
 
 | Schlüssel | Bedeutung |
 |---|---|
+| `OS_NAME`, `OS_ID` | Name und Kennung des Systems, wie sie in `/etc/os-release` stehen |
 | `LOOK_AND_FEEL` | Global Theme (Kennung für `plasma-apply-lookandfeel`) |
 | `COLOR_SCHEME`, `PLASMA_THEME`, `WIDGET_STYLE` | Farbschema, Plasma-Stil, Anwendungsstil |
 | `KVANTUM_THEME`, `KVANTUM_DIR` | Kvantum-Theme und sein Ordner unter `/usr/share/Kvantum` |
