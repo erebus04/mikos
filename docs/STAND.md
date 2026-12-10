@@ -294,7 +294,7 @@ Anmeldung, 5 Snapshots eingestellt.
      echte Symbole). Bei Colloid liegen die skalierbaren App-Symbole der dunklen Fassung in einem
      verknüpften Ordner der hellen; die Suche folgt Verknüpfungen. Ein Plasma-Stil ohne eigene
      `colors`-Datei (so Colloid) folgt dem Farbschema und wird so gezeichnet.
-     Veröffentlicht am 10.12.
+     Veröffentlicht am 10.12.; von Mike am 10.12. mittags getestet: „lief ohne Probleme“.
    - **0.9.0 Wallpaper je Bildschirm, Sperrbildschirm, Diashow – gebaut am 10.12.** Zuordnung des
      Bildschirms über seine Lage (Qt und Plasma geben dieselbe linke obere Ecke an); an echtem
      Plasma mit Dock noch nicht geprüft. Diashow über `org.kde.slideshow` für Desktop und
@@ -317,8 +317,8 @@ Anmeldung, 5 Snapshots eingestellt.
      eigenes Bild gesetzt, `/etc/passwd` abgelehnt, den Anmeldebildschirm damit ohne Fehlermeldung
      geladen, `pacman -Qkk mikos-sddm` ohne Änderungen gemeldet und sauber zurückgesetzt.
      Veröffentlicht am 10.12. als `mikos-desktop-studio 0.11.0.r53` und
-     `mikos-sddm r310.790576b.m5`. Zusammengeführte Zweige, die Mike löschen kann: `kacheln`,
-     `wallpaper-bildschirme`, `theme-dateien`, `anmeldebildschirm` (dazu `profile`).
+     `mikos-sddm r310.790576b.m5`. Die zusammengeführten Zweige hat Mike am 10.12. gelöscht.
+     Mike testet 0.11 (und damit 0.9 bis 0.11) ab dem 10.12. nachmittags.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
