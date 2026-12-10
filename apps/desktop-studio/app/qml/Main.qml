@@ -229,7 +229,14 @@ Kirigami.ApplicationWindow {
         function afterPage() {
             if (step === pages.length && !drawerDone) {
                 drawerDone = true
-                shoot(root.globalDrawer.contentItem, "0-seitenleiste", advance)
+                shoot(root.globalDrawer.contentItem, "0-seitenleiste", function () {
+                    // außerhalb von Plasma auch den Hinweis über den Seiten festhalten
+                    if (!root.studio.plasma && root.header) {
+                        selfTest.shoot(root.header, "0-hinweis", selfTest.advance)
+                    } else {
+                        selfTest.advance()
+                    }
+                })
             } else {
                 advance()
             }
