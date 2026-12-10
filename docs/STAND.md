@@ -270,8 +270,21 @@ Anmeldung, 5 Snapshots eingestellt.
      „MikOS“ anwenden und `mikos-look` stellen weiterhin die dunkle Darstellung her. An echtem
      Plasma noch nicht geprüft: das Aussehen der hellen Darstellung selbst, ob alle Programmarten
      folgen, ob Plasma beim Wechsel des Farbschemas eine eigene Akzentfarbe richtig mitnimmt.
-   - **0.7:** (9) Desktop-Profile – Theme, Wallpaper und Layout zusammen sichern und wechseln;
-     dabei (10) eigene Layouts mit Namen und (3) einheitliches „Rückgängig“ auf allen Seiten.
+   - **0.7.0 Profile, eigene Layouts, Rückgängig – gebaut am 10.12.** (Punkte 9, 10, 3). Neue
+     Seite „Profile“: Theme, Akzentfarbe, Hintergrund von Desktop und Sperrbildschirm und die
+     Leisten zusammen sichern, anwenden, überschreiben, löschen, „Rückgängig“. Ein Profil hält
+     Kopien der beiden Leisten-Dateien von Plasma fest (darin stecken auch Widgets und
+     Desktop-Hintergrund); angewendet werden sie wie beim Layout-Rückgängig (Arbeitsfläche
+     anhalten, Dateien zurückschreiben, starten) – nur wenn sie sich unterscheiden. Ist das
+     Farbschema eines Profils die helle oder dunkle Darstellung von MikOS, läuft der Schalter
+     Hell/Dunkel mit, damit GTK 4 und Flatpak folgen. Eigene Layouts: dieselben zwei Dateien,
+     beim Anwenden bleibt der Desktop-Hintergrund (aus der laufenden Datei übernommen).
+     „Rückgängig“ jetzt auf Wallpaper-, Layout-, Theme- und Profil-Seite. Mit Attrappen im Bau
+     geprüft (Ablauf, Aufrufe, Dateien); an echtem Plasma noch nicht: ob Plasma die
+     zurückgeschriebenen Dateien so übernimmt wie bei „Rückgängig“ auf der Layout-Seite (dort
+     von Mike bestätigt), ob `desktops()` mit `screen` im Skript für das Wallpaper-Rückgängig
+     die richtigen Arbeitsflächen trifft, und ob nach einem Profilwechsel alle Programmarten
+     folgen.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (11) Fenster-Aufteilung für den breiten Monitor (KWin-Kacheln; Dateiformat erst im
      Quelltext nachlesen), (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,

@@ -18,7 +18,7 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 ### B. Starten
 - [ ] „Desktop Studio“ steht im Startmenü und öffnet sich
 - [ ] Das Fenster sieht aus wie die übrigen KDE-Programme (Farben, Stil, Symbole)
-- [ ] Seitenleiste mit Übersicht, Wallpaper, Layout, Theme – jeweils mit Symbol
+- [ ] Seitenleiste mit Übersicht, Wallpaper, Layout, Theme, Profile – jeweils mit Symbol
 - [ ] „Info“ unten in der Seitenleiste zeigt die Fassung der App und die Lizenz
 - [ ] „Bericht kopieren“ auf der Info-Seite: Der eingefügte Text beginnt mit „Desktop Studio“ und der Fassung, nennt die Sitzung „KDE“ und die Leisten
 - [ ] In der Plasma-Sitzung steht kein gelber Hinweis über den Seiten
@@ -49,6 +49,7 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Ohne `archlinux-wallpaper`: am Ende der Seite „Mehr Hintergründe“ mit dem Knopf „Installieren“
 - [ ] „Installieren“ fragt nach dem Passwort; danach stehen die neuen Hintergründe in der Auswahl, das Angebot ist weg
 - [ ] Passwortabfrage geschlossen: Meldung „Abgebrochen“, nichts installiert
+- [ ] „Rückgängig“ nach einem „Anwenden“: Desktop und Sperrbildschirm zeigen wieder das Bild davor; danach ist der Knopf grau
 
 ### E. Layout
 - [ ] Fünf Karten mit Vorschau, „MikOS-Standard“ zuerst und als „Vorgabe“ markiert
@@ -64,6 +65,10 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] „Rückgängig“ bringt die vorherige Anordnung zurück (Leisten verschwinden kurz)
 - [ ] Mehrmals „Rückgängig“ geht Schritt für Schritt zurück
 - [ ] „MikOS-Standard“ stellt die Leiste des Auslieferungszustands wieder her
+- [ ] Eigene Leisten eingerichtet, „Sichern …“: Karte unter „Eigene Layouts“ mit Vorschau und „aktiv“
+- [ ] Nach einer Vorlage das eigene Layout angewendet: Leisten und Widgets wie gesichert, der Hintergrund ist der jetzige
+- [ ] Die Übersicht nennt das eigene Layout beim Namen
+- [ ] Papierkorb auf der Karte löscht das eigene Layout, die Leisten bleiben
 
 ### F. Theme
 - [ ] Nach `sudo pacman -Syu`: Karte „Darstellung“ mit „Dunkel“ (gedrückt) und „Hell“
@@ -92,9 +97,20 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] „Exportieren …“ schreibt eine Datei, „Importieren …“ nimmt sie wieder auf
 - [ ] „Löschen“ entfernt ein eigenes Theme
 - [ ] „MikOS“ anwenden stellt den Auslieferungszustand wieder her
+- [ ] „Rückgängig“ (oben rechts) nach einem Theme-Wechsel oder „Hell“: der Stand davor ist zurück; danach grau
 - [ ] Seitenleiste lässt sich ein- und ausklappen
 
-### G. Nichts verbogen
+### G. Profile
+- [ ] Ohne Profile: „Noch keine Profile“ mit „Jetzigen Desktop sichern …“
+- [ ] Auslieferungszustand als „Arbeit“ gesichert: Karte mit Zeichnung (Hintergrund, Leisten, Farben), „MikOS, dunkel“, Leisten, Hintergrund, Datum, „aktiv“
+- [ ] Umgebaut (Hell, Akzentfarbe, Wallpaper, Layout) und als „Abends“ gesichert
+- [ ] „Arbeit“ angewendet: dunkel, Eisblau, Gipfel auf Desktop und Sperrbildschirm, Leiste unten – „aktiv“ wandert mit
+- [ ] Neu gestartete Qt- und GTK-Programme passen zum angewendeten Profil
+- [ ] „Rückgängig“ holt „Abends“ vollständig zurück; danach grau
+- [ ] Profil mit gleichen Leisten und gleichem Hintergrund angewendet: Arbeitsfläche startet nicht neu
+- [ ] Diskette überschreibt ein Profil mit dem jetzigen Desktop (mit Rückfrage), Papierkorb löscht es
+
+### H. Nichts verbogen
 - [ ] `pacman -Qkk mikos-settings mikos-sddm` meldet keine veränderten Dateien
 - [ ] `mikos-look` meldet keine beiseitegelegten Dateien
 - [ ] Anmeldebildschirm sieht aus wie vorher

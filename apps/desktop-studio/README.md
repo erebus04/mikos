@@ -6,6 +6,32 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.7:
+
+- **Profile** (eigene Seite) – der ganze Desktop unter einem Namen: die neun Einstellungen des
+  Themes, die Akzentfarbe, der Hintergrund von Desktop und Sperrbildschirm (`kscreenlockerrc`)
+  und Kopien der beiden Leisten-Dateien von Plasma (darin auch Widgets und Desktop-Hintergrund).
+  Abgelegt unter `~/.local/share/desktop-studio/profiles/<Name>/` (`profil.json` und die Kopien).
+  Anwenden in dieser Reihenfolge: helle oder dunkle Darstellung von MikOS, wenn das Farbschema
+  des Profils eine davon ist (sie zieht GTK 4, Flatpak und `gsettings` mit); die übrigen
+  Einstellungen einzeln, was schon stimmt oder nicht installiert ist, wird übergangen; die
+  Akzentfarbe (setzen oder zurücknehmen); der Sperrbildschirm; zuletzt Leisten und Hintergrund
+  – dazu wird die Arbeitsfläche angehalten, die Dateien zurückgeschrieben und wieder gestartet,
+  aber nur, wenn sie sich unterscheiden. Vorher wird der jetzige Stand als Profil
+  `vor-dem-letzten-wechsel` festgehalten („Rückgängig“), dazu wie bei jedem Wechsel eine
+  Sicherung der Leisten und der Stand vor dem letzten Theme-Wechsel. Profile lassen sich
+  überschreiben und löschen; ihre Bilder überstehen das Aufräumen alter Zuschnitte.
+- **Eigene Layouts** (Layout-Seite) – die jetzige Anordnung unter einem Namen sichern
+  (`~/.local/share/desktop-studio/layouts/<Name>/`, Kopien der beiden Leisten-Dateien). Beim
+  Anwenden wird vorher gesichert wie bei jeder Vorlage; der Desktop-Hintergrund bleibt: Modul und
+  Einstellungen des Hintergrunds werden je Arbeitsfläche (Bildschirm und Aktivität) aus der
+  laufenden Datei in die gesicherte übernommen, bevor sie zurückgeschrieben wird.
+- **Rückgängig überall** – Wallpaper: vor dem Setzen wird der Hintergrund je Arbeitsfläche
+  (Modul und Bild) und der Sperrbildschirm festgehalten
+  (`~/.local/share/desktop-studio/wallpaper-vorher.json`); „Rückgängig“ trägt ihn über die
+  Skript-Schnittstelle von Plasma und `kwriteconfig6` wieder ein. Theme: „Rückgängig“ wendet
+  den Stand vor dem letzten Wechsel an. Layout und Profile: wie oben.
+
 Fassung 0.6 (Stand 0.6.1):
 
 - **Hell oder dunkel** (Theme-Seite) – schaltet zwischen den beiden Darstellungen von MikOS um:

@@ -1,15 +1,18 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 09.12.2026, Fassung 0.4 – Übersicht, Wallpaper, Layout und Theme.
+Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.7 – Übersicht, Wallpaper, Layout, Theme und
+Profile.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
 – einmal auf „Create“ klicken, danach lassen sich die Kästchen anklicken.
 
 Die **Übersicht** zeigt, was eingestellt ist, und vergleicht es mit den Vorgaben von MikOS; sie
 liest nur. Die Seite **Wallpaper** setzt ein Hintergrundbild für Desktop und Sperrbildschirm. Die
-Seite **Layout** ordnet die Leisten neu an und kann das wieder zurücknehmen. Die Seite **Theme**
-(neu in 0.4) wechselt das Aussehen als Ganzes und sichert eigene Stände. Alles geschieht als
+Seite **Layout** ordnet die Leisten neu an, sichert eigene Anordnungen und kann das wieder
+zurücknehmen. Die Seite **Theme** wechselt das Aussehen als Ganzes und sichert eigene Stände. Die
+Seite **Profile** (neu in 0.7) stellt den ganzen Desktop auf einmal um. Jede Seite, die etwas
+ändert, hat oben rechts „Rückgängig“. Alles geschieht als
 deine eigene Einstellung, ohne Systemrechte und ohne Dateien von MikOS anzufassen.
 
 Der Test geht auf dem Notebook und genauso in der virtuellen Maschine (anders als Vela braucht
@@ -34,7 +37,7 @@ Im Startmenü „Desktop Studio“ suchen und öffnen, oder im Terminal:
 desktop-studio
 ```
 Erwartet: ein Fenster im Aussehen der übrigen KDE-Programme (Farben und Stil von MikOS), links
-eine Seitenleiste mit Übersicht, Wallpaper, Layout und Theme, darunter abgesetzt „Info“. Die
+eine Seitenleiste mit Übersicht, Wallpaper, Layout, Theme und Profile, darunter abgesetzt „Info“. Die
 Info-Seite nennt die Fassung der App (dieselbe wie `desktop-studio --version`), die Lizenz und
 die Fassung der MikOS-Vorgaben.
 
@@ -126,6 +129,11 @@ darunter die Auswahl. Auf einem frischen System ist „MikOS Gipfel“ der erste
    Meldung. `Super+L` zeigt dasselbe Bild auf dem Sperrbildschirm.
 4. **Zurück:** „MikOS Gipfel“ anklicken und wieder „Anwenden“.
 
+5. **Rückgängig** (neu in 0.7, oben rechts): holt den Hintergrund vor dem letzten „Anwenden“
+   zurück – auf dem Desktop und auf dem Sperrbildschirm, auch wenn vorher eine Diashow oder eine
+   Farbe eingestellt war. Der Knopf ist nur nach einem Setzen aktiv; sein Hinweis nennt die
+   Uhrzeit. Ein Schritt zurück, danach ist er wieder grau.
+
 Gesetzt wird auf allen Bildschirmen dasselbe Bild. Zugeschnitten ist es für den gewählten; auf
 den anderen schneidet Plasma es selbst mittig zu.
 
@@ -173,6 +181,20 @@ vorher in eine Leiste gelegt hast, sind nach einem Wechsel weg und kommen nur ü
 zurück.
 
 Die Sicherungen liegen unter `~/.local/share/desktop-studio/layout-backups` (höchstens zehn).
+
+**Eigene Layouts (neu in 0.7):** Unter den Vorlagen steht der Abschnitt „Eigene Layouts“.
+
+1. **Sichern:** Leisten von Hand einrichten (Widgets dazu, Höhe ändern …), dann oben rechts
+   „Sichern …“ und einen Namen eingeben. Die Karte erscheint mit einer Vorschau der Leisten und
+   trägt „aktiv“.
+2. **Wechseln:** eine Vorlage anwenden (z. B. „Fokus“).
+3. **Zurückholen:** die eigene Karte anklicken, „Anwenden“. Die Rückfrage sagt, dass der
+   Hintergrund bleibt. Die Arbeitsfläche startet kurz neu; danach sind Leisten, ihre Widgets und
+   die Widgets auf der Arbeitsfläche wie beim Sichern. Der Desktop-Hintergrund ist der, der
+   **jetzt** eingestellt ist – nicht der vom Sichern. Die Übersicht nennt das Layout beim Namen.
+4. **Löschen:** Papierkorb-Symbol auf der Karte; an den Leisten ändert sich nichts.
+
+Eigene Layouts liegen unter `~/.local/share/desktop-studio/layouts`.
 
 ## F. Theme
 
@@ -270,10 +292,46 @@ Worauf zu achten ist – das Anwenden eigener Themes ist bisher nur mit Attrappe
 Schritt 3 wirklich jede der neun Einstellungen wieder stimmt (die Übersicht zeigt es), besonders
 Icons, GTK-Theme, Kvantum und Fensterrahmen.
 
-## G. Nichts verbogen
+**Rückgängig (neu in 0.7, oben rechts):** wendet „Stand vor dem letzten Wechsel“ an – nach einem
+Theme, nach „Hell“/„Dunkel“ und nach „Vorgabe übernehmen“ in der Übersicht. Grau, wenn der
+Desktop schon so aussieht.
 
-Die Übersicht ändert nichts; Wallpaper-, Layout- und Theme-Seite ändern nur deine eigenen
-Einstellungen und legen Zuschnitte, Sicherungen und Themes in deinem Benutzerordner ab.
+## G. Profile (neu in 0.7)
+
+Ein Profil hält den **ganzen** Desktop fest: die neun Einstellungen des Themes, die Akzentfarbe,
+den Hintergrund von Desktop und Sperrbildschirm und die Leisten samt Widgets. Anwenden stellt
+alles auf einmal um. Die Seite steht in der Seitenleiste zwischen Theme und Info.
+
+1. **Erstes Profil:** Ohne Profile zeigt die Seite „Noch keine Profile“ und den Knopf
+   „Jetzigen Desktop sichern …“. Den Auslieferungszustand als „Arbeit“ sichern. Die Karte zeigt
+   eine Zeichnung des Desktops (Hintergrund, Leisten, Farben), „MikOS, dunkel“, die Leisten und
+   den Hintergrund beim Namen, das Datum – und „aktiv“.
+2. **Zweites Profil:** Desktop umbauen – „Hell“, eine andere Akzentfarbe, ein anderes Wallpaper
+   (Desktop und Sperrbildschirm), ein anderes Layout. Dann „Sichern …“ als „Abends“.
+3. **Wechseln:** auf der Karte „Arbeit“ auf „Anwenden“. Die Rückfrage nennt, was umgestellt wird.
+   Danach ist alles wieder wie beim Sichern: dunkel, Eisblau, Gipfel auf Desktop und
+   Sperrbildschirm (`Super+L`), die Leiste unten. Die Arbeitsfläche startet dabei kurz neu.
+   Die Karte „Arbeit“ trägt „aktiv“.
+4. **Rückgängig:** oben rechts. Der Stand vor dem Wechsel („Abends“) kommt vollständig zurück.
+   Darunter steht, wann er festgehalten wurde; ist der Desktop schon so, ist der Knopf grau.
+5. **Überschreiben:** Diskette auf einer Karte – das Profil hält danach den jetzigen Desktop fest
+   (mit Rückfrage). **Löschen:** Papierkorb; am Desktop ändert sich nichts.
+
+Worauf zu achten ist – das Anwenden ist bisher nur mit Attrappen geprüft: ob nach Schritt 3 und 4
+wirklich alles stimmt (die Übersicht zeigt es), besonders Kvantum-Programme und GTK-Programme nach
+einem Neustart, der Sperrbildschirm und die Leisten auf dem richtigen Bildschirm. Ändert sich nur
+das Theme (Leisten und Hintergrund gleich), startet die Arbeitsfläche nicht neu.
+
+Fehlt auf einem Rechner ein Bestandteil eines Profils (etwa ein Icon-Theme), steht das gelb auf
+der Karte und wird beim Anwenden übersprungen. Profile liegen unter
+`~/.local/share/desktop-studio/profiles`, der Stand vor dem letzten Wechsel im Unterordner
+`vor-dem-letzten-wechsel`.
+
+## H. Nichts verbogen
+
+Die Übersicht ändert nichts; Wallpaper-, Layout-, Theme- und Profil-Seite ändern nur deine eigenen
+Einstellungen und legen Zuschnitte, Sicherungen, Themes, Layouts und Profile in deinem
+Benutzerordner ab.
 Gegenproben nach dem Test:
 ```bash
 ls ~/.local/share/wallpapers/desktop-studio/     # die Zuschnitte, sonst nichts

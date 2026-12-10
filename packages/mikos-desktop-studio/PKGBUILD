@@ -269,8 +269,9 @@ STUB
     && grep -qxF 'plasma-apply-colorscheme --accent-color #bf616a' "$calls" \
     && grep -qxF 'kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme MikOSAkzentDark' "$calls" \
     || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Setzen der Akzentfarbe im Selbsttest hat nicht geklappt." >&2; return 1; }
-  grep -qx 'highlight.color=#bf616a' "$kv/MikOSAkzent/MikOSAkzentDark.kvconfig" \
-    && [[ $(grep -o '#bf616a' "$kv/MikOSAkzent/MikOSAkzentDark.svg" | wc -l) == 2 ]] \
+  # (Zuletzt hat das Profil „Abend“ die Fassung erzeugt – in seiner Akzentfarbe Grün.)
+  grep -qx 'highlight.color=#a3be8c' "$kv/MikOSAkzent/MikOSAkzentDark.kvconfig" \
+    && [[ $(grep -o '#a3be8c' "$kv/MikOSAkzent/MikOSAkzentDark.svg" | wc -l) == 2 ]] \
     && ! grep -qi '6cb4ee' "$kv/MikOSAkzent/MikOSAkzentDark.svg" "$kv/MikOSAkzent/MikOSAkzentDark.kvconfig" \
     && grep -q '#6cb4ee' "$share/Kvantum/ColloidNord/ColloidNordDark.kvconfig" \
     || { ls -R "$kv"; echo "mikos-desktop-studio: Das erzeugte Kvantum-Theme sieht nicht aus wie erwartet." >&2; return 1; }
