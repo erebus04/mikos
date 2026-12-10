@@ -232,9 +232,15 @@ Anmeldung, 5 Snapshots eingestellt.
    hat in `~/.local/share/applications` einen Starter gleichen Namens, der die neue App verdeckt.
    **Fahrplan, mit Mike am 10.12. abgestimmt** („genau so gehen wir vor“). Die Nummern sind die
    der Vorschlagsliste aus dem Gespräch:
-   - **0.5.2 Feinschliff:** (1) Übersicht und Seiten lesen sich neu ein, wenn das Fenster wieder
-     nach vorn kommt; (2) die Layout-Seite markiert das aktive Layout; (4) Hinweis, wenn die
-     Sitzung nicht Plasma ist; (8) Bericht für die Fehlersuche per Knopf auf der Info-Seite.
+   - **0.5.2 Feinschliff – erledigt am 10.12.:** (1) Übersicht und Seiten lesen sich neu ein,
+     wenn das Fenster wieder nach vorn kommt; (2) die Layout-Seite markiert das aktive Layout
+     (bei gleicher Form zweier Vorlagen entscheidet ein Merkzettel, welche zuletzt hier
+     angewendet wurde); (4) Hinweis, wenn die Sitzung nicht Plasma ist; (8) Bericht für die
+     Fehlersuche per Knopf auf der Info-Seite und als `desktop-studio --report`. Im Probebau
+     geprüft und auf Bildern angesehen; an Mikes Rechner noch nicht – insbesondere das
+     Neu-Einlesen beim Aktivieren des Fensters und das Kopieren in die Zwischenablage lassen
+     sich ohne Bildschirm nicht wirklich prüfen. Welchen Namen Vela als Sitzung meldet, ist
+     nicht bekannt; der Hinweis erscheint bei allem, was nicht „KDE“ heißt.
    - **0.6:** (7) Akzentfarbe und Hell/Dunkel als schnelle Schalter auf der Theme-Seite. Vorher
      prüfen, ob die hellen Colloid-Varianten in den MikOS-Paketen stecken.
    - **0.7:** (9) Desktop-Profile – Theme, Wallpaper und Layout zusammen sichern und wechseln;

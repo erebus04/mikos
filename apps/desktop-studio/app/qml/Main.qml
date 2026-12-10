@@ -56,7 +56,7 @@ Kirigami.ApplicationWindow {
         visible: !root.studio.plasma
         position: Kirigami.InlineMessage.Position.Header
         type: Kirigami.MessageType.Warning
-        text: "Diese Sitzung ist nicht KDE Plasma (erkannt: " + root.studio.sessionName + "). Desktop Studio stellt Plasma ein: "
+        text: "Diese Sitzung ist nicht KDE Plasma – erkannt: " + root.studio.sessionName + ". Desktop Studio stellt Plasma ein: "
               + "Was hier geändert wird, gilt für die Plasma-Sitzung; manches lässt sich nur dort anwenden."
     }
 
