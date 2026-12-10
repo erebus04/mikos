@@ -90,6 +90,12 @@ Kirigami.ScrollablePage {
         }).join(" | ")
     }
 
+    // Für den Selbsttest: die offene Rückfrage als Bild (das Element des Dialogs) und in Worten.
+    readonly property Item confirmView: confirmDialog.contentItem ? confirmDialog.contentItem.parent : null
+    function selfTestConfirmText() {
+        return confirmDialog.title + " / " + confirmDialog.subtitle.replace(/\n+/g, " / ")
+    }
+
     // Für den Selbsttest: das erste verwaiste Paket auswählen und die Rückfrage öffnen.
     function selfTestAskOrphan() {
         if (cleanup.orphans.length === 0) {

@@ -479,8 +479,9 @@ Kirigami.ApplicationWindow {
                         return
                     }
                     systemState = 3
-                    // die Ebene über der Seite: abgedunkelter Hintergrund mit dem Dialog
-                    shoot(root.overlay ?? root.pageStack, step + "-system-rueckfrage", function () {
+                    root.studio.report("Selbsttest Rückfrage: " + current.selfTestConfirmText())
+                    // der Dialog selbst (ein Bild des ganzen Fensters samt Dialog liefert grabToImage nicht)
+                    shoot(current.confirmView ?? root.pageStack, step + "-system-rueckfrage", function () {
                         current.confirmAsked()
                         systemTicks = 0
                     })
