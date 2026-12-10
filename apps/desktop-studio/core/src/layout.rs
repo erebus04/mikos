@@ -9,11 +9,11 @@
 //! Das MikOS-Standardlayout ist keine Kopie: Es steckt im Global Theme und wird mit dem Befehl
 //! aus den Vorgaben (`LAYOUT_COMMAND`) angewendet (docs/VORGABEN.md).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::ini::Ini;
+use crate::ini::{Ini, IniDoc};
 use crate::run::Runner;
 use crate::{Defaults, Env};
 
@@ -237,6 +237,12 @@ pub fn current_panels(env: &Env) -> Vec<PanelSketch> {
         return Vec::new();
     };
     let views = Ini::load(&env.config_home.join(CONFIG_FILES[1])).unwrap_or_default();
+    panels_from(&applets, &views)
+}
+
+/// Die Leisten aus den beiden Dateien von Plasma (siehe [`CONFIG_FILES`]) – auch aus gespeicherten
+/// Kopien, etwa eines eigenen Layouts oder Profils.
+pub fn panels_from(applets: &Ini, views: &Ini) -> Vec<PanelSketch> {
     let mut found: Vec<(i64, u8, u64, PanelSketch)> = Vec::new();
     for group in applets.group_names() {
         let Some(id) = group.strip_prefix("Containments][").filter(|id| !id.contains("][")) else { continue };
@@ -251,15 +257,15 @@ pub fn current_panels(env: &Env) -> Vec<PanelSketch> {
             _ => continue,
         };
         let screen = applets.get(group, "lastScreen").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
-        let number = |key: &str| view_value(&views, id, key).and_then(|v| v.trim().parse::<i64>().ok());
+        let number = |key: &str| view_value(views, id, key).and_then(|v| v.trim().parse::<i64>().ok());
         let fill = number("panelLengthMode").unwrap_or(0) == 0;
-        let (left, center, right) = applet_counts(&applets, id, fill);
+        let (left, center, right) = applet_counts(applets, id, fill);
         found.push((screen, rank, id.parse().unwrap_or(u64::MAX), PanelSketch {
             edge,
             fill,
             height: number("thickness").filter(|h| (8..=400).contains(h)).unwrap_or(44) as u32,
             // Plasma 6 lässt Leisten schweben, solange nichts anderes eingestellt ist
-            floating: view_value(&views, id, "floating").and_then(flag).unwrap_or(true),
+            floating: view_value(views, id, "floating").and_then(flag).unwrap_or(true),
             hiding: match number("panelVisibility") {
                 Some(1) => "autohide",
                 Some(2) => "dodgewindows",
@@ -313,7 +319,7 @@ pub fn matching_title(panels: &[PanelSketch], defaults: Option<&Defaults>) -> Op
 }
 
 /// Die Form von Leisten, unabhängig von ihrer Reihenfolge.
-fn shape(panels: &[PanelSketch]) -> Vec<(&'static str, bool, bool, &'static str)> {
+pub(crate) fn shape(panels: &[PanelSketch]) -> Vec<(&'static str, bool, bool, &'static str)> {
     let mut out: Vec<_> = panels.iter().map(|p| (p.edge, p.fill, p.floating, p.hiding)).collect();
     out.sort_unstable();
     out
@@ -322,7 +328,7 @@ fn shape(panels: &[PanelSketch]) -> Vec<(&'static str, bool, bool, &'static str)
 /// Merkzettel: die Kennung des Layouts, das Desktop Studio zuletzt angewendet hat. Zwei Vorlagen
 /// können dieselbe Form haben („MikOS-Standard“ und „Klassisch“); an den Leisten allein ist dann
 /// nicht zu sehen, welche gewählt wurde.
-fn applied_file(env: &Env) -> PathBuf {
+pub(crate) fn applied_file(env: &Env) -> PathBuf {
     env.data_home.join("desktop-studio").join("layout-applied")
 }
 
@@ -336,6 +342,10 @@ pub fn current_id(env: &Env, panels: &[PanelSketch], defaults: Option<&Defaults>
     let wanted = shape(panels);
     let entries = catalog(defaults);
     let applied = std::fs::read_to_string(applied_file(env)).unwrap_or_default();
+    // zuletzt ein eigenes Layout angewendet, und die Leisten haben noch seine Form: dann ist es keine Vorlage
+    if applied.trim().strip_prefix(crate::own_layout::PREFIX).is_some_and(|slug| crate::own_layout::fits(env, slug, &wanted)) {
+        return None;
+    }
     let fits = |l: &&Layout| shape(&l.panels) == wanted;
     entries.iter().filter(fits).find(|l| l.id == applied.trim()).or_else(|| entries.iter().find(fits)).map(|l| l.id)
 }
@@ -466,6 +476,9 @@ fn first_line(text: &str) -> &str {
 /// Wendet ein Layout an; vorher wird die jetzige Anordnung gesichert. Gibt Erfolg und einen Satz
 /// für die Oberfläche zurück.
 pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, id: &str, now: u64) -> (bool, String) {
+    if let Some(slug) = id.strip_prefix(crate::own_layout::PREFIX) {
+        return crate::own_layout::apply(runner, env, slug, now);
+    }
     let Some(layout) = catalog(defaults).into_iter().find(|l| l.id == id) else {
         return (false, format!("Das Layout „{id}“ gibt es nicht."));
     };
@@ -475,21 +488,7 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, id
         Err(e) => return (false, format!("{e} Das Layout wurde nicht geändert.")),
     };
     let failure = match layout.source {
-        Source::Script { .. } => {
-            let script = script(id, defaults).unwrap_or_default();
-            let call = args(&["--user", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", &script]);
-            match runner.run("busctl", &call) {
-                Err(e) => Some(e),
-                Ok(out) if out.code != 0 => {
-                    Some(format!("Plasma hat nicht geantwortet – läuft eine Plasma-Sitzung? ({})", first_line(&out.text)))
-                }
-                // Plasma antwortet mit dem, was das Skript ausgegeben hat: leer, wenn alles durchlief.
-                Ok(out) => match out.text.trim() {
-                    "" | "s \"\"" => None,
-                    reply => Some(format!("Plasma meldet: {}", reply.strip_prefix("s ").unwrap_or(reply).trim_matches('"'))),
-                },
-            }
-        }
+        Source::Script { .. } => evaluate_script(runner, &script(id, defaults).unwrap_or_default()),
         Source::MikosCommand => {
             let command = defaults.and_then(|d| d.get("LAYOUT_COMMAND")).unwrap_or_default();
             let mut words = command.split_whitespace();
@@ -518,6 +517,23 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, id
     }
 }
 
+/// Lässt Plasma ein Skript ausführen (Skript-Schnittstelle der Arbeitsfläche). `None`, wenn es
+/// durchlief, sonst der Grund.
+pub(crate) fn evaluate_script(runner: &mut dyn Runner, script: &str) -> Option<String> {
+    let call = args(&["--user", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", script]);
+    match runner.run("busctl", &call) {
+        Err(e) => Some(e),
+        Ok(out) if out.code != 0 => {
+            Some(format!("Plasma hat nicht geantwortet – läuft eine Plasma-Sitzung? ({})", first_line(&out.text)))
+        }
+        // Plasma antwortet mit dem, was das Skript ausgegeben hat: leer, wenn alles durchlief.
+        Ok(out) => match out.text.trim() {
+            "" | "s \"\"" => None,
+            reply => Some(format!("Plasma meldet: {}", reply.strip_prefix("s ").unwrap_or(reply).trim_matches('"'))),
+        },
+    }
+}
+
 /// Spielt die jüngste Sicherung zurück und entfernt sie danach. Dazu wird die Arbeitsfläche von
 /// Plasma kurz angehalten – sie schreibt ihre Dateien beim Beenden selbst und würde die
 /// zurückgespielten sonst überschreiben.
@@ -525,40 +541,130 @@ pub fn restore(runner: &mut dyn Runner, env: &Env) -> (bool, String) {
     let Some(latest) = backups(env).into_iter().next() else {
         return (false, "Es gibt keine Sicherung, die sich zurückspielen ließe.".to_string());
     };
+    let files = match read_files(&latest.dir) {
+        Ok(files) => files,
+        Err(why) => return (false, format!("Die Sicherung ließ sich nicht lesen ({why}). Nichts geändert.")),
+    };
+    match put_files(runner, env, &files) {
+        Err(why) => (false, why.text().to_string()),
+        Ok(start_error) => {
+            let _ = std::fs::remove_dir_all(&latest.dir);
+            // welches Layout jetzt wieder gilt, ist nicht bekannt
+            let _ = std::fs::remove_file(applied_file(env));
+            match start_error {
+                None => (true, "Die vorherige Anordnung ist wiederhergestellt.".to_string()),
+                Some(why) => (false, format!("Die Sicherung ist zurückgespielt, aber die Arbeitsfläche startet nicht ({why}). \
+                                              Bitte ab- und wieder anmelden.")),
+            }
+        }
+    }
+}
+
+/// Liest die Dateien aus [`CONFIG_FILES`], die in einem Ordner (Sicherung, eigenes Layout, Profil)
+/// liegen. Fehlt die Datei mit den Leisten, ist der Ordner unbrauchbar.
+pub(crate) fn read_files(dir: &Path) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+    let mut out = Vec::new();
+    for file in CONFIG_FILES {
+        let path = dir.join(file);
+        if path.is_file() {
+            out.push((file, std::fs::read(&path).map_err(|e| format!("{file}: {e}"))?));
+        } else if file == CONFIG_FILES[0] {
+            return Err(format!("{file} fehlt"));
+        }
+    }
+    Ok(out)
+}
+
+/// Kopiert die Dateien aus [`CONFIG_FILES`] aus dem Einstellungsordner in einen Ordner.
+pub(crate) fn copy_files_to(env: &Env, dir: &Path) -> Result<(), String> {
+    if !env.config_home.join(CONFIG_FILES[0]).is_file() {
+        return Err("Plasma hat noch keine Leisten abgelegt; es gibt nichts zu sichern.".to_string());
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for file in CONFIG_FILES {
+        let from = env.config_home.join(file);
+        if from.is_file() {
+            std::fs::copy(&from, dir.join(file)).map_err(|e| format!("{file}: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
+/// Schreibt Dateien von Plasma zurück in den Einstellungsordner. Dazu wird die Arbeitsfläche kurz
+/// angehalten – sie schreibt ihre Dateien beim Beenden selbst und würde die zurückgespielten sonst
+/// überschreiben. `Err(Unchanged(…))`: Es wurde nichts geändert; `Err(Failed(…))`: Das Schreiben
+/// ist gescheitert; `Ok(Some(…))`: geschrieben, aber die Arbeitsfläche startet nicht wieder.
+pub(crate) fn put_files(runner: &mut dyn Runner, env: &Env, files: &[(&str, Vec<u8>)]) -> Result<Option<String>, PutError> {
     match runner.run("systemctl", &args(&["--user", "is-active", "--quiet", PLASMASHELL_SERVICE])) {
-        Err(e) => return (false, e),
+        Err(e) => return Err(PutError::Unchanged(format!("{e} Nichts geändert."))),
         Ok(out) if out.code != 0 => {
-            return (false, "Die Arbeitsfläche von Plasma läuft hier nicht als Dienst des Benutzers; \
-                            ohne das lässt sich die Sicherung nicht sicher zurückspielen. Nichts geändert.".to_string());
+            return Err(PutError::Unchanged("Die Arbeitsfläche von Plasma läuft hier nicht als Dienst des Benutzers; \
+                        ohne das lassen sich die Leisten nicht sicher zurückspielen. Nichts geändert.".to_string()));
         }
         Ok(_) => {}
     }
     if let Some(why) = run_ok(runner, "systemctl", &["--user", "stop", PLASMASHELL_SERVICE]) {
-        return (false, format!("Die Arbeitsfläche ließ sich nicht anhalten ({why}). Nichts geändert."));
+        return Err(PutError::Unchanged(format!("Die Arbeitsfläche ließ sich nicht anhalten ({why}). Nichts geändert.")));
     }
     let mut copy_error = None;
-    for file in CONFIG_FILES {
-        let from = latest.dir.join(file);
-        if from.is_file() {
-            if let Err(e) = std::fs::copy(&from, env.config_home.join(file)) {
-                copy_error = Some(format!("{file}: {e}"));
-                break;
-            }
+    for (file, content) in files {
+        if let Err(e) = std::fs::write(env.config_home.join(file), content) {
+            copy_error = Some(format!("{file}: {e}"));
+            break;
         }
     }
     // Die Arbeitsfläche in jedem Fall wieder starten.
     let start_error = run_ok(runner, "systemctl", &["--user", "start", PLASMASHELL_SERVICE]);
-    if let Some(why) = copy_error {
-        return (false, format!("Die Sicherung ließ sich nicht zurückspielen ({why})."));
+    match copy_error {
+        Some(why) => Err(PutError::Failed(format!("Die Dateien der Leisten ließen sich nicht zurückschreiben ({why})."))),
+        None => Ok(start_error),
     }
-    let _ = std::fs::remove_dir_all(&latest.dir);
-    // welches Layout jetzt wieder gilt, ist nicht bekannt
-    let _ = std::fs::remove_file(applied_file(env));
-    match start_error {
-        None => (true, "Die vorherige Anordnung ist wiederhergestellt.".to_string()),
-        Some(why) => (false, format!("Die Sicherung ist zurückgespielt, aber die Arbeitsfläche startet nicht ({why}). \
-                                      Bitte ab- und wieder anmelden.")),
+}
+
+/// Warum [`put_files`] nicht durchlief.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PutError {
+    /// Es wurde nichts geändert.
+    Unchanged(String),
+    /// Das Schreiben ist mittendrin gescheitert.
+    Failed(String),
+}
+
+impl PutError {
+    /// Der Text für die Oberfläche.
+    pub(crate) fn text(&self) -> &str {
+        match self {
+            Self::Unchanged(t) | Self::Failed(t) => t,
+        }
     }
+}
+
+/// Eine Arbeitsfläche (Containment) in der Datei mit den Leisten – eine je Bildschirm und Aktivität.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Desktop {
+    /// Nummer des Containments
+    pub id: String,
+    /// Bildschirm (`lastScreen`)
+    pub screen: String,
+    /// Aktivität
+    pub activity: String,
+}
+
+/// Die Arbeitsflächen in der Datei mit den Leisten. Leisten und der Systemabschnitt der Leiste
+/// gehören nicht dazu (sie haben keine Aktivität).
+pub(crate) fn desktops(doc: &IniDoc) -> Vec<Desktop> {
+    doc.group_names().into_iter()
+        .filter_map(|g| g.strip_prefix("Containments][").filter(|id| !id.contains("][")))
+        .filter_map(|id| {
+            let group = format!("Containments][{id}");
+            let activity = doc.get(&group, "activityId").unwrap_or_default();
+            if activity.is_empty() || doc.get(&group, "plugin") == Some("org.kde.panel") {
+                return None;
+            }
+            Some(Desktop { id: id.to_string(), screen: doc.get(&group, "lastScreen").unwrap_or("0").to_string(),
+                           activity: activity.to_string() })
+        })
+        .collect()
 }
 
 /// Führt einen Befehl aus; `None` bei Erfolg, sonst der Grund.

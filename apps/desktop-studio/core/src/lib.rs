@@ -12,8 +12,11 @@ pub mod env;
 pub mod ini;
 pub mod layout;
 pub mod overview;
+pub mod own_layout;
+pub mod profile;
 pub mod report;
 pub mod run;
+pub mod store;
 pub mod theme;
 pub mod wallpaper;
 

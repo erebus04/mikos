@@ -9,7 +9,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::{accent, layout, theme, wallpaper, Defaults, Env, Overview, State};
+use crate::{accent, layout, own_layout, theme, wallpaper, Defaults, Env, Overview, State};
 
 /// Bildschirmgröße, nach der das Vorschaubild eines Wallpaper-Pakets gewählt wird. Die Vorschau
 /// ist klein und im Format 16:9; dafür genügt diese Größe auf jedem Bildschirm.
@@ -101,8 +101,11 @@ impl Desk {
         let current = layout::current_id(env, &panels, defaults.as_ref());
         let layout_name = match layout::catalog(defaults.as_ref()).into_iter().find(|l| Some(l.id) == current) {
             Some(entry) => entry.title.to_string(),
-            None if panels.is_empty() => "Nicht erkannt".to_string(),
-            None => "Eigene Anordnung".to_string(),
+            None => match own_layout::current_name(env) {
+                Some(name) => name,
+                None if panels.is_empty() => "Nicht erkannt".to_string(),
+                None => "Eigene Anordnung".to_string(),
+            },
         };
 
         Self {

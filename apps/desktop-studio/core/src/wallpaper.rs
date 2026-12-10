@@ -5,12 +5,12 @@
 //! Stelle und ist die Vorauswahl. Gesetzt wird nur über die üblichen Plasma-Wege, als Wahl des
 //! Benutzers; der Anmeldebildschirm gehört `mikos-sddm` und wird nicht angefasst.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use crate::ini::Ini;
+use crate::ini::{Ini, IniDoc};
 use crate::run::Runner;
 use crate::{Defaults, Env};
 
@@ -242,7 +242,7 @@ pub fn catalog_json(entries: &[Entry]) -> String {
 // Was ist gerade gesetzt?
 
 /// Pfad aus einem Wert, wie Plasma ihn ablegt: mit oder ohne `file://`, Sonderzeichen als `%XX`.
-fn normalize(value: &str) -> String {
+pub(crate) fn normalize(value: &str) -> String {
     let raw = value.strip_prefix("file://").unwrap_or(value);
     let bytes = raw.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
@@ -358,12 +358,14 @@ fn parse_output_name(name: &str) -> Option<(String, u32, u32)> {
 }
 
 /// Ältere Zuschnitte desselben Bildes, die nach dem Setzen von `keep` nicht mehr gebraucht werden.
+/// Was „Rückgängig“ oder ein Profil noch braucht, bleibt.
 pub fn stale_outputs(env: &Env, keep: &Path) -> Vec<PathBuf> {
     let Some((slug, _, _)) = keep.file_name().and_then(|n| parse_output_name(&n.to_string_lossy())) else {
         return Vec::new();
     };
+    let used = in_use(env);
     sorted_children(&env.wallpaper_output_dir()).into_iter()
-        .filter(|p| p != keep && p.is_file())
+        .filter(|p| p != keep && p.is_file() && !used.contains(&p.to_string_lossy().into_owned()))
         .filter(|p| p.file_name().and_then(|n| parse_output_name(&n.to_string_lossy())).is_some_and(|(s, _, _)| s == slug))
         .collect()
 }
@@ -464,6 +466,144 @@ pub fn apply(runner: &mut dyn Runner, path: &str, kind: Kind, desktop: bool, loc
         steps.push(step);
     }
     steps
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rückgängig
+
+/// Der Hintergrund vor dem letzten Setzen, für „Rückgängig“.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Previous {
+    /// Zeitpunkt in Sekunden seit 1970
+    pub time: u64,
+    /// je Arbeitsfläche, wie sie war
+    pub desktops: Vec<PreviousDesktop>,
+    /// Sperrbildschirm: `plugin`, `image`, `preview` → Wert, wie er in der Datei stand
+    /// (fehlt ein Eintrag, war der Wert nicht gesetzt)
+    pub lock: BTreeMap<String, String>,
+}
+
+/// Eine Arbeitsfläche vor dem letzten Setzen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreviousDesktop {
+    /// Bildschirm
+    pub screen: String,
+    /// Modul des Hintergrunds (Bild, Diashow, Farbe …)
+    pub plugin: String,
+    /// Wert `Image` des Bild-Moduls, leer wenn keiner gesetzt war
+    pub image: String,
+}
+
+/// Die Werte des Sperrbildschirms: Name, Gruppen in `kscreenlockerrc`, Schlüssel.
+const LOCK_KEYS: [(&str, &[&str], &str); 3] = [
+    ("plugin", &["Greeter"], "WallpaperPlugin"),
+    ("image", &["Greeter", "Wallpaper", "org.kde.image", "General"], "Image"),
+    ("preview", &["Greeter", "Wallpaper", "org.kde.image", "General"], "PreviewImage"),
+];
+
+fn previous_file(env: &Env) -> PathBuf {
+    env.data_home.join("desktop-studio").join("wallpaper-vorher.json")
+}
+
+/// Die Werte des Sperrbildschirms, wie sie jetzt in `kscreenlockerrc` stehen.
+pub(crate) fn lock_values(env: &Env) -> BTreeMap<String, String> {
+    let ini = Ini::load(&env.config_home.join("kscreenlockerrc")).unwrap_or_default();
+    LOCK_KEYS.iter()
+        .filter_map(|(name, groups, key)| ini.get(&groups.join("]["), key).map(|v| ((*name).to_string(), v.to_string())))
+        .collect()
+}
+
+/// Die Aufrufe von `kwriteconfig6`, die den Sperrbildschirm auf diese Werte setzen; was fehlt,
+/// wird entfernt.
+pub(crate) fn lock_calls(values: &BTreeMap<String, String>) -> Vec<Vec<String>> {
+    LOCK_KEYS.iter().map(|(name, groups, key)| {
+        let mut call = vec!["--file".to_string(), "kscreenlockerrc".to_string()];
+        for g in *groups {
+            call.extend(["--group".to_string(), (*g).to_string()]);
+        }
+        call.extend(["--key".to_string(), (*key).to_string()]);
+        match values.get(*name) {
+            Some(value) => call.push(value.clone()),
+            None => call.push("--delete".to_string()),
+        }
+        call
+    }).collect()
+}
+
+/// Hält den jetzigen Hintergrund für „Rückgängig“ fest. Scheitert das, wird trotzdem gesetzt.
+pub fn remember(env: &Env, now: u64) {
+    let doc = std::fs::read_to_string(env.config_home.join("plasma-org.kde.plasma.desktop-appletsrc"))
+        .map(|t| IniDoc::parse(&t)).unwrap_or_default();
+    let desktops = crate::layout::desktops(&doc).into_iter().map(|d| {
+        let main = format!("Containments][{}", d.id);
+        PreviousDesktop {
+            screen: d.screen,
+            plugin: doc.get(&main, "wallpaperplugin").unwrap_or("org.kde.image").to_string(),
+            image: doc.get(&format!("{main}][Wallpaper][org.kde.image][General"), "Image").unwrap_or_default().to_string(),
+        }
+    }).collect();
+    let _ = crate::store::write_json(&previous_file(env), &Previous { time: now, desktops, lock: lock_values(env) });
+}
+
+/// Der festgehaltene Hintergrund, falls es einen gibt.
+pub fn previous(env: &Env) -> Option<Previous> {
+    crate::store::read_json(&previous_file(env))
+}
+
+/// Die Bilder, die noch gebraucht werden: für „Rückgängig“ und in gesicherten Profilen.
+fn in_use(env: &Env) -> HashSet<String> {
+    let mut out: HashSet<String> = previous(env).into_iter()
+        .flat_map(|p| p.desktops.into_iter().map(|d| d.image).chain(p.lock.into_values()))
+        .map(|v| normalize(&v))
+        .collect();
+    out.extend(crate::profile::images(env).into_iter().map(|v| normalize(&v)));
+    out
+}
+
+/// Skript für Plasma: je Arbeitsfläche das Bild wieder eintragen und das Modul zurückstellen. Die
+/// Einstellungen anderer Module (etwa einer Diashow) hat das Setzen nicht angefasst; sie gelten
+/// dann wieder. `VORHER` wird durch die Liste aus [`Previous::desktops`] ersetzt (als JSON).
+const UNDO_SCRIPT: &str = r#"var vorher = VORHER;
+var alle = desktops();
+for (var i = 0; i < alle.length; i++) {
+    var d = alle[i];
+    for (var j = 0; j < vorher.length; j++) {
+        var v = vorher[j];
+        if (String(d.screen) !== v.screen) { continue; }
+        if (v.image.length > 0) {
+            d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+            d.writeConfig("Image", v.image);
+        }
+        d.wallpaperPlugin = v.plugin;
+        break;
+    }
+}
+"#;
+
+/// Holt den festgehaltenen Hintergrund zurück – Desktop und Sperrbildschirm – und verwirft ihn
+/// danach. Gibt Erfolg und einen Text für die Oberfläche zurück.
+pub fn undo(runner: &mut dyn Runner, env: &Env) -> (bool, String) {
+    let Some(previous) = previous(env) else {
+        return (false, "Es gibt keinen vorherigen Hintergrund, der sich zurückholen ließe.".to_string());
+    };
+    if !previous.desktops.is_empty() {
+        let list = serde_json::to_string(&previous.desktops).unwrap_or_else(|_| "[]".to_string());
+        let script = UNDO_SCRIPT.replace("VORHER", &list);
+        if let Some(why) = crate::layout::evaluate_script(runner, &script) {
+            return (false, format!("Der vorherige Hintergrund ließ sich nicht zurückholen: {why}"));
+        }
+    }
+    for call in lock_calls(&previous.lock) {
+        if let Ok(out) = runner.run("kwriteconfig6", &call) {
+            if out.code != 0 {
+                return (false, "Der Desktop-Hintergrund ist zurückgeholt, der Sperrbildschirm nicht (kwriteconfig6 meldet einen Fehler).".to_string());
+            }
+        } else {
+            return (false, "Der Desktop-Hintergrund ist zurückgeholt, der Sperrbildschirm nicht (kwriteconfig6 fehlt).".to_string());
+        }
+    }
+    let _ = std::fs::remove_file(previous_file(env));
+    (true, "Der vorherige Hintergrund ist wieder gesetzt – auf dem Desktop und auf dem Sperrbildschirm.".to_string())
 }
 
 /// Das Ergebnis in einem Satz: ob alles geklappt hat, und der Text für die Anzeige.
@@ -721,5 +861,53 @@ mod tests {
         assert_eq!(install_extra(&mut Code(126)), (false, "Abgebrochen – es wurde nichts installiert.".to_string()));
         assert!(install_extra(&mut Code(127)).1.starts_with("Die Anmeldung als Verwalter"));
         assert!(install_extra(&mut Code(1)).1.contains("Request dismissed"));
+    }
+
+    #[test]
+    fn rueckgaengig_holt_den_vorherigen_hintergrund() {
+        let (d, _) = system("rueckgaengig");
+        let env = d.env();
+        let dir = "home/.local/share/wallpapers/desktop-studio";
+        let old = d.write(&format!("{dir}/See-5120x1440-p000.png"), "x");
+        d.write("home/.config/plasma-org.kde.plasma.desktop-appletsrc", &format!(
+            "[Containments][1]\nactivityId=a\nlastScreen=0\nwallpaperplugin=org.kde.image\n\
+             [Containments][1][Wallpaper][org.kde.image][General]\nImage=file://{}\n\
+             [Containments][5]\nactivityId=a\nlastScreen=1\nwallpaperplugin=org.kde.slideshow\n\
+             [Containments][9]\nlastScreen=0\nlocation=4\nplugin=org.kde.panel\n", old.display()));
+        d.write("home/.config/kscreenlockerrc", "[Greeter]\nWallpaperPlugin=org.kde.image\n");
+        assert!(previous(&env).is_none());
+        let mut r = RecordingRunner::default();
+        assert!(!undo(&mut r, &env).0, "ohne Festgehaltenes nichts zu tun");
+
+        remember(&env, 42);
+        let p = previous(&env).unwrap();
+        assert_eq!(p.time, 42);
+        assert_eq!(p.desktops, [
+            PreviousDesktop { screen: "0".into(), plugin: "org.kde.image".into(), image: format!("file://{}", old.display()) },
+            PreviousDesktop { screen: "1".into(), plugin: "org.kde.slideshow".into(), image: String::new() },
+        ]);
+        assert_eq!(p.lock, BTreeMap::from([("plugin".to_string(), "org.kde.image".to_string())]));
+
+        // ein neuer Zuschnitt desselben Bildes räumt den alten nicht weg, solange „Rückgängig“ ihn braucht
+        let keep = d.0.join(format!("{dir}/See-5120x1440-m050.png"));
+        assert!(stale_outputs(&env, &keep).is_empty());
+
+        let (ok, text) = undo(&mut r, &env);
+        assert!(ok, "{text}");
+        let calls: Vec<String> = r.calls.iter().map(|c| c.join(" ")).collect();
+        assert_eq!(calls.len(), 4, "{calls:?}");
+        assert!(calls[0].starts_with("busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s var vorher = [{"));
+        assert!(calls[0].contains(&format!("\"image\":\"file://{}\"", old.display())));
+        assert!(calls[0].contains("d.wallpaperPlugin = v.plugin;"));
+        assert_eq!(calls[1], "kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.image");
+        assert!(calls[2].ends_with("--key Image --delete"));
+        assert!(previous(&env).is_none(), "nach dem Zurückholen verbraucht");
+        assert_eq!(stale_outputs(&env, &keep), [old]);
+
+        // antwortet Plasma nicht, bleibt das Festgehaltene
+        remember(&env, 43);
+        let mut r = RecordingRunner { failing: vec![("busctl".into(), "keine Sitzung".into())], ..Default::default() };
+        assert!(!undo(&mut r, &env).0);
+        assert!(previous(&env).is_some());
     }
 }

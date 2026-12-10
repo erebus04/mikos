@@ -64,6 +64,13 @@ pub fn state(env: &Env, defaults: Option<&Defaults>) -> State {
     State { available: true, current }
 }
 
+/// Was die Darstellung einstellt: Kennung → Wert (das Kvantum-Theme in der Fassung ohne Akzentfarbe).
+pub(crate) fn targets(defaults: &Defaults, light: bool) -> BTreeMap<String, String> {
+    PARTS.iter()
+        .filter_map(|(id, key, _)| overview::expected_value(defaults, key, light).map(|v| ((*id).to_string(), v.to_string())))
+        .collect()
+}
+
 /// Als JSON für die Oberfläche.
 pub fn state_json(env: &Env, defaults: Option<&Defaults>) -> String {
     serde_json::to_string(&state(env, defaults)).unwrap_or_else(|_| "{}".to_string())

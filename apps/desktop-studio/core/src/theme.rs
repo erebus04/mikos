@@ -548,7 +548,7 @@ pub(crate) fn apply_component(runner: &mut dyn Runner, env: &Env, id: &str, valu
 }
 
 /// Reihenfolge beim Anwenden eines eigenen Themes.
-const APPLY_ORDER: [&str; 9] = ["look-and-feel", "color-scheme", "plasma-theme", "icons", "cursor", "widget-style",
+pub(crate) const APPLY_ORDER: [&str; 9] = ["look-and-feel", "color-scheme", "plasma-theme", "icons", "cursor", "widget-style",
                                 "kvantum", "gtk-theme", "decoration"];
 
 pub(crate) const RESTART_HINT: &str = "Bereits geöffnete Programme übernehmen es zum Teil erst nach einem Neustart des Programms.";
