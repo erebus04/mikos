@@ -25,6 +25,8 @@ Kirigami.ScrollablePage {
 
     property string selectedId: ""
     readonly property var selected: entries.find(e => e.id === selectedId) ?? null
+    // der Stand vor dem letzten Wechsel (Theme, Darstellung oder Vorgabe), für „Rückgängig“
+    readonly property var previous: entries.find(e => e.id === "saved:vor-dem-letzten-wechsel") ?? null
 
     function missingText(n) {
         return n === 1 ? "1 Bestandteil fehlt" : n + " Bestandteile fehlen"
@@ -78,6 +80,13 @@ Kirigami.ScrollablePage {
     }
 
     actions: [
+        Kirigami.Action {
+            text: "Rückgängig"
+            icon.name: "edit-undo"
+            tooltip: "Den Stand vor dem letzten Wechsel von Theme oder Darstellung wiederherstellen"
+            enabled: !page.backend.busy && page.previous !== null && !page.previous.current
+            onTriggered: page.backend.apply(page.previous.id)
+        },
         Kirigami.Action {
             text: "Sichern …"
             icon.name: "document-save-as"

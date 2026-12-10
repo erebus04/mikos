@@ -94,6 +94,16 @@ Kirigami.ScrollablePage {
 
     actions: [
         Kirigami.Action {
+            text: "Rückgängig"
+            icon.name: "edit-undo"
+            tooltip: page.backend.undoTime > 0
+                     ? "Den Hintergrund vor dem letzten Setzen zurückholen (gesetzt am "
+                       + new Date(page.backend.undoTime).toLocaleString(Qt.locale(), "dd.MM.yyyy, HH:mm") + " Uhr)"
+                     : "Den Hintergrund vor dem letzten Setzen zurückholen"
+            enabled: !page.backend.busy && page.backend.undoTime > 0
+            onTriggered: page.backend.undo()
+        },
+        Kirigami.Action {
             text: "Eigenes Bild …"
             icon.name: "document-open"
             enabled: !page.backend.busy

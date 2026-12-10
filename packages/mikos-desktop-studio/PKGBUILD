@@ -76,8 +76,10 @@ check() {
     || { file "$cropped"; echo "mikos-desktop-studio: Der Zuschnitt hat nicht die verlangte Größe." >&2; return 1; }
 
   # Oberfläche: ohne Bildschirm laden, jede Seite einmal öffnen, auf der Übersicht eine Einstellung
-  # auf die Vorgabe setzen, auf der Wallpaper-Seite ein eigenes Bild zuschneiden und setzen, auf der Layout-Seite ein Layout anwenden und zurücknehmen,
-  # auf der Theme-Seite ein Theme sichern, anwenden, exportieren, importieren und löschen. Statt der Plasma-Werkzeuge stehen Attrappen im Pfad, die
+  # auf die Vorgabe setzen, auf der Wallpaper-Seite ein eigenes Bild zuschneiden, setzen und zurücknehmen,
+  # auf der Layout-Seite ein Layout anwenden und zurücknehmen, ein eigenes sichern und anwenden,
+  # auf der Theme-Seite ein Theme sichern, anwenden, exportieren, importieren und löschen, auf der
+  # Profil-Seite ein Profil sichern, ein anderes anwenden und zurücknehmen. Statt der Plasma-Werkzeuge stehen Attrappen im Pfad, die
   # nur mitschreiben, womit sie aufgerufen werden. Schlägt fehl, wenn QML, Kirigami und die
   # Programmlogik nicht zusammenpassen.
   install -dm755 "$srcdir/stubs"
@@ -88,15 +90,20 @@ check() {
     chmod 755 "$srcdir/stubs/$tool"
   done
   # Layout-Seite: Plasma selbst wird ebenfalls gespielt. Die Attrappe für busctl legt das Skript
-  # ab, das Plasma bekäme, tut so, als habe Plasma daraufhin seine Leisten neu geschrieben, und
-  # antwortet wie Plasma ohne Meldung. systemctl (Arbeitsfläche anhalten und starten) schreibt nur mit.
+  # ab, das Plasma bekäme, tut bei einem Layout so, als habe Plasma daraufhin seine Leisten neu
+  # geschrieben, und antwortet wie Plasma ohne Meldung. Das Skript für „Rückgängig“ der
+  # Wallpaper-Seite landet in einer eigenen Datei. systemctl (Arbeitsfläche anhalten und starten)
+  # schreibt nur mit.
   local applets="$srcdir/home/.config/plasma-org.kde.plasma.desktop-appletsrc" script="$srcdir/layout-script.js"
+  local undo_script="$srcdir/wallpaper-undo.js"
   cat > "$srcdir/stubs/busctl" <<STUB
 #!/bin/sh
 echo "busctl \$1 \$2 \$3 \$4 \$5 \$6 \$7" >> "$calls"
 if [ "\$6" = evaluateScript ]; then
-  printf '%s' "\$8" > "$script"
-  echo "nach dem Wechsel" > "$applets"
+  case "\$8" in
+    "var vorher"*) printf '%s' "\$8" > "$undo_script" ;;
+    *) printf '%s' "\$8" > "$script"; echo "nach dem Wechsel" > "$applets" ;;
+  esac
   echo 's ""'
 fi
 STUB
@@ -106,7 +113,7 @@ STUB
   # Die Leisten-Datei, wie Plasma sie schreibt: das MikOS-Wallpaper als Hintergrund und eine Leiste
   # unten. Daraus zeichnet die Übersicht ihre Vorschau.
   local before="$srcdir/applets.before"
-  printf '[Containments][1]\nplugin=org.kde.plasma.folder\nlocation=0\n[Containments][1][Wallpaper][org.kde.image][General]\nImage=file://%s\n[Containments][2]\nplugin=org.kde.panel\nlocation=4\nlastScreen=0\n[Containments][2][Applets][3]\nplugin=org.kde.plasma.kickoff\n[Containments][2][Applets][4]\nplugin=org.kde.plasma.icontasks\n[Containments][2][Applets][5]\nplugin=org.kde.plasma.systemtray\n[Containments][2][Applets][6]\nplugin=org.kde.plasma.digitalclock\n' \
+  printf '[Containments][1]\nactivityId=probe\nlastScreen=0\nplugin=org.kde.plasma.folder\nlocation=0\n[Containments][1][Wallpaper][org.kde.image][General]\nImage=file://%s\n[Containments][2]\nplugin=org.kde.panel\nlocation=4\nlastScreen=0\n[Containments][2][Applets][3]\nplugin=org.kde.plasma.kickoff\n[Containments][2][Applets][4]\nplugin=org.kde.plasma.icontasks\n[Containments][2][Applets][5]\nplugin=org.kde.plasma.systemtray\n[Containments][2][Applets][6]\nplugin=org.kde.plasma.digitalclock\n' \
     "$_root/branding/wallpaper/MikOS/contents/images/3840x2160.png" > "$applets"
   cp "$applets" "$before"
   # Theme-Seite: ein eingestelltes Aussehen, dessen Bestandteile "installiert" sind. Der Selbsttest
@@ -138,7 +145,14 @@ STUB
   printf '/* hell, dunkel */\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/gtk-dark.css"
   printf 'png\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/assets/knopf.png"
   printf '/* hell, GTK 3 */\n' > "$share/themes/Colloid-Light-Nord/gtk-3.0/gtk.css"
-  rm -f "$script"
+  # Profil-Seite: ein vorbereitetes Profil „Abend“ – helle Darstellung, Akzentfarbe Grün, ein anderer
+  # Sperrbildschirm und die Leiste oben. Der Selbsttest wendet es an und nimmt den Wechsel zurück.
+  local profile="$data/desktop-studio/profiles/abend"
+  install -dm755 "$profile"
+  printf '{"format":1,"name":"Abend","created":1700000000,"components":{"color-scheme":"ColloidLightNord","plasma-theme":"Colloid-light-nord","icons":"Colloid-Nord-Light","kvantum":"MikOSAkzent","gtk-theme":"Colloid-Light-Nord","widget-style":"kvantum"},"accent":"#a3be8c","lock":{"plugin":"org.kde.image","image":"file:///abend.png"},"layout":""}\n' \
+    > "$profile/profil.json"
+  sed 's/^location=4$/location=3/' "$before" > "$profile/plasma-org.kde.plasma.desktop-appletsrc"
+  rm -f "$script" "$undo_script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
   # Was die Übersicht aus diesen Dateien liest, steht auch in der Textausgabe.
@@ -162,13 +176,14 @@ STUB
        DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" \
        DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
        DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus DESKTOP_STUDIO_SELFTEST_RESET=widget-style DESKTOP_STUDIO_SELFTEST_INSTALL=1 \
+       DESKTOP_STUDIO_SELFTEST_PROFILE=abend \
        DESKTOP_STUDIO_SELFTEST_THEME="$exported" DESKTOP_STUDIO_CHANGE_ICONS="$srcdir/stubs/plasma-changeicons" \
        timeout 180 "$app" --selftest > "$out" 2>&1; then
     cat "$out"
     echo "mikos-desktop-studio: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
     return 1
   fi
-  grep -q 'Selbsttest: 5 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
+  grep -q 'Selbsttest: 6 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
   # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.
@@ -195,9 +210,16 @@ STUB
   set_file=$(sed -n 's/^plasma-apply-wallpaperimage //p' "$calls")
   [[ $set_file == "$srcdir"/home/.local/share/wallpapers/desktop-studio/Mein-Testbild-*x*-m020.png && -f $set_file ]] \
     || { cat "$calls"; echo "mikos-desktop-studio: Als Desktop-Hintergrund wurde nicht der Zuschnitt gesetzt." >&2; return 1; }
-  [[ $(grep -c '^kwriteconfig6 --file kscreenlockerrc ' "$calls") == 3 ]] \
+  # (je drei Aufrufe beim Setzen, beim Zurücknehmen und beim Anwenden des Profils)
+  [[ $(grep -c '^kwriteconfig6 --file kscreenlockerrc ' "$calls") == 9 ]] \
     && grep -qF -- "--key Image file://$set_file" "$calls" \
     || { cat "$calls"; echo "mikos-desktop-studio: Der Sperrbildschirm wurde nicht wie erwartet gesetzt." >&2; return 1; }
+  # Rückgängig: Plasma bekommt den Hintergrund davor (je Arbeitsfläche), der Sperrbildschirm war nicht gesetzt
+  grep -qF 'Selbsttest Wallpaper Rückgängig: Der vorherige Hintergrund ist wieder gesetzt' "$out" \
+    && grep -qF "\"image\":\"file://$_root/branding/wallpaper/MikOS/contents/images/3840x2160.png\"" "$undo_script" \
+    && grep -qF 'd.wallpaperPlugin = v.plugin;' "$undo_script" \
+    && grep -qxF 'kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin --delete' "$calls" \
+    || { cat "$out" "$undo_script"; echo "mikos-desktop-studio: Das Zurücknehmen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Layout: angewendet (Skript „Fokus“ mit dem Startsymbol aus den MikOS-Vorgaben an Plasma
   # übergeben), dann zurückgenommen (Arbeitsfläche angehalten, Sicherung zurückgespielt, gestartet).
   grep -qF 'Selbsttest Layout: Das Layout „Fokus“ ist angewendet. Die vorherige Anordnung ist gesichert' "$out" \
@@ -206,13 +228,21 @@ STUB
     || { cat "$out"; echo "mikos-desktop-studio: Das Zurücknehmen des Layouts im Selbsttest hat nicht geklappt." >&2; return 1; }
   grep -qF 'top.height = 30;' "$script" && grep -qF 'writeConfig("icon", "mikos-logo")' "$script" \
     || { cat "$script"; echo "mikos-desktop-studio: An Plasma ging nicht das erwartete Skript." >&2; return 1; }
+  # (am Ende des Selbsttests: nach Layout, eigenem Layout, Profil und dessen Rücknahme wieder der Stand vom Anfang)
   cmp -s "$applets" "$before" \
     || { cat "$applets"; echo "mikos-desktop-studio: Die Sicherung der Leisten wurde nicht zurückgespielt." >&2; return 1; }
+  # Arbeitsfläche angehalten und gestartet: Layout zurück, eigenes Layout, Profil, Profil zurück
   grep -qxF 'busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s' "$calls" \
-    && [[ $(grep -c '^systemctl --user \(is-active --quiet\|stop\|start\) plasma-plasmashell.service$' "$calls") == 3 ]] \
+    && [[ $(grep -c '^systemctl --user \(is-active --quiet\|stop\|start\) plasma-plasmashell.service$' "$calls") == 12 ]] \
     || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Layout." >&2; return 1; }
-  [[ -z $(ls -A "$srcdir/home/.local/share/desktop-studio/layout-backups" 2>/dev/null) ]] \
-    || { echo "mikos-desktop-studio: Die zurückgespielte Sicherung liegt noch da." >&2; return 1; }
+  # Die Sicherung des Layout-Wechsels ist verbraucht; je eine gibt es vom eigenen Layout, vom Profil und von dessen Rücknahme.
+  [[ $(ls "$srcdir/home/.local/share/desktop-studio/layout-backups" 2>/dev/null | wc -l) == 3 ]] \
+    || { ls -la "$srcdir/home/.local/share/desktop-studio/layout-backups"; echo "mikos-desktop-studio: unerwartete Sicherungen der Leisten." >&2; return 1; }
+  # Das eigene Layout: gesichert und angewendet; der Hintergrund bleibt
+  grep -qF 'Selbsttest eigenes Layout sichern: Die jetzige Anordnung ist als Layout „Selbsttest-Layout“ gesichert.' "$out" \
+    && grep -qF 'Selbsttest eigenes Layout: Das Layout „Selbsttest-Layout“ ist angewendet; der Desktop-Hintergrund ist geblieben.' "$out" \
+    && cmp -s "$data/desktop-studio/layouts/selbsttest-layout/plasma-org.kde.plasma.desktop-appletsrc" "$before" \
+    || { cat "$out"; echo "mikos-desktop-studio: Das eigene Layout im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Theme: gesichert, angewendet (jeder Bestandteil über sein Werkzeug), exportiert, importiert, gelöscht.
   local line
   for line in 'sichern: Der jetzige Stand ist als „Selbsttest“ gesichert.' \
@@ -260,8 +290,23 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     && grep -qx '/\* hell \*/' "$srcdir/home/.config/gtk-4.0/gtk.css" && [[ -f "$srcdir/home/.config/gtk-4.0/assets/knopf.png" ]] \
     && [[ -f "$srcdir/home/.themes/Colloid-Light-Nord/gtk-3.0/gtk.css" ]] \
     || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Umstellen auf die helle Darstellung im Selbsttest hat nicht geklappt." >&2; return 1; }
-  # 18 Aufrufe wie bisher, 9 für die helle Darstellung
-  [[ $(wc -l < "$calls") == 27 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
+  # Das Profil: gesichert; „Abend“ angewendet – helle Darstellung, Anwendungsstil, Akzentfarbe samt
+  # Kvantum-Fassung, Sperrbildschirm, Leisten –, danach zurückgenommen (nur die Leisten sind in den
+  # Dateien anders; die Attrappen schreiben sonst nichts).
+  grep -qF 'Selbsttest Profil sichern: Der jetzige Desktop ist als Profil „Selbsttest“ gesichert.' "$out" \
+    && grep -qF 'Selbsttest Profil anwenden: Das Profil „Abend“ ist angewendet.' "$out" \
+    && grep -qF 'Selbsttest Profil Rückgängig: Der Stand vor dem letzten Profilwechsel ist wiederhergestellt.' "$out" \
+    && grep -qxF 'kwriteconfig6 --file kdeglobals --group General --key AccentColor 163,190,140' "$calls" \
+    && grep -qxF 'plasma-apply-colorscheme --accent-color #a3be8c' "$calls" \
+    && grep -qxF 'kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image file:///abend.png' "$calls" \
+    && [[ $(grep -cxF 'plasma-apply-colorscheme ColloidLightNord' "$calls") == 2 ]] \
+    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Profil im Selbsttest hat nicht geklappt." >&2; return 1; }
+  [[ $(ls "$data/desktop-studio/profiles" | tr '\n' ' ') == "abend selbsttest vor-dem-letzten-wechsel " ]] \
+    && grep -qF '"name": "Stand vor dem letzten Profilwechsel"' "$data/desktop-studio/profiles/vor-dem-letzten-wechsel/profil.json" \
+    || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
+  # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 4 für das
+  # Zurücknehmen des Wallpapers, 3 für das eigene Layout, 19 für das Profil und 3 für dessen Rücknahme
+  [[ $(wc -l < "$calls") == 56 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 56)." >&2; return 1; }
 }
 
 package() {

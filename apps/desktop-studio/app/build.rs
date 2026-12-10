@@ -16,9 +16,10 @@ fn main() {
             "qml/InfoPage.qml",
             "qml/ThemePage.qml",
             "qml/ThemeSketch.qml",
+            "qml/ProfilePage.qml",
         ]),
     )
-    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/imaging.rs"])
+    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/imaging.rs"])
     // Bildverarbeitung mit Qt (lesen, zuschneiden, speichern)
     .include_dir("cpp")
     .cpp_files(["cpp/imaging.cpp", "cpp/imaging.h"])

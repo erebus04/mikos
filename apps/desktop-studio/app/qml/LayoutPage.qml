@@ -1,5 +1,6 @@
-// Layout: eine fertige Anordnung der Leisten wählen und anwenden. Vor jedem Wechsel wird die
-// jetzige Anordnung gesichert; „Rückgängig“ holt sie Schritt für Schritt zurück.
+// Layout: eine fertige Anordnung der Leisten wählen und anwenden – oder die jetzige unter einem
+// Namen sichern und später wieder anwenden (eigene Layouts). Vor jedem Wechsel wird die jetzige
+// Anordnung gesichert; „Rückgängig“ holt sie Schritt für Schritt zurück.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -15,8 +16,15 @@ Kirigami.ScrollablePage {
     // [{ id, title, description, note, isDefault, panels: [...] }]
     readonly property var entries: JSON.parse(backend.entriesJson.length > 0 ? backend.entriesJson : "[]")
 
+    // eigene Layouts: [{ id: "own:…", name, created, panels: [...], description, current }]
+    readonly property var own: JSON.parse(backend.ownJson.length > 0 ? backend.ownJson : "[]")
+
     property string selectedId: ""
-    readonly property var selected: entries.find(e => e.id === selectedId) ?? null
+    readonly property var selected: entries.find(e => e.id === selectedId) ?? own.find(e => e.id === selectedId) ?? null
+    readonly property bool selectedOwn: selected !== null && selected.id.startsWith("own:")
+    readonly property string selectedName: selected === null ? "" : (selectedOwn ? selected.name : selected.title)
+    // das eigene Layout, für das die Rückfrage zum Löschen offen ist
+    property var asked: null
 
     // Seitenverhältnis des breitesten Bildschirms, für die Vorschau (Höhe durch Breite)
     readonly property real screenAspect: {
@@ -48,6 +56,19 @@ Kirigami.ScrollablePage {
         confirmDialog.open()
         confirmDialog.close()
         backend.apply(id)
+    }
+
+    // Für den Selbsttest: die Rückfragen zu eigenen Layouts einmal öffnen und schließen.
+    function selfTestDialogs() {
+        asked = own.length > 0 ? own[0] : null
+        for (const d of [saveDialog, deleteDialog]) {
+            d.open()
+            d.close()
+        }
+    }
+
+    function dateText(seconds) {
+        return seconds > 0 ? "Gesichert am " + new Date(seconds * 1000).toLocaleString(Qt.locale(), "dd.MM.yyyy, HH:mm") + " Uhr" : ""
     }
 
     // Vom Hauptfenster gerufen, wenn es wieder nach vorn kommt.
@@ -85,6 +106,16 @@ Kirigami.ScrollablePage {
             tooltip: "Die Anordnung vor dem letzten Wechsel wiederherstellen"
             enabled: !page.backend.busy && page.backend.undoCount > 0
             onTriggered: page.backend.restore()
+        },
+        Kirigami.Action {
+            text: "Sichern …"
+            icon.name: "document-save-as"
+            tooltip: "Die jetzige Anordnung als eigenes Layout festhalten"
+            enabled: !page.backend.busy
+            onTriggered: {
+                nameField.text = ""
+                saveDialog.open()
+            }
         },
         Kirigami.Action {
             text: "Anwenden"
@@ -219,14 +250,126 @@ Kirigami.ScrollablePage {
                 }
             }
         }
+
+        Kirigami.Heading {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            level: 3
+            text: "Eigene Layouts"
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Kirigami.Theme.disabledTextColor
+            text: page.own.length === 0
+                  ? "Noch keine eigenen Layouts. „Sichern …“ hält die jetzige Anordnung der Leisten unter einem Namen fest – samt der Widgets auf der Arbeitsfläche."
+                  : "Beim Anwenden bleibt der Desktop-Hintergrund, wie er ist; die Arbeitsfläche startet dafür kurz neu."
+        }
+
+        GridLayout {
+            id: ownGrid
+
+            Layout.fillWidth: true
+            visible: page.own.length > 0
+            columns: grid.columns
+            rowSpacing: Kirigami.Units.largeSpacing
+            columnSpacing: Kirigami.Units.largeSpacing
+            uniformCellWidths: true
+
+            Repeater {
+                model: page.own
+
+                delegate: Kirigami.AbstractCard {
+                    id: ownCard
+
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    showClickFeedback: true
+                    enabled: !page.backend.busy
+                    onClicked: {
+                        page.selectedId = modelData.id
+                        page.backend.dismissMessage()
+                    }
+
+                    contentItem: ColumnLayout {
+                        spacing: Kirigami.Units.smallSpacing
+
+                        LayoutSketch {
+                            Layout.fillWidth: true
+                            panels: ownCard.modelData.panels
+                            aspect: page.screenAspect
+                            selected: page.selectedId === ownCard.modelData.id
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            Kirigami.Heading {
+                                Layout.fillWidth: true
+                                level: 4
+                                text: ownCard.modelData.name
+                                elide: Text.ElideRight
+                            }
+                            QQC2.Label {
+                                visible: ownCard.modelData.current
+                                text: "aktiv"
+                                color: Kirigami.Theme.positiveTextColor
+                            }
+                            QQC2.ToolButton {
+                                icon.name: "edit-delete"
+                                display: QQC2.AbstractButton.IconOnly
+                                text: "Löschen"
+                                QQC2.ToolTip.text: text
+                                QQC2.ToolTip.visible: hovered
+                                enabled: !page.backend.busy
+                                onClicked: {
+                                    page.asked = ownCard.modelData
+                                    page.backend.dismissMessage()
+                                    deleteDialog.open()
+                                }
+                            }
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: ownCard.modelData.description
+                            wrapMode: Text.WordWrap
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: ownCard.modelData.created > 0
+                            color: Kirigami.Theme.disabledTextColor
+                            font: Kirigami.Theme.smallFont
+                            text: page.dateText(ownCard.modelData.created)
+                        }
+                        Item {
+                            Layout.fillHeight: true
+                        }
+                    }
+                }
+            }
+            Repeater {
+                model: Math.max(0, ownGrid.columns - page.own.length)
+
+                delegate: Item {
+                    Layout.fillWidth: true
+                    implicitHeight: 0
+                }
+            }
+        }
     }
 
     Kirigami.PromptDialog {
         id: confirmDialog
 
-        title: page.selected ? "Layout „" + page.selected.title + "“ anwenden?" : ""
-        subtitle: "Die vorhandenen Leisten werden ersetzt. "
-                  + (page.selected && page.selected.note.length > 0 ? page.selected.note + " " : "")
+        title: page.selected ? "Layout „" + page.selectedName + "“ anwenden?" : ""
+        subtitle: (page.selectedOwn
+                   ? "Leisten und Widgets auf der Arbeitsfläche werden ersetzt; der Desktop-Hintergrund bleibt. "
+                     + "Die Arbeitsfläche startet dafür kurz neu. "
+                   : "Die vorhandenen Leisten werden ersetzt. "
+                     + (page.selected && page.selected.note.length > 0 ? page.selected.note + " " : ""))
                   + "Die jetzige Anordnung wird gesichert und lässt sich mit „Rückgängig“ zurückholen."
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [
@@ -242,6 +385,70 @@ Kirigami.ScrollablePage {
                     confirmDialog.close()
                     if (page.selected) {
                         page.backend.apply(page.selected.id)
+                    }
+                }
+            }
+        ]
+    }
+
+    Kirigami.PromptDialog {
+        id: saveDialog
+
+        title: "Jetzige Anordnung sichern"
+        subtitle: "Unter welchem Namen soll das Layout stehen? Festgehalten werden die Leisten mit ihrem Inhalt und die Widgets auf der Arbeitsfläche."
+        standardButtons: Kirigami.Dialog.NoButton
+        onOpened: nameField.forceActiveFocus()
+
+        QQC2.TextField {
+            id: nameField
+
+            placeholderText: "Name des Layouts"
+            maximumLength: 80
+            onAccepted: saveAction.trigger()
+        }
+
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Abbrechen"
+                icon.name: "dialog-cancel"
+                onTriggered: saveDialog.close()
+            },
+            Kirigami.Action {
+                id: saveAction
+
+                text: "Sichern"
+                icon.name: "document-save"
+                enabled: nameField.text.trim().length > 0
+                onTriggered: {
+                    saveDialog.close()
+                    page.backend.saveCurrent(nameField.text)
+                }
+            }
+        ]
+    }
+
+    Kirigami.PromptDialog {
+        id: deleteDialog
+
+        title: page.asked ? "Layout „" + page.asked.name + "“ löschen?" : ""
+        subtitle: "An den Leisten ändert sich dadurch nichts."
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Abbrechen"
+                icon.name: "dialog-cancel"
+                onTriggered: deleteDialog.close()
+            },
+            Kirigami.Action {
+                text: "Löschen"
+                icon.name: "edit-delete"
+                onTriggered: {
+                    deleteDialog.close()
+                    if (page.asked) {
+                        page.backend.removeOwn(page.asked.id)
+                        if (page.selectedId === page.asked.id) {
+                            page.selectedId = ""
+                        }
                     }
                 }
             }

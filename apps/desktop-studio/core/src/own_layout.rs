@@ -130,28 +130,45 @@ pub fn delete(env: &Env, id: &str) -> Result<(), String> {
 /// Übernimmt in eine gesicherte Datei mit den Leisten den Desktop-Hintergrund aus der laufenden:
 /// je Arbeitsfläche das Modul (`wallpaperplugin`) und alle Einstellungen darunter. Zugeordnet wird
 /// nach Bildschirm und Aktivität, ersatzweise nach dem Bildschirm allein.
+/// Unterscheidet sich nichts, bleibt der gesicherte Text Zeichen für Zeichen, wie er ist.
 pub fn keep_wallpapers(stored: &str, running: &str) -> String {
     let mut doc = IniDoc::parse(stored);
     let now = IniDoc::parse(running);
     let current = layout::desktops(&now);
+    // die Einstellungen des Hintergrunds einer Arbeitsfläche: Modul und Gruppen (Name ohne Vorsilbe, Zeilen)
+    let wallpaper_of = |doc: &IniDoc, id: &str| {
+        let base = format!("Containments][{id}][Wallpaper");
+        let below = format!("{base}][");
+        let mut groups: Vec<(String, Vec<String>)> = doc.group_names().into_iter()
+            .filter(|g| *g == base || g.starts_with(&below))
+            .map(|g| (g[base.len()..].to_string(), doc.lines(g).unwrap_or_default().iter()
+                .filter(|l| !l.trim().is_empty()).cloned().collect()))
+            .collect();
+        groups.sort();
+        (doc.get(&format!("Containments][{id}"), "wallpaperplugin").map(str::to_string), groups)
+    };
+    let mut changed = false;
     for desk in layout::desktops(&doc) {
         let Some(from) = current.iter().find(|c| c.screen == desk.screen && c.activity == desk.activity)
             .or_else(|| current.iter().find(|c| c.screen == desk.screen)) else { continue };
-        let (old, new) = (format!("Containments][{}][Wallpaper", desk.id), format!("Containments][{}][Wallpaper", from.id));
+        let (plugin, groups) = wallpaper_of(&now, &from.id);
+        if (plugin.clone(), groups.clone()) == wallpaper_of(&doc, &desk.id) {
+            continue;
+        }
+        changed = true;
         let main = format!("Containments][{}", desk.id);
-        match now.get(&format!("Containments][{}", from.id), "wallpaperplugin") {
-            Some(plugin) => doc.set(&main, "wallpaperplugin", plugin),
+        match plugin {
+            Some(plugin) => doc.set(&main, "wallpaperplugin", &plugin),
             None => doc.remove_key(&main, "wallpaperplugin"),
         }
+        let old = format!("{main}][Wallpaper");
         let below = format!("{old}][");
         doc.remove_groups(|g| g == old || g.starts_with(&below));
-        let new_below = format!("{new}][");
-        for group in now.group_names().into_iter().filter(|g| *g == new || g.starts_with(&new_below)) {
-            let renamed = format!("{old}{}", &group[new.len()..]);
-            doc.put_group(&renamed, now.lines(group).unwrap_or_default().to_vec());
+        for (rest, lines) in groups {
+            doc.put_group(&format!("{old}{rest}"), lines);
         }
     }
-    doc.to_text()
+    if changed { doc.to_text() } else { stored.to_string() }
 }
 
 /// Wendet ein eigenes Layout an (Kennung ohne Vorsilbe). Gibt Erfolg und einen Satz zurück.
@@ -231,9 +248,10 @@ mod tests {
         assert!(!out.contains("alt.png"));
         // die Leiste bleibt, wie sie gesichert war
         assert_eq!(ini.get("Containments][2][Applets][3", "plugin"), Some("org.kde.plasma.kickoff"));
-        // ohne passende Arbeitsfläche bleibt alles, wie es ist
-        assert_eq!(Ini::parse(&keep_wallpapers(APPLETS, "[Containments][9]\nactivityId=x\nlastScreen=3\n")),
-                   Ini::parse(APPLETS));
+        // ohne passende Arbeitsfläche oder mit demselben Hintergrund bleibt der Text, wie er ist
+        assert_eq!(keep_wallpapers(APPLETS, "[Containments][9]\nactivityId=x\nlastScreen=3\n"), APPLETS);
+        let same = APPLETS.replace("[Containments][1]", "[Containments][4]").replace("Containments][1][Wallpaper", "Containments][4][Wallpaper");
+        assert_eq!(keep_wallpapers(APPLETS, &same), APPLETS);
     }
 
     #[test]

@@ -8,6 +8,7 @@
 mod backend;
 mod imaging;
 mod layouts;
+mod profiles;
 mod themes;
 mod wallpapers;
 

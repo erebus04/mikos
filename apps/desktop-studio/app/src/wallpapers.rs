@@ -22,6 +22,7 @@ pub mod qobject {
         #[qproperty(bool, installing)]
         #[qproperty(QString, message)]
         #[qproperty(bool, message_ok, cxx_name = "messageOk")]
+        #[qproperty(f64, undo_time, cxx_name = "undoTime")]
         type Wallpapers = super::WallpapersRust;
 
         /// Die Auswahl für einen Bildschirm dieser Größe (in Pixeln) einlesen.
@@ -48,6 +49,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "installExtra"]
         fn install_extra(self: Pin<&mut Self>);
+
+        /// Den Hintergrund vor dem letzten Setzen zurückholen (Desktop und Sperrbildschirm).
+        #[qinvokable]
+        fn undo(self: Pin<&mut Self>);
 
         /// Ein Wallpaper setzen. `path` ist der Ordner eines Pakets oder eine Bilddatei; Bilder
         /// werden vorher für den Bildschirm zugeschnitten.
@@ -94,6 +99,8 @@ pub struct WallpapersRust {
     message: QString,
     /// Hat das letzte Setzen geklappt?
     message_ok: bool,
+    /// Zeitpunkt des festgehaltenen Hintergrunds in Millisekunden seit 1970, 0 wenn es keinen gibt
+    undo_time: f64,
     /// Bildschirmgröße des letzten Einlesens
     target: (u32, u32),
 }
@@ -119,6 +126,8 @@ pub fn apply_wallpaper(path: &str, name: &str, kind: Kind, target: (u32, u32), o
             Err(e) => return (false, e),
         }
     }
+    // für „Rückgängig“ festhalten, was jetzt gesetzt ist
+    wallpaper::remember(&env, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0));
     let steps = wallpaper::apply(&mut SystemRunner, &final_path, kind, desktop, lock);
     let result = wallpaper::summarize(name, &steps);
     // ältere Zuschnitte desselben Bildes aufräumen – nur wenn der neue wirklich überall gesetzt ist
@@ -139,6 +148,7 @@ impl qobject::Wallpapers {
         let defaults = Defaults::load(&env.defaults_file);
         let entries = wallpaper::catalog(&env, defaults.as_ref(), target);
         self.as_mut().set_mikos(defaults.is_some());
+        self.as_mut().set_undo_time(wallpaper::previous(&env).map_or(0.0, |p| p.time.max(1) as f64 * 1000.0));
         self.as_mut().set_entries_json(QString::from(&wallpaper::catalog_json(&entries)));
     }
 
@@ -172,6 +182,26 @@ impl qobject::Wallpapers {
                 this.as_mut().set_message_ok(ok);
                 this.as_mut().set_message(QString::from(&text));
                 this.as_mut().set_installing(false);
+                this.as_mut().set_busy(false);
+                let (w, h) = this.rust().target;
+                this.load(w as i32, h as i32);
+            });
+        });
+    }
+
+    /// Den vorherigen Hintergrund zurückholen (im Hintergrund).
+    pub fn undo(mut self: Pin<&mut Self>) {
+        if *self.busy() {
+            return;
+        }
+        self.as_mut().set_busy(true);
+        self.as_mut().set_message(QString::default());
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let (ok, text) = wallpaper::undo(&mut SystemRunner, &Env::from_system());
+            let _ = qt_thread.queue(move |mut this| {
+                this.as_mut().set_message_ok(ok);
+                this.as_mut().set_message(QString::from(&text));
                 this.as_mut().set_busy(false);
                 let (w, h) = this.rust().target;
                 this.load(w as i32, h as i32);

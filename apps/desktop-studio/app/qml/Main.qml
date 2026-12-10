@@ -65,7 +65,8 @@ Kirigami.ApplicationWindow {
         const targets = {
             "wallpaper": [wallpaperAction, wallpaperPage],
             "layout": [layoutAction, layoutPage],
-            "theme": [themeAction, themePage]
+            "theme": [themeAction, themePage],
+            "profile": [profileAction, profilePage]
         }
         const target = targets[name]
         if (target) {
@@ -120,6 +121,15 @@ Kirigami.ApplicationWindow {
                 onTriggered: root.openPage(themePage)
             },
             Kirigami.Action {
+                id: profileAction
+
+                text: "Profile"
+                icon.name: "bookmarks"
+                checkable: true
+                QQC2.ActionGroup.group: pageGroup
+                onTriggered: root.openPage(profilePage)
+            },
+            Kirigami.Action {
                 separator: true
             },
             Kirigami.Action {
@@ -152,6 +162,10 @@ Kirigami.ApplicationWindow {
     Component {
         id: themePage
         ThemePage {}
+    }
+    Component {
+        id: profilePage
+        ProfilePage {}
     }
 
     Component {
@@ -191,8 +205,11 @@ Kirigami.ApplicationWindow {
         property int wallpaperShot: 0 // 0 Anfang der Seite festhalten, 1 ans Ende geblättert, 2 erledigt
         property int overviewState: 0 // Übersicht im Selbsttest: 0 offen, 1 Vorgabe wird gesetzt, 2 Foto, 3 Liste aufklappen, 4 erledigt
         property int overviewTicks: 0
-        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, infoPage]
-        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "info"]
+        property int undoState: 0    // Wallpaper zurücknehmen: 0 offen, 1 läuft, 2 erledigt
+        property int profileState: 0 // Profil: 0 offen, 1 sichern, 2 anwenden läuft, 3 Rückgängig läuft, 4 erledigt
+        property int profileTicks: 0
+        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, infoPage]
+        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "profile", "info"]
 
         function advance() {
             waiting = 0
@@ -328,6 +345,21 @@ Kirigami.ApplicationWindow {
                     applyState = 2
                     return
                 }
+                // nach dem Setzen: „Rückgängig“ holt den Hintergrund davor zurück
+                if (applyState === 2 && root.studio.selfTestApply.length > 0 && undoState < 2) {
+                    if (undoState === 0) {
+                        current.backend.undo()
+                        undoState = 1
+                        applyTicks = 0
+                        return
+                    }
+                    if (current.backend.busy && ++applyTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Wallpaper Rückgängig: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
+                    undoState = 2
+                    return
+                }
                 if (root.studio.shotDir.length > 0 && ++settle < 5) {
                     return
                 }
@@ -376,6 +408,57 @@ Kirigami.ApplicationWindow {
                     layoutState = 3
                     return
                 }
+                // die jetzige Anordnung als eigenes Layout sichern und es anwenden
+                if (layoutState === 3) {
+                    current.selfTestDialogs()
+                    current.backend.saveCurrent("Selbsttest-Layout")
+                    root.studio.report("Selbsttest eigenes Layout sichern: " + current.backend.message)
+                    current.selfTestApply("own:selbsttest-layout")
+                    layoutState = 4
+                    layoutTicks = 0
+                    return
+                }
+                if (layoutState === 4) {
+                    if (current.backend.busy && ++layoutTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest eigenes Layout: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
+                    layoutState = 5
+                    return
+                }
+            }
+            if (names[step - 1] === "profile" && current && current.backend && root.studio.selfTestProfile.length > 0 && profileState < 4) {
+                // den jetzigen Desktop als Profil sichern, dann ein vorbereitetes Profil anwenden und
+                // den Wechsel wieder zurücknehmen – jeweils abwarten und das Ergebnis melden
+                const profiles = current.backend
+                if (profileState === 0) {
+                    current.selfTestDialogs()
+                    profiles.saveCurrent("Selbsttest")
+                    root.studio.report("Selbsttest Profil sichern: " + profiles.message)
+                    profileState = 1
+                    return
+                }
+                if (profileState === 1) {
+                    profiles.apply(root.studio.selfTestProfile)
+                    profileState = 2
+                    profileTicks = 0
+                    return
+                }
+                if (profiles.busy && ++profileTicks < 240) {
+                    return
+                }
+                root.studio.report("Selbsttest Profil " + (profileState === 2 ? "anwenden: " : "Rückgängig: ")
+                                   + (profiles.busy ? "nicht fertig geworden" : profiles.message))
+                if (profileState === 2 && !profiles.busy) {
+                    profiles.undo()
+                    profileState = 3
+                    profileTicks = 0
+                    return
+                }
+                profileState = 4
+                // fürs Bildschirmfoto: das vorbereitete Profil auswählen
+                current.selectedId = root.studio.selfTestProfile
+                return
             }
             if (names[step - 1] === "theme" && current && current.backend && root.studio.selfTestAccent.length > 0 && accentState < 2) {
                 // eine Akzentfarbe setzen, wie es ein Klick auf ein Farbfeld tut
