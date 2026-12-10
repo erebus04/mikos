@@ -23,16 +23,18 @@ package() {
   cd colloid-kde
   local aur="$pkgdir/usr/share/aurorae/themes"
   local plasma="$pkgdir/usr/share/plasma/desktoptheme/Colloid-dark-nord"
+  local plasma_light="$pkgdir/usr/share/plasma/desktoptheme/Colloid-light-nord"
   install -d "$aur" "$pkgdir/usr/share/plasma/desktoptheme" "$pkgdir/usr/share/Kvantum"
 
-  # Fensterrahmen (eckig und rund)
-  for v in Colloid-dark-nord Colloid-dark-round-nord; do
+  # Fensterrahmen (eckig und rund), dunkel und hell
+  for v in Colloid-dark-nord Colloid-dark-round-nord Colloid-light-nord Colloid-light-round-nord; do
     cp -r "aurorae/$v" "$aur/"
     cp -r aurorae/common-nord/* "$aur/$v/"
   done
 
-  # Farbschema und Kvantum
+  # Farbschemas (dunkel: Auslieferung, hell: Schalter in Desktop Studio) und Kvantum (beide Varianten)
   install -Dm644 color-schemes/ColloidDarkNord.colors "$pkgdir/usr/share/color-schemes/ColloidDarkNord.colors"
+  install -Dm644 color-schemes/ColloidLightNord.colors "$pkgdir/usr/share/color-schemes/ColloidLightNord.colors"
   cp -r Kvantum/ColloidNord "$pkgdir/usr/share/Kvantum/"
 
   # Plasma-Stil
@@ -43,6 +45,14 @@ package() {
   # Paketversion als Theme-Version: Plasma verwirft damit bei jedem Update seinen Grafik-Cache
   sed -i "s/^X-KDE-PluginInfo-Version=.*/X-KDE-PluginInfo-Version=$pkgver/" "$plasma/metadata.desktop"
   [[ -f "$plasma/metadata.json" ]] && sed -i "s/\"Version\": *\"[^\"]*\"/\"Version\": \"$pkgver\"/" "$plasma/metadata.json"
+
+  # Plasma-Stil der hellen Darstellung: unverändert aus dem Original, nur umbenannt wie der dunkle
+  cp -r plasma/desktoptheme/Colloid-light "$plasma_light"
+  cp -r plasma/desktoptheme/icons "$plasma_light/"
+  sed -i 's/Colloid-light/Colloid-light-nord/g' "$plasma_light/metadata.desktop"
+  [[ -f "$plasma_light/metadata.json" ]] && sed -i 's/Colloid-light/Colloid-light-nord/g' "$plasma_light/metadata.json"
+  sed -i "s/^X-KDE-PluginInfo-Version=.*/X-KDE-PluginInfo-Version=$pkgver/" "$plasma_light/metadata.desktop"
+  [[ -f "$plasma_light/metadata.json" ]] && sed -i "s/\"Version\": *\"[^\"]*\"/\"Version\": \"$pkgver\"/" "$plasma_light/metadata.json"
 
   # Lizenz, Urheber und die Liste der MikOS-Änderungen gehören zum Paket
   local f

@@ -55,6 +55,8 @@ echo "==> Ältere Theme-Kopien im Benutzerprofil"
 for p in \
   "$DATA/color-schemes/$COLOR_SCHEME.colors" \
   "$DATA/plasma/desktoptheme/$PLASMA_THEME" \
+  "$DATA/color-schemes/${LIGHT_COLOR_SCHEME:-ColloidLightNord}.colors" \
+  "$DATA/plasma/desktoptheme/${LIGHT_PLASMA_THEME:-Colloid-light-nord}" \
   "$DATA/aurorae/themes/Colloid-dark-nord" "$DATA/aurorae/themes/Colloid-dark-round-nord" \
   "$DATA/icons/Colloid-Nord" "$DATA/icons/Colloid-Nord-Dark" "$DATA/icons/Colloid-Nord-Light" \
   "$DATA/icons/Colloid-cursors" "$DATA/icons/Colloid-dark-cursors" \

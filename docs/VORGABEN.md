@@ -36,6 +36,8 @@ ersten `=`.
 | `START_ICON` | Icon des Startknopfs |
 | `SPLASH` | Startbild nach der Anmeldung, `none` = keines |
 | `ACCENT_COLOR`, `ACCENT_COLOR_DARK`, `WINDOW_COLOR` | Eisblau hell und dunkel, Fensterhintergrund |
+| `LIGHT_COLOR_SCHEME`, `LIGHT_PLASMA_THEME`, `LIGHT_KVANTUM_THEME`, `LIGHT_GTK_THEME`, `LIGHT_ICON_THEME` | Helle Darstellung: dieselben Einstellungen wie ohne `LIGHT_`, für den Schalter Hell/Dunkel in Desktop Studio. Was keinen `LIGHT_`-Schlüssel hat, gilt in beiden Darstellungen |
+| `LIGHT_ACCENT_COLOR` | Akzentfarbe der hellen Darstellung (das dunklere MikOS-Blau; Eisblau wäre auf hellem Grund zu blass) |
 | `WALLPAPER_NAME`, `WALLPAPER_PATH` | Anzeigename und Ordner des Standard-Wallpapers |
 | `LAYOUT_COMMAND` | Befehl, der das Standardlayout herstellt |
 | `SDDM_THEME`, `SDDM_PRESET`, `SDDM_THEME_DIR` | Anmeldebildschirm: Theme, Preset, Ordner |

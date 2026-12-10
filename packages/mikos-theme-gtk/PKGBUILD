@@ -21,7 +21,7 @@ package() {
   cd colloid-gtk
   install -d "$pkgdir/usr/share/themes"
   # HOME umleiten, damit das Installationsskript nichts im Benutzerordner anfasst
-  HOME="$srcdir/fakehome" ./install.sh --dest "$pkgdir/usr/share/themes" --color dark --tweaks nord
+  HOME="$srcdir/fakehome" ./install.sh --dest "$pkgdir/usr/share/themes" --color dark light --tweaks nord
 
   # Lizenz und die Liste der MikOS-Änderungen gehören zum Paket
   local f
