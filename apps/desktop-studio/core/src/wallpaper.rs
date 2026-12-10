@@ -48,6 +48,8 @@ pub struct Entry {
     pub recommended: bool,
     /// ist gerade als Desktop-Hintergrund gesetzt
     pub current: bool,
+    /// ist gerade auf dem Sperrbildschirm zu sehen
+    pub lock: bool,
 }
 
 /// Bekannte Bilder aus dem Paket `archlinux-wallpaper`, die zum dunklen Design passen:
@@ -133,6 +135,7 @@ fn package_entry(dir: &Path, target: (u32, u32)) -> Option<Entry> {
         is_default: false,
         recommended: false,
         current: false,
+        lock: false,
     })
 }
 
@@ -156,6 +159,7 @@ fn image_entry(file: &Path, group: Option<&str>) -> Entry {
         is_default: false,
         recommended: hint.is_some(),
         current: false,
+        lock: false,
     }
 }
 
@@ -227,8 +231,10 @@ pub fn catalog(env: &Env, defaults: Option<&Defaults>, target: (u32, u32)) -> Ve
     all.extend(others);
 
     let current = current_images(env);
+    let lock: Vec<String> = current_lock(env).into_iter().collect();
     for e in &mut all {
         e.current = is_current(env, e, &current);
+        e.lock = is_current(env, e, &lock);
     }
     all
 }
@@ -271,6 +277,103 @@ pub fn current_images(env: &Env) -> Vec<String> {
     let mut out: Vec<String> = ini.find_all("][Wallpaper][org.kde.image][General", "Image").into_iter().map(normalize).collect();
     out.dedup();
     out
+}
+
+/// Das Modul für Einzelbilder und das für Diashows.
+pub const IMAGE_PLUGIN: &str = "org.kde.image";
+/// siehe [`IMAGE_PLUGIN`]
+pub const SLIDESHOW_PLUGIN: &str = "org.kde.slideshow";
+
+/// Der Hintergrund einer Arbeitsfläche, wie er jetzt eingestellt ist.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentDesktop {
+    /// Bildschirm (Nummer bei Plasma)
+    pub screen: String,
+    /// Modul: Einzelbild, Diashow oder ein anderes
+    pub plugin: String,
+    /// Bild (Pfad), leer wenn keines eingetragen ist
+    pub image: String,
+    /// Ordner der Diashow (Pfade, durch Komma getrennt), leer ohne Diashow
+    pub slide_paths: String,
+    /// Wechsel der Diashow in Sekunden, 0 wenn nicht eingetragen
+    pub slide_interval: u64,
+}
+
+/// Die Arbeitsflächen und ihr Hintergrund, nach Bildschirm sortiert.
+pub fn current_desktops(env: &Env) -> Vec<CurrentDesktop> {
+    let doc = std::fs::read_to_string(env.config_home.join("plasma-org.kde.plasma.desktop-appletsrc"))
+        .map(|t| IniDoc::parse(&t)).unwrap_or_default();
+    let mut out: Vec<CurrentDesktop> = crate::layout::desktops(&doc).into_iter().map(|d| {
+        let main = format!("Containments][{}", d.id);
+        let slides = format!("{main}][Wallpaper][{SLIDESHOW_PLUGIN}][General");
+        CurrentDesktop {
+            screen: d.screen,
+            plugin: doc.get(&main, "wallpaperplugin").unwrap_or(IMAGE_PLUGIN).to_string(),
+            image: doc.get(&format!("{main}][Wallpaper][{IMAGE_PLUGIN}][General"), "Image").map(normalize).unwrap_or_default(),
+            slide_paths: doc.get(&slides, "SlidePaths").unwrap_or_default().to_string(),
+            slide_interval: doc.get(&slides, "SlideInterval").and_then(|v| v.parse().ok()).unwrap_or(0),
+        }
+    }).collect();
+    out.sort_by(|a, b| (a.screen.parse::<i64>().unwrap_or(i64::MAX), &a.screen).cmp(&(b.screen.parse::<i64>().unwrap_or(i64::MAX), &b.screen)));
+    out
+}
+
+/// Das Bild auf dem Sperrbildschirm (Pfad), wenn dort ein Einzelbild eingestellt ist.
+pub fn current_lock(env: &Env) -> Option<String> {
+    let values = lock_values(env);
+    if values.get("plugin").is_some_and(|p| p != IMAGE_PLUGIN) {
+        return None;
+    }
+    values.get("image").map(|v| normalize(v)).filter(|v| !v.is_empty())
+}
+
+/// Der Hintergrund von Desktop und Sperrbildschirm in Worten, für den Kopf der Wallpaper-Seite:
+/// „Desktop: MikOS Gipfel · Sperrbildschirm: small“. `entries` liefert die Namen bekannter Bilder.
+pub fn describe_current(env: &Env, entries: &[Entry]) -> String {
+    let name_of = |path: &str| -> String {
+        let p = Path::new(path);
+        entries.iter().find(|e| normalize(&e.path) == path).map(|e| e.name.clone())
+            .or_else(|| {
+                // ein Zuschnitt aus dem eigenen Ordner: der Name des Originals
+                p.file_name().and_then(|n| parse_output_name(&n.to_string_lossy())).map(|(slug, _, _)| slug)
+            })
+            .or_else(|| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
+            .unwrap_or_else(|| path.to_string())
+    };
+    let slideshow = |paths: &str, secs: u64| {
+        let folder = paths.split(',').next().map(|f| normalize(f.trim())).unwrap_or_default();
+        let every = match secs {
+            0 => String::new(),
+            s if s % 86_400 == 0 => format!(", alle {} Tag(e)", s / 86_400),
+            s if s % 3600 == 0 => format!(", alle {} Std.", s / 3600),
+            s if s % 60 == 0 => format!(", alle {} Min.", s / 60),
+            s => format!(", alle {s} s"),
+        };
+        format!("Diashow aus {}{every}", if folder.is_empty() { "?".to_string() } else { folder })
+    };
+    let desk_text = |d: &CurrentDesktop| match d.plugin.as_str() {
+        IMAGE_PLUGIN if !d.image.is_empty() => name_of(&d.image),
+        IMAGE_PLUGIN => "Vorgabe von Plasma".to_string(),
+        SLIDESHOW_PLUGIN => slideshow(&d.slide_paths, d.slide_interval),
+        other => format!("Modul „{other}“"),
+    };
+    let desktops = current_desktops(env);
+    let mut texts: Vec<String> = desktops.iter().map(desk_text).collect();
+    texts.dedup();
+    let desk = match (texts.len(), desktops.len()) {
+        (0, _) => "nicht erkannt".to_string(),
+        (1, _) => texts.remove(0),
+        _ => desktops.iter().enumerate().map(|(i, d)| format!("Bildschirm {} {}", i + 1, desk_text(d))).collect::<Vec<_>>().join(", "),
+    };
+    let values = lock_values(env);
+    let lock = match values.get("plugin").map(String::as_str) {
+        Some(SLIDESHOW_PLUGIN) => slideshow(values.get("slides").map(String::as_str).unwrap_or(""),
+                                            values.get("interval").and_then(|v| v.parse().ok()).unwrap_or(0)),
+        Some(p) if p != IMAGE_PLUGIN => format!("Modul „{p}“"),
+        _ => current_lock(env).map(|i| name_of(&i)).unwrap_or_else(|| "Vorgabe von Plasma".to_string()),
+    };
+    format!("Desktop: {desk} · Sperrbildschirm: {lock}")
 }
 
 fn is_current(env: &Env, entry: &Entry, current: &[String]) -> bool {
@@ -428,44 +531,133 @@ pub fn install_extra(runner: &mut dyn Runner) -> (bool, String) {
     }
 }
 
-/// Setzt ein Wallpaper als Desktop-Hintergrund (alle Bildschirme) und/oder Sperrbildschirm.
+/// Ein Bildschirm, ausgewählt über seine Lage (linke obere Ecke in logischen Pixeln, wie Qt und
+/// Plasma sie angeben). Die Nummern, unter denen Plasma Bildschirme führt, kennt die Oberfläche
+/// nicht; die Lage ist bei beiden dieselbe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScreenAt {
+    pub x: i32,
+    pub y: i32,
+}
+
+/// Skript für Plasma: setzt auf den Arbeitsflächen eines Bildschirms (oder allen) ein Modul und
+/// dessen Einstellungen. `EINSTELLUNGEN` wird durch eine JSON-Liste aus [Gruppe, Schlüssel, Wert]
+/// ersetzt, `MODUL` durch den Namen des Moduls, `LAGE` durch `{x, y}` oder `null` (alle).
+const DESKTOP_SCRIPT: &str = r#"var modul = MODUL;
+var werte = EINSTELLUNGEN;
+var lage = LAGE;
+var gesetzt = 0;
+var alle = desktops();
+for (var i = 0; i < alle.length; i++) {
+    var d = alle[i];
+    if (lage !== null) {
+        var g = screenGeometry(d.screen);
+        if (Math.abs(g.x - lage.x) > 2 || Math.abs(g.y - lage.y) > 2) { continue; }
+    }
+    d.wallpaperPlugin = modul;
+    for (var j = 0; j < werte.length; j++) {
+        d.currentConfigGroup = ["Wallpaper", modul, "General"];
+        d.writeConfig(werte[j][0], werte[j][1]);
+    }
+    gesetzt++;
+}
+if (gesetzt === 0) { print("Kein Bildschirm an dieser Stelle gefunden."); }
+"#;
+
+fn desktop_script(plugin: &str, values: &[(&str, &str)], screen: Option<ScreenAt>) -> String {
+    let list: Vec<[&str; 2]> = values.iter().map(|(k, v)| [*k, *v]).collect();
+    let at = screen.map_or_else(|| "null".to_string(), |s| format!("{{\"x\": {}, \"y\": {}}}", s.x, s.y));
+    DESKTOP_SCRIPT.replace("MODUL", &serde_json::to_string(plugin).unwrap_or_default())
+        .replace("EINSTELLUNGEN", &serde_json::to_string(&list).unwrap_or_default())
+        .replace("LAGE", &at)
+}
+
+fn script_step(runner: &mut dyn Runner, label: &'static str, script: &str) -> Step {
+    match crate::layout::evaluate_script(runner, script) {
+        None => Step { label, ok: true, detail: String::new() },
+        Some(detail) => Step { label, ok: false, detail },
+    }
+}
+
+/// Setzt die Werte des Sperrbildschirms (Modul und dessen Einstellungen) mit `kwriteconfig6`.
+fn lock_step(runner: &mut dyn Runner, plugin: &str, values: &[(&str, &str)]) -> Step {
+    let mut calls: Vec<Vec<String>> = values.iter().map(|(key, value)| {
+        ["--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper", "--group", plugin, "--group", "General",
+         "--key", key, value].iter().map(|a| (*a).to_string()).collect()
+    }).collect();
+    calls.push(["--file", "kscreenlockerrc", "--group", "Greeter", "--key", "WallpaperPlugin", plugin].iter().map(|a| (*a).to_string()).collect());
+    for args in &calls {
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        let s = run_step(runner, "Sperrbildschirm", "kwriteconfig6", &refs, "");
+        if !s.ok {
+            return s;
+        }
+    }
+    Step { label: "Sperrbildschirm", ok: true, detail: String::new() }
+}
+
+/// Setzt ein Wallpaper als Desktop-Hintergrund und/oder Sperrbildschirm.
 ///
-/// `path` ist eine Bilddatei oder der Ordner eines Wallpaper-Pakets. Benutzt werden nur die Wege,
-/// die Plasma dafür vorsieht; beides sind Einstellungen des Benutzers und brauchen keine
-/// Systemrechte.
-pub fn apply(runner: &mut dyn Runner, path: &str, kind: Kind, desktop: bool, lock: bool) -> Vec<Step> {
+/// `path` ist eine Bilddatei oder der Ordner eines Wallpaper-Pakets. Ohne `screen` gilt der
+/// Hintergrund für alle Bildschirme (`plasma-apply-wallpaperimage`), sonst nur für den an dieser
+/// Stelle (Skript-Schnittstelle von Plasma). Beides sind Einstellungen des Benutzers und brauchen
+/// keine Systemrechte.
+pub fn apply(runner: &mut dyn Runner, path: &str, kind: Kind, desktop: bool, lock: bool, screen: Option<ScreenAt>) -> Vec<Step> {
     let mut steps = Vec::new();
     let target = match kind {
         Kind::Package => format!("{}/", path.trim_end_matches('/')),
         Kind::Image => path.to_string(),
     };
+    let value = match kind {
+        Kind::Package => target.clone(),
+        Kind::Image => format!("file://{target}"),
+    };
     if desktop {
-        steps.push(run_step(runner, "Desktop-Hintergrund", "plasma-apply-wallpaperimage", &[&target],
-                            "läuft eine Plasma-Sitzung?"));
+        steps.push(match screen {
+            None => run_step(runner, "Desktop-Hintergrund", "plasma-apply-wallpaperimage", &[&target], "läuft eine Plasma-Sitzung?"),
+            Some(at) => script_step(runner, "Desktop-Hintergrund", &desktop_script(IMAGE_PLUGIN, &[("Image", &value)], Some(at))),
+        });
     }
     if lock {
-        let value = match kind {
-            Kind::Package => target.clone(),
-            Kind::Image => format!("file://{target}"),
-        };
-        let group = ["--file", "kscreenlockerrc", "--group", "Greeter", "--group", "Wallpaper",
-                     "--group", "org.kde.image", "--group", "General"];
-        let mut step = Step { label: "Sperrbildschirm", ok: true, detail: String::new() };
-        let calls: [Vec<&str>; 3] = [
-            [&group[..], &["--key", "Image", &value]].concat(),
-            [&group[..], &["--key", "PreviewImage", &value]].concat(),
-            vec!["--file", "kscreenlockerrc", "--group", "Greeter", "--key", "WallpaperPlugin", "org.kde.image"],
-        ];
-        for args in &calls {
-            let s = run_step(runner, "Sperrbildschirm", "kwriteconfig6", args, "");
-            if !s.ok {
-                step = s;
-                break;
-            }
-        }
-        steps.push(step);
+        steps.push(lock_step(runner, IMAGE_PLUGIN, &[("Image", &value), ("PreviewImage", &value)]));
     }
     steps
+}
+
+/// Kürzester und längster Wechsel einer Diashow (Sekunden).
+pub const SLIDE_INTERVALS: (u64, u64) = (10, 7 * 86_400);
+
+/// Das erste Bild in einem Ordner (nach Namen), etwa als Vorschau einer Diashow.
+pub fn first_image(folder: &Path) -> Option<PathBuf> {
+    sorted_children(folder).into_iter().find(|p| p.is_file() && is_image(p))
+}
+
+/// Zahl der Bilder in einem Ordner (ohne Unterordner).
+pub fn image_count(folder: &Path) -> usize {
+    sorted_children(folder).into_iter().filter(|p| p.is_file() && is_image(p)).count()
+}
+
+/// Stellt eine Diashow ein: alle `interval` Sekunden ein anderes Bild aus `folder`, auf dem
+/// Desktop (allen Bildschirmen oder dem an `screen`) und/oder dem Sperrbildschirm.
+pub fn apply_slideshow(runner: &mut dyn Runner, folder: &Path, interval: u64, desktop: bool, lock: bool,
+                       screen: Option<ScreenAt>) -> Result<Vec<Step>, String> {
+    if !folder.is_dir() {
+        return Err(format!("Den Ordner {} gibt es nicht.", folder.display()));
+    }
+    if image_count(folder) == 0 {
+        return Err(format!("In {} liegen keine Bilder.", folder.display()));
+    }
+    let interval = interval.clamp(SLIDE_INTERVALS.0, SLIDE_INTERVALS.1).to_string();
+    let dir = format!("{}/", folder.to_string_lossy().trim_end_matches('/'));
+    let values = [("SlidePaths", dir.as_str()), ("SlideInterval", interval.as_str())];
+    let mut steps = Vec::new();
+    if desktop {
+        steps.push(script_step(runner, "Desktop-Hintergrund", &desktop_script(SLIDESHOW_PLUGIN, &values, screen)));
+    }
+    if lock {
+        steps.push(lock_step(runner, SLIDESHOW_PLUGIN, &values));
+    }
+    Ok(steps)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -478,7 +670,7 @@ pub struct Previous {
     pub time: u64,
     /// je Arbeitsfläche, wie sie war
     pub desktops: Vec<PreviousDesktop>,
-    /// Sperrbildschirm: `plugin`, `image`, `preview` → Wert, wie er in der Datei stand
+    /// Sperrbildschirm: `plugin`, `image`, `preview`, `slides`, `interval` → Wert, wie er in der Datei stand
     /// (fehlt ein Eintrag, war der Wert nicht gesetzt)
     pub lock: BTreeMap<String, String>,
 }
@@ -492,13 +684,21 @@ pub struct PreviousDesktop {
     pub plugin: String,
     /// Wert `Image` des Bild-Moduls, leer wenn keiner gesetzt war
     pub image: String,
+    /// Ordner der Diashow (`SlidePaths`), leer wenn keiner eingetragen war
+    #[serde(default)]
+    pub slide_paths: String,
+    /// Wechsel der Diashow in Sekunden (`SlideInterval`), leer wenn nicht eingetragen
+    #[serde(default)]
+    pub slide_interval: String,
 }
 
 /// Die Werte des Sperrbildschirms: Name, Gruppen in `kscreenlockerrc`, Schlüssel.
-const LOCK_KEYS: [(&str, &[&str], &str); 3] = [
+pub(crate) const LOCK_KEYS: [(&str, &[&str], &str); 5] = [
     ("plugin", &["Greeter"], "WallpaperPlugin"),
     ("image", &["Greeter", "Wallpaper", "org.kde.image", "General"], "Image"),
     ("preview", &["Greeter", "Wallpaper", "org.kde.image", "General"], "PreviewImage"),
+    ("slides", &["Greeter", "Wallpaper", "org.kde.slideshow", "General"], "SlidePaths"),
+    ("interval", &["Greeter", "Wallpaper", "org.kde.slideshow", "General"], "SlideInterval"),
 ];
 
 fn previous_file(env: &Env) -> PathBuf {
@@ -513,10 +713,10 @@ pub(crate) fn lock_values(env: &Env) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Die Aufrufe von `kwriteconfig6`, die den Sperrbildschirm auf diese Werte setzen; was fehlt,
-/// wird entfernt.
-pub(crate) fn lock_calls(values: &BTreeMap<String, String>) -> Vec<Vec<String>> {
-    LOCK_KEYS.iter().map(|(name, groups, key)| {
+/// Die Aufrufe von `kwriteconfig6`, die den Sperrbildschirm von `current` auf `values` umstellen;
+/// was in `values` fehlt, wird entfernt. Werte, die schon stimmen, bleiben unberührt.
+pub(crate) fn lock_calls(values: &BTreeMap<String, String>, current: &BTreeMap<String, String>) -> Vec<Vec<String>> {
+    LOCK_KEYS.iter().filter(|(name, _, _)| values.get(*name) != current.get(*name)).map(|(name, groups, key)| {
         let mut call = vec!["--file".to_string(), "kscreenlockerrc".to_string()];
         for g in *groups {
             call.extend(["--group".to_string(), (*g).to_string()]);
@@ -536,10 +736,13 @@ pub fn remember(env: &Env, now: u64) {
         .map(|t| IniDoc::parse(&t)).unwrap_or_default();
     let desktops = crate::layout::desktops(&doc).into_iter().map(|d| {
         let main = format!("Containments][{}", d.id);
+        let slides = format!("{main}][Wallpaper][{SLIDESHOW_PLUGIN}][General");
         PreviousDesktop {
             screen: d.screen,
-            plugin: doc.get(&main, "wallpaperplugin").unwrap_or("org.kde.image").to_string(),
-            image: doc.get(&format!("{main}][Wallpaper][org.kde.image][General"), "Image").unwrap_or_default().to_string(),
+            plugin: doc.get(&main, "wallpaperplugin").unwrap_or(IMAGE_PLUGIN).to_string(),
+            image: doc.get(&format!("{main}][Wallpaper][{IMAGE_PLUGIN}][General"), "Image").unwrap_or_default().to_string(),
+            slide_paths: doc.get(&slides, "SlidePaths").unwrap_or_default().to_string(),
+            slide_interval: doc.get(&slides, "SlideInterval").unwrap_or_default().to_string(),
         }
     }).collect();
     let _ = crate::store::write_json(&previous_file(env), &Previous { time: now, desktops, lock: lock_values(env) });
@@ -574,6 +777,13 @@ for (var i = 0; i < alle.length; i++) {
             d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
             d.writeConfig("Image", v.image);
         }
+        if (v.slide_paths && v.slide_paths.length > 0) {
+            d.currentConfigGroup = ["Wallpaper", "org.kde.slideshow", "General"];
+            d.writeConfig("SlidePaths", v.slide_paths);
+            if (v.slide_interval && v.slide_interval.length > 0) {
+                d.writeConfig("SlideInterval", v.slide_interval);
+            }
+        }
         d.wallpaperPlugin = v.plugin;
         break;
     }
@@ -593,7 +803,7 @@ pub fn undo(runner: &mut dyn Runner, env: &Env) -> (bool, String) {
             return (false, format!("Der vorherige Hintergrund ließ sich nicht zurückholen: {why}"));
         }
     }
-    for call in lock_calls(&previous.lock) {
+    for call in lock_calls(&previous.lock, &lock_values(env)) {
         if let Ok(out) = runner.run("kwriteconfig6", &call) {
             if out.code != 0 {
                 return (false, "Der Desktop-Hintergrund ist zurückgeholt, der Sperrbildschirm nicht (kwriteconfig6 meldet einen Fehler).".to_string());
@@ -795,7 +1005,7 @@ mod tests {
     #[test]
     fn setzen_ruft_die_plasma_werkzeuge_und_sonst_nichts() {
         let mut r = RecordingRunner::default();
-        let steps = apply(&mut r, "/home/anna/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png", Kind::Image, true, true);
+        let steps = apply(&mut r, "/home/anna/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png", Kind::Image, true, true, None);
         assert!(steps.iter().all(|s| s.ok));
         assert_eq!(r.calls.len(), 4);
         assert_eq!(r.calls[0], ["plasma-apply-wallpaperimage", "/home/anna/.local/share/wallpapers/desktop-studio/small-5120x1440-p000.png"]);
@@ -810,27 +1020,27 @@ mod tests {
     #[test]
     fn pakete_werden_als_ordner_gesetzt_und_nur_das_gewaehlte() {
         let mut r = RecordingRunner::default();
-        let steps = apply(&mut r, "/usr/share/wallpapers/MikOS", Kind::Package, true, false);
+        let steps = apply(&mut r, "/usr/share/wallpapers/MikOS", Kind::Package, true, false, None);
         assert_eq!(r.calls, [vec!["plasma-apply-wallpaperimage".to_string(), "/usr/share/wallpapers/MikOS/".to_string()]]);
         assert_eq!(summarize("MikOS Gipfel", &steps).1, "„MikOS Gipfel“ ist gesetzt als Desktop-Hintergrund.");
         let mut r = RecordingRunner::default();
-        apply(&mut r, "/usr/share/wallpapers/MikOS/", Kind::Package, false, true);
+        apply(&mut r, "/usr/share/wallpapers/MikOS/", Kind::Package, false, true, None);
         assert_eq!(r.calls.len(), 3);
         assert!(r.calls[0].ends_with(&["Image".to_string(), "/usr/share/wallpapers/MikOS/".to_string()]));
-        assert_eq!(summarize("x", &apply(&mut RecordingRunner::default(), "/x", Kind::Image, false, false)),
+        assert_eq!(summarize("x", &apply(&mut RecordingRunner::default(), "/x", Kind::Image, false, false, None)),
                    (false, "Nichts ausgewählt: weder Desktop-Hintergrund noch Sperrbildschirm.".to_string()));
     }
 
     #[test]
     fn fehler_werden_benannt() {
         let mut r = RecordingRunner { failing: vec![("plasma-apply-wallpaperimage".into(), "Fehler A\nAn error occurred\n\n".into())], ..Default::default() };
-        let steps = apply(&mut r, "/x.png", Kind::Image, true, true);
+        let steps = apply(&mut r, "/x.png", Kind::Image, true, true, None);
         assert!(!steps[0].ok && steps[1].ok);
         let (ok, text) = summarize("x", &steps);
         assert!(!ok);
         assert_eq!(text, "„x“ ist gesetzt als Sperrbildschirm. Nicht geklappt – Desktop-Hintergrund: An error occurred – läuft eine Plasma-Sitzung?.");
         let mut r = RecordingRunner { missing: vec!["kwriteconfig6".into()], ..Default::default() };
-        let steps = apply(&mut r, "/x.png", Kind::Image, false, true);
+        let steps = apply(&mut r, "/x.png", Kind::Image, false, true, None);
         assert_eq!(steps[0].detail, "„kwriteconfig6“ ist nicht installiert");
         assert_eq!(r.calls.len(), 1, "nach dem ersten Fehler keine weiteren Aufrufe");
     }
@@ -883,8 +1093,10 @@ mod tests {
         let p = previous(&env).unwrap();
         assert_eq!(p.time, 42);
         assert_eq!(p.desktops, [
-            PreviousDesktop { screen: "0".into(), plugin: "org.kde.image".into(), image: format!("file://{}", old.display()) },
-            PreviousDesktop { screen: "1".into(), plugin: "org.kde.slideshow".into(), image: String::new() },
+            PreviousDesktop { screen: "0".into(), plugin: "org.kde.image".into(), image: format!("file://{}", old.display()),
+                              slide_paths: String::new(), slide_interval: String::new() },
+            PreviousDesktop { screen: "1".into(), plugin: "org.kde.slideshow".into(), image: String::new(),
+                              slide_paths: String::new(), slide_interval: String::new() },
         ]);
         assert_eq!(p.lock, BTreeMap::from([("plugin".to_string(), "org.kde.image".to_string())]));
 
@@ -892,15 +1104,16 @@ mod tests {
         let keep = d.0.join(format!("{dir}/See-5120x1440-m050.png"));
         assert!(stale_outputs(&env, &keep).is_empty());
 
+        // inzwischen hat der Sperrbildschirm ein Bild bekommen
+        d.write("home/.config/kscreenlockerrc", "[Greeter]\nWallpaperPlugin=org.kde.image\n[Greeter][Wallpaper][org.kde.image][General]\nImage=file:///neu.png\n");
         let (ok, text) = undo(&mut r, &env);
         assert!(ok, "{text}");
         let calls: Vec<String> = r.calls.iter().map(|c| c.join(" ")).collect();
-        assert_eq!(calls.len(), 4, "{calls:?}");
+        assert_eq!(calls.len(), 2, "{calls:?}");
         assert!(calls[0].starts_with("busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s var vorher = [{"));
         assert!(calls[0].contains(&format!("\"image\":\"file://{}\"", old.display())));
         assert!(calls[0].contains("d.wallpaperPlugin = v.plugin;"));
-        assert_eq!(calls[1], "kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.image");
-        assert!(calls[2].ends_with("--key Image --delete"));
+        assert!(calls[1].ends_with("--key Image --delete"), "nur was sich geändert hat: {calls:?}");
         assert!(previous(&env).is_none(), "nach dem Zurückholen verbraucht");
         assert_eq!(stale_outputs(&env, &keep), [old]);
 
@@ -909,5 +1122,72 @@ mod tests {
         let mut r = RecordingRunner { failing: vec![("busctl".into(), "keine Sitzung".into())], ..Default::default() };
         assert!(!undo(&mut r, &env).0);
         assert!(previous(&env).is_some());
+    }
+
+    #[test]
+    fn einzelner_bildschirm_und_diashow() {
+        let (d, _) = system("diashow");
+        // ein Bild nur für den Bildschirm rechts oben: Skript an Plasma, mit der Lage
+        let mut r = RecordingRunner::default();
+        let steps = apply(&mut r, "/x/See.png", Kind::Image, true, false, Some(ScreenAt { x: 5120, y: 0 }));
+        assert!(summarize("See", &steps).0);
+        let call = r.calls[0].join(" ");
+        assert!(call.starts_with("busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s var modul = \"org.kde.image\";"), "{call}");
+        assert!(call.contains("var werte = [[\"Image\",\"file:///x/See.png\"]];"), "{call}");
+        assert!(call.contains("var lage = {\"x\": 5120, \"y\": 0};"), "{call}");
+        assert_eq!(r.calls.len(), 1);
+        // meldet Plasma, dass es dort keinen Bildschirm gibt, ist es ein Fehler
+        let mut r = RecordingRunner::default();
+        struct Antwort;
+        impl Runner for Antwort {
+            fn run(&mut self, _: &str, _: &[String]) -> Result<crate::run::Output, String> {
+                Ok(crate::run::Output { code: 0, text: "s \"Kein Bildschirm an dieser Stelle gefunden.\"".into() })
+            }
+        }
+        let steps = apply(&mut Antwort, "/x/See.png", Kind::Image, true, false, Some(ScreenAt { x: 1, y: 1 }));
+        let (ok, text) = summarize("See", &steps);
+        assert!(!ok && text.contains("Kein Bildschirm an dieser Stelle"), "{text}");
+
+        // Diashow: Ordner prüfen, dann Desktop (alle) und Sperrbildschirm
+        assert!(apply_slideshow(&mut r, &d.0.join("gibt-es-nicht"), 900, true, true, None).is_err());
+        std::fs::create_dir_all(d.0.join("leer")).unwrap();
+        assert!(apply_slideshow(&mut r, &d.0.join("leer"), 900, true, true, None).unwrap_err().contains("keine Bilder"));
+        d.write("bilder/a.jpg", "x");
+        d.write("bilder/notiz.txt", "x");
+        assert_eq!(image_count(&d.0.join("bilder")), 1);
+        let steps = apply_slideshow(&mut r, &d.0.join("bilder"), 5, true, true, None).unwrap();
+        assert!(summarize("Diashow", &steps).0);
+        let calls: Vec<String> = r.calls.iter().map(|c| c.join(" ")).collect();
+        let folder = format!("{}/", d.0.join("bilder").display());
+        assert!(calls[0].contains("var modul = \"org.kde.slideshow\";") && calls[0].contains("var lage = null;"), "{}", calls[0]);
+        assert!(calls[0].contains(&format!("[\"SlidePaths\",\"{folder}\"],[\"SlideInterval\",\"10\"]")), "kürzester Wechsel 10 s: {}", calls[0]);
+        assert_eq!(&calls[1..], [
+            format!("kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.slideshow --group General --key SlidePaths {folder}"),
+            "kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.slideshow --group General --key SlideInterval 10".to_string(),
+            "kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.slideshow".to_string(),
+        ]);
+    }
+
+    #[test]
+    fn stand_von_desktop_und_sperrbildschirm_in_worten() {
+        let (d, defaults) = system("worte");
+        let env = d.env();
+        let gipfel = d.s("usr/share/wallpapers/MikOS");
+        d.write("home/.config/plasma-org.kde.plasma.desktop-appletsrc", &format!(
+                "[Containments][1]\nactivityId=a\nlastScreen=0\nwallpaperplugin=org.kde.image\n\
+                 [Containments][1][Wallpaper][org.kde.image][General]\nImage={gipfel}/\n\
+                 [Containments][2]\nactivityId=a\nlastScreen=1\nwallpaperplugin=org.kde.slideshow\n\
+                 [Containments][2][Wallpaper][org.kde.slideshow][General]\nSlidePaths=/home/anna/Bilder/\nSlideInterval=900\n"));
+        let desks = current_desktops(&env);
+        assert_eq!(desks.len(), 2);
+        assert_eq!((desks[1].plugin.as_str(), desks[1].slide_paths.as_str(), desks[1].slide_interval), ("org.kde.slideshow", "/home/anna/Bilder/", 900));
+        let entries = catalog(&env, Some(&defaults), (1920, 1080));
+        assert_eq!(describe_current(&env, &entries),
+                   "Desktop: Bildschirm 1 MikOS Gipfel, Bildschirm 2 Diashow aus /home/anna/Bilder, alle 15 Min. · Sperrbildschirm: Vorgabe von Plasma");
+        d.write("home/.config/kscreenlockerrc", &format!("[Greeter][Wallpaper][org.kde.image][General]\nImage=file://{gipfel}/\n"));
+        let entries = catalog(&env, Some(&defaults), (1920, 1080));
+        let gipfel_entry = entries.iter().find(|e| e.is_default).unwrap();
+        assert!(gipfel_entry.lock, "auf dem Sperrbildschirm erkannt");
+        assert!(describe_current(&env, &entries).ends_with("Sperrbildschirm: MikOS Gipfel"), "{}", describe_current(&env, &entries));
     }
 }

@@ -76,7 +76,7 @@ check() {
     || { file "$cropped"; echo "mikos-desktop-studio: Der Zuschnitt hat nicht die verlangte Größe." >&2; return 1; }
 
   # Oberfläche: ohne Bildschirm laden, jede Seite einmal öffnen, auf der Übersicht eine Einstellung
-  # auf die Vorgabe setzen, auf der Wallpaper-Seite ein eigenes Bild zuschneiden, setzen und zurücknehmen,
+  # auf die Vorgabe setzen, auf der Wallpaper-Seite ein eigenes Bild zuschneiden, setzen und zurücknehmen, eine Diashow einstellen,
   # auf der Layout-Seite ein Layout anwenden und zurücknehmen, ein eigenes sichern und anwenden,
   # auf der Theme-Seite ein Theme sichern, anwenden, exportieren, importieren und löschen, auf der
   # Profil-Seite ein Profil sichern, ein anderes anwenden und zurücknehmen. Statt der Plasma-Werkzeuge stehen Attrappen im Pfad, die
@@ -95,13 +95,14 @@ check() {
   # Wallpaper-Seite landet in einer eigenen Datei. systemctl (Arbeitsfläche anhalten und starten)
   # schreibt nur mit.
   local applets="$srcdir/home/.config/plasma-org.kde.plasma.desktop-appletsrc" script="$srcdir/layout-script.js"
-  local undo_script="$srcdir/wallpaper-undo.js"
+  local undo_script="$srcdir/wallpaper-undo.js" slide_script="$srcdir/wallpaper-slideshow.js"
   cat > "$srcdir/stubs/busctl" <<STUB
 #!/bin/sh
 echo "busctl \$1 \$2 \$3 \$4 \$5 \$6 \$7" >> "$calls"
 if [ "\$6" = evaluateScript ]; then
   case "\$8" in
     "var vorher"*) printf '%s' "\$8" > "$undo_script" ;;
+    "var modul"*) printf '%s' "\$8" > "$slide_script" ;;
     *) printf '%s' "\$8" > "$script"; echo "nach dem Wechsel" > "$applets" ;;
   esac
   echo 's ""'
@@ -152,7 +153,7 @@ STUB
   printf '{"format":1,"name":"Abend","created":1700000000,"components":{"color-scheme":"ColloidLightNord","plasma-theme":"Colloid-light-nord","icons":"Colloid-Nord-Light","kvantum":"MikOSAkzent","gtk-theme":"Colloid-Light-Nord","widget-style":"kvantum"},"accent":"#a3be8c","lock":{"plugin":"org.kde.image","image":"file:///abend.png"},"layout":""}\n' \
     > "$profile/profil.json"
   sed 's/^location=4$/location=3/' "$before" > "$profile/plasma-org.kde.plasma.desktop-appletsrc"
-  rm -f "$script" "$undo_script"
+  rm -f "$script" "$undo_script" "$slide_script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
   # Was die Übersicht aus diesen Dateien liest, steht auch in der Textausgabe.
@@ -210,16 +211,24 @@ STUB
   set_file=$(sed -n 's/^plasma-apply-wallpaperimage //p' "$calls")
   [[ $set_file == "$srcdir"/home/.local/share/wallpapers/desktop-studio/Mein-Testbild-*x*-m020.png && -f $set_file ]] \
     || { cat "$calls"; echo "mikos-desktop-studio: Als Desktop-Hintergrund wurde nicht der Zuschnitt gesetzt." >&2; return 1; }
-  # (je drei Aufrufe beim Setzen, beim Zurücknehmen und beim Anwenden des Profils)
-  [[ $(grep -c '^kwriteconfig6 --file kscreenlockerrc ' "$calls") == 9 ]] \
+  # (drei beim Setzen, drei für die Diashow, zwei beim Anwenden des Profils; beim Zurücknehmen keiner,
+  # weil die Attrappen nichts schreiben und der Sperrbildschirm deshalb unverändert gilt)
+  [[ $(grep -c '^kwriteconfig6 --file kscreenlockerrc ' "$calls") == 8 ]] \
     && grep -qF -- "--key Image file://$set_file" "$calls" \
     || { cat "$calls"; echo "mikos-desktop-studio: Der Sperrbildschirm wurde nicht wie erwartet gesetzt." >&2; return 1; }
-  # Rückgängig: Plasma bekommt den Hintergrund davor (je Arbeitsfläche), der Sperrbildschirm war nicht gesetzt
+  # Rückgängig: Plasma bekommt den Hintergrund davor (je Arbeitsfläche)
   grep -qF 'Selbsttest Wallpaper Rückgängig: Der vorherige Hintergrund ist wieder gesetzt' "$out" \
     && grep -qF "\"image\":\"file://$_root/branding/wallpaper/MikOS/contents/images/3840x2160.png\"" "$undo_script" \
     && grep -qF 'd.wallpaperPlugin = v.plugin;' "$undo_script" \
-    && grep -qxF 'kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin --delete' "$calls" \
     || { cat "$out" "$undo_script"; echo "mikos-desktop-studio: Das Zurücknehmen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
+  # Diashow aus dem Ordner des Testbilds: für den Bildschirm an seiner Stelle und den Sperrbildschirm
+  grep -qF 'Selbsttest Diashow: Die Diashow läuft jetzt als Desktop-Hintergrund und Sperrbildschirm.' "$out" \
+    && grep -qF 'var modul = "org.kde.slideshow";' "$slide_script" \
+    && grep -qF "[\"SlidePaths\",\"$srcdir/home/Bilder/\"],[\"SlideInterval\",\"900\"]" "$slide_script" \
+    && grep -qF 'var lage = {"x": 0, "y": 0};' "$slide_script" \
+    && grep -qxF "kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.slideshow --group General --key SlidePaths $srcdir/home/Bilder/" "$calls" \
+    && grep -qxF 'kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.slideshow' "$calls" \
+    || { cat "$out" "$slide_script"; echo "mikos-desktop-studio: Die Diashow im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Layout: angewendet (Skript „Fokus“ mit dem Startsymbol aus den MikOS-Vorgaben an Plasma
   # übergeben), dann zurückgenommen (Arbeitsfläche angehalten, Sicherung zurückgespielt, gestartet).
   grep -qF 'Selbsttest Layout: Das Layout „Fokus“ ist angewendet. Die vorherige Anordnung ist gesichert' "$out" \
@@ -305,8 +314,9 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
   [[ $(ls "$data/desktop-studio/profiles" | tr '\n' ' ') == "abend selbsttest vor-dem-letzten-wechsel " ]] \
     && grep -qF '"name": "Stand vor dem letzten Profilwechsel"' "$data/desktop-studio/profiles/vor-dem-letzten-wechsel/profil.json" \
     || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
-  # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 4 für das
-  # Zurücknehmen des Wallpapers, 3 für das eigene Layout, 19 für das Profil und 3 für dessen Rücknahme
+  # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 1 für das
+  # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 18 für das Profil und 3
+  # für dessen Rücknahme
   [[ $(wc -l < "$calls") == 56 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 56)." >&2; return 1; }
 }
 

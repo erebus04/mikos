@@ -1,5 +1,6 @@
 // Wallpaper: aus den installierten Hintergründen oder einem eigenen Bild wählen, den Ausschnitt
-// für den Bildschirm festlegen und als Desktop-Hintergrund und Sperrbildschirm setzen.
+// für den Bildschirm festlegen und als Desktop-Hintergrund (auf allen Bildschirmen oder einem)
+// und Sperrbildschirm setzen – oder eine Diashow aus einem Ordner einstellen.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -16,21 +17,23 @@ Kirigami.ScrollablePage {
     // [{ id, name, description, kind, path, preview, offset, isDefault, recommended, current }]
     readonly property var entries: JSON.parse(backend.entriesJson.length > 0 ? backend.entriesJson : "[]")
 
-    // Die angeschlossenen Bildschirme in echten Pixeln, jede Größe einmal, der breiteste zuerst
+    // Die angeschlossenen Bildschirme: Größe in echten Pixeln (für den Zuschnitt), Lage in
+    // logischen Pixeln (damit Plasma weiß, welcher gemeint ist); der breiteste zuerst
     readonly property var screens: {
-        const seen = {}
         const list = []
         for (const s of Qt.application.screens) {
             const w = Math.round(s.width * s.devicePixelRatio)
             const h = Math.round(s.height * s.devicePixelRatio)
-            if (w > 0 && h > 0 && !seen[w + "x" + h]) {
-                seen[w + "x" + h] = true
-                list.push({ label: w + " × " + h + (s.name ? "  (" + s.name + ")" : ""), width: w, height: h })
+            if (w > 0 && h > 0) {
+                list.push({ label: w + " × " + h + (s.name ? "  (" + s.name + ")" : ""), width: w, height: h,
+                            x: Math.round(s.virtualX), y: Math.round(s.virtualY), name: s.name || (w + " × " + h) })
             }
         }
-        list.sort((a, b) => b.width / b.height - a.width / a.height || b.width - a.width)
-        return list.length > 0 ? list : [{ label: "1920 × 1080", width: 1920, height: 1080 }]
+        list.sort((a, b) => b.width / b.height - a.width / a.height || b.width - a.width || a.x - b.x)
+        return list.length > 0 ? list : [{ label: "1920 × 1080", width: 1920, height: 1080, x: 0, y: 0, name: "1920 × 1080" }]
     }
+    // nur auf dem gewählten Bildschirm setzen (bei mehreren)
+    readonly property bool onlyScreen: screens.length > 1 && onlyScreenBox.checked
     property int screenIndex: 0
     readonly property var screen: screens[Math.min(screenIndex, screens.length - 1)]
     readonly property real targetAspect: screen.height / screen.width
@@ -84,7 +87,16 @@ Kirigami.ScrollablePage {
         customPath = path
         offset = -0.2
         backend.apply(selected.path, selected.name, selected.kind === "package", screen.width, screen.height,
-                      offset, true, true)
+                      offset, true, true, false, screen.x, screen.y)
+    }
+
+    // Für den Selbsttest: den Dialog der Diashow einmal öffnen und schließen, dann eine Diashow
+    // aus `folder` nur für den gewählten Bildschirm und den Sperrbildschirm einstellen.
+    function selfTestSlideshow(folder) {
+        slideDialog.folder = folder
+        slideDialog.open()
+        slideDialog.close()
+        backend.slideshow(folder, 900, true, true, true, screen.x, screen.y)
     }
 
     title: "Wallpaper"
@@ -93,6 +105,13 @@ Kirigami.ScrollablePage {
     Component.onCompleted: reload()
 
     actions: [
+        Kirigami.Action {
+            text: "Diashow …"
+            icon.name: "view-presentation"
+            tooltip: "Die Bilder eines Ordners nacheinander zeigen"
+            enabled: !page.backend.busy
+            onTriggered: slideDialog.open()
+        },
         Kirigami.Action {
             text: "Rückgängig"
             icon.name: "edit-undo"
@@ -115,7 +134,7 @@ Kirigami.ScrollablePage {
             enabled: !page.backend.busy && page.selected !== null && (desktopBox.checked || lockBox.checked)
             onTriggered: page.backend.apply(page.selected.path, page.selected.name, page.selected.kind === "package",
                                             page.screen.width, page.screen.height, page.offset,
-                                            desktopBox.checked, lockBox.checked)
+                                            desktopBox.checked, lockBox.checked, page.onlyScreen, page.screen.x, page.screen.y)
         }
     ]
 
@@ -129,12 +148,21 @@ Kirigami.ScrollablePage {
             text: page.backend.message
         }
 
+        // was jetzt zu sehen ist
+        QQC2.Label {
+            Layout.fillWidth: true
+            visible: page.backend.currentText.length > 0
+            wrapMode: Text.WordWrap
+            color: Kirigami.Theme.disabledTextColor
+            text: "Jetzt – " + page.backend.currentText
+        }
+
         RowLayout {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
             QQC2.Label {
-                text: "Zuschnitt für den Bildschirm:"
+                text: "Bildschirm:"
             }
             QQC2.ComboBox {
                 visible: page.screens.length > 1
@@ -246,6 +274,13 @@ Kirigami.ScrollablePage {
                         enabled: !page.backend.busy
                     }
                     QQC2.CheckBox {
+                        id: onlyScreenBox
+                        visible: page.screens.length > 1
+                        text: "nur auf " + page.screen.name
+                        checked: false
+                        enabled: !page.backend.busy && desktopBox.checked
+                    }
+                    QQC2.CheckBox {
                         id: lockBox
                         text: "Sperrbildschirm"
                         checked: true
@@ -325,6 +360,18 @@ Kirigami.ScrollablePage {
                                 visible: card.modelData.current
                                 text: "gesetzt"
                                 color: Kirigami.Theme.positiveTextColor
+                            }
+                            Kirigami.Icon {
+                                visible: card.modelData.lock
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                                source: "system-lock-screen"
+                                QQC2.ToolTip.text: "auf dem Sperrbildschirm"
+                                QQC2.ToolTip.visible: lockHover.hovered
+
+                                HoverHandler {
+                                    id: lockHover
+                                }
                             }
                             QQC2.Label {
                                 visible: card.modelData.isDefault && !card.modelData.current
@@ -410,6 +457,117 @@ Kirigami.ScrollablePage {
                 page.customPath = path
                 page.offset = 0
                 page.backend.dismissMessage()
+            }
+        }
+    }
+
+    FolderDialog {
+        id: folderDialog
+
+        title: "Ordner für die Diashow"
+        onAccepted: {
+            const path = page.backend.localPath(selectedFolder)
+            if (path.length > 0) {
+                slideDialog.folder = path
+            }
+        }
+    }
+
+    Kirigami.Dialog {
+        id: slideDialog
+
+        // der gewählte Ordner; vorbelegt mit den Hintergründen aus archlinux-wallpaper, wenn es sie gibt
+        property string folder: page.backend.imageCount("/usr/share/backgrounds/archlinux") > 0 ? "/usr/share/backgrounds/archlinux" : ""
+        readonly property int count: folder.length > 0 ? page.backend.imageCount(folder) : 0
+        readonly property var intervals: [
+            { label: "jede Minute", seconds: 60 }, { label: "alle 5 Minuten", seconds: 300 },
+            { label: "alle 15 Minuten", seconds: 900 }, { label: "jede halbe Stunde", seconds: 1800 },
+            { label: "jede Stunde", seconds: 3600 }, { label: "einmal am Tag", seconds: 86400 }
+        ]
+
+        title: "Diashow einstellen"
+        padding: Kirigami.Units.largeSpacing
+        preferredWidth: Kirigami.Units.gridUnit * 26
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Abbrechen"
+                icon.name: "dialog-cancel"
+                onTriggered: slideDialog.close()
+            },
+            Kirigami.Action {
+                text: "Starten"
+                icon.name: "media-playback-start"
+                enabled: slideDialog.count > 0 && (slideDesktop.checked || slideLock.checked)
+                onTriggered: {
+                    slideDialog.close()
+                    page.backend.slideshow(slideDialog.folder, slideDialog.intervals[intervalBox.currentIndex].seconds,
+                                           slideDesktop.checked, slideLock.checked,
+                                           page.screens.length > 1 && slideOnly.checked, page.screen.x, page.screen.y)
+                }
+            }
+        ]
+
+        ColumnLayout {
+            spacing: Kirigami.Units.largeSpacing
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: "Plasma zeigt die Bilder des Ordners nacheinander und passt sie selbst an den Bildschirm an. Die Bilder bleiben, wo sie sind."
+            }
+            RowLayout {
+                Layout.fillWidth: true
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    elide: Text.ElideMiddle
+                    text: slideDialog.folder.length > 0 ? slideDialog.folder : "Kein Ordner gewählt"
+                    font.weight: Font.DemiBold
+                }
+                QQC2.Button {
+                    text: "Ordner …"
+                    icon.name: "folder-open"
+                    onClicked: folderDialog.open()
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                visible: slideDialog.folder.length > 0
+                color: slideDialog.count > 0 ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.negativeTextColor
+                text: slideDialog.count === 1 ? "1 Bild" : slideDialog.count > 0 ? slideDialog.count + " Bilder" : "In diesem Ordner liegen keine Bilder."
+            }
+            RowLayout {
+                QQC2.Label {
+                    text: "Wechsel:"
+                }
+                QQC2.ComboBox {
+                    id: intervalBox
+
+                    model: slideDialog.intervals
+                    textRole: "label"
+                    currentIndex: 2
+                }
+            }
+            QQC2.CheckBox {
+                id: slideDesktop
+
+                text: "Desktop-Hintergrund"
+                checked: true
+            }
+            QQC2.CheckBox {
+                id: slideOnly
+
+                Layout.leftMargin: Kirigami.Units.gridUnit
+                visible: page.screens.length > 1
+                enabled: slideDesktop.checked
+                text: "nur auf " + page.screen.name
+            }
+            QQC2.CheckBox {
+                id: slideLock
+
+                text: "Sperrbildschirm"
+                checked: false
             }
         }
     }

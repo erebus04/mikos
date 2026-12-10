@@ -51,6 +51,12 @@ pub struct Desk {
 
 /// Name und Bilddatei des Wallpapers, das Plasma gerade zeigt.
 fn current_wallpaper(env: &Env, defaults: Option<&Defaults>) -> (String, String) {
+    // eine Diashow: als Vorschau das erste Bild ihres Ordners
+    if let Some(show) = wallpaper::current_desktops(env).into_iter().next().filter(|d| d.plugin == wallpaper::SLIDESHOW_PLUGIN) {
+        let folder = show.slide_paths.split(',').next().map(|f| wallpaper::normalize(f.trim())).unwrap_or_default();
+        let image = wallpaper::first_image(Path::new(&folder)).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+        return ("Diashow".to_string(), image);
+    }
     let Some(first) = wallpaper::current_images(env).into_iter().next() else {
         return (String::new(), String::new());
     };

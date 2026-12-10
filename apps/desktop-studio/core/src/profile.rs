@@ -53,7 +53,7 @@ pub struct ProfileFile {
     /// eigene Akzentfarbe (`#rrggbb`); keine: die des Farbschemas
     #[serde(default)]
     pub accent: Option<String>,
-    /// Sperrbildschirm: `plugin`, `image`, `preview` → Wert (fehlt ein Eintrag, war er nicht gesetzt)
+    /// Sperrbildschirm: `plugin`, `image`, `preview`, `slides`, `interval` → Wert (fehlt ein Eintrag, war er nicht gesetzt)
     #[serde(default)]
     pub lock: BTreeMap<String, String>,
     /// Kennung des zuletzt angewendeten Layouts (Merkzettel der Layout-Seite), leer wenn unbekannt
@@ -128,7 +128,7 @@ pub fn validate(mut file: ProfileFile) -> Result<ProfileFile, String> {
         let (r, g, b) = accent::parse(color).ok_or("Die Akzentfarbe des Profils ist keine Farbe.")?;
         file.accent = Some(format!("#{r:02x}{g:02x}{b:02x}"));
     }
-    file.lock.retain(|k, _| ["plugin", "image", "preview"].contains(&k.as_str()));
+    file.lock.retain(|k, _| wallpaper::LOCK_KEYS.iter().any(|(name, _, _)| name == k));
     if !file.lock.values().all(|v| clean_value(v)) || !clean_value(&file.layout) {
         return Err("Das Profil enthält unzulässige Werte.".to_string());
     }
@@ -387,7 +387,7 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, sl
 
     // 4. Sperrbildschirm
     if file.lock != wallpaper::lock_values(env) {
-        let broken = wallpaper::lock_calls(&file.lock).into_iter().any(|call| !matches!(runner.run("kwriteconfig6", &call), Ok(out) if out.code == 0));
+        let broken = wallpaper::lock_calls(&file.lock, &wallpaper::lock_values(env)).into_iter().any(|call| !matches!(runner.run("kwriteconfig6", &call), Ok(out) if out.code == 0));
         if broken {
             failed.push("Sperrbildschirm (kwriteconfig6 meldet einen Fehler)".to_string());
         }
@@ -538,9 +538,8 @@ mod tests {
             "plasma-apply-desktoptheme Frost",
             "kwriteconfig6 --file kdeglobals --group General --key AccentColor --delete",
             "plasma-apply-colorscheme --accent-color #6cb4ee",
-            "kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.image",
+            // nur was sich am Sperrbildschirm unterscheidet
             "kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image file:///winter-sperre.png",
-            "kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage --delete",
             "systemctl --user is-active --quiet plasma-plasmashell.service",
             "systemctl --user stop plasma-plasmashell.service",
             "systemctl --user start plasma-plasmashell.service",

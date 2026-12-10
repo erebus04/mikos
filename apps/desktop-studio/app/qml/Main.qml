@@ -226,7 +226,7 @@ Kirigami.ApplicationWindow {
         property int wallpaperShot: 0 // 0 Anfang der Seite festhalten, 1 ans Ende geblättert, 2 erledigt
         property int overviewState: 0 // Übersicht im Selbsttest: 0 offen, 1 Vorgabe wird gesetzt, 2 Foto, 3 Liste aufklappen, 4 erledigt
         property int overviewTicks: 0
-        property int undoState: 0    // Wallpaper zurücknehmen: 0 offen, 1 läuft, 2 erledigt
+        property int undoState: 0    // Wallpaper zurücknehmen, dann Diashow: 0 offen, 1 Rückgängig läuft, 3 Diashow läuft, 4 erledigt
         property int profileState: 0 // Profil: 0 offen, 1 sichern, 2 anwenden läuft, 3 Rückgängig läuft, 4 erledigt
         property int profileTicks: 0
         readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, infoPage]
@@ -379,6 +379,19 @@ Kirigami.ApplicationWindow {
                     }
                     root.studio.report("Selbsttest Wallpaper Rückgängig: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
                     undoState = 2
+                    // danach eine Diashow aus dem Ordner des Testbilds (nur dieser Bildschirm und Sperrbildschirm)
+                    const path = root.studio.selfTestApply
+                    current.selfTestSlideshow(path.substring(0, path.lastIndexOf("/")))
+                    undoState = 3
+                    applyTicks = 0
+                    return
+                }
+                if (undoState === 3) {
+                    if (current.backend.busy && ++applyTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Diashow: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
+                    undoState = 4
                     return
                 }
                 if (root.studio.shotDir.length > 0 && ++settle < 5) {
