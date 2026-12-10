@@ -181,7 +181,7 @@ Kirigami.ScrollablePage {
 
             Layout.fillWidth: true
             visible: page.entries.length > 0
-            columns: Math.max(1, Math.floor((width + columnSpacing) / (Kirigami.Units.gridUnit * 22 + columnSpacing)))
+            columns: Math.max(1, Math.floor((page.width - Kirigami.Units.gridUnit * 2 + columnSpacing) / (Kirigami.Units.gridUnit * 22 + columnSpacing)))
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true

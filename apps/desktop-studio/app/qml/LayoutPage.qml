@@ -167,7 +167,7 @@ Kirigami.ScrollablePage {
             // hoch, selbst wenn ihre Texte verschieden lang sind. (uniformCellHeights taugt hier
             // nicht: Es rechnet mit der Höhe der Texte vor dem Umbruch und schneidet sie dann ab.)
             Layout.fillWidth: true
-            columns: Math.max(1, Math.floor((width + columnSpacing) / (Kirigami.Units.gridUnit * 22 + columnSpacing)))
+            columns: Math.max(1, Math.floor((page.width - Kirigami.Units.gridUnit * 2 + columnSpacing) / (Kirigami.Units.gridUnit * 22 + columnSpacing)))
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true
