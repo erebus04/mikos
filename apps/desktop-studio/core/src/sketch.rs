@@ -156,6 +156,22 @@ pub fn sample_icons(theme_dir: &Path) -> Vec<String> {
     SAMPLE_ICONS.iter().filter_map(|n| best.get(n).map(|(_, p)| p.clone())).collect()
 }
 
+/// Wie [`sample_icons`], aber je Ordner nur einmal gesucht: Die Übersicht liest sich bei jedem
+/// Hervorholen des Fensters neu ein, und ein großes Icon-Theme hat Tausende Dateien. Was in der
+/// Liste steht, wird beim Lesen noch einmal auf Vorhandensein geprüft.
+fn cached_sample_icons(theme_dir: &Path) -> Vec<String> {
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<BTreeMap<std::path::PathBuf, Vec<String>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(BTreeMap::new()));
+    let mut map = cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(found) = map.get(theme_dir).filter(|list| list.iter().all(|p| Path::new(p).is_file())) {
+        return found.clone();
+    }
+    let found = sample_icons(theme_dir);
+    map.insert(theme_dir.to_path_buf(), found.clone());
+    found
+}
+
 fn kvantum_file(env: &Env, name: &str) -> Option<std::path::PathBuf> {
     let mut roots = vec![env.config_home.join("Kvantum")];
     roots.extend(theme::data_roots(env).into_iter().map(|d| d.join("Kvantum")));
@@ -196,7 +212,7 @@ pub fn for_rows(env: &Env, rows: &[Row]) -> Vec<Sketch> {
                 .and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| gtk_palette(&t)),
             "icons" if plain(v) => {
                 sketch.icons = theme::find_in_data(env, &format!("icons/{v}/index.theme"))
-                    .and_then(|f| f.parent().map(sample_icons)).unwrap_or_default();
+                    .and_then(|f| f.parent().map(cached_sample_icons)).unwrap_or_default();
                 None
             }
             _ => None,

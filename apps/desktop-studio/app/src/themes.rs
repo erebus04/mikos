@@ -19,6 +19,8 @@ pub mod qobject {
         #[qproperty(QString, entries_json, cxx_name = "entriesJson")]
         #[qproperty(bool, mikos)]
         #[qproperty(bool, busy)]
+        #[qproperty(QString, missing_result, cxx_name = "missingResult")]
+        #[qproperty(bool, looking)]
         #[qproperty(QString, message)]
         #[qproperty(bool, message_ok, cxx_name = "messageOk")]
         #[qproperty(QString, last_id, cxx_name = "lastId")]
@@ -86,6 +88,12 @@ pub mod qobject {
         #[cxx_name = "missingJson"]
         fn missing_json(self: &Themes, id: &QString) -> QString;
 
+        /// Wie `missingJson`, aber im Hintergrund (die Suche in der Dateiliste der Paketquellen kann
+        /// einige Sekunden dauern). Das Ergebnis steht danach in `missingResult`.
+        #[qinvokable]
+        #[cxx_name = "lookUpMissing"]
+        fn look_up_missing(self: Pin<&mut Self>, id: &QString);
+
         /// Die Pakete installieren, die einem Theme fehlen (fragt nach dem Passwort).
         #[qinvokable]
         #[cxx_name = "installMissing"]
@@ -117,6 +125,12 @@ pub struct ThemesRust {
     entries_json: QString,
     /// Ist das ein MikOS-System?
     mikos: bool,
+    /// Ergebnis der letzten Suche nach fehlenden Paketen (JSON), leer während der Suche
+    missing_result: QString,
+    /// Läuft gerade eine Suche nach fehlenden Paketen?
+    looking: bool,
+    /// Nummer der letzten Suche; ein später eintreffendes Ergebnis einer älteren Suche zählt nicht
+    lookup: u64,
     /// Läuft gerade das Anwenden?
     busy: bool,
     /// Ergebnis des letzten Vorgangs, leer wenn es nichts zu melden gibt
@@ -330,6 +344,28 @@ impl qobject::Themes {
             }),
         };
         self.finish(result);
+    }
+
+    /// Fehlende Pakete im Hintergrund suchen.
+    pub fn look_up_missing(mut self: Pin<&mut Self>, id: &QString) {
+        let lookup = self.rust().lookup.wrapping_add(1);
+        self.as_mut().rust_mut().lookup = lookup;
+        self.as_mut().set_looking(true);
+        self.as_mut().set_missing_result(QString::default());
+        let id = id.to_string();
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let env = Env::from_system();
+            let defaults = Defaults::load(&env.defaults_file);
+            let missing = components_of(&env, defaults.as_ref(), &id).map(|c| packages::missing(&mut SystemRunner, &env, &c)).unwrap_or_default();
+            let json = missing.to_json();
+            let _ = qt_thread.queue(move |mut this| {
+                if this.rust().lookup == lookup {
+                    this.as_mut().set_missing_result(QString::from(&json));
+                    this.as_mut().set_looking(false);
+                }
+            });
+        });
     }
 
     /// Was einem Theme fehlt, als JSON.

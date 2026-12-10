@@ -380,8 +380,11 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, sl
         }
     }
 
-    // 3. Akzentfarbe
+    // 3. Akzentfarbe – nicht noch einmal, wenn sie schon gilt und sich an Darstellung und Kvantum nichts geändert hat
+    let kvantum_now = theme::current_map(env).get("kvantum").cloned();
     let accent_result = match (&file.accent, accent::chosen(env)) {
+        (Some(color), Some(cur)) if *color == cur && by_appearance.is_empty()
+            && file.components.get("kvantum").is_none_or(|k| Some(k) == kvantum_now.as_ref()) => None,
         (Some(color), _) => Some(accent::apply(runner, env, defaults, color)),
         (None, Some(_)) => Some(accent::reset(runner, env, defaults)),
         (None, None) => None,
@@ -517,6 +520,14 @@ mod tests {
         let (ok, text) = apply(&mut r, &env, None, "winter", 5);
         assert!(ok, "{text}");
         assert!(r.calls.is_empty(), "{:?}", calls(&r));
+        // auch nicht mit eigener Akzentfarbe, die schon gilt
+        fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Nordlicht\nAccentColor=191,97,106\n[Icons]\nTheme=Eiszapfen\n").unwrap();
+        save_current(&env, "Rot", 6).unwrap();
+        let mut r = RecordingRunner::default();
+        assert!(apply(&mut r, &env, None, "rot", 7).0);
+        assert!(r.calls.is_empty(), "{:?}", calls(&r));
+        delete(&env, "rot").unwrap();
+        fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Nordlicht\n[Icons]\nTheme=Eiszapfen\n").unwrap();
         let _ = fs::remove_dir_all(root);
     }
 
@@ -560,7 +571,9 @@ mod tests {
         assert_eq!(previous.accent.as_deref(), Some("#bf616a"));
         assert_eq!(previous.components.get("color-scheme").map(String::as_str), Some("Hell"));
 
-        // Rückgängig: der festgehaltene Stand, ohne ihn dabei zu überschreiben
+        // Rückgängig: der festgehaltene Stand, ohne ihn dabei zu überschreiben (vorher so, wie Plasma
+        // die Datei nach dem Wechsel hinterlässt – die Attrappe schreibt nichts)
+        fs::write(c.join("kdeglobals"), "[General]\nColorScheme=Nordlicht\n[Icons]\nTheme=Eiszapfen\n").unwrap();
         let mut r = RecordingRunner::default();
         let (ok, text) = apply(&mut r, &env, None, PREVIOUS_SLUG, 300);
         assert!(ok, "{text}");

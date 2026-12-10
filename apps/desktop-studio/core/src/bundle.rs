@@ -35,6 +35,10 @@ const MAX_BYTES: u64 = 1_000_000_000;
 const MAX_ENTRIES: usize = 200_000;
 /// Höchstens so tief wird beim Kopieren verknüpften Ordnern gefolgt.
 const MAX_DEPTH: usize = 16;
+/// Höchstens so groß darf das Archiv selbst sein …
+const MAX_ARCHIVE_BYTES: u64 = 500_000_000;
+/// … und so lange (Sekunden) darf `tar` zum Lesen und zum Entpacken brauchen.
+const TAR_SECONDS: &str = "300";
 
 /// Ist das (dem Namen nach) ein Archiv samt Dateien?
 pub fn is_bundle(path: &Path) -> bool {
@@ -136,8 +140,11 @@ fn lexical(path: &Path) -> PathBuf {
 }
 
 /// Kopiert einen Bestandteil. Verknüpfungen innerhalb von `root` bleiben Verknüpfungen; solche,
-/// die hinauszeigen oder absolut sind, werden durch ihren Inhalt ersetzt.
-fn copy_part(from: &Path, to: &Path, root: &Path, depth: usize, seen: &mut HashSet<PathBuf>, stats: &mut (u64, usize)) -> Result<(), String> {
+/// die hinauszeigen oder absolut sind, werden durch ihren Inhalt ersetzt – aber nur, wenn ihr Ziel
+/// in `allowed` liegt (dem Ordner, in dem der Bestandteil liegt, etwa `/usr/share/icons`). So
+/// gerät über eine Verknüpfung nichts anderes aus dem Benutzerordner ins Archiv.
+fn copy_part(from: &Path, to: &Path, root: &Path, allowed: &Path, depth: usize, seen: &mut HashSet<PathBuf>,
+             stats: &mut (u64, usize)) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", from.display());
     if depth > MAX_DEPTH || stats.0 > MAX_BYTES || stats.1 > MAX_ENTRIES {
         return Err("Der Bestandteil ist zu groß oder zu tief verschachtelt.".to_string());
@@ -151,12 +158,12 @@ fn copy_part(from: &Path, to: &Path, root: &Path, depth: usize, seen: &mut HashS
             std::os::unix::fs::symlink(&link, to).map_err(fail)?;
             return Ok(());
         }
-        // hinaus: den Inhalt nehmen (verwaiste Verknüpfungen bleiben weg)
+        // hinaus: den Inhalt nehmen (verwaiste und zu weit hinauszeigende Verknüpfungen bleiben weg)
         let Ok(real) = std::fs::canonicalize(from) else { return Ok(()) };
-        if !seen.insert(real.clone()) {
+        if !real.starts_with(allowed) || !seen.insert(real.clone()) {
             return Ok(());
         }
-        return copy_part(&real, to, &real, depth + 1, seen, stats);
+        return copy_part(&real, to, &real, allowed, depth + 1, seen, stats);
     }
     if meta.is_dir() {
         std::fs::create_dir_all(to).map_err(fail)?;
@@ -164,7 +171,7 @@ fn copy_part(from: &Path, to: &Path, root: &Path, depth: usize, seen: &mut HashS
         children.sort();
         for child in children {
             let name = child.file_name().unwrap_or_default().to_os_string();
-            copy_part(&child, &to.join(name), root, depth + 1, seen, stats)?;
+            copy_part(&child, &to.join(name), root, allowed, depth + 1, seen, stats)?;
         }
         return Ok(());
     }
@@ -206,7 +213,8 @@ pub fn export(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, i
                 std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             }
             let mut seen = HashSet::new();
-            copy_part(&part.source, &to, &part.source, 0, &mut seen, &mut stats)?;
+            let allowed = part.source.parent().and_then(|p| std::fs::canonicalize(p).ok()).unwrap_or_default();
+            copy_part(&part.source, &to, &part.source, &allowed, 0, &mut seen, &mut stats)?;
             if !labels.contains(&part.label) {
                 labels.push(part.label.clone());
             }
@@ -329,10 +337,39 @@ fn check_tree(root: &Path, dir: &Path, env: &Env) -> Result<(), String> {
     Ok(())
 }
 
+/// Rechte im entpackten Inhalt vereinheitlichen: Ordner `rwxr-xr-x`, Dateien `rw-r--r--` (ein Theme
+/// braucht keine ausführbaren Dateien und keine Schreibrechte für andere). Verknüpfungen bleiben.
+fn normalize_permissions(dir: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    for entry in std::fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
+        let kind = entry.file_type().map_err(|e| e.to_string())?;
+        if kind.is_symlink() {
+            continue;
+        }
+        let mode = if kind.is_dir() { 0o755 } else { 0o644 };
+        std::fs::set_permissions(entry.path(), std::fs::Permissions::from_mode(mode)).map_err(|e| e.to_string())?;
+        if kind.is_dir() {
+            normalize_permissions(&entry.path())?;
+        }
+    }
+    Ok(())
+}
+
+/// `tar` mit Zeitgrenze (Archive, die sich beim Entpacken aufblähen, sollen nicht ewig laufen).
+fn tar(runner: &mut dyn Runner, args: &[&str]) -> Result<crate::run::Output, String> {
+    let mut call = vec![TAR_SECONDS.to_string(), "tar".to_string()];
+    call.extend(args.iter().map(|a| (*a).to_string()));
+    runner.run("timeout", &call)
+}
+
 /// Importiert ein Archiv samt Dateien. Gibt Kennung und Namen des Themes und eine Zusammenfassung zurück.
 pub fn import(runner: &mut dyn Runner, env: &Env, source: &Path, now: u64) -> Result<(String, String, String), String> {
     let src = source.to_string_lossy().into_owned();
-    let listing = match runner.run("tar", &["-tvzf".to_string(), src.clone()]) {
+    let size = std::fs::metadata(source).map_err(|e| format!("{}: {e}", source.display()))?.len();
+    if size > MAX_ARCHIVE_BYTES {
+        return Err("Das Archiv ist zu groß (höchstens 500 MB).".to_string());
+    }
+    let listing = match tar(runner, &["-tvzf", &src]) {
         Err(e) => return Err(format!("Das Archiv lässt sich nicht lesen: {e}")),
         Ok(out) if out.code != 0 => return Err("Das ist kein Archiv eines Themes (tar kann es nicht lesen).".to_string()),
         Ok(out) => out.text,
@@ -342,13 +379,12 @@ pub fn import(runner: &mut dyn Runner, env: &Env, source: &Path, now: u64) -> Re
     let _ = std::fs::remove_dir_all(&staging);
     let result = (|| {
         std::fs::create_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
-        let args: Vec<String> = ["-xzf", &src, "-C", &staging.to_string_lossy(), "--no-same-owner", "--no-same-permissions"]
-            .iter().map(|a| a.to_string()).collect();
-        match runner.run("tar", &args) {
+        match tar(runner, &["-xzf", &src, "-C", &staging.to_string_lossy(), "--no-same-owner", "--no-same-permissions"]) {
             Ok(out) if out.code == 0 => {}
             _ => return Err("Das Archiv ließ sich nicht entpacken.".to_string()),
         }
         check_tree(&staging, &staging, env)?;
+        normalize_permissions(&staging)?;
         if !staging.join(THEME_JSON).is_file() {
             return Err("Im Archiv fehlt die Theme-Datei (theme.json).".to_string());
         }
@@ -384,7 +420,7 @@ pub fn import(runner: &mut dyn Runner, env: &Env, source: &Path, now: u64) -> Re
                 }
                 std::fs::rename(&from, &to).or_else(|_| {
                     let mut seen = HashSet::new();
-                    copy_part(&from, &to, &from, 0, &mut seen, &mut (0, 0))
+                    copy_part(&from, &to, &from, &from, 0, &mut seen, &mut (0, 0))
                 })?;
                 added.push(shown);
             }
@@ -432,6 +468,10 @@ mod tests {
         fs::create_dir_all(share.join("icons/Eis/apps")).unwrap();
         std::os::unix::fs::symlink("../../Eis-Hell/apps/scalable", share.join("icons/Eis/apps/scalable")).unwrap();
         std::os::unix::fs::symlink("places", share.join("icons/Eis/places@2x")).unwrap();
+        // eine Verknüpfung aus dem Icon-Theme in den Benutzerordner darf nicht ins Archiv führen
+        fs::create_dir_all(root.join("home/anna/.ssh")).unwrap();
+        fs::write(root.join("home/anna/.ssh/id_ed25519"), "GEHEIM").unwrap();
+        std::os::unix::fs::symlink(root.join("home/anna/.ssh/id_ed25519"), share.join("icons/Eis/geheim.svg")).unwrap();
         write("Kvantum/Frost/FrostDark.kvconfig", "[GeneralColors]\n");
         write("Kvantum/Frost/FrostDark.svg", "<svg/>");
         write("Kvantum/Frost/Frost.kvconfig", "nicht dabei");
@@ -476,11 +516,15 @@ mod tests {
         let data = &other.data_home;
         assert_eq!(fs::read_to_string(data.join("color-schemes/Nacht.colors")).unwrap(), "eigene Fassung", "nicht ersetzt");
         assert!(data.join("plasma/desktoptheme/Frost/metadata.json").is_file());
+        // Rechte vereinheitlicht
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(data.join("icons/Eis/index.theme")).unwrap().permissions().mode() & 0o777, 0o644);
         // die Verknüpfung nach außen ist jetzt Inhalt, die innere bleibt Verknüpfung
         let scalable = data.join("icons/Eis/apps/scalable");
         assert!(!fs::symlink_metadata(&scalable).unwrap().file_type().is_symlink());
         assert_eq!(fs::read_to_string(scalable.join("a.svg")).unwrap(), "<svg/>");
         assert!(fs::symlink_metadata(data.join("icons/Eis/places@2x")).unwrap().file_type().is_symlink());
+        assert!(!data.join("icons/Eis/geheim.svg").exists(), "nichts aus dem Benutzerordner");
         assert!(other.config_home.join("Kvantum/Frost/FrostDark.kvconfig").is_file());
         assert!(!other.config_home.join("Kvantum/Frost/Frost.kvconfig").exists(), "nur das Theme selbst");
         assert!(!data.join("plasma/look-and-feel").exists(), "kein Programmcode");

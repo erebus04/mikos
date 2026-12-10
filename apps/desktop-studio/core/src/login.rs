@@ -23,10 +23,14 @@ pub struct State {
     pub image: String,
 }
 
+/// Das Werkzeug, wenn die Vorgaben es erlauben und es sicher aussieht: eine Datei mit absolutem
+/// Pfad, die nur ihr Besitzer ändern darf (es läuft mit Verwalterrechten).
 fn tool(defaults: Option<&Defaults>) -> Option<PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
     let d = defaults?;
     (d.get("SDDM_BACKGROUND_CHANGE") == Some("tool")).then(|| d.get("SDDM_BACKGROUND_TOOL").map(PathBuf::from))?
-        .filter(|p| p.is_absolute() && p.is_file())
+        .filter(|p| p.is_absolute())
+        .filter(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o022 == 0))
 }
 
 /// Wert eines Schlüssels aus einer Datei im Format der SDDM-Themes (`key = "Wert"`).
@@ -112,6 +116,10 @@ mod tests {
         assert_eq!(s.image, theme.join("backgrounds/mikos.png").to_string_lossy());
         assert!(!apply(&mut RecordingRunner::default(), Some(&d), &theme.join("configs/mikos.conf"), "x").0);
         fs::write(&tool_path, "#!/bin/sh\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&tool_path, fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(!state(Some(&d)).available, "ein Werkzeug, das jeder ändern darf, wird nicht benutzt");
+        fs::set_permissions(&tool_path, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(state(Some(&d)).available);
         assert!(!state(Some(&Defaults::parse(&text("no")))).available, "nur wenn die Vorgaben es erlauben");
         // ein eigenes Bild ist eingetragen

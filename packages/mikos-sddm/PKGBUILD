@@ -9,9 +9,8 @@ url="https://github.com/erebus04/SilentSDDM"
 # mitgelieferte Schriften „Red Hat“: OFL-1.1
 license=('GPL-3.0-only' 'OFL-1.1')
 depends=('sddm' 'layer-shell-qt' 'qt6-svg' 'qt6-virtualkeyboard' 'qt6-multimedia-ffmpeg' 'qt6-imageformats' 'mikos-icons'
-         'polkit' 'file')
+         'polkit' 'util-linux')
 makedepends=('git')
-checkdepends=('file')
 options=('!strip' '!debug')
 backup=('etc/sddm.conf.d/zz-mikos.conf')
 # dazu der Helfer, mit dem Desktop Studio den Hintergrund ändert, und seine Polkit-Regel

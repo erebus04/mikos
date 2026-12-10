@@ -18,6 +18,8 @@ pub mod qobject {
         #[qml_element]
         #[qproperty(QString, state_json, cxx_name = "stateJson")]
         #[qproperty(bool, busy)]
+        #[qproperty(QString, missing_result, cxx_name = "missingResult")]
+        #[qproperty(bool, looking)]
         #[qproperty(QString, message)]
         #[qproperty(bool, message_ok, cxx_name = "messageOk")]
         #[qproperty(QString, last_id, cxx_name = "lastId")]
@@ -63,6 +65,12 @@ pub mod qobject {
         #[cxx_name = "missingJson"]
         fn missing_json(self: &Profiles, id: &QString) -> QString;
 
+        /// Wie `missingJson`, aber im Hintergrund (die Suche in der Dateiliste der Paketquellen kann
+        /// einige Sekunden dauern). Das Ergebnis steht danach in `missingResult`.
+        #[qinvokable]
+        #[cxx_name = "lookUpMissing"]
+        fn look_up_missing(self: Pin<&mut Self>, id: &QString);
+
         /// Die Pakete installieren, die einem Profil fehlen (fragt nach dem Passwort).
         #[qinvokable]
         #[cxx_name = "installMissing"]
@@ -85,6 +93,12 @@ use desktop_studio_core::{packages, profile, Defaults, Env};
 pub struct ProfilesRust {
     /// die Profile und der Stand vor dem letzten Wechsel als JSON (`desktop_studio_core::profile::State`)
     state_json: QString,
+    /// Ergebnis der letzten Suche nach fehlenden Paketen (JSON), leer während der Suche
+    missing_result: QString,
+    /// Läuft gerade eine Suche nach fehlenden Paketen?
+    looking: bool,
+    /// Nummer der letzten Suche; ein später eintreffendes Ergebnis einer älteren Suche zählt nicht
+    lookup: u64,
     /// Läuft gerade ein Wechsel?
     busy: bool,
     /// Ergebnis des letzten Vorgangs, leer wenn es nichts zu melden gibt
@@ -194,6 +208,27 @@ impl qobject::Profiles {
     /// Den Stand vor dem letzten Wechsel zurückholen.
     pub fn undo(self: Pin<&mut Self>) {
         self.work(profile::PREVIOUS_SLUG.to_string());
+    }
+
+    /// Fehlende Pakete im Hintergrund suchen.
+    pub fn look_up_missing(mut self: Pin<&mut Self>, id: &QString) {
+        let lookup = self.rust().lookup.wrapping_add(1);
+        self.as_mut().rust_mut().lookup = lookup;
+        self.as_mut().set_looking(true);
+        self.as_mut().set_missing_result(QString::default());
+        let id = id.to_string();
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let env = Env::from_system();
+            let missing = profile::components(&env, &id).map(|c| packages::missing(&mut SystemRunner, &env, &c)).unwrap_or_default();
+            let json = missing.to_json();
+            let _ = qt_thread.queue(move |mut this| {
+                if this.rust().lookup == lookup {
+                    this.as_mut().set_missing_result(QString::from(&json));
+                    this.as_mut().set_looking(false);
+                }
+            });
+        });
     }
 
     /// Was einem Profil fehlt, als JSON.

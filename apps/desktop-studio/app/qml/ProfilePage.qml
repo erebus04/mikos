@@ -55,10 +55,23 @@ Kirigami.ScrollablePage {
     // was einem Profil fehlt: { packages: [...], unknown: [...], count }
     property var missingInfo: ({ packages: [], unknown: [], count: 0 })
 
+    // Die Suche nach den Paketen kann einige Sekunden dauern; sie läuft im Hintergrund, die
+    // Rückfrage zeigt so lange „Suche …“.
     function askInstall(entry) {
         asked = entry
-        missingInfo = JSON.parse(backend.missingJson(entry.id))
+        missingInfo = ({ packages: [], unknown: [], count: 0 })
+        backend.lookUpMissing(entry.id)
         installDialog.open()
+    }
+
+    Connections {
+        target: page.backend
+
+        function onMissingResultChanged() {
+            if (page.backend.missingResult.length > 0) {
+                page.missingInfo = JSON.parse(page.backend.missingResult)
+            }
+        }
     }
 
     function selfTestDialogs() {
@@ -465,14 +478,14 @@ Kirigami.ScrollablePage {
         id: installDialog
 
         title: "Fehlendes installieren?"
-        subtitle: (page.missingInfo.packages.length > 0
+        subtitle: page.backend.looking ? "Suche die Pakete, die die fehlenden Bestandteile mitbringen …" : (page.missingInfo.packages.length > 0
                    ? "Diese Pakete bringen die fehlenden Bestandteile mit: " + page.missingInfo.packages.join(", ")
                      + ". Das System fragt nach dem Passwort."
                    : "Für die fehlenden Bestandteile ließ sich kein Paket finden.")
                   + (page.missingInfo.unknown.length > 0
                      ? "\n\nOhne bekanntes Paket: " + page.missingInfo.unknown.join(", ")
                        + ". Welches Paket eine Datei enthält, zeigt „pacman -F“ – dafür muss die Dateiliste einmal geladen sein (sudo pacman -Fy)."
-                     : "")
+                     : ""))
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [
             Kirigami.Action {
@@ -483,7 +496,7 @@ Kirigami.ScrollablePage {
             Kirigami.Action {
                 text: "Installieren"
                 icon.name: "download"
-                enabled: page.missingInfo.packages.length > 0
+                enabled: !page.backend.looking && page.missingInfo.packages.length > 0
                 onTriggered: {
                     installDialog.close()
                     if (page.asked) {
