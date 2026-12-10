@@ -17,6 +17,10 @@ pub mod qobject {
         #[qproperty(QString, defaults_version, cxx_name = "defaultsVersion")]
         #[qproperty(QString, rows_json, cxx_name = "rowsJson")]
         #[qproperty(QString, desk_json, cxx_name = "deskJson")]
+        #[qproperty(QString, sketches_json, cxx_name = "sketchesJson")]
+        #[qproperty(i32, saved_width, cxx_name = "savedWidth")]
+        #[qproperty(i32, saved_height, cxx_name = "savedHeight")]
+        #[qproperty(bool, saved_maximized, cxx_name = "savedMaximized")]
         #[qproperty(i32, deviations)]
         #[qproperty(bool, all_match, cxx_name = "allMatch")]
         #[qproperty(QString, summary)]
@@ -48,13 +52,18 @@ pub mod qobject {
         /// Eine Zeile auf die Standardausgabe schreiben (Meldungen des Selbsttests).
         #[qinvokable]
         fn report(self: &Studio, message: &QString);
+
+        /// Größe des Fensters für den nächsten Start merken.
+        #[qinvokable]
+        #[cxx_name = "saveWindow"]
+        fn save_window(self: &Studio, width: i32, height: i32, maximized: bool);
     }
 }
 
 use core::pin::Pin;
 use cxx_qt_lib::QString;
 use desktop_studio_core::report::{self, Session};
-use desktop_studio_core::{Desk, Env, Overview};
+use desktop_studio_core::{sketch, window, Desk, Env, Overview};
 
 /// Die Daten hinter dem Objekt `Studio`.
 pub struct StudioRust {
@@ -68,6 +77,14 @@ pub struct StudioRust {
     rows_json: QString,
     /// Das Gesamtbild für Vorschau und Kacheln der Übersicht als JSON (`desktop_studio_core::Desk`)
     desk_json: QString,
+    /// Zeichnungen der neun Einstellungen als JSON (`desktop_studio_core::sketch::Sketch`)
+    sketches_json: QString,
+    /// Fenstergröße vom letzten Mal (0, wenn nichts gemerkt ist)
+    saved_width: i32,
+    /// siehe `saved_width`
+    saved_height: i32,
+    /// War das Fenster beim letzten Mal maximiert?
+    saved_maximized: bool,
     /// Zahl der Abweichungen von den Vorgaben
     deviations: i32,
     /// Entspricht alles den Vorgaben?
@@ -130,7 +147,12 @@ impl Default for StudioRust {
                 Some((w.parse::<i32>().ok().filter(|v| (200..=16_000).contains(v))?, h.parse::<i32>().ok().filter(|v| (200..=16_000).contains(v))?))
             })
             .unwrap_or((0, 0));
+        let saved = window::load(&env);
         Self {
+            sketches_json: QString::from(&sketch::json(&sketch::for_rows(&env, &overview.rows))),
+            saved_width: saved.width,
+            saved_height: saved.height,
+            saved_maximized: saved.maximized,
             mikos: overview.mikos,
             system_name: QString::from(&overview.system_name),
             defaults_version: QString::from(&overview.defaults_version),
@@ -170,6 +192,11 @@ impl qobject::Studio {
         println!("{message}");
     }
 
+    /// Fenstergröße merken. Scheitert das, startet das Fenster beim nächsten Mal in der Grundgröße.
+    pub fn save_window(&self, width: i32, height: i32, maximized: bool) {
+        let _ = window::save(&Env::from_system(), width, height, maximized);
+    }
+
     /// Den Stand des Systems neu einlesen und die Eigenschaften aktualisieren.
     pub fn refresh(mut self: Pin<&mut Self>) {
         let env = Env::from_system();
@@ -179,6 +206,7 @@ impl qobject::Studio {
         self.as_mut().set_defaults_version(QString::from(&overview.defaults_version));
         self.as_mut().set_rows_json(QString::from(&overview.rows_json()));
         self.as_mut().set_desk_json(QString::from(&Desk::read(&env, &overview).to_json()));
+        self.as_mut().set_sketches_json(QString::from(&sketch::json(&sketch::for_rows(&env, &overview.rows))));
         self.as_mut().set_deviations(overview.deviations() as i32);
         self.as_mut().set_all_match(overview.all_match());
         self.as_mut().set_summary(QString::from(&overview.summary()));

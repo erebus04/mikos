@@ -72,10 +72,17 @@ impl Ini {
 /// Eine Einstellungsdatei zum Bearbeiten: Gruppen und Zeilen bleiben in ihrer Reihenfolge, so wie
 /// sie in der Datei stehen; Kommentare und Kennzeichen (`[$i]`) bleiben erhalten. Gebraucht, wo eine
 /// gespeicherte Datei von Plasma vor dem Zurückspielen angepasst wird.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IniDoc {
-    /// (Name der Gruppe – leer für Zeilen vor der ersten Gruppe –, Zeilen ohne die Kopfzeile)
+    /// (Name der Gruppe – leer für Zeilen vor der ersten Gruppe –, Zeilen ohne die Kopfzeile).
+    /// Der erste Eintrag ist immer der Abschnitt vor der ersten Gruppe.
     sections: Vec<(String, Vec<String>)>,
+}
+
+impl Default for IniDoc {
+    fn default() -> Self {
+        Self { sections: vec![(String::new(), Vec::new())] }
+    }
 }
 
 /// Schlüssel einer Zeile `Schlüssel[$i]=Wert`, ohne Kennzeichen; `None` bei Kommentaren und Leerzeilen.
@@ -275,6 +282,14 @@ mod tests {
         let back = Ini::parse(&doc.to_text());
         assert_eq!(back.get("B", "y"), Some("neu"));
         assert_eq!(back.get("E", "e"), Some("1"));
+    }
+
+    #[test]
+    fn leere_datei_bekommt_gruppen() {
+        let mut doc = IniDoc::default();
+        doc.set("A", "x", "1");
+        assert_eq!(doc.to_text(), "[A]\nx=1\n");
+        assert_eq!(IniDoc::parse(""), IniDoc::default());
     }
 
     #[test]

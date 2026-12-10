@@ -21,6 +21,8 @@ Kirigami.ScrollablePage {
     // Das Gesamtbild: { headline, compared, matching, differing, unset, colors, themeName,
     //   wallpaperName, wallpaperImage, panels, layoutName, layoutDetail, layoutBackups }
     readonly property var desk: JSON.parse(studio.deskJson)
+    // Zeichnungen der neun Einstellungen: [{ id, image, colors, ownColors, icons }]
+    readonly property var sketches: JSON.parse(studio.sketchesJson.length > 0 ? studio.sketchesJson : "[]")
     // was nicht der Vorgabe entspricht
     readonly property var open: rows.filter(r => r.state === "differs" || r.state === "unset")
     // die ganze Liste zeigen, nicht nur die Abweichungen
@@ -160,6 +162,62 @@ Kirigami.ScrollablePage {
                 Item {
                     Layout.fillHeight: true
                 }
+            }
+        }
+    }
+
+    // Eine der neun Einstellungen als Kachel: kleine Zeichnung, Name, eingestellter Wert, Vergleich mit der Vorgabe.
+    component SettingTile: Kirigami.AbstractCard {
+        id: tile
+
+        required property var modelData
+        readonly property var sketch: page.sketches.find(s => s.id === modelData.id) ?? null
+        readonly property string rowState: modelData.state
+
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        contentItem: ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+
+            SettingSketch {
+                Layout.fillWidth: true
+                info: tile.sketch
+                imageUrl: tile.sketch && tile.sketch.image.length > 0 ? page.backend.fileUrl(tile.sketch.image) : ""
+                iconUrls: tile.sketch ? tile.sketch.icons.map(p => page.backend.fileUrl(p)) : []
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: tile.modelData.label
+                opacity: 0.7
+                elide: Text.ElideRight
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: tile.modelData.current.length > 0 ? tile.modelData.current : "nicht eingestellt"
+                font.weight: Font.DemiBold
+                elide: Text.ElideMiddle
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: tile.rowState === "match" || tile.rowState === "differs" || tile.rowState === "unset"
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.Icon {
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                    source: tile.rowState === "match" ? "emblem-ok-symbolic" : tile.rowState === "differs" ? "dialog-warning" : "dialog-question"
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: tile.rowState === "match" ? "wie die Vorgabe" : "Vorgabe: " + tile.modelData.expected
+                    color: tile.rowState === "match" ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                    elide: Text.ElideMiddle
+                }
+            }
+            // hält den Inhalt oben, wenn die Kachel höher ist als ihr Text
+            Item {
+                Layout.fillHeight: true
             }
         }
     }
@@ -472,14 +530,35 @@ Kirigami.ScrollablePage {
                     Layout.bottomMargin: page.showAll ? Kirigami.Units.smallSpacing : 0
                     visible: page.studio.mikos
                     flat: true
-                    text: (page.showAll ? "Liste der " : "Alle ") + page.rows.length + " Einstellungen " + (page.showAll ? "ausblenden" : "anzeigen")
+                    text: (page.showAll ? "Die " : "Alle ") + page.rows.length + " Einstellungen " + (page.showAll ? "ausblenden" : "anzeigen")
                     icon.name: page.showAll ? "arrow-up" : "arrow-down"
                     onClicked: page.showAll = !page.showAll
                 }
-                Repeater {
-                    model: !page.studio.mikos || page.showAll ? page.rows : []
+                // die neun Einstellungen als Kacheln, so viele nebeneinander, wie mit 12 Einheiten Breite passen
+                GridLayout {
+                    id: settingGrid
 
-                    delegate: SettingRow {}
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    visible: !page.studio.mikos || page.showAll
+                    columns: Math.max(1, Math.floor((width + columnSpacing) / (Kirigami.Units.gridUnit * 12 + columnSpacing)))
+                    rowSpacing: Kirigami.Units.largeSpacing
+                    columnSpacing: Kirigami.Units.largeSpacing
+                    uniformCellWidths: true
+
+                    Repeater {
+                        model: settingGrid.visible ? page.rows : []
+
+                        delegate: SettingTile {}
+                    }
+                    Repeater {
+                        model: settingGrid.visible ? Math.max(0, settingGrid.columns - page.rows.length) : 0
+
+                        delegate: Item {
+                            Layout.fillWidth: true
+                            implicitHeight: 0
+                        }
+                    }
                 }
             }
         }

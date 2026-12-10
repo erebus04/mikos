@@ -111,7 +111,7 @@ pub fn themes_dir(env: &Env) -> PathBuf {
 }
 
 /// Daten-Ordner in der Reihenfolge ihrer Geltung: der des Benutzers zuerst.
-fn data_roots(env: &Env) -> Vec<PathBuf> {
+pub(crate) fn data_roots(env: &Env) -> Vec<PathBuf> {
     std::iter::once(env.data_home.clone()).chain(env.data_dirs.iter().cloned()).collect()
 }
 
@@ -380,7 +380,7 @@ fn global_meta(dir: &Path) -> Option<(String, String)> {
     Some((pick("Name")?, pick("Comment").unwrap_or_default()))
 }
 
-fn global_preview(dir: &Path) -> String {
+pub(crate) fn global_preview(dir: &Path) -> String {
     ["contents/previews/preview.png", "contents/previews/preview.jpg", "contents/previews/fullscreenpreview.jpg",
      "contents/previews/fullscreenpreview.png"]
         .iter().map(|f| dir.join(f)).find(|p| p.is_file())

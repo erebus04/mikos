@@ -17,6 +17,7 @@ fn main() {
             "qml/ThemePage.qml",
             "qml/ThemeSketch.qml",
             "qml/ProfilePage.qml",
+            "qml/SettingSketch.qml",
         ]),
     )
     .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/imaging.rs"])

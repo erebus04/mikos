@@ -16,9 +16,11 @@ pub mod own_layout;
 pub mod profile;
 pub mod report;
 pub mod run;
+pub mod sketch;
 pub mod store;
 pub mod theme;
 pub mod wallpaper;
+pub mod window;
 
 pub use defaults::Defaults;
 pub use desk::Desk;

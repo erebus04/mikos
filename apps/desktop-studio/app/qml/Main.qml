@@ -1,5 +1,6 @@
 // Hauptfenster: Seitenleiste links, Seiten rechts.
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 
@@ -16,6 +17,26 @@ Kirigami.ApplicationWindow {
     height: studio.selfTest && studio.selfTestHeight > 0 ? studio.selfTestHeight : Kirigami.Units.gridUnit * 38
     minimumWidth: Kirigami.Units.gridUnit * 34
     minimumHeight: Kirigami.Units.gridUnit * 24
+
+    // Die Größe vom letzten Mal (nicht im Selbsttest – dort gilt die verlangte Größe). Unter
+    // Wayland legt die Fensterverwaltung die Lage fest; gemerkt wird deshalb nur die Größe.
+    Component.onCompleted: {
+        if (studio.selfTest) {
+            return
+        }
+        if (studio.savedWidth > 0 && studio.savedHeight > 0) {
+            width = Math.max(minimumWidth, Math.min(studio.savedWidth, Screen.desktopAvailableWidth))
+            height = Math.max(minimumHeight, Math.min(studio.savedHeight, Screen.desktopAvailableHeight))
+        }
+        if (studio.savedMaximized) {
+            showMaximized()
+        }
+    }
+    onClosing: {
+        if (!studio.selfTest) {
+            studio.saveWindow(width, height, visibility === Window.Maximized)
+        }
+    }
 
     function openPage(component) {
         pageStack.clear()
