@@ -474,12 +474,13 @@ Kirigami.ApplicationWindow {
                     return
                 }
                 if (systemState === 2) {
-                    // die Rückfrage, wie sie erscheint (das ganze Fenster, mit dem Dialog darüber)
+                    // die Rückfrage, wie sie erscheint
                     if (root.studio.shotDir.length > 0 && ++settle < 3) {
                         return
                     }
                     systemState = 3
-                    shoot(root.contentItem.parent ?? root.pageStack, step + "-system-rueckfrage", function () {
+                    // die Ebene über der Seite: abgedunkelter Hintergrund mit dem Dialog
+                    shoot(root.overlay ?? root.pageStack, step + "-system-rueckfrage", function () {
                         current.confirmAsked()
                         systemTicks = 0
                     })

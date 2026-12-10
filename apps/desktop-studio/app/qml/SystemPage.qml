@@ -72,6 +72,10 @@ Kirigami.ScrollablePage {
     function confirmAsked() {
         confirmDialog.close()
         backend.run(askedKind, JSON.stringify(askedItems))
+        // die Auswahl ist erledigt (auch wenn der Stand danach gleich aussieht)
+        if (askedKind === "verwaiste") {
+            selectedOrphans = []
+        }
     }
 
     // Für den Selbsttest: die Rückfragen, die es auf dieser Seite geben kann, in einer Zeile –

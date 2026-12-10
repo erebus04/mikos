@@ -1119,7 +1119,11 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
             let (_, package) = KERNELS.iter().find(|(kind, _)| *kind == k).ok_or("Nur Standard- oder LTS-Kernel.")?;
             let nvidia_only = state.installed.contains_key(*package);
             if !state.kernels.offer.iter().any(|o| o == k) && !state.drivers.nvidia_fix.iter().any(|o| o == k) {
-                return Err(format!("{package} ist schon installiert."));
+                return Err(if nvidia_only {
+                    format!("{package} ist schon installiert.")
+                } else {
+                    "Hier wird kein Kernel angeboten (keiner unter /usr/lib/modules gefunden).".to_string()
+                });
             }
             let packages: Vec<String> =
                 kernel_packages(package, &state.installed).into_iter().filter(|p| !state.installed.contains_key(p)).collect();
@@ -1792,6 +1796,11 @@ mod tests {
         assert_eq!(state.drivers.fix, "chwd");
         assert!(!state.can.change);
         assert!(plan(&state, "kernel-installieren", &["lts".into()]).unwrap_err().contains("Werkzeug"), "ohne Werkzeug kein Plan");
+        let mut with_tool = state.clone();
+        with_tool.can.change = true;
+        assert_eq!(plan(&with_tool, "kernel-installieren", &["lts".into()]).unwrap().title, "Reserve-Kernel installieren?");
+        with_tool.kernels.offer.clear();
+        assert!(plan(&with_tool, "kernel-installieren", &["lts".into()]).unwrap_err().starts_with("Hier wird kein Kernel angeboten"));
         let _ = fs::remove_dir_all(&root);
 
         // Neustart ausstehend: nichts entfernen
