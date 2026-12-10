@@ -196,14 +196,15 @@ Anmeldung, 5 Snapshots eingestellt.
    Theme-Seite.
    Von Mike am 09.12. am Notebook getestet und für gut befunden: Wallpaper und Layout; die
    Theme-Seite „sieht gut aus“, Test läuft noch.
-   **Noch nicht an echtem Plasma geprüft:** (a) das Anwenden eigener Themes und „Vorgabe
-   übernehmen“ – neun Einstellungen über neun Wege, bisher nur mit Attrappen durchgespielt;
-   (b) das Erkennen der Leisten für die Übersicht. Es liest `plasma-org.kde.plasma.desktop-appletsrc`
-   und `plasmashellrc` so, wie der Quelltext von Plasma (plasma-workspace, `shell/panelview.cpp`,
-   Stand 12/2026) sie schreibt, ist aber nur an nachgestellten Dateien getestet. Plasma schreibt
-   diese Dateien mit Verzug; nach einem Wechsel kann „Neu einlesen“ nötig sein. Test durch Mike:
-   [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Abschnitte C und F, Checkliste als
-   Issue-Vorlage.
+   Am 10.12. hat Mike die neue Übersicht (0.5.0) am Notebook angesehen: „es wird alles richtig
+   angezeigt“ – also auch die aus Plasmas Dateien erkannten Leisten
+   (`plasma-org.kde.plasma.desktop-appletsrc`, `plasmashellrc`; gelesen so, wie plasma-workspace,
+   `shell/panelview.cpp`, Stand 12/2026, sie schreibt). Plasma schreibt diese Dateien mit Verzug;
+   nach einem Wechsel kann „Neu einlesen“ nötig sein.
+   **Noch nicht an echtem Plasma bestätigt:** das Anwenden eigener Themes und „Vorgabe
+   übernehmen“ – neun Einstellungen über neun Wege, bisher nur mit Attrappen durchgespielt.
+   Test durch Mike: [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Abschnitte C und F,
+   Checkliste als Issue-Vorlage.
    Mögliche nächste Schritte: Themes samt ihrer Dateien exportieren (bisher nur die Namen),
    Vorschaubild für eigene Themes aus einem Bildschirmfoto, Wallpaper und Layout wahlweise ins
    Theme aufnehmen; die neun Einstellungen der Übersicht als Kacheln mit kleiner Zeichnung
