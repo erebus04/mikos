@@ -86,7 +86,7 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
   abzubrechen; Konflikte im Quelltext brechen ihn weiterhin ab.
 - **Desktop Studio in Rust**, Oberfläche mit Kirigami (QML), verbunden über cxx-qt 0.10 – der Weg,
   den KDE selbst beschreibt. Quelltext in `apps/desktop-studio`, Paket `mikos-desktop-studio`
-  (nicht Teil von `mikos-desktop`, solange die App im Aufbau ist). Aufteilung: `core/` ist reine
+  (seit 10.12.2026 Abhängigkeit von `mikos-desktop`, also Teil jeder Installation). Aufteilung: `core/` ist reine
   Logik ohne Qt und mit Tests, `app/` die Oberfläche. Der Paketbau startet die App ohne Bildschirm
   und öffnet jede Seite einmal (`--selftest`); lädt eine Seite nicht, gibt es kein Paket.
   Geprüfte Alternative: „Qt Bridge for Rust“ von der Qt Group (seit Herbst 2026, noch Vorschau,
@@ -149,8 +149,17 @@ Anmeldung, 5 Snapshots eingestellt.
   09.12., 18:44 Uhr, enthält die Korrektur (und das berichtigte fastfetch).
   Seitdem gibt es in `mikos-repo` den Ablauf „Installer prüfen“: Er startet den Installer in einem
   Container und klickt bis zur Partitionierung durch (mit Gegenprobe: die alte Einstellung stürzt
-  dort nachweislich ab, die neue nicht). Vor jedem ISO-Bau laufen lassen. Alles ab dem
-  eigentlichen Installieren ist weiterhin ungeprüft.
+  dort nachweislich ab, die neue nicht). Vor jedem ISO-Bau laufen lassen.
+  **Installation vom ISO auf dem Notebook (Mike, 10.12.): hat funktioniert.** Zwei Befunde
+  daraus, beide behoben: (1) Die Leiste mit den Schritten unten im Installer blieb englisch,
+  wenn man auf der ersten Seite Deutsch wählte. Ursache: Die Leiste ist in QML geschrieben, und
+  Calamares meldet ihr den Sprachwechsel nicht. `mikos-installer-config` hängt die Beschriftung
+  jetzt an Werte, die sich beim Sprachwechsel und bei jedem Schritt melden; „Installer prüfen“
+  wählt dazu auf der ersten Seite Deutsch und hält die Leiste fest (Gegenprobe mit der Leiste
+  von CachyOS: bleibt englisch). **Wirkt erst mit einem neu gebauten ISO** – das ISO vom
+  09.12. hat die englische Leiste noch. (2) Desktop Studio war nicht dabei: `mikos-desktop`
+  hängt jetzt von `mikos-desktop-studio` ab. Das wirkt ohne neues ISO, weil der Installer die
+  MikOS-Pakete aus dem Netz holt, und auf bestehenden Systemen mit dem nächsten Update.
 - **Vela:** Das Paket `mikos-vela` baut auf GitHub (rund 6 Minuten) und liegt in der Paketquelle.
   Die Probe installiert es samt Abhängigkeiten in einen Container mit den CachyOS-Paketen und
   bestätigt: Sitzung `vela.desktop` vorhanden, alle Programme finden ihre Bibliotheken und lassen
@@ -201,14 +210,19 @@ Anmeldung, 5 Snapshots eingestellt.
    (`plasma-org.kde.plasma.desktop-appletsrc`, `plasmashellrc`; gelesen so, wie plasma-workspace,
    `shell/panelview.cpp`, Stand 12/2026, sie schreibt). Plasma schreibt diese Dateien mit Verzug;
    nach einem Wechsel kann „Neu einlesen“ nötig sein.
-   **Noch nicht an echtem Plasma bestätigt:** das Anwenden eigener Themes und „Vorgabe
-   übernehmen“ – neun Einstellungen über neun Wege, bisher nur mit Attrappen durchgespielt.
-   Test durch Mike: [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Abschnitte C und F,
-   Checkliste als Issue-Vorlage.
+   Test durch Mike: [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Checkliste als
+   Issue-Vorlage.
    Mögliche nächste Schritte: Themes samt ihrer Dateien exportieren (bisher nur die Namen),
    Vorschaubild für eigene Themes aus einem Bildschirmfoto, Wallpaper und Layout wahlweise ins
    Theme aufnehmen; die neun Einstellungen der Übersicht als Kacheln mit kleiner Zeichnung
    (Entwurf B) statt als Liste.
+   0.5.1 (10.12.): Die Wallpaper-Seite bietet das Paket `archlinux-wallpaper` mit einem Knopf
+   „Installieren“ an (Mike wollte einen Knopf statt des Hinweises mit Terminal-Befehl). Das ist
+   die einzige Stelle mit Systemrechten: `pkexec pacman -S --needed …` mit festem Paketnamen,
+   bewusst ohne Auffrischen der Paketlisten. An echtem System noch nicht bestätigt (im Bau
+   antwortet eine Attrappe für `pkexec`).
+   Am 10.12. hat Mike außerdem gemeldet: „die Funktionen passen“ – also auch „Vorgabe
+   übernehmen“ und das Anwenden von Themes an echtem Plasma.
    Hinweis aus dem Test: Wer früher die Python-Fassung mit `install-local.sh` eingerichtet hat,
    hat in `~/.local/share/applications` einen Starter gleichen Namens, der die neue App verdeckt.
 5. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür

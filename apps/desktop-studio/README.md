@@ -27,6 +27,10 @@ Fassung 0.5:
   `~/.local/share/wallpapers/desktop-studio`; das Original bleibt unverändert.
   Auf MikOS steht das Standard-Wallpaper an erster Stelle, und der Anmeldebildschirm wird nicht
   angefasst – anders als in der Python-Fassung, die auch SilentSDDM umgestellt hat.
+  Fehlt das Paket `archlinux-wallpaper` mit den dunklen Hintergründen, die zum Design passen,
+  bietet die Seite an, es zu installieren. Das ist die einzige Stelle, an der Desktop Studio
+  Systemrechte braucht: ein fester Aufruf `pkexec /usr/bin/pacman -S --needed --noconfirm
+  --noprogressbar archlinux-wallpaper`, das Passwort fragt das System ab.
 - **Layout** – fünf Anordnungen der Leisten zur Wahl, jede mit schematischer Vorschau: Fokus,
   COSMIC-Stil, Deepin-Stil, Klassisch (Vorlagen in `core/layouts/`, übernommen aus der
   Python-Fassung) und auf MikOS der Auslieferungszustand. Angewendet wird über die

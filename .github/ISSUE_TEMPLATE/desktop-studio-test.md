@@ -13,7 +13,7 @@ Nach „Create“ lassen sich die Kästchen anklicken. Stimmt etwas nicht: Käst
 unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommentieren.
 
 ### A. Installieren
-- [ ] `sudo pacman -Syu mikos-desktop-studio` läuft ohne Fehler durch
+- [ ] `sudo pacman -Syu` läuft ohne Fehler durch; `mikos-desktop-studio` ist danach installiert (gehört zu `mikos-desktop`)
 
 ### B. Starten
 - [ ] „Desktop Studio“ steht im Startmenü und öffnet sich
@@ -43,6 +43,9 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Der Ausschnitt auf dem Desktop entspricht der Vorschau
 - [ ] Sperrbildschirm (`Super+L`) zeigt das Bild
 - [ ] Zurück zu „MikOS Gipfel“ klappt
+- [ ] Ohne `archlinux-wallpaper`: am Ende der Seite „Mehr Hintergründe“ mit dem Knopf „Installieren“
+- [ ] „Installieren“ fragt nach dem Passwort; danach stehen die neuen Hintergründe in der Auswahl, das Angebot ist weg
+- [ ] Passwortabfrage geschlossen: Meldung „Abgebrochen“, nichts installiert
 
 ### E. Layout
 - [ ] Fünf Karten mit Vorschau, „MikOS-Standard“ zuerst und als „Vorgabe“ markiert

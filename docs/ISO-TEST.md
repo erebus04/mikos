@@ -63,7 +63,9 @@ Bleibt das Fenster aus: auf der Arbeitsfläche liegt „MikOS installieren“, e
 ## D. Installation
 
 1. „MikOS installieren“ wählen. Es dauert bis zu einer Minute, bis der Installer erscheint.
-2. Sprache Deutsch, Tastatur, Zeitzone wie gewohnt.
+2. Sprache Deutsch, Tastatur, Zeitzone wie gewohnt. Mit der Wahl von „Deutsch“ wechselt auch
+   die Leiste mit den Schritten unten im Fenster ins Deutsche (ab dem ISO, das nach dem
+   10.12.2026 gebaut ist; davor blieb sie englisch).
 3. Seite **Bootmanager**: Es steht nur Limine zur Wahl. Weiter.
 4. Seite **Partitionen**: „Festplatte löschen“ wählen.
 5. Seite **Pakete**: nichts ändern. Weiter.

@@ -61,7 +61,7 @@ SigLevel = Optional TrustAll
 Server = https://github.com/erebus04/mikos-repo/releases/download/x86_64
 ```
 
-- [ ] `pacman -Sl mikos` listet nach `sudo pacman -Sy` sieben Pakete
+- [ ] `pacman -Sl mikos` listet nach `sudo pacman -Sy` neun Pakete
 
 Auf einem Rechner, der die Pakete bisher selbst gebaut hat, stellt `mikos-update` den
 Eintrag um.

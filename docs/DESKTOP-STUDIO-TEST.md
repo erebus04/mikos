@@ -18,11 +18,14 @@ am Notebook mit angeschlossenem Dock.
 
 ## A. Installieren
 
+Desktop Studio gehört seit dem 10.12.2026 zu `mikos-desktop`: Bei einer neuen Installation ist es
+von Anfang an da, auf einem bestehenden System kommt es mit dem nächsten Update.
+
 ```bash
-sudo pacman -Syu mikos-desktop-studio
+sudo pacman -Syu
 ```
-Findet `pacman` das Paket nicht, ist die MikOS-Paketquelle noch nicht eingebunden – dann zuerst
-`mikos-update`.
+Meldet `pacman` dabei „mikos-desktop-studio“ als neues Paket, ist alles richtig. Findet es das
+Paket nicht, ist die MikOS-Paketquelle noch nicht eingebunden – dann zuerst `mikos-update`.
 
 ## B. Starten
 
@@ -112,9 +115,14 @@ darunter die Auswahl. Auf einem frischen System ist „MikOS Gipfel“ der erste
 Gesetzt wird auf allen Bildschirmen dasselbe Bild. Zugeschnitten ist es für den gewählten; auf
 den anderen schneidet Plasma es selbst mittig zu.
 
-Mehr Auswahl bringt das Paket `archlinux-wallpaper` (`sudo pacman -S archlinux-wallpaper`, dann
-die Seite neu öffnen): sechs dunkle Hintergründe stehen dann oben in der Auswahl, die übrigen
-hinter „Alle Bilder zeigen“.
+**Mehr Hintergründe:** Solange das Paket `archlinux-wallpaper` fehlt, steht am Ende der Seite
+das Angebot „Mehr Hintergründe“ mit dem Knopf „Installieren“. Er fragt über das übliche
+Fenster des Systems nach dem Passwort, lädt das Paket (rund 36 MB) und liest die Auswahl neu
+ein: Sechs dunkle Hintergründe stehen dann oben, die übrigen hinter „Alle Bilder zeigen“, und
+das Angebot verschwindet. Schließt man die Passwortabfrage, meldet die Seite „Abgebrochen“ und
+es passiert nichts. Scheitert das Laden, steht der Grund in der roten Meldung – meist sind die
+Paketlisten veraltet, dann zuerst `sudo pacman -Syu`. Wieder entfernen:
+`sudo pacman -Rns archlinux-wallpaper`.
 
 ## E. Layout
 
