@@ -66,6 +66,13 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] „MikOS-Standard“ stellt die Leiste des Auslieferungszustands wieder her
 
 ### F. Theme
+- [ ] Karte „Akzentfarbe“ mit Farbfeldern; das Feld der geltenden Farbe (Eisblau) ist hervorgehoben
+- [ ] Ein anderes Feld anklicken: Markierungen in Plasma und KDE-Programmen wechseln sofort die Farbe
+- [ ] Ein neu gestartetes Qt-Programm (Kvantum) zeigt die neue Farbe ebenfalls
+- [ ] GTK-Programme und Ordner-Icons bleiben eisblau (so gewollt)
+- [ ] „Eigene …“ öffnet die Farbauswahl; die gewählte Farbe wird übernommen
+- [ ] Das erste Feld stellt Eisblau wieder her; die Übersicht meldet danach keine Abweichung
+- [ ] Die Akzentfarbe übersteht einen Wechsel zu einem anderen Design und zurück; „MikOS“ anwenden stellt Eisblau wieder her
 - [ ] Drei Abschnitte: MikOS, Eigene Themes, Installierte Designs – Karten mit Vorschau
 - [ ] „MikOS“ ist als „aktiv“ markiert, solange nichts verstellt ist
 - [ ] „Sichern …“ legt den jetzigen Stand unter dem eingegebenen Namen an

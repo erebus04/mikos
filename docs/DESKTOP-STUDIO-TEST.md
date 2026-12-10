@@ -191,6 +191,34 @@ Die Seite hat drei Abschnitte:
 Karten zeigen das Vorschaubild des Designs oder, wo es keines gibt, eine Zeichnung aus den Farben
 des Farbschemas. „aktiv“ steht an dem Eintrag, dem der jetzige Stand entspricht.
 
+### Akzentfarbe (neu in 0.6)
+
+Oben auf der Seite steht die Karte „Akzentfarbe“ mit runden Farbfeldern. Das erste Feld ist
+Eisblau, die Farbe der Vorgaben; daneben acht Vorschläge aus der Nord-Palette und „Eigene …“
+für eine beliebige Farbe. Das geltende Feld hat einen kräftigen Rand.
+
+1. **Farbe wählen:** zum Beispiel das rote Feld anklicken. Markierungen, Knöpfe und der
+   Auswahlbalken in Plasma und in KDE-Programmen (Dolphin, Systemeinstellungen) werden sofort
+   rot; oben erscheint eine grüne Meldung, rechts in der Karte steht „eigene Farbe #bf616a“.
+2. **Qt-Programme:** ein Qt-Programm, das über Kvantum gezeichnet wird, schließen und neu öffnen
+   (zum Beispiel den Kvantum Manager oder KeePassXC, falls installiert): Auch dort ist die
+   Markierung rot. Dafür legt die App unter `~/.config/Kvantum/MikOSAkzent` eine Fassung des
+   MikOS-Kvantum-Themes in der gewählten Farbe an.
+3. **Was Eisblau bleibt:** GTK-Programme und die Ordner-Icons. Das ist so gewollt – dort ist die
+   Farbe fest ins Theme eingebaut.
+4. **Übersicht:** Die Zeichnung des Desktops zeigt den Knopf im Fenster in der neuen Farbe. Die
+   Zeile „Kvantum-Theme“ steht jetzt unter den Abweichungen („MikOSAkzentDark“).
+5. **Eigene Farbe:** „Eigene …“ öffnet die Farbauswahl; nach „OK“ gilt die gewählte Farbe.
+6. **Zurück:** das erste Feld (Eisblau) anklicken. Alles ist wieder eisblau, in der Karte steht
+   „wie vorgegeben“, die Übersicht meldet keine Abweichung mehr.
+7. **Übersteht einen Theme-Wechsel:** eine Farbe wählen, dann ein anderes Design und wieder
+   zurück anwenden – die Akzentfarbe bleibt. Nur „MikOS“ (und `mikos-look` im Terminal) stellt
+   mit dem Auslieferungszustand auch Eisblau wieder her.
+
+Gesicherte Themes enthalten die Akzentfarbe nicht; sie gilt unabhängig vom Theme.
+
+### Themes
+
 1. **Sichern:** oben rechts „Sichern …“, einen Namen eingeben. Der jetzige Stand erscheint unter
    „Eigene Themes“ und ist als „aktiv“ markiert.
 2. **Wechseln:** ein installiertes Design anklicken – oben stehen seine Bestandteile – und

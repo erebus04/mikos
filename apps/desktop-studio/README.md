@@ -6,7 +6,17 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
-Fassung 0.5 (Stand 0.5.2):
+Fassung 0.6:
+
+- **Akzentfarbe** (Theme-Seite) – die Farbe für Auswahl, Markierungen und Knöpfe, unabhängig vom
+  Theme: die Farbe der Vorgaben (`ACCENT_COLOR`), Vorschläge aus der Nord-Palette oder eine
+  beliebige. Plasma rechnet sie ins Farbschema ein (`plasma-apply-colorscheme --accent-color`);
+  damit sie einen Wechsel des Schemas übersteht, steht sie in `kdeglobals`
+  (`[General] AccentColor`). Für Qt-Programme entsteht aus dem Kvantum-Theme der Vorgaben
+  (`KVANTUM_DIR`) eine Fassung in dieser Farbe unter `~/.config/Kvantum/MikOSAkzent` – die
+  Vorlage im System bleibt unberührt. GTK-Programme und die Ordner-Icons haben ihre Farbe fest
+  eingebaut und bleiben, wie sie sind. Zurücknehmen löscht den Eintrag in `kdeglobals`, rechnet
+  die Farbe der Vorgaben wieder ein und stellt Kvantum auf die Vorlage zurück.
 
 - **Allgemein** – Kommt das Fenster wieder nach vorn, lesen Übersicht und offene Seite den Stand
   des Systems neu ein. Läuft die App nicht in einer Plasma-Sitzung (`$XDG_CURRENT_DESKTOP` nennt

@@ -241,8 +241,26 @@ Anmeldung, 5 Snapshots eingestellt.
      Neu-Einlesen beim Aktivieren des Fensters und das Kopieren in die Zwischenablage lassen
      sich ohne Bildschirm nicht wirklich prüfen. Welchen Namen Vela als Sitzung meldet, ist
      nicht bekannt; der Hinweis erscheint bei allem, was nicht „KDE“ heißt.
-   - **0.6:** (7) Akzentfarbe und Hell/Dunkel als schnelle Schalter auf der Theme-Seite. Vorher
-     prüfen, ob die hellen Colloid-Varianten in den MikOS-Paketen stecken.
+   - **0.6.0 Akzentfarbe – erledigt am 10.12.** (erster Teil von Punkt 7). Mike hat sich für
+     die freie Farbwahl entschieden, im Wissen um die Grenze: Plasma und KDE-Programme über das
+     Farbschema, Qt-Programme über eine erzeugte Fassung des Kvantum-Themes
+     (`~/.config/Kvantum/MikOSAkzent`); GTK-Programme und Ordner-Icons bleiben eisblau, weil die
+     Farbe dort fest eingebaut ist. Verworfen: acht fertig gebaute Colloid-Farbvarianten
+     (überall einheitlich, aber viel größere Pakete und nicht auf MikOS abgestimmt). Mit eigener
+     Farbe meldet die Übersicht das Kvantum-Theme als Abweichung – das stimmt, es ist ein
+     anderes. `mikos-look` löscht eine eigene Akzentfarbe. An echtem Plasma noch nicht geprüft:
+     ob Plasma die Farbe so einrechnet wie nachgelesen (plasma-workspace, `kcms/colors`), wie
+     das erzeugte Kvantum-Theme aussieht und ob das Zurücknehmen den Auslieferungszustand genau
+     trifft (es rechnet die Farbe der Vorgaben ein, statt das Schema neu anzuwenden – dasselbe
+     Schema noch einmal anzuwenden, lehnt Plasma ab).
+   - **0.6.1 Hell/Dunkel – offen** (zweiter Teil von Punkt 7). Befund: Die hellen Varianten
+     gibt es in allen drei Colloid-Forks; gepackt sind bisher nur die dunklen (Farbschema,
+     Plasma-Stil, GTK). Das helle Kvantum-Theme und die hellen Icons sind schon installiert.
+     Zu tun: im KDE-Fork die helle Nord-Variante auf die MikOS-Akzentfarbe umstellen (für Hell
+     eher das dunklere `#3f6fb5`), `mikos-theme-kde` und `mikos-theme-gtk` um die hellen
+     Varianten erweitern, Vorgaben um die hellen Namen ergänzen, die Übersicht gegen die
+     Variante vergleichen lassen, die gerade gilt, und den Schalter bauen. Der Schalter darf
+     das Wallpaper nicht zurücksetzen (anders als „MikOS“ anwenden).
    - **0.7:** (9) Desktop-Profile – Theme, Wallpaper und Layout zusammen sichern und wechseln;
      dabei (10) eigene Layouts mit Namen und (3) einheitliches „Rückgängig“ auf allen Seiten.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
