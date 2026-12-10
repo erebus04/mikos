@@ -242,7 +242,7 @@ Kirigami.ApplicationWindow {
         property int undoState: 0    // 0 offen, 1 Rückgängig läuft, 3 Diashow läuft, 5/6 Anmeldebildschirm setzen/zurück, 4 oder 7 erledigt
         property int profileState: 0 // Profil: 0 offen, 1 sichern, 2 anwenden läuft, 3 Rückgängig läuft, 4 erledigt
         property int profileTicks: 0
-        property int systemState: 0  // System: 0 Einlesen abwarten, 1 Suche nach Updates läuft, 2 Foto, 3 erledigt
+        property int systemState: 0  // System: 0 Einlesen, 1 Updates, 2 Rückfrage, 3 Ändern, 4 Foto, 6 erledigt
         property int systemTicks: 0
         readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, systemPage, infoPage]
         readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "profile", "system", "info"]
@@ -448,9 +448,11 @@ Kirigami.ApplicationWindow {
                     return
                 }
             }
-            if (names[step - 1] === "system" && current && current.backend && systemState < 3) {
+            if (names[step - 1] === "system" && current && current.backend && systemState < 6) {
                 // einlesen abwarten, dann nach Updates suchen (im Paketbau antwortet eine Attrappe);
-                // danach den Anfang der Seite festhalten und ans Ende blättern
+                // die möglichen Rückfragen melden; ein verwaistes Paket auswählen, die Rückfrage
+                // festhalten und bestätigen (pkexec ist eine Attrappe); danach den Anfang der Seite
+                // festhalten und ans Ende blättern
                 if (systemState === 0) {
                     if ((current.backend.busy || !current.loaded) && ++systemTicks < 240) {
                         return
@@ -466,13 +468,37 @@ Kirigami.ApplicationWindow {
                         return
                     }
                     root.studio.report("Selbsttest Updates: " + (current.backend.checking ? "nicht fertig geworden" : current.backend.updatesMessage))
-                    systemState = 2
+                    root.studio.report("Selbsttest Rückfragen: " + current.selfTestPlans())
+                    systemState = current.selfTestAskOrphan() ? 2 : 4
+                    settle = 0
+                    return
+                }
+                if (systemState === 2) {
+                    // die Rückfrage, wie sie erscheint (das ganze Fenster, mit dem Dialog darüber)
+                    if (root.studio.shotDir.length > 0 && ++settle < 3) {
+                        return
+                    }
+                    systemState = 3
+                    shoot(root.contentItem.parent ?? root.pageStack, step + "-system-rueckfrage", function () {
+                        current.confirmAsked()
+                        systemTicks = 0
+                    })
+                    return
+                }
+                if (systemState === 3) {
+                    if ((current.backend.working || current.backend.busy) && ++systemTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Ändern: " + (current.backend.working ? "nicht fertig geworden"
+                                       : (current.backend.resultOk ? "geklappt – " : "Fehler – ") + current.backend.resultText))
+                    systemState = 4
+                    settle = 0
                     return
                 }
                 if (root.studio.shotDir.length > 0 && ++settle < 3) {
                     return
                 }
-                systemState = 3
+                systemState = 6
                 shoot(root.pageStack, step + "-system", function () {
                     if (current.flickable) {
                         current.flickable.contentY = Math.max(0, current.flickable.contentHeight - current.flickable.height)

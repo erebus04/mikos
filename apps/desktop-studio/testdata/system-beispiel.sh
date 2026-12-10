@@ -51,6 +51,8 @@ printf '[amd]\ndesc = "Mesa open source driver for AMD"\npackages = "mesa lib32-
 # Paket-Zwischenspeicher: vier Fassungen von mesa (eine überzählig), ein Paket, das nicht mehr
 # installiert ist. Die Dateien sind „leer“ (sparse), haben aber eine Größe.
 printf '[options]\nCacheDir = /var/cache/pacman/pkg/\n' > "$root/etc/pacman.conf"
+# paccache (pacman-contrib) ist da: Die Seite bietet das Aufräumen an
+install -D /dev/null "$root/usr/bin/paccache"
 for f in "mesa-1:25.3.2-1 31M" "mesa-1:25.3.1-1 31M" "mesa-1:25.3.0-1 30M" "mesa-1:25.2.9-1 30M" \
          "linux-cachyos-6.18.1-2 150M" "linux-cachyos-6.18.0-1 149M" "alte-app-2.0-1 12M"; do
   read -r file size <<< "$f"

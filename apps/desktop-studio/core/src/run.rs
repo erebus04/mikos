@@ -86,6 +86,13 @@ impl Runner for RecordingRunner {
     }
 }
 
+/// Sieht ein Werkzeug, das über pkexec mit Verwalterrechten laufen soll, sicher aus? Eine Datei mit
+/// absolutem Pfad, die nur ihr Besitzer ändern darf.
+pub fn trusted_tool(path: &std::path::Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    path.is_absolute() && std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o022 == 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

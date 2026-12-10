@@ -26,11 +26,9 @@ pub struct State {
 /// Das Werkzeug, wenn die Vorgaben es erlauben und es sicher aussieht: eine Datei mit absolutem
 /// Pfad, die nur ihr Besitzer ändern darf (es läuft mit Verwalterrechten).
 fn tool(defaults: Option<&Defaults>) -> Option<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
     let d = defaults?;
     (d.get("SDDM_BACKGROUND_CHANGE") == Some("tool")).then(|| d.get("SDDM_BACKGROUND_TOOL").map(PathBuf::from))?
-        .filter(|p| p.is_absolute())
-        .filter(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o022 == 0))
+        .filter(|p| crate::run::trusted_tool(p))
 }
 
 /// Wert eines Schlüssels aus einer Datei im Format der SDDM-Themes (`key = "Wert"`).

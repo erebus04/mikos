@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Desktop Studio, Seite „System“: zwei fest eingebaute Werkzeuge. Polkit wählt die Regel nach
+     dem Pfad des Programms (org.freedesktop.policykit.exec.path). -->
+<policyconfig>
+  <vendor>MikOS</vendor>
+  <vendor_url>https://github.com/erebus04/mikos</vendor_url>
+
+  <!-- Nur lesen: die Liste der Snapshots. Ohne Passwort für den angemeldeten Benutzer. -->
+  <action id="org.mikos.desktop-studio.snapshots">
+    <description>Read the list of snapshots</description>
+    <description xml:lang="de">Liste der Snapshots lesen</description>
+    <message>Desktop Studio wants to read the list of snapshots.</message>
+    <message xml:lang="de">Desktop Studio möchte die Liste der Snapshots lesen.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/desktop-studio/snapshots-lesen</annotate>
+  </action>
+
+  <!-- Ändern: Pakete entfernen oder installieren, Zwischenspeicher aufräumen, Kernel, Treiber.
+       Passwort eines Verwalters; für kurze Zeit gemerkt. -->
+  <action id="org.mikos.desktop-studio.system">
+    <description>Change packages, kernels and drivers</description>
+    <description xml:lang="de">Pakete, Kernel und Treiber ändern</description>
+    <message>Desktop Studio wants to change the system (packages, kernel or drivers).</message>
+    <message xml:lang="de">Desktop Studio möchte das System ändern (Pakete, Kernel oder Treiber).</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/desktop-studio/system-aendern</annotate>
+  </action>
+</policyconfig>

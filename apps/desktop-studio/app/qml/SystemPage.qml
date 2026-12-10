@@ -1,5 +1,7 @@
-// System: Stand der Aktualisierungen, Kernel, Grafik und Treiber, Aufräumen. Die Seite zeigt nur an
-// und ändert nichts. Gelesen wird in app/src/system.rs bzw. desktop_studio_core::system.
+// System: Stand der Aktualisierungen, Kernel, Grafik und Treiber, Aufräumen. Gelesen wird in
+// app/src/system.rs bzw. desktop_studio_core::system. Seit 0.13 lässt sich hier auch aufräumen, ein
+// Kernel installieren oder entfernen und ein Treiber einrichten – jeweils erst nach einer Rückfrage,
+// die zeigt, was geschieht, und nur über das Werkzeug system-aendern (Passwort eines Verwalters).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -14,14 +16,85 @@ Kirigami.ScrollablePage {
     readonly property SystemInfo backend: SystemInfo {}
     readonly property var info: JSON.parse(backend.stateJson.length > 0 ? backend.stateJson : "{}")
     readonly property bool loaded: backend.stateJson.length > 0
-    readonly property var kernels: info.kernels ?? ({ running: "", installed: [], reboot: false, lts: false })
-    readonly property var drivers: info.drivers ?? ({ chwd: "", profiles: [], gpus: [], unbound: [], nvidiaMissing: [] })
+    readonly property var kernels: info.kernels ?? ({ running: "", installed: [], reboot: false, lts: false, offer: [] })
+    readonly property var drivers: info.drivers ?? ({ chwd: "", profiles: [], gpus: [], unbound: [], nvidiaMissing: [],
+                                                     fix: "", fixPackages: [], nvidiaFix: [] })
+    readonly property var can: info.can ?? ({ change: false, paccache: false })
+    // Knöpfe, die etwas ändern: nur mit Werkzeug, nicht während etwas läuft
+    readonly property bool changeable: can.change && !backend.working && !backend.busy
     readonly property var cleanup: info.cleanup ?? ({ orphans: [], orphansBytes: 0, cache: null, snapshots: null })
     readonly property var updates: info.updates ?? ({ lastUpgrade: 0, lastUpgradeText: "", lastUpgradePackages: 0 })
     readonly property var pending: JSON.parse(backend.updatesJson.length > 0 ? backend.updatesJson : "[]")
 
     property bool showAllOrphans: false
     property bool showAllPending: false
+    // ausgewählte verwaiste Pakete (Namen); nach jedem Einlesen leer
+    property var selectedOrphans: []
+    // der Eingriff, nach dem die Rückfrage gerade fragt
+    property string askedKind: ""
+    property var askedItems: []
+    property var askedPlan: ({})
+    // Fehler beim Vorbereiten einer Rückfrage
+    property string planError: ""
+
+    Connections {
+        target: page.backend
+
+        function onStateJsonChanged() {
+            page.selectedOrphans = []
+        }
+    }
+
+    function isSelected(name) {
+        return selectedOrphans.indexOf(name) >= 0
+    }
+
+    function select(name, on) {
+        const rest = selectedOrphans.filter(n => n !== name)
+        selectedOrphans = on ? rest.concat([name]) : rest
+    }
+
+    // Erst zeigen, dann tun: den Plan holen und die Rückfrage öffnen.
+    function ask(kind, items) {
+        const plan = JSON.parse(backend.planFor(kind, JSON.stringify(items)))
+        backend.dismissResult()
+        if (!plan.ok) {
+            planError = plan.error
+            return
+        }
+        planError = ""
+        askedKind = kind
+        askedItems = items
+        askedPlan = plan
+        confirmDialog.open()
+    }
+
+    function confirmAsked() {
+        confirmDialog.close()
+        backend.run(askedKind, JSON.stringify(askedItems))
+    }
+
+    // Für den Selbsttest: die Rückfragen, die es auf dieser Seite geben kann, in einer Zeile –
+    // Überschrift oder warum es keine gibt.
+    function selfTestPlans() {
+        const kinds = [["zwischenspeicher", []], ["timer", [cleanup.cache && cleanup.cache.timer ? "aus" : "an"]],
+                       ["kernel-installieren", ["lts"]], ["kernel-entfernen", ["lts"]], ["kernel-entfernen", ["standard"]],
+                       ["treiber", []], ["treiber-pakete", []]]
+        return kinds.map(k => {
+            const plan = JSON.parse(backend.planFor(k[0], JSON.stringify(k[1])))
+            return k[0] + (k[1].length > 0 ? " " + k[1][0] : "") + ": " + (plan.ok ? plan.title : plan.error)
+        }).join(" | ")
+    }
+
+    // Für den Selbsttest: das erste verwaiste Paket auswählen und die Rückfrage öffnen.
+    function selfTestAskOrphan() {
+        if (cleanup.orphans.length === 0) {
+            return false
+        }
+        selectedOrphans = [cleanup.orphans[0].name]
+        ask("verwaiste", selectedOrphans)
+        return confirmDialog.opened || confirmDialog.visible
+    }
 
     // Bytes wie KDE: „15,3 MiB“
     function human(bytes) {
@@ -174,7 +247,9 @@ Kirigami.ScrollablePage {
                 wrapMode: Text.WordWrap
                 color: Kirigami.Theme.disabledTextColor
                 text: "Der Stand des Systems: Aktualisierungen, Kernel, Treiber und was sich aufräumen ließe. "
-                      + "Diese Seite zeigt nur an – sie ändert nichts."
+                      + (page.can.change
+                         ? "Jeder Knopf, der etwas ändert, zeigt vorher, was geschieht, und fragt nach dem Passwort eines Verwalters."
+                         : "Zum Ändern fehlt das Werkzeug von Desktop Studio (mikos-desktop-studio neu installieren) – die Seite zeigt nur an.")
             }
             QQC2.BusyIndicator {
                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium
@@ -182,6 +257,42 @@ Kirigami.ScrollablePage {
                 running: page.backend.busy
                 visible: running
             }
+        }
+
+        // was gerade läuft, und wie es ausging
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.backend.working
+            type: Kirigami.MessageType.Information
+            text: "Läuft: " + (page.askedPlan.title ?? "").replace(/\?$/, "") + " … Das kann einige Minuten dauern; "
+                  + "das Fenster bleibt bedienbar."
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.backend.resultText.length > 0 && !page.backend.working
+            type: page.backend.resultOk ? Kirigami.MessageType.Positive : Kirigami.MessageType.Error
+            text: page.backend.resultText
+            // nicht showCloseButton: Das setzte „visible“ fest und die nächste Meldung bliebe unsichtbar
+            actions: [
+                Kirigami.Action {
+                    text: "Schließen"
+                    icon.name: "dialog-close"
+                    onTriggered: page.backend.dismissResult()
+                }
+            ]
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.planError.length > 0
+            type: Kirigami.MessageType.Warning
+            text: page.planError
+            actions: [
+                Kirigami.Action {
+                    text: "Schließen"
+                    icon.name: "dialog-close"
+                    onTriggered: page.planError = ""
+                }
+            ]
         }
 
         Kirigami.InlineMessage {
@@ -320,6 +431,14 @@ Kirigami.ScrollablePage {
                         Item {
                             Layout.fillWidth: true
                         }
+                        QQC2.Button {
+                            visible: kernelRow.modelData.removable && page.can.change
+                            enabled: page.changeable
+                            flat: true
+                            icon.name: "edit-delete-remove"
+                            text: "Entfernen"
+                            onClicked: page.ask("kernel-entfernen", [kernelRow.modelData.kind])
+                        }
                     }
                 }
                 Line {
@@ -332,6 +451,29 @@ Kirigami.ScrollablePage {
                     color: Kirigami.Theme.neutralTextColor
                     text: "Kein Reserve-Kernel installiert. Ein zweiter Kernel mit Langzeitpflege (bei CachyOS linux-cachyos-lts) "
                           + "steht im Startmenü zur Wahl, falls nach einem Update der neue Kernel nicht startet."
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    visible: page.can.change && page.kernels.offer.length > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Repeater {
+                        model: page.kernels.offer
+
+                        delegate: QQC2.Button {
+                            required property string modelData
+
+                            enabled: page.changeable
+                            icon.name: "list-add"
+                            text: modelData === "lts" ? "Reserve-Kernel installieren (LTS)" : "Standard-Kernel installieren"
+                            onClicked: page.ask("kernel-installieren", [modelData])
+                        }
+                    }
+                }
+                Line {
+                    visible: page.kernels.installed.some(k => k.removable)
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Der laufende Kernel und der letzte bleiben immer."
                 }
             }
 
@@ -396,6 +538,24 @@ Kirigami.ScrollablePage {
                     type: Kirigami.MessageType.Warning
                     text: "Zum NVIDIA-Treiber fehlt das Kernel-Modul für: " + page.drivers.nvidiaMissing.join(", ")
                           + ". Mit diesem Kernel startet die grafische Oberfläche dann ohne NVIDIA-Treiber."
+                    actions: page.can.change && page.drivers.nvidiaFix.length > 0 ? [nvidiaAction] : []
+
+                    Kirigami.Action {
+                        id: nvidiaAction
+
+                        text: "Modul installieren"
+                        icon.name: "list-add"
+                        enabled: page.changeable
+                        onTriggered: page.ask("kernel-installieren", [page.drivers.nvidiaFix[0]])
+                    }
+                }
+                QQC2.Button {
+                    visible: page.can.change && page.drivers.fix.length > 0
+                    enabled: page.changeable
+                    icon.name: "list-add"
+                    text: page.drivers.fix === "chwd" ? "Treiber einrichten (chwd)"
+                        : "Fehlende Pakete installieren (" + page.drivers.fixPackages.join(", ") + ")"
+                    onClicked: page.ask(page.drivers.fix === "chwd" ? "treiber" : "treiber-pakete", [])
                 }
                 Repeater {
                     model: page.drivers.unbound
@@ -447,6 +607,15 @@ Kirigami.ScrollablePage {
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
 
+                        QQC2.CheckBox {
+                            visible: page.can.change
+                            enabled: page.changeable
+                            checked: page.isSelected(orphanRow.modelData.name)
+                            onToggled: page.select(orphanRow.modelData.name, checked)
+                            QQC2.ToolTip.text: "Zum Entfernen auswählen"
+                            QQC2.ToolTip.visible: hovered
+                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        }
                         QQC2.Label {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
@@ -459,11 +628,36 @@ Kirigami.ScrollablePage {
                         }
                     }
                 }
-                QQC2.Button {
-                    visible: page.cleanup.orphans.length > 6
-                    flat: true
-                    text: page.showAllOrphans ? "Weniger zeigen" : "Alle " + page.cleanup.orphans.length + " zeigen"
-                    onClicked: page.showAllOrphans = !page.showAllOrphans
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.cleanup.orphans.length > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Button {
+                        visible: page.can.change
+                        enabled: page.changeable && page.selectedOrphans.length > 0
+                        icon.name: "edit-delete-remove"
+                        text: page.selectedOrphans.length === 0 ? "Ausgewählte entfernen"
+                            : "Ausgewählte entfernen (" + page.selectedOrphans.length + ")"
+                        onClicked: page.ask("verwaiste", page.selectedOrphans)
+                    }
+                    QQC2.Button {
+                        visible: page.can.change
+                        enabled: page.changeable
+                        flat: true
+                        text: page.selectedOrphans.length === page.cleanup.orphans.length ? "Keine auswählen" : "Alle auswählen"
+                        onClicked: page.selectedOrphans = page.selectedOrphans.length === page.cleanup.orphans.length
+                                   ? [] : page.cleanup.orphans.map(o => o.name)
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                    QQC2.Button {
+                        visible: page.cleanup.orphans.length > 6
+                        flat: true
+                        text: page.showAllOrphans ? "Weniger zeigen" : "Alle " + page.cleanup.orphans.length + " zeigen"
+                        onClicked: page.showAllOrphans = !page.showAllOrphans
+                    }
                 }
                 Kirigami.Separator {
                     Layout.fillWidth: true
@@ -486,6 +680,26 @@ Kirigami.ScrollablePage {
                         : "Wöchentliches Aufräumen (paccache.timer): " + (page.cleanup.cache.timer ? "an" : "aus")
                           + " · " + page.cleanup.cache.dirs.join(", ")
                 }
+                Flow {
+                    Layout.fillWidth: true
+                    visible: page.can.change && !!page.cleanup.cache
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Button {
+                        enabled: page.changeable && page.can.paccache && !!page.cleanup.cache
+                                 && page.cleanup.cache.oldBytes + page.cleanup.cache.goneBytes > 0
+                        icon.name: "edit-clear-all"
+                        text: "Zwischenspeicher aufräumen"
+                        onClicked: page.ask("zwischenspeicher", [])
+                    }
+                    QQC2.Button {
+                        enabled: page.changeable && page.can.paccache
+                        flat: true
+                        icon.name: "chronometer"
+                        text: page.cleanup.cache && page.cleanup.cache.timer ? "Wöchentlich: ausschalten" : "Wöchentlich aufräumen einschalten"
+                        onClicked: page.ask("timer", [page.cleanup.cache && page.cleanup.cache.timer ? "aus" : "an"])
+                    }
+                }
                 Kirigami.Separator {
                     Layout.fillWidth: true
                 }
@@ -507,10 +721,34 @@ Kirigami.ScrollablePage {
                     text: !snap ? ""
                         : snap.state === "ok" && snap.count > 0 ? "Ältester vom " + snap.oldest + " Uhr, jüngster vom " + snap.newest + " Uhr"
                         : snap.state === "denied" ? "Die Liste zeigt „sudo snapper list“; die Snapshots stehen auch im Startmenü."
+                          + (page.can.change ? "" : " Mit dem Werkzeug von Desktop Studio zeigt sie auch diese Seite.")
                         : snap.state === "error" ? snap.note
                         : ""
                 }
             }
         }
+    }
+
+    // Erst zeigen, dann tun: was der Eingriff im Einzelnen macht, und was man vorher wissen sollte.
+    Kirigami.PromptDialog {
+        id: confirmDialog
+
+        title: page.askedPlan.title ?? ""
+        subtitle: (page.askedPlan.lines ?? []).map(l => "• " + l).join("\n")
+                  + ((page.askedPlan.note ?? "").length > 0 ? "\n\n" + page.askedPlan.note : "")
+                  + "\n\nDanach fragt das System nach dem Passwort eines Verwalters."
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Abbrechen"
+                icon.name: "dialog-cancel"
+                onTriggered: confirmDialog.close()
+            },
+            Kirigami.Action {
+                text: page.askedPlan.confirm ?? "Ausführen"
+                icon.name: "dialog-ok-apply"
+                onTriggered: page.confirmAsked()
+            }
+        ]
     }
 }

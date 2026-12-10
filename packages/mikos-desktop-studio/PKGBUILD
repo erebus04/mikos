@@ -12,7 +12,8 @@ arch=('x86_64')
 url="https://github.com/erebus04/mikos"
 # Das Programm selbst: GPL-3.0-or-later. Die übrigen Angaben gelten für eingebaute Rust-Bausteine.
 license=('GPL-3.0-or-later' 'MIT' 'Apache-2.0' 'Zlib' 'Unicode-3.0')
-depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons')
+# pacman-contrib: checkupdates und paccache für die Seite „System“; polkit: deren Werkzeuge
+depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'pacman-contrib' 'polkit')
 optdepends=(
   'plasma-workspace: Wallpaper als Desktop-Hintergrund setzen (plasma-apply-wallpaperimage)'
   'kconfig: Wallpaper als Sperrbildschirm setzen (kwriteconfig6)'
@@ -172,6 +173,13 @@ JSON
       "$_root/branding/defaults.conf" > "$probe_defaults"
   grep -qxF "SDDM_BACKGROUND_TOOL=\"$srcdir/stubs/sddm-hintergrund\"" "$probe_defaults" \
     || { echo "mikos-desktop-studio: Die Vorgaben für den Selbsttest ließen sich nicht anlegen." >&2; return 1; }
+  # System-Seite: die Werkzeuge (system-aendern, snapshots-lesen) als Attrappen; aufgerufen werden
+  # sie über die Attrappe für pkexec, die nur mitschreibt
+  install -d "$srcdir/werkzeuge"
+  printf '#!/bin/sh\nexit 0\n' > "$srcdir/werkzeuge/system-aendern"
+  printf '#!/bin/sh\nexit 0\n' > "$srcdir/werkzeuge/snapshots-lesen"
+  chmod 755 "$srcdir/werkzeuge/system-aendern" "$srcdir/werkzeuge/snapshots-lesen"
+  printf 'SYSTEM_TOOL_DIR="%s"\n' "$srcdir/werkzeuge" >> "$probe_defaults"
   rm -f "$script" "$undo_script" "$slide_script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
@@ -189,6 +197,12 @@ JSON
     && grep -qxF 'Leisten:   bottom · volle Breite · Höhe 44 · schwebend · Ausblenden: none · Inhalt 2/0/2' <<< "$printed" \
     && ! grep -qF "$srcdir" <<< "$printed" \
     || { echo "$printed"; echo "mikos-desktop-studio: Der Bericht für die Fehlersuche sieht nicht aus wie erwartet." >&2; return 1; }
+  # Die Werkzeuge der System-Seite: Syntax, und dass sie Unbekanntes ablehnen, ohne etwas zu tun
+  bash -n "$_app/helper/system-aendern" && bash -n "$_app/helper/snapshots-lesen" \
+    || { echo "mikos-desktop-studio: Die Werkzeuge der System-Seite haben Syntaxfehler." >&2; return 1; }
+  if bash "$_app/helper/system-aendern" quatsch 2> /dev/null || bash "$_app/helper/snapshots-lesen" egal 2> /dev/null; then
+    echo "mikos-desktop-studio: Die Werkzeuge nehmen unbekannte Befehle an." >&2; return 1
+  fi
   # System (nur lesend): einmal mit nachgestellten Daten und Attrappen für pacman, snapper und
   # checkupdates (testdata/system-beispiel.sh), einmal mit dem, was die Bauumgebung hergibt
   local sysdemo="$srcdir/system-beispiel"
@@ -207,7 +221,8 @@ JSON
   "$app" --system > "$srcdir/system-bau.txt" 2>&1 \
     || { cat "$srcdir/system-bau.txt"; echo "mikos-desktop-studio: desktop-studio --system schlägt in der Bauumgebung fehl." >&2; return 1; }
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
-       XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$PATH" XDG_DATA_DIRS="$share:/usr/local/share:/usr/share" \
+       XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$sysdemo/stubs:$PATH" XDG_DATA_DIRS="$share:/usr/local/share:/usr/share" \
+       DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" \
        DESKTOP_STUDIO_SELFTEST_ACCENT='#bf616a' DESKTOP_STUDIO_SELFTEST_APPEARANCE=light \
        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
        DESKTOP_STUDIO_DEFAULTS="$probe_defaults" \
@@ -372,14 +387,18 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     && grep -qF '"name": "Stand vor dem letzten Profilwechsel"' "$data/desktop-studio/profiles/vor-dem-letzten-wechsel/profil.json" \
     || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Aktualisierungen fand die zwei der Attrappe
-  grep -qF 'Selbsttest System: ' "$out" && ! grep -qF 'Selbsttest System: nicht fertig geworden' "$out" \
+  grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
+    && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-cachyos-lts ist schon installiert. | kernel-entfernen lts: linux-cachyos-lts entfernen? | kernel-entfernen standard: linux-cachyos läuft gerade und bleibt. | treiber: Die Treiberprofile sind schon eingerichtet. | treiber-pakete: Es fehlen keine Grafikpakete.' "$out" \
+    && grep -qxF 'Selbsttest Ändern: geklappt – Entfernt: python-alt.' "$out" \
+    && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern verwaiste python-alt" "$calls" \
     && grep -qF 'Selbsttest Updates: 2 Aktualisierungen stehen aus.' "$out" \
     && grep -qxF 'checkupdates ' "$calls" \
     || { cat "$out"; echo "mikos-desktop-studio: Die System-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
   # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 1 für das
   # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 1 für das Nachinstallieren,
-  # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates
-  [[ $(wc -l < "$calls") == 60 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 60)." >&2; return 1; }
+  # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates,
+  # 1 für das Entfernen eines verwaisten Pakets
+  [[ $(wc -l < "$calls") == 61 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 61)." >&2; return 1; }
 }
 
 package() {
@@ -387,6 +406,11 @@ package() {
   install -Dm644 "$_app/data/io.github.erebus04.desktopstudio.desktop" \
     "$pkgdir/usr/share/applications/io.github.erebus04.desktopstudio.desktop"
   install -Dm644 "$_app/README.md" "$pkgdir/usr/share/doc/mikos-desktop-studio/README.md"
+  # Seite „System“: die Werkzeuge, die die App über pkexec aufruft, und ihre Polkit-Regeln
+  install -Dm755 "$_app/helper/snapshots-lesen" "$pkgdir/usr/lib/desktop-studio/snapshots-lesen"
+  install -Dm755 "$_app/helper/system-aendern" "$pkgdir/usr/lib/desktop-studio/system-aendern"
+  install -Dm644 "$_app/helper/org.mikos.desktop-studio.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/org.mikos.desktop-studio.policy"
 
   # Lizenzen. Ins Programm eingebaut sind Rust-Bausteine anderer Projekte (MIT, Apache-2.0 und
   # ähnliche); ihre Lizenztexte und Urheberhinweise gehören zum Paket. Die Liste kommt von cargo,

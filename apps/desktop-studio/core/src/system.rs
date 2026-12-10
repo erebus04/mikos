@@ -5,6 +5,11 @@
 //! der Benutzer sie lesen darf – die Liste der Snapshots (`snapper list`). Nichts hier ändert das
 //! System. Die Suche nach Aktualisierungen (`checkupdates`) läuft nur auf Wunsch, weil sie das Netz
 //! braucht und dauert.
+//!
+//! Seit 0.13 lassen sich von hier aus auch Dinge ändern – nur über zwei fest eingebaute Werkzeuge,
+//! die die App über pkexec aufruft (`helper/` im Quelltext, installiert unter
+//! `/usr/lib/desktop-studio`): `snapshots-lesen` (ohne Passwort, nur lesen) und `system-aendern`
+//! (Passwort eines Verwalters). Jeder Eingriff wird erst als [`Plan`] gezeigt, dann ausgeführt.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -13,8 +18,9 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use crate::defaults::Defaults;
 use crate::packages::valid_package;
-use crate::run::Runner;
+use crate::run::{trusted_tool, Runner};
 
 /// Wo gelesen wird: im laufenden System unter `/`. Für Tests und Bildschirmfotos lassen sich die
 /// Dateien unter einem anderen Ordner nachstellen (`DESKTOP_STUDIO_SYSTEM_ROOT`); die Befehle
@@ -58,6 +64,10 @@ pub struct Kernel {
     pub running: bool,
     /// Ein Kernel mit Langzeitpflege (LTS)?
     pub lts: bool,
+    /// `standard` (linux-cachyos), `lts` (linux-cachyos-lts) oder leer für andere Kernel
+    pub kind: String,
+    /// Lässt er sich hier entfernen? Nur Standard und LTS, nie der laufende, nie der letzte.
+    pub removable: bool,
 }
 
 /// Die Kernel.
@@ -72,6 +82,8 @@ pub struct Kernels {
     pub reboot: bool,
     /// Ist ein LTS-Kernel installiert (als Reserve)?
     pub lts: bool,
+    /// Was sich installieren ließe: `lts` (Reserve) und/oder `standard`
+    pub offer: Vec<String>,
 }
 
 /// Ein Paket und seine installierte Fassung (leer: nicht installiert).
@@ -145,6 +157,13 @@ pub struct Drivers {
     pub unbound: Vec<Device>,
     /// Kernel, zu denen das NVIDIA-Modul fehlt
     pub nvidia_missing: Vec<String>,
+    /// Was sich beheben ließe: `chwd` (ein Treiberprofil fehlt, chwd richtet es ein), `pakete`
+    /// (Pakete eines Profils fehlen) oder leer
+    pub fix: String,
+    /// die fehlenden Pakete bei `pakete`
+    pub fix_packages: Vec<String>,
+    /// Kernel (`standard`/`lts`), zu denen sich das NVIDIA-Modul nachinstallieren ließe
+    pub nvidia_fix: Vec<String>,
 }
 
 /// Ein verwaistes Paket: als Abhängigkeit installiert, aber von keinem Paket mehr gebraucht.
@@ -239,6 +258,43 @@ pub struct State {
     pub updates: Updates,
     /// Was sich nicht lesen ließ
     pub notes: Vec<String>,
+    /// Was die Seite ändern kann
+    pub can: Abilities,
+    /// installierte Pakete (Name → Fassung), für die Pläne
+    #[serde(skip)]
+    pub installed: BTreeMap<String, String>,
+}
+
+/// Was die Seite ändern kann.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Abilities {
+    /// Das Werkzeug für Änderungen ist da (`/usr/lib/desktop-studio/system-aendern`).
+    pub change: bool,
+    /// `paccache` ist da (pacman-contrib) – für das Aufräumen des Zwischenspeichers.
+    pub paccache: bool,
+}
+
+/// Die beiden Werkzeuge, die über pkexec laufen. Sie gehören zum Paket mikos-desktop-studio;
+/// zum Testen nennen die Vorgaben einen anderen Ordner (`SYSTEM_TOOL_DIR`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Tools {
+    /// `snapshots-lesen`
+    pub read: Option<PathBuf>,
+    /// `system-aendern`
+    pub change: Option<PathBuf>,
+}
+
+/// Wo die Werkzeuge liegen.
+pub const TOOL_DIR: &str = "/usr/lib/desktop-studio";
+
+impl Tools {
+    /// Die Werkzeuge, wenn sie da sind und sicher aussehen (nur für ihren Besitzer schreibbar).
+    pub fn find(defaults: Option<&Defaults>) -> Self {
+        let dir = PathBuf::from(defaults.and_then(|d| d.get("SYSTEM_TOOL_DIR")).unwrap_or(TOOL_DIR));
+        let at = |name: &str| Some(dir.join(name)).filter(|p| trusted_tool(p));
+        Self { read: at("snapshots-lesen"), change: at("system-aendern") }
+    }
 }
 
 /// Eine ausstehende Aktualisierung.
@@ -255,7 +311,7 @@ pub struct Pending {
 // --- Lesen -----------------------------------------------------------------------------------
 
 /// Liest den ganzen Stand.
-pub fn read(runner: &mut dyn Runner, places: &Places) -> State {
+pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     let mut notes = Vec::new();
     let installed = match runner.run("pacman", &["-Q".to_string()]) {
         Ok(out) if out.code == 0 => parse_installed(&out.text),
@@ -275,10 +331,45 @@ pub fn read(runner: &mut dyn Runner, places: &Places) -> State {
         orphans_bytes: orphans.iter().map(|o| o.size).sum(),
         orphans,
         cache: read_cache(places, &installed),
-        snapshots: read_snapshots(runner),
+        snapshots: read_snapshots(runner, tools),
     };
     let updates = read_updates(&places.at("/var/log/pacman.log"));
-    State { kernels, drivers, cleanup, updates, notes }
+    let can = Abilities { change: tools.change.is_some(), paccache: places.at("/usr/bin/paccache").is_file() };
+    let mut state = State { kernels, drivers, cleanup, updates, notes, can, installed };
+    offers(&mut state);
+    state
+}
+
+/// Was sich ändern ließe – nach den Regeln der Seite (docs/STAND.md): nur Standard und LTS
+/// anbieten; der laufende und der letzte Kernel bleiben; nichts, solange ein Neustart aussteht.
+fn offers(state: &mut State) {
+    let installed = &state.installed;
+    let k = &mut state.kernels;
+    let count = k.installed.len();
+    let reboot = k.reboot;
+    for kernel in &mut k.installed {
+        kernel.removable = !kernel.kind.is_empty() && !kernel.running && !reboot && count > 1;
+    }
+    // Ohne installierte Kernel (Container) oder ohne Paketdatenbank wird nichts angeboten.
+    if count > 0 && !installed.is_empty() {
+        k.offer = KERNELS
+            .iter()
+            .rev()
+            .filter(|(_, package)| !installed.contains_key(*package))
+            .map(|(kind, _)| (*kind).to_string())
+            .collect();
+    }
+    let d = &mut state.drivers;
+    if !d.chwd.is_empty() && d.gpus.iter().any(|g| !g.profile_installed) {
+        d.fix = "chwd".to_string();
+    } else {
+        let missing: BTreeSet<String> = d.gpus.iter().flat_map(|g| g.packages.iter()).filter(|p| p.version.is_empty()).map(|p| p.name.clone()).collect();
+        if !missing.is_empty() {
+            d.fix = "pakete".to_string();
+            d.fix_packages = missing.into_iter().collect();
+        }
+    }
+    d.nvidia_fix = d.nvidia_missing.iter().map(|p| kernel_kind(p)).filter(|k| !k.is_empty()).map(str::to_string).collect();
 }
 
 /// `pacman -Q`: Paketname → Fassung.
@@ -298,6 +389,14 @@ fn read_trimmed(path: &Path) -> String {
     std::fs::read_to_string(path).map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
+/// Die beiden Kernel, die die Seite anbietet: Standard und LTS (von CachyOS).
+const KERNELS: [(&str, &str); 2] = [("standard", "linux-cachyos"), ("lts", "linux-cachyos-lts")];
+
+/// `standard`, `lts` oder leer.
+fn kernel_kind(package: &str) -> &'static str {
+    KERNELS.iter().find(|(_, p)| *p == package).map_or("", |(k, _)| k)
+}
+
 /// Ein Kernel mit Langzeitpflege?
 fn is_lts(package: &str) -> bool {
     package.ends_with("-lts") || package.contains("-lts-")
@@ -315,14 +414,22 @@ fn read_kernels(places: &Places, installed: &BTreeMap<String, String>) -> Kernel
                 continue;
             }
             let version = installed.get(&package).cloned().unwrap_or_default();
-            list.push(Kernel { lts: is_lts(&package), running: release == running, package, version, release });
+            list.push(Kernel {
+                lts: is_lts(&package),
+                running: release == running,
+                kind: kernel_kind(&package).to_string(),
+                removable: false,
+                package,
+                version,
+                release,
+            });
         }
     }
     list.sort_by(|a, b| b.running.cmp(&a.running).then_with(|| a.package.cmp(&b.package)).then_with(|| a.release.cmp(&b.release)));
     // Ohne installierte Kernel (etwa in einem Container) lässt sich nichts über einen Neustart sagen.
     let reboot = !running.is_empty() && !list.is_empty() && !list.iter().any(|k| k.running);
     let lts = list.iter().any(|k| k.lts);
-    Kernels { running, installed: list, reboot, lts }
+    Kernels { running, installed: list, reboot, lts, offer: Vec::new() }
 }
 
 /// Eine PCI-Karte, wie sie unter `/sys/bus/pci/devices` steht.
@@ -545,7 +652,14 @@ fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: 
     } else {
         Vec::new()
     };
-    Drivers { chwd: installed.get("chwd").cloned().unwrap_or_default(), profiles, gpus, unbound, nvidia_missing }
+    Drivers {
+        chwd: installed.get("chwd").cloned().unwrap_or_default(),
+        profiles,
+        gpus,
+        unbound,
+        nvidia_missing,
+        ..Drivers::default()
+    }
 }
 
 /// Verwaiste Pakete mit Größe und Beschreibung.
@@ -704,17 +818,29 @@ fn read_cache(places: &Places, installed: &BTreeMap<String, String>) -> Cache {
     cache
 }
 
-fn read_snapshots(runner: &mut dyn Runner) -> Snapshots {
+fn read_snapshots(runner: &mut dyn Runner, tools: &Tools) -> Snapshots {
     let call: Vec<String> = ["--jsonout", "-c", "root", "list"].iter().map(|s| (*s).to_string()).collect();
-    let out = match runner.run("snapper", &call) {
+    let mut out = match runner.run("snapper", &call) {
         Ok(out) => out,
         Err(_) => return Snapshots { state: "missing".into(), ..Snapshots::default() },
     };
     if out.code != 0 {
         // snapper meldet in der Sprache des Systems: „No permissions.“ / „Keine Berechtigungen.“
         let lower = out.text.to_lowercase();
-        let state = if lower.contains("permission") || lower.contains("berechtigung") { "denied" } else { "error" };
-        return Snapshots { state: state.into(), note: first_line(&out.text), ..Snapshots::default() };
+        let denied = lower.contains("permission") || lower.contains("berechtigung");
+        // Die Liste darf nur root lesen: dafür gibt es das Werkzeug „snapshots-lesen“ (pkexec,
+        // ohne Passwort für den angemeldeten Benutzer, weil es nur liest).
+        let via_tool = match (&tools.read, denied) {
+            (Some(tool), true) => runner.run("pkexec", &[tool.to_string_lossy().into_owned()]).ok().filter(|o| o.code == 0),
+            _ => None,
+        };
+        match via_tool {
+            Some(o) => out = o,
+            None => {
+                let state = if denied { "denied" } else { "error" };
+                return Snapshots { state: state.into(), note: first_line(&out.text), ..Snapshots::default() };
+            }
+        }
     }
     let Ok(json) = serde_json::from_str::<serde_json::Value>(&out.text) else {
         return Snapshots { state: "error".into(), note: "Die Ausgabe von snapper ließ sich nicht lesen.".into(), ..Snapshots::default() };
@@ -840,9 +966,295 @@ pub fn check_updates(runner: &mut dyn Runner) -> Result<Vec<Pending>, String> {
     }
 }
 
+/// Eine Liste von Namen aus JSON (`["a","b"]`), wie die Oberfläche sie schickt; sonst leer.
+pub fn items_from_json(text: &str) -> Vec<String> {
+    serde_json::from_str(text).unwrap_or_default()
+}
+
+/// Ein Plan (oder warum es keinen gibt) als JSON für die Oberfläche:
+/// `{"ok":true,"title":…,"lines":[…],"note":…,"confirm":…}` bzw. `{"ok":false,"error":…}`.
+pub fn plan_json(result: &Result<Plan, String>) -> String {
+    match result {
+        Ok(plan) => {
+            let mut value = serde_json::to_value(plan).unwrap_or_default();
+            if let Some(map) = value.as_object_mut() {
+                map.insert("ok".into(), true.into());
+            }
+            value.to_string()
+        }
+        Err(e) => serde_json::json!({ "ok": false, "error": e }).to_string(),
+    }
+}
+
 /// Ausstehende Aktualisierungen als JSON-Liste für die Oberfläche.
 pub fn pending_json(list: &[Pending]) -> String {
     serde_json::to_string(list).unwrap_or_else(|_| "[]".to_string())
+}
+
+// --- Ändern: erst zeigen, dann tun -----------------------------------------------------------
+
+/// Was ein Eingriff tun würde, in Worten – für die Rückfrage vor dem Ausführen.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Plan {
+    /// Frage als Überschrift
+    pub title: String,
+    /// was im Einzelnen geschieht (eine Zeile je Paket oder Schritt)
+    pub lines: Vec<String>,
+    /// was man vorher wissen sollte (Snapshot, Rückweg)
+    pub note: String,
+    /// Beschriftung des Knopfs
+    pub confirm: String,
+    /// Meldung danach, wenn es geklappt hat
+    pub done: String,
+    /// die Argumente für `system-aendern`
+    #[serde(skip)]
+    pub args: Vec<String>,
+}
+
+const SNAPSHOT_NOTE: &str = "Vorher entsteht ein Snapshot (snap-pac); über das Startmenü lässt sich zu ihm zurückkehren.";
+
+/// Die Pakete, die beim Installieren eines Kernels dazukommen – dieselbe Regel wie im Werkzeug
+/// (`helper/system-aendern`): Kopfdateien, wenn schon welche da sind oder ein DKMS-Modul sie braucht;
+/// bei NVIDIA das Modul in derselben Art wie beim vorhandenen Kernel.
+fn kernel_packages(kernel: &str, installed: &BTreeMap<String, String>) -> Vec<String> {
+    let mut list = vec![kernel.to_string()];
+    let has = |p: &str| installed.contains_key(p);
+    let headers = KERNELS.iter().any(|(_, k)| has(&format!("{k}-headers"))) || installed.keys().any(|p| p.ends_with("-dkms"));
+    if headers {
+        list.push(format!("{kernel}-headers"));
+    }
+    if KERNELS.iter().any(|(_, k)| has(&format!("{k}-nvidia-open"))) {
+        list.push(format!("{kernel}-nvidia-open"));
+    } else if KERNELS.iter().any(|(_, k)| has(&format!("{k}-nvidia"))) {
+        list.push(format!("{kernel}-nvidia"));
+    }
+    list
+}
+
+/// Der Plan für einen Eingriff. `kind` und `items` kommen von der Oberfläche; geprüft wird gegen
+/// den gelesenen Stand (und im Werkzeug noch einmal gegen das System).
+pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String> {
+    if !state.can.change {
+        return Err("Das Werkzeug für Änderungen fehlt (/usr/lib/desktop-studio/system-aendern) – mikos-desktop-studio neu installieren.".into());
+    }
+    let one = || items.first().map(String::as_str).unwrap_or("");
+    match kind {
+        "verwaiste" => {
+            if items.is_empty() {
+                return Err("Keine Pakete ausgewählt.".into());
+            }
+            let mut lines = Vec::new();
+            let mut bytes = 0;
+            for name in items {
+                let o = state.cleanup.orphans.iter().find(|o| &o.name == name).ok_or_else(|| format!("{name} ist kein verwaistes Paket."))?;
+                bytes += o.size;
+                lines.push(format!("{} {} ({})", o.name, o.version, human(o.size)));
+            }
+            let n = items.len();
+            Ok(Plan {
+                title: if n == 1 { "Verwaistes Paket entfernen?".into() } else { format!("{n} verwaiste Pakete entfernen?") },
+                lines,
+                note: format!(
+                    "Frei werden etwa {}. {SNAPSHOT_NOTE} Geänderte Einstellungsdateien bleiben als .pacsave liegen. \
+                     Hängt danach ein weiteres Paket an nichts mehr, erscheint es beim nächsten Einlesen.",
+                    human(bytes)
+                ),
+                confirm: "Entfernen".into(),
+                done: format!("Entfernt: {}.", items.join(", ")),
+                args: std::iter::once("verwaiste".to_string()).chain(items.iter().cloned()).collect(),
+            })
+        }
+        "zwischenspeicher" => {
+            let c = &state.cleanup.cache;
+            if !state.can.paccache {
+                return Err("Dafür fehlt paccache (Paket pacman-contrib).".into());
+            }
+            if c.old_bytes + c.gone_bytes == 0 {
+                return Err("Im Zwischenspeicher ist nichts frei zu machen.".into());
+            }
+            let mut lines = Vec::new();
+            if c.old_files > 0 {
+                lines.push(format!("ältere Fassungen (mehr als drei je Paket): {} in {} Dateien", human(c.old_bytes), c.old_files));
+            }
+            if c.gone_files > 0 {
+                lines.push(format!("Pakete, die nicht mehr installiert sind: {} in {} Dateien", human(c.gone_bytes), c.gone_files));
+            }
+            Ok(Plan {
+                title: "Paket-Zwischenspeicher aufräumen?".into(),
+                lines,
+                note: "Gelöscht werden nur heruntergeladene Paketdateien (paccache -rk3 und -ruk0); installiert bleibt alles, \
+                       und pacman lädt sie bei Bedarf neu. Einen Snapshot gibt es dafür nicht – er hielte die Dateien fest \
+                       und machte keinen Platz frei."
+                    .into(),
+                confirm: "Aufräumen".into(),
+                done: "Der Zwischenspeicher ist aufgeräumt.".into(),
+                args: vec!["zwischenspeicher".into()],
+            })
+        }
+        "timer" => {
+            let on = match one() {
+                "an" => true,
+                "aus" => false,
+                _ => return Err("an oder aus?".into()),
+            };
+            if !state.can.paccache {
+                return Err("Dafür fehlt paccache (Paket pacman-contrib).".into());
+            }
+            Ok(Plan {
+                title: if on { "Wöchentlich aufräumen einschalten?".into() } else { "Wöchentliches Aufräumen ausschalten?".into() },
+                lines: vec![if on {
+                    "paccache.timer: einmal pro Woche behält er je Paket die drei neuesten Fassungen im Zwischenspeicher.".into()
+                } else {
+                    "paccache.timer wird ausgeschaltet; der Zwischenspeicher wächst dann wieder.".into()
+                }],
+                note: "Rückgängig machen geht hier mit demselben Knopf.".into(),
+                confirm: if on { "Einschalten".into() } else { "Ausschalten".into() },
+                done: if on { "Wöchentliches Aufräumen ist eingeschaltet.".into() } else { "Wöchentliches Aufräumen ist ausgeschaltet.".into() },
+                args: vec!["aufraeumen-timer".into(), one().to_string()],
+            })
+        }
+        "kernel-installieren" => {
+            let k = one();
+            let (_, package) = KERNELS.iter().find(|(kind, _)| *kind == k).ok_or("Nur Standard- oder LTS-Kernel.")?;
+            let nvidia_only = state.installed.contains_key(*package);
+            if !state.kernels.offer.iter().any(|o| o == k) && !state.drivers.nvidia_fix.iter().any(|o| o == k) {
+                return Err(format!("{package} ist schon installiert."));
+            }
+            let packages: Vec<String> =
+                kernel_packages(package, &state.installed).into_iter().filter(|p| !state.installed.contains_key(p)).collect();
+            let title = if nvidia_only {
+                format!("NVIDIA-Modul für {package} installieren?")
+            } else if k == "lts" {
+                "Reserve-Kernel installieren?".to_string()
+            } else {
+                "Standard-Kernel installieren?".to_string()
+            };
+            Ok(Plan {
+                title,
+                lines: packages.iter().map(|p| format!("{p} (aus den Paketquellen von CachyOS)")).collect(),
+                note: format!(
+                    "{}{SNAPSHOT_NOTE} Ist das System nicht aktuell, lädt pacman die Pakete nicht – dann erst aktualisieren \
+                     (sudo pacman -Syu) und noch einmal versuchen.",
+                    if nvidia_only {
+                        String::new()
+                    } else {
+                        "Limine trägt ihn ins Startmenü ein; gestartet wird weiter der bisherige, bis du ihn dort wählst. ".to_string()
+                    }
+                ),
+                confirm: "Installieren".into(),
+                done: format!("Installiert: {}.", packages.join(", ")),
+                args: vec!["kernel-installieren".into(), k.to_string()],
+            })
+        }
+        "kernel-entfernen" => {
+            let k = one();
+            let kernel = state.kernels.installed.iter().find(|x| x.kind == k).ok_or("Diesen Kernel gibt es hier nicht.")?;
+            if !kernel.removable {
+                return Err(if kernel.running {
+                    format!("{} läuft gerade und bleibt.", kernel.package)
+                } else if state.kernels.reboot {
+                    "Erst neu starten – der laufende Kernel wurde aktualisiert.".to_string()
+                } else {
+                    format!("{} ist der letzte Kernel und bleibt.", kernel.package)
+                });
+            }
+            let packages: Vec<String> = ["", "-headers", "-nvidia-open", "-nvidia"]
+                .iter()
+                .map(|suffix| format!("{}{suffix}", kernel.package))
+                .filter(|p| state.installed.contains_key(p))
+                .collect();
+            Ok(Plan {
+                title: format!("{} entfernen?", kernel.package),
+                lines: packages.iter().map(|p| format!("{p} {}", state.installed.get(p).map_or("", String::as_str))).collect(),
+                note: format!("Limine nimmt ihn aus dem Startmenü. {SNAPSHOT_NOTE}"),
+                confirm: "Entfernen".into(),
+                done: format!("Entfernt: {}.", packages.join(", ")),
+                args: vec!["kernel-entfernen".into(), k.to_string()],
+            })
+        }
+        "treiber" => {
+            if state.drivers.fix != "chwd" {
+                return Err("Die Treiberprofile sind schon eingerichtet.".into());
+            }
+            Ok(Plan {
+                title: "Treiber einrichten?".into(),
+                lines: state
+                    .drivers
+                    .gpus
+                    .iter()
+                    .filter(|g| !g.profile_installed)
+                    .map(|g| format!("{} {}: Profil „{}“ erwartet", g.vendor, g.name, g.profile))
+                    .collect(),
+                note: format!(
+                    "Das übernimmt chwd von CachyOS (chwd -a): Es wählt für jedes Gerät das passende Profil und installiert \
+                     dessen Pakete. Danach neu starten. {SNAPSHOT_NOTE}"
+                ),
+                confirm: "Einrichten".into(),
+                done: "Die Treiber sind eingerichtet. Bitte neu starten.".into(),
+                args: vec!["treiber".into()],
+            })
+        }
+        "treiber-pakete" => {
+            if state.drivers.fix != "pakete" || state.drivers.fix_packages.is_empty() {
+                return Err("Es fehlen keine Grafikpakete.".into());
+            }
+            let packages = &state.drivers.fix_packages;
+            Ok(Plan {
+                title: "Fehlende Grafikpakete installieren?".into(),
+                lines: packages.iter().map(|p| format!("{p} (aus den Paketquellen)")).collect(),
+                note: format!("Sie gehören zum Treiberprofil der Grafikkarte. {SNAPSHOT_NOTE}"),
+                confirm: "Installieren".into(),
+                done: format!("Installiert: {}.", packages.join(", ")),
+                args: std::iter::once("treiber-pakete".to_string()).chain(packages.iter().cloned()).collect(),
+            })
+        }
+        _ => Err(format!("Unbekannter Eingriff: {kind}")),
+    }
+}
+
+/// „==> finished: 3 packages removed (disk space saved: 120.50 MiB)“ (paccache) auf Deutsch.
+fn paccache_done(line: &str) -> Option<String> {
+    let rest = line.strip_prefix("==> finished: ")?;
+    let (count, rest) = rest.split_once(" packages removed")?;
+    let saved = rest.split_once("disk space saved: ").and_then(|(_, r)| r.strip_suffix(')')).unwrap_or("");
+    let saved = if saved.is_empty() { String::new() } else { format!(", {} frei geworden", saved.replace('.', ",")) };
+    Some(format!("{count} Paketdateien gelöscht{saved}."))
+}
+
+/// Führt einen Plan aus: `pkexec system-aendern …`. Ergebnis: die Meldung für die Oberfläche.
+pub fn apply(runner: &mut dyn Runner, tools: &Tools, plan: &Plan) -> Result<String, String> {
+    let tool = tools.change.as_ref().ok_or("Das Werkzeug für Änderungen fehlt – mikos-desktop-studio neu installieren.")?;
+    let mut args = vec![tool.to_string_lossy().into_owned()];
+    args.extend(plan.args.iter().cloned());
+    match runner.run("pkexec", &args) {
+        Err(e) => Err(format!("pkexec ließ sich nicht starten: {e}")),
+        Ok(out) if out.code == 0 => {
+            let mut text = plan.done.clone();
+            for line in out.text.lines().map(str::trim) {
+                if let Some(numbers) = line.strip_prefix("Neue Snapshots:") {
+                    text.push_str(&format!(" Snapshots dazu: {}.", numbers.trim().replace(' ', ", ")));
+                } else if let Some(n) = line.strip_prefix("Snapshot ").and_then(|r| r.strip_suffix(" angelegt.")) {
+                    text.push_str(&format!(" Snapshot {n} davor."));
+                } else if line.starts_with("Hinweis:") {
+                    text.push(' ');
+                    text.push_str(line);
+                } else if let Some(done) = paccache_done(line) {
+                    text.push(' ');
+                    text.push_str(&done);
+                }
+            }
+            Ok(text)
+        }
+        // pkexec: 126 – Anmeldung abgebrochen, 127 – nicht erlaubt; das Werkzeug lief dann nicht
+        Ok(out) if out.code == 126 => Err("Abgebrochen – es wurde kein Passwort eingegeben. Nichts geändert.".into()),
+        Ok(out) if out.code == 127 => Err("Nicht erlaubt – die Anmeldung als Verwalter hat nicht geklappt. Nichts geändert.".into()),
+        Ok(out) => {
+            let lines: Vec<&str> = out.text.lines().filter(|l| !l.trim().is_empty()).collect();
+            let tail = lines[lines.len().saturating_sub(12)..].join("\n");
+            Err(format!("Das hat nicht geklappt (Rückgabewert {}):\n{tail}", out.code))
+        }
+    }
 }
 
 // --- Fassungen vergleichen -------------------------------------------------------------------
@@ -1223,7 +1635,7 @@ mod tests {
             .answer("snapper", 1, "No permissions.");
         // pacman -Q und pacman -Qdtq beginnen gleich: das längere zuerst prüfen
         runner.answers.sort_by_key(|(start, _)| std::cmp::Reverse(start.len()));
-        let state = read(&mut runner, &Places::under(&root));
+        let state = read(&mut runner, &Places::under(&root), &Tools::default());
 
         let k = &state.kernels;
         assert_eq!(k.running, "6.18.1-2-cachyos");
@@ -1278,7 +1690,7 @@ mod tests {
             .answer("pacman -Qdtq", 1, "")
             .answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nlinux-cachyos-lts 6.12.60-1\nlinux-cachyos-nvidia-open 6.18.1-2\nnvidia-utils 580.1-1\n")
             .answer("snapper", 0, r#"{"root":[{"number":0,"date":"","description":"current"},{"number":12,"date":"2026-12-09 20:15:30","description":"pacman"},{"number":3,"date":"2026-12-01 09:00:00","description":"pacman"}]}"#);
-        let state = read(&mut runner, &Places::under(&root));
+        let state = read(&mut runner, &Places::under(&root), &Tools::default());
         assert!(state.kernels.reboot, "der laufende Kernel ist nicht mehr installiert");
         assert!(state.kernels.installed.iter().all(|k| !k.running));
         let g = &state.drivers.gpus[0];
@@ -1296,14 +1708,177 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// Ein Werkzeug zum Testen: ausführbare Datei, nur für den Besitzer schreibbar.
+    fn tool_dir(root: &Path) -> Tools {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = root.join("werkzeuge");
+        fs::create_dir_all(&dir).unwrap();
+        for name in ["snapshots-lesen", "system-aendern"] {
+            fs::write(dir.join(name), "#!/bin/sh\n").unwrap();
+            fs::set_permissions(dir.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let defaults = Defaults::parse(&format!("SYSTEM_TOOL_DIR=\"{}\"\n", dir.display()));
+        let tools = Tools::find(Some(&defaults));
+        assert!(tools.read.is_some() && tools.change.is_some());
+        // für andere schreibbar: wird nicht genommen
+        fs::set_permissions(dir.join("system-aendern"), fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(Tools::find(Some(&defaults)).change.is_none());
+        fs::set_permissions(dir.join("system-aendern"), fs::Permissions::from_mode(0o755)).unwrap();
+        tools
+    }
+
+    /// Ein System mit zwei Kerneln (Standard läuft, LTS als Reserve), einer AMD-Karte ohne
+    /// vulkan-radeon, zwei verwaisten Paketen und Altem im Zwischenspeicher.
+    fn sample(name: &str, extra_installed: &str) -> (PathBuf, State, Tools) {
+        let root = tmp(name);
+        write(&root, "proc/sys/kernel/osrelease", "6.18.1-2-cachyos\n");
+        write(&root, "usr/lib/modules/6.18.1-2-cachyos/pkgbase", "linux-cachyos\n");
+        write(&root, "usr/lib/modules/6.12.60-1-cachyos-lts/pkgbase", "linux-cachyos-lts\n");
+        pci(&root, "0000:03:00.0", "0x030000", "0x1002", "0x73bf", Some("amdgpu"), true);
+        write(&root, "var/lib/chwd/local/pci/graphic_drivers/profiles.toml", "[amd]\ndesc = 'AMD'\n");
+        write(&root, "usr/bin/paccache", "");
+        for (file, size) in [("a-1-1-x86_64.pkg.tar.zst", 10), ("a-2-1-x86_64.pkg.tar.zst", 10), ("a-3-1-x86_64.pkg.tar.zst", 10), ("a-4-1-x86_64.pkg.tar.zst", 10)] {
+            write(&root, &format!("var/cache/pacman/pkg/{file}"), &"x".repeat(size));
+        }
+        let tools = tool_dir(&root);
+        let mut runner = Scripted::default()
+            .answer("pacman -Qdtq", 0, "alt\nnoch\n")
+            .answer("env LC_ALL=C pacman -Qi alt noch", 0, "Name : alt\nVersion : 1-1\nInstalled Size : 2.00 MiB\n\nName : noch\nVersion : 2-1\nInstalled Size : 1.00 MiB\n")
+            .answer("pacman -Q", 0, &format!("a 4-1\nchwd 1.17-1\nlinux-cachyos 6.18.1-2\nlinux-cachyos-lts 6.12.60-1\nlinux-cachyos-headers 6.18.1-2\nmesa 25.3-1\nalt 1-1\nnoch 2-1\n{extra_installed}"))
+            .answer("snapper", 1, "Keine Berechtigungen.")
+            .answer(&format!("pkexec {}", tools.read.as_ref().unwrap().display()), 0, r#"{"root":[{"number":0},{"number":7,"date":"2026-12-10 17:03:00"}]}"#);
+        let state = read(&mut runner, &Places::under(&root), &tools);
+        (root, state, tools)
+    }
+
+    #[test]
+    fn snapshots_via_the_read_tool() {
+        let (root, state, _) = sample("lesewerkzeug", "");
+        let s = &state.cleanup.snapshots;
+        assert_eq!((s.state.as_str(), s.count, s.newest.as_str()), ("ok", 1, "10.12.2026, 17:03"));
+        // ohne Werkzeug bleibt es bei „nur mit Verwalterrechten“
+        let mut runner = Scripted::default().answer("snapper", 1, "Keine Berechtigungen.");
+        assert_eq!(read_snapshots(&mut runner, &Tools::default()).state, "denied");
+        // das Werkzeug verweigert (etwa in einer entfernten Sitzung): ebenso
+        let tools = Tools { read: Some(PathBuf::from("/x/snapshots-lesen")), change: None };
+        let mut runner = Scripted::default().answer("snapper", 1, "No permissions.").answer("pkexec", 127, "Not authorized");
+        assert_eq!(read_snapshots(&mut runner, &tools).state, "denied");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn offers_follow_the_rules() {
+        let (root, state, _) = sample("angebote", "");
+        let k = &state.kernels;
+        assert!(state.can.change && state.can.paccache);
+        assert!(k.offer.is_empty(), "Standard und LTS sind da");
+        assert_eq!(k.installed.iter().map(|x| (x.kind.as_str(), x.running, x.removable)).collect::<Vec<_>>(),
+                   [("standard", true, false), ("lts", false, true)], "nie der laufende");
+        // vulkan-radeon fehlt, das Profil ist eingerichtet: Pakete nachinstallieren
+        assert_eq!((state.drivers.fix.as_str(), state.drivers.fix_packages.as_slice()), ("pakete", &["vulkan-radeon".to_string()][..]));
+        let json = state.to_json();
+        assert!(json.contains("\"can\":{\"change\":true,\"paccache\":true}") && !json.contains("installed\":{"), "{json}");
+        let _ = fs::remove_dir_all(&root);
+
+        // nur ein Kernel: Er bleibt, LTS wird angeboten; ohne Profil richtet chwd ein
+        let root = tmp("angebote-eins");
+        write(&root, "proc/sys/kernel/osrelease", "6.18.1-2-cachyos\n");
+        write(&root, "usr/lib/modules/6.18.1-2-cachyos/pkgbase", "linux-cachyos\n");
+        pci(&root, "0000:03:00.0", "0x030000", "0x8086", "0x9a49", Some("i915"), true);
+        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nchwd 1.17-1\n");
+        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        assert_eq!(state.kernels.offer, ["lts"]);
+        assert!(!state.kernels.installed[0].removable, "der letzte bleibt");
+        assert_eq!(state.drivers.fix, "chwd");
+        assert!(!state.can.change);
+        assert!(plan(&state, "kernel-installieren", &["lts".into()]).unwrap_err().contains("Werkzeug"), "ohne Werkzeug kein Plan");
+        let _ = fs::remove_dir_all(&root);
+
+        // Neustart ausstehend: nichts entfernen
+        let root = tmp("angebote-neustart");
+        write(&root, "proc/sys/kernel/osrelease", "6.18.0-1-cachyos\n");
+        write(&root, "usr/lib/modules/6.18.1-2-cachyos/pkgbase", "linux-cachyos\n");
+        write(&root, "usr/lib/modules/6.12.60-1-cachyos-lts/pkgbase", "linux-cachyos-lts\n");
+        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nlinux-cachyos-lts 6.12.60-1\n");
+        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        assert!(state.kernels.reboot && state.kernels.installed.iter().all(|k| !k.removable));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn plans_show_first() {
+        let (root, state, _) = sample("plaene", "nvidia-open-dkms 580-1\n");
+        // verwaiste Pakete: nur, was wirklich verwaist ist
+        let p = plan(&state, "verwaiste", &["noch".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.lines.as_slice(), p.args.as_slice()), ("Verwaistes Paket entfernen?", &["noch 2-1 (1,0 MiB)".to_string()][..], &["verwaiste".to_string(), "noch".to_string()][..]));
+        assert!(p.note.contains("Snapshot"));
+        assert_eq!(plan(&state, "verwaiste", &["bash".into()]).unwrap_err(), "bash ist kein verwaistes Paket.");
+        assert!(plan(&state, "verwaiste", &[]).is_err());
+        // Zwischenspeicher: vier Fassungen von a, eine überzählig
+        let p = plan(&state, "zwischenspeicher", &[]).unwrap();
+        assert_eq!(p.lines, ["ältere Fassungen (mehr als drei je Paket): 10 B in 1 Dateien"]);
+        assert!(p.note.contains("kein") || p.note.contains("Einen Snapshot gibt es dafür nicht"));
+        assert_eq!(plan(&state, "timer", &["an".into()]).unwrap().args, ["aufraeumen-timer", "an"]);
+        assert!(plan(&state, "timer", &["vielleicht".into()]).is_err());
+        // Kernel: LTS ist da – nichts zu installieren; entfernen samt Kopfdateien? (hier keine für LTS)
+        assert_eq!(plan(&state, "kernel-installieren", &["lts".into()]).unwrap_err(), "linux-cachyos-lts ist schon installiert.");
+        let p = plan(&state, "kernel-entfernen", &["lts".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.lines.as_slice()), ("linux-cachyos-lts entfernen?", &["linux-cachyos-lts 6.12.60-1".to_string()][..]));
+        assert_eq!(plan(&state, "kernel-entfernen", &["standard".into()]).unwrap_err(), "linux-cachyos läuft gerade und bleibt.");
+        assert!(plan(&state, "kernel-entfernen", &["bore".into()]).is_err());
+        // Pakete fürs Installieren: Kopfdateien (vorhanden bzw. DKMS), NVIDIA-Modul nur, wenn es eins gibt
+        let installed: BTreeMap<String, String> = [("linux-cachyos", "1"), ("linux-cachyos-headers", "1"), ("linux-cachyos-nvidia-open", "1")]
+            .iter().map(|(a, b)| ((*a).to_string(), (*b).to_string())).collect();
+        assert_eq!(kernel_packages("linux-cachyos-lts", &installed), ["linux-cachyos-lts", "linux-cachyos-lts-headers", "linux-cachyos-lts-nvidia-open"]);
+        assert_eq!(kernel_packages("linux-cachyos-lts", &BTreeMap::new()), ["linux-cachyos-lts"]);
+        // Grafik: die fehlenden Pakete
+        let p = plan(&state, "treiber-pakete", &[]).unwrap();
+        assert_eq!(p.args, ["treiber-pakete", "vulkan-radeon"]);
+        assert!(plan(&state, "treiber", &[]).is_err(), "das Profil ist eingerichtet");
+        assert!(plan(&state, "quatsch", &[]).is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn json_for_the_page() {
+        assert_eq!(items_from_json(r#"["a","b"]"#), ["a", "b"]);
+        assert!(items_from_json("kaputt").is_empty());
+        let ok = plan_json(&Ok(Plan { title: "T".into(), confirm: "Los".into(), args: vec!["geheim".into()], ..Plan::default() }));
+        assert!(ok.contains("\"ok\":true") && ok.contains("\"title\":\"T\"") && !ok.contains("geheim"), "{ok}");
+        assert_eq!(plan_json(&Err("nein".into())), r#"{"error":"nein","ok":false}"#);
+    }
+
+    #[test]
+    fn apply_runs_the_tool_and_reports() {
+        let (root, state, tools) = sample("ausfuehren", "");
+        let p = plan(&state, "verwaiste", &["alt".into(), "noch".into()]).unwrap();
+        let tool = tools.change.as_ref().unwrap().display().to_string();
+        let mut runner = Scripted::default().answer("pkexec", 0, "checking dependencies...\nNeue Snapshots: 57 58\n");
+        assert_eq!(apply(&mut runner, &tools, &p).unwrap(), "Entfernt: alt, noch. Snapshots dazu: 57, 58.");
+        assert_eq!(runner.calls[0], ["pkexec".to_string(), tool.clone(), "verwaiste".into(), "alt".into(), "noch".into()]);
+        let mut runner = Scripted::default().answer("pkexec", 126, "");
+        assert!(apply(&mut runner, &tools, &p).unwrap_err().starts_with("Abgebrochen"));
+        let mut runner = Scripted::default().answer("pkexec", 127, "");
+        assert!(apply(&mut runner, &tools, &p).unwrap_err().starts_with("Nicht erlaubt"));
+        let mut runner = Scripted::default().answer("pkexec", 1, "error: failed to prepare transaction\nsystem-aendern: kaputt");
+        let e = apply(&mut runner, &tools, &p).unwrap_err();
+        assert!(e.contains("Rückgabewert 1") && e.ends_with("system-aendern: kaputt"), "{e}");
+        let p = plan(&state, "zwischenspeicher", &[]).unwrap();
+        let mut runner = Scripted::default().answer("pkexec", 0, "==> finished: 1 packages removed (disk space saved: 10 B)\n==> no candidate packages found for pruning");
+        assert_eq!(apply(&mut runner, &tools, &p).unwrap(), "Der Zwischenspeicher ist aufgeräumt. 1 Paketdateien gelöscht, 10 B frei geworden.");
+        assert_eq!(paccache_done("==> finished: 12 packages removed (disk space saved: 1.20 GiB)").unwrap(), "12 Paketdateien gelöscht, 1,20 GiB frei geworden.");
+        assert!(apply(&mut Scripted::default(), &Tools::default(), &p).is_err(), "ohne Werkzeug");
+        let _ = fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn snapper_denied_in_any_language() {
         for text in ["No permissions.", "Keine Berechtigungen."] {
             let mut runner = Scripted::default().answer("snapper", 1, text);
-            assert_eq!(read_snapshots(&mut runner).state, "denied", "{text}");
+            assert_eq!(read_snapshots(&mut runner, &Tools::default()).state, "denied", "{text}");
         }
         let mut runner = Scripted::default().answer("snapper", 1, "Unknown config.");
-        let s = read_snapshots(&mut runner);
+        let s = read_snapshots(&mut runner, &Tools::default());
         assert_eq!((s.state.as_str(), s.note.as_str()), ("error", "Unknown config."));
     }
 
@@ -1312,7 +1887,7 @@ mod tests {
         let root = tmp("leer");
         write(&root, "proc/sys/kernel/osrelease", "6.8.0-1017-azure\n");
         let mut runner = Scripted::default();
-        let state = read(&mut runner, &Places::under(&root));
+        let state = read(&mut runner, &Places::under(&root), &Tools::default());
         assert!(!state.kernels.reboot, "ohne installierte Kernel kein Neustart-Hinweis");
         assert_eq!(state.cleanup.snapshots.state, "missing");
         assert_eq!(state.notes.len(), 2, "{:?}", state.notes);

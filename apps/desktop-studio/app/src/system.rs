@@ -1,6 +1,7 @@
-//! System-Seite: die Verbindung zur Oberfläche. Was gelesen wird, steht in
-//! `desktop_studio_core::system`. Einlesen und die Suche nach Aktualisierungen laufen in einem
-//! eigenen Thread, damit das Fenster dabei bedienbar bleibt. Die Seite ändert nichts am System.
+//! System-Seite: die Verbindung zur Oberfläche. Was gelesen und geändert wird, steht in
+//! `desktop_studio_core::system`. Einlesen, die Suche nach Aktualisierungen und Eingriffe laufen in
+//! einem eigenen Thread, damit das Fenster dabei bedienbar bleibt. Eingriffe gehen nur über das
+//! Werkzeug `system-aendern` (pkexec, Passwort eines Verwalters) und erst nach einer Rückfrage.
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -19,6 +20,9 @@ pub mod qobject {
         #[qproperty(bool, checking)]
         #[qproperty(bool, checked)]
         #[qproperty(QString, updates_message, cxx_name = "updatesMessage")]
+        #[qproperty(bool, working)]
+        #[qproperty(QString, result_text, cxx_name = "resultText")]
+        #[qproperty(bool, result_ok, cxx_name = "resultOk")]
         type SystemInfo = super::SystemInfoRust;
 
         /// Den Stand einlesen (im Hintergrund).
@@ -29,6 +33,20 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "checkUpdates"]
         fn check_updates(self: Pin<&mut Self>);
+
+        /// Was ein Eingriff tun würde (JSON, siehe `system::plan_json`) – für die Rückfrage.
+        #[qinvokable]
+        #[cxx_name = "planFor"]
+        fn plan_for(self: &Self, kind: &QString, items: &QString) -> QString;
+
+        /// Einen Eingriff ausführen (im Hintergrund), danach neu einlesen.
+        #[qinvokable]
+        fn run(self: Pin<&mut Self>, kind: &QString, items: &QString);
+
+        /// Die Meldung zum letzten Eingriff schließen.
+        #[qinvokable]
+        #[cxx_name = "dismissResult"]
+        fn dismiss_result(self: Pin<&mut Self>);
     }
 
     impl cxx_qt::Threading for SystemInfo {}
@@ -36,10 +54,12 @@ pub mod qobject {
 
 use core::pin::Pin;
 
-use cxx_qt::Threading;
+use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
+use desktop_studio_core::defaults::Defaults;
+use desktop_studio_core::env::Env;
 use desktop_studio_core::run::SystemRunner;
-use desktop_studio_core::system::{self, Places};
+use desktop_studio_core::system::{self, Places, Tools};
 
 /// Die Daten hinter dem Objekt `SystemInfo`.
 #[derive(Default)]
@@ -56,6 +76,21 @@ pub struct SystemInfoRust {
     checked: bool,
     /// Ergebnis der Suche in Worten, oder warum sie nicht ging
     updates_message: QString,
+    /// Läuft gerade ein Eingriff?
+    working: bool,
+    /// Meldung zum letzten Eingriff (leer: keine)
+    result_text: QString,
+    /// Hat er geklappt?
+    result_ok: bool,
+    /// der zuletzt gelesene Stand – für die Pläne
+    last: Option<system::State>,
+    /// die Werkzeuge (beim Einlesen ermittelt)
+    tools: Tools,
+}
+
+/// Die Werkzeuge laut Vorgaben (im Paketbau zeigen sie auf Attrappen).
+fn tools() -> Tools {
+    Tools::find(Defaults::load(&Env::from_system().defaults_file).as_ref())
 }
 
 impl qobject::SystemInfo {
@@ -67,12 +102,70 @@ impl qobject::SystemInfo {
         self.as_mut().set_busy(true);
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
-            let json = system::read(&mut SystemRunner, &Places::system()).to_json();
+            let tools = tools();
+            let state = system::read(&mut SystemRunner, &Places::system(), &tools);
             let _ = qt_thread.queue(move |mut this| {
+                let json = state.to_json();
+                this.as_mut().rust_mut().last = Some(state);
+                this.as_mut().rust_mut().tools = tools;
                 this.as_mut().set_state_json(QString::from(&json));
                 this.as_mut().set_busy(false);
             });
         });
+    }
+
+    /// Was ein Eingriff tun würde.
+    pub fn plan_for(&self, kind: &QString, items: &QString) -> QString {
+        let result = match &self.rust().last {
+            Some(state) => system::plan(state, &kind.to_string(), &system::items_from_json(&items.to_string())),
+            None => Err("Der Stand ist noch nicht eingelesen.".to_string()),
+        };
+        QString::from(&system::plan_json(&result))
+    }
+
+    /// Einen Eingriff ausführen.
+    pub fn run(mut self: Pin<&mut Self>, kind: &QString, items: &QString) {
+        if *self.working() {
+            return;
+        }
+        let plan = match &self.rust().last {
+            Some(state) => system::plan(state, &kind.to_string(), &system::items_from_json(&items.to_string())),
+            None => Err("Der Stand ist noch nicht eingelesen.".to_string()),
+        };
+        let plan = match plan {
+            Ok(plan) => plan,
+            Err(e) => {
+                self.as_mut().set_result_ok(false);
+                self.as_mut().set_result_text(QString::from(&e));
+                return;
+            }
+        };
+        let tools = self.rust().tools.clone();
+        self.as_mut().set_result_text(QString::default());
+        self.as_mut().set_working(true);
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let result = system::apply(&mut SystemRunner, &tools, &plan);
+            // danach den neuen Stand lesen, damit die Seite ihn gleich zeigt
+            let state = system::read(&mut SystemRunner, &Places::system(), &tools);
+            let _ = qt_thread.queue(move |mut this| {
+                let (ok, text) = match result {
+                    Ok(text) => (true, text),
+                    Err(text) => (false, text),
+                };
+                let json = state.to_json();
+                this.as_mut().rust_mut().last = Some(state);
+                this.as_mut().set_state_json(QString::from(&json));
+                this.as_mut().set_result_ok(ok);
+                this.as_mut().set_result_text(QString::from(&text));
+                this.as_mut().set_working(false);
+            });
+        });
+    }
+
+    /// Die Meldung schließen.
+    pub fn dismiss_result(mut self: Pin<&mut Self>) {
+        self.as_mut().set_result_text(QString::default());
     }
 
     /// Nach Aktualisierungen suchen.

@@ -90,7 +90,10 @@ fn main() {
 
     if has("--system") {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        println!("{}", desktop_studio_core::system::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system()).text(now));
+        let defaults = desktop_studio_core::defaults::Defaults::load(&Env::from_system().defaults_file);
+        let tools = desktop_studio_core::system::Tools::find(defaults.as_ref());
+        let state = desktop_studio_core::system::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system(), &tools);
+        println!("{}", state.text(now));
         return;
     }
 

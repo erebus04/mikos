@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Desktop Studio, Seite „System“: liest die Liste der Snapshots (snapper, Konfiguration „root“) –
+# sonst nichts. Die Liste darf nur root lesen; die App ruft dieses Werkzeug deshalb über pkexec auf.
+# Die Polkit-Regel (org.mikos.desktop-studio.snapshots) erlaubt es dem angemeldeten Benutzer ohne
+# Passwort, weil es nichts ändert und keine Eingaben nimmt.
+set -euo pipefail
+export LC_ALL=C
+export PATH=/usr/bin
+(( $# == 0 )) || { echo "snapshots-lesen: nimmt keine Argumente." >&2; exit 2; }
+exec /usr/bin/snapper --jsonout -c root list

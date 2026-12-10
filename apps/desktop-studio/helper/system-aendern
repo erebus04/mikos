@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# Desktop Studio, Seite „System“: die Eingriffe, die Verwalterrechte brauchen. Läuft über pkexec
+# als root; die Polkit-Regel (org.mikos.desktop-studio.system) verlangt das Passwort eines
+# Verwalters. Jeder Befehl ist fest eingebaut. Pakete und Kernel prüft das Werkzeug selbst – es
+# verlässt sich nicht darauf, dass die App richtig gefragt hat.
+#
+#   system-aendern verwaiste PAKET…               ausgewählte verwaiste Pakete entfernen (pacman -R)
+#   system-aendern zwischenspeicher               Paket-Zwischenspeicher aufräumen (paccache -rk3, -ruk0)
+#   system-aendern aufraeumen-timer an|aus        paccache.timer ein- oder ausschalten
+#   system-aendern kernel-installieren standard|lts
+#   system-aendern kernel-entfernen standard|lts  nie den laufenden, nie den letzten
+#   system-aendern treiber                        Treiberprofile einrichten lassen (chwd -a)
+#   system-aendern treiber-pakete PAKET…          fehlende Grafikpakete (nur aus einer festen Liste)
+#
+# Vor jedem Paketvorgang entsteht ein Snapshot: Bei MikOS legt ihn snap-pac an (Abhängigkeit von
+# mikos-boot). Fehlt snap-pac, legt dieses Werkzeug selbst einen an – ohne Snapshot ändert es
+# keine Pakete. Den Zwischenspeicher räumt es ohne Snapshot auf: Ein Snapshot hielte die Dateien
+# fest und machte keinen Platz frei; gelöschte Paketdateien lädt pacman bei Bedarf neu.
+# shellcheck disable=SC1111  # deutsche Anführungszeichen in Meldungen sind gewollt
+set -euo pipefail
+export LC_ALL=C
+export PATH=/usr/bin
+umask 022
+
+fail() { echo "system-aendern: $*" >&2; exit 1; }
+
+# wie Paketnamen aussehen; nichts, was pacman als Option lesen könnte
+valid_name() { [[ $1 =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]]; }
+
+# die Pakete, die die Seite für Grafikkarten nennt (desktop_studio_core::system, gpu_profile)
+readonly GPU_PACKAGES=" mesa vulkan-radeon vulkan-intel nvidia-utils vulkan-virtio spice-vdagent qemu-guest-agent virtualbox-guest-utils open-vm-tools vulkan-swrast "
+
+PACMAN=(pacman --noconfirm --noprogressbar)
+
+# Nummer des jüngsten Snapshots (0, wenn keiner da oder snapper fehlt)
+last_snapshot() {
+  local n
+  n=$(snapper --csvout -c root list --columns number 2> /dev/null | tail -n 1) || n=0
+  [[ $n =~ ^[0-9]+$ ]] || n=0
+  echo "$n"
+}
+
+# Sorgt für einen Snapshot vor einem Paketvorgang.
+snapshot_before() {  # <Beschreibung>
+  if [[ -f /usr/share/libalpm/hooks/05-snap-pac-pre.hook ]]; then
+    return 0
+  fi
+  # nur beim Testen als root ohne pkexec (Probe im Container ohne Btrfs)
+  if [[ -z ${PKEXEC_UID:-} && ${DESKTOP_STUDIO_OHNE_SNAPSHOT:-} == 1 ]]; then
+    echo "Snapshot: übersprungen (Test)"
+    return 0
+  fi
+  command -v snapper > /dev/null || fail "Ohne Snapshot ändere ich nichts – snapper fehlt."
+  local n
+  n=$(snapper -c root create --type single --cleanup-algorithm number --print-number --description "Desktop Studio: vor $1") \
+    || fail "Ohne Snapshot ändere ich nichts – snapper konnte keinen anlegen."
+  echo "Snapshot $n angelegt."
+}
+
+installed() { pacman -Q "$1" > /dev/null 2>&1; }
+
+kernel_package() {  # standard|lts → Paketname
+  case ${1:-} in
+    standard) echo linux-cachyos ;;
+    lts) echo linux-cachyos-lts ;;
+    *) fail "Nur „standard“ oder „lts“." ;;
+  esac
+}
+
+# das Paket des laufenden Kernels; leer, wenn er nicht mehr installiert ist (nach einem Update)
+running_kernel() {
+  local f
+  f="/usr/lib/modules/$(uname -r)/pkgbase"
+  [[ -f $f ]] && tr -d '[:space:]' < "$f"
+  return 0
+}
+
+verwaiste() {
+  (( $# > 0 )) || fail "Keine Pakete angegeben."
+  local orphans p
+  orphans=$(pacman -Qdtq || true)
+  for p in "$@"; do
+    valid_name "$p" || fail "Ungültiger Paketname: $p"
+    grep -qxF -- "$p" <<< "$orphans" || fail "$p ist kein verwaistes Paket."
+  done
+  snapshot_before "dem Entfernen verwaister Pakete"
+  "${PACMAN[@]}" -R "$@"
+}
+
+zwischenspeicher() {
+  command -v paccache > /dev/null || fail "paccache fehlt (Paket pacman-contrib)."
+  paccache -r -k 3
+  paccache -r -u -k 0
+}
+
+aufraeumen_timer() {
+  case ${1:-} in
+    an) systemctl enable --now paccache.timer ;;
+    aus) systemctl disable --now paccache.timer ;;
+    *) fail "„an“ oder „aus“?" ;;
+  esac
+}
+
+kernel_installieren() {
+  local k list
+  k=$(kernel_package "${1:-}")
+  list=$(pacman -Qq)
+  local packages=("$k")
+  # Kopfdateien, wenn sie schon zu einem Kernel da sind oder ein DKMS-Modul sie braucht
+  if grep -qE '^linux-cachyos(-lts)?-headers$|-dkms$' <<< "$list"; then
+    packages+=("$k-headers")
+  fi
+  # NVIDIA: das Modul zum neuen Kernel, in derselben Art wie beim vorhandenen
+  if grep -qE '^linux-cachyos(-lts)?-nvidia-open$' <<< "$list"; then
+    packages+=("$k-nvidia-open")
+  elif grep -qE '^linux-cachyos(-lts)?-nvidia$' <<< "$list"; then
+    packages+=("$k-nvidia")
+  fi
+  snapshot_before "der Installation von $k"
+  # ohne Auffrischen der Paketlisten (-y): Das wäre eine halbe Aktualisierung. Sind die Listen
+  # veraltet, schlägt das Laden fehl – dann erst das System aktualisieren.
+  "${PACMAN[@]}" -S --needed "${packages[@]}"
+  pacman -Q limine-mkinitcpio-hook > /dev/null 2>&1 \
+    || echo "Hinweis: limine-mkinitcpio-hook fehlt – den Eintrag im Startmenü legt dann niemand an."
+}
+
+kernel_entfernen() {
+  local k running f others=0
+  k=$(kernel_package "${1:-}")
+  installed "$k" || fail "$k ist nicht installiert."
+  running=$(running_kernel)
+  [[ -n $running ]] || fail "Der laufende Kernel ist nicht mehr installiert (aktualisiert) – bitte erst neu starten."
+  [[ $running != "$k" ]] || fail "$k läuft gerade und bleibt."
+  for f in /usr/lib/modules/*/pkgbase; do
+    if [[ -f $f && $(tr -d '[:space:]' < "$f") != "$k" ]]; then
+      others=$((others + 1))
+    fi
+  done
+  (( others > 0 )) || fail "$k ist der letzte Kernel und bleibt."
+  local packages=("$k") p
+  for p in "$k-headers" "$k-nvidia-open" "$k-nvidia"; do
+    if installed "$p"; then
+      packages+=("$p")
+    fi
+  done
+  snapshot_before "dem Entfernen von $k"
+  # Hängt noch etwas anderes an diesem Kernel, verweigert pacman das Entfernen (ohne -c).
+  "${PACMAN[@]}" -R "${packages[@]}"
+}
+
+treiber() {
+  command -v chwd > /dev/null || fail "chwd fehlt."
+  snapshot_before "dem Einrichten der Treiber"
+  chwd --autoconfigure
+}
+
+treiber_pakete() {
+  (( $# > 0 )) || fail "Keine Pakete angegeben."
+  local p
+  for p in "$@"; do
+    [[ $GPU_PACKAGES == *" $p "* ]] || fail "$p gehört nicht zu den Grafikpaketen."
+  done
+  snapshot_before "dem Installieren von Grafikpaketen"
+  "${PACMAN[@]}" -S --needed "$@"
+}
+
+(( $# > 0 )) || fail "Was soll ich tun? (siehe Kopf dieser Datei)"
+command=$1
+shift
+before=$(last_snapshot)
+case $command in
+  verwaiste) verwaiste "$@" ;;
+  zwischenspeicher) (( $# == 0 )) || fail "zwischenspeicher nimmt keine Argumente."; zwischenspeicher ;;
+  aufraeumen-timer) (( $# == 1 )) || fail "aufraeumen-timer an|aus"; aufraeumen_timer "$1" ;;
+  kernel-installieren) (( $# == 1 )) || fail "kernel-installieren standard|lts"; kernel_installieren "$1" ;;
+  kernel-entfernen) (( $# == 1 )) || fail "kernel-entfernen standard|lts"; kernel_entfernen "$1" ;;
+  treiber) (( $# == 0 )) || fail "treiber nimmt keine Argumente."; treiber ;;
+  treiber-pakete) treiber_pakete "$@" ;;
+  *) fail "Unbekannter Befehl: $command" ;;
+esac
+# Welche Snapshots dabei entstanden sind (snap-pac legt einen davor und einen danach an)
+after=$(last_snapshot)
+if (( after > before )); then
+  echo "Neue Snapshots: $(seq $((before + 1)) "$after" | paste -sd' ')"
+fi
