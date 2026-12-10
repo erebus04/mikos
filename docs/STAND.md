@@ -288,8 +288,7 @@ Anmeldung, 5 Snapshots eingestellt.
      Veröffentlicht als `mikos-desktop-studio 0.7.0.r43` (Probebau mit Bildern angesehen,
      Paketquelle geprüft). Zweig `profile` ist zusammengeführt und kann gelöscht werden.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
-     (11) Fenster-Aufteilung für den breiten Monitor (KWin-Kacheln; Dateiformat erst im
-     Quelltext nachlesen), (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
+     (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
      nachinstallieren, (15) Themes samt Dateien exportieren.
    - **Bereich „System“** (Mikes Idee vom 10.12.: Treiber prüfen, Kernel installieren,
@@ -303,7 +302,8 @@ Anmeldung, 5 Snapshots eingestellt.
      lassen sich nicht entfernen; verwaiste Pakete nur nach Auswahl. Der Name „Desktop Studio“
      wird dafür zu eng – entscheiden, wenn der Bereich steht.
    - **Bewusst nicht:** Themes aus dem KDE-Store laden (können Code ausführen), eigene Seiten
-     für Schriften oder Effekte, Übersetzungen (erst, wenn andere die App nutzen sollen).
+     für Schriften oder Effekte, Übersetzungen (erst, wenn andere die App nutzen sollen),
+     (11) Fenster-Aufteilung für den breiten Monitor – das kann KDE selbst (Mike, 10.12.).
 5. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür
    `testiso.sh` mit QEMU in seinem Bauablauf).
 
