@@ -6,7 +6,13 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
-Fassung 0.5:
+Fassung 0.5 (Stand 0.5.2):
+
+- **Allgemein** – Kommt das Fenster wieder nach vorn, lesen Übersicht und offene Seite den Stand
+  des Systems neu ein. Läuft die App nicht in einer Plasma-Sitzung (`$XDG_CURRENT_DESKTOP` nennt
+  kein `KDE`), steht oben ein Hinweis. Die Info-Seite legt auf Knopfdruck einen Bericht für die
+  Fehlersuche in die Zwischenablage (`desktop-studio --report` gibt denselben Text aus): Fassung,
+  Sitzung, erkannte Leisten, Übersicht – ohne Pfade aus dem Benutzerordner.
 
 - **Übersicht** – der Desktop auf einen Blick. Oben ein gezeichnetes Bild des jetzigen Stands:
   das eingestellte Wallpaper, die Leisten, wie sie in Plasmas Dateien stehen
@@ -39,6 +45,9 @@ Fassung 0.5:
   (`~/.local/share/desktop-studio/layout-backups`, höchstens zehn); „Rückgängig“ spielt die
   jüngste Sicherung zurück und verbraucht sie. „MikOS-Standard“ ist keine Kopie des Layouts,
   sondern ruft den Befehl aus den Vorgaben (`LAYOUT_COMMAND`).
+  Die Karte des eingerichteten Layouts ist als „aktiv“ markiert. Erkannt wird es an der Form der
+  Leisten; haben zwei Vorlagen dieselbe Form (MikOS-Standard und Klassisch), entscheidet, welche
+  zuletzt hier angewendet wurde (Merkzettel `~/.local/share/desktop-studio/layout-applied`).
 - **Theme** – das Aussehen als Ganzes (dieselben neun Einstellungen wie in der Übersicht). Drei
   Abschnitte: das Design von MikOS (angewendet mit dem Befehl aus den Vorgaben, `APPLY_COMMAND`),
   eigene Themes und die installierten Global Themes von Plasma (`plasma-apply-lookandfeel`).

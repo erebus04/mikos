@@ -38,6 +38,20 @@ eine Seitenleiste mit Übersicht, Wallpaper, Layout und Theme, darunter abgesetz
 Info-Seite nennt die Fassung der App (dieselbe wie `desktop-studio --version`), die Lizenz und
 die Fassung der MikOS-Vorgaben.
 
+Neu in 0.5.2:
+
+- **Bericht kopieren** (Info-Seite, oben rechts): legt einen Text in die Zwischenablage –
+  Fassung, Sitzung, die erkannten Leisten und die Übersicht. Unten erscheint kurz „Der Bericht
+  liegt in der Zwischenablage“. Zum Prüfen in einen Editor einfügen: Die erste Zeile lautet
+  „Desktop Studio 0.5.2“, die Zeile „Sitzung“ nennt „KDE (wayland)“. Im Bericht stehen keine
+  Pfade aus dem Benutzerordner. Dasselbe im Terminal: `desktop-studio --report`.
+- **Nur in Plasma ohne Hinweis:** In der Plasma-Sitzung steht über den Seiten nichts. Startet
+  man die App in einer anderen Sitzung (etwa Vela), steht oben ein gelber Hinweis, dass sie
+  Plasma einstellt.
+- **Selbst auf dem Stand:** Ändert man etwas außerhalb der App (Systemeinstellungen, Terminal)
+  und holt das Fenster wieder nach vorn, zeigen Übersicht und offene Seite den neuen Stand,
+  ohne „Neu einlesen“.
+
 ## C. Übersicht
 
 **Das Bild oben**
@@ -138,6 +152,11 @@ durchscheinend gezeichnet.
 | Deepin-Stil | ein einziges Dock unten in der Mitte |
 | Klassisch | eine Leiste unten über die volle Breite |
 
+Die Karte des Layouts, das gerade eingerichtet ist, trägt rechts neben dem Namen ein grünes
+„aktiv“ (neu in 0.5.2) – im Auslieferungszustand „MikOS-Standard“. Nach einem Wechsel wandert
+die Markierung mit, spätestens nach drei Sekunden (Plasma schreibt seine Dateien mit Verzug).
+Hast du die Leisten von Hand umgebaut und passt keine Vorlage mehr, ist keine Karte markiert.
+
 1. **Auswählen und anwenden:** Karte anklicken, oben rechts „Anwenden“. Es erscheint eine
    Rückfrage, weil alle vorhandenen Leisten ersetzt werden. Nach „Anwenden“ ordnet Plasma die
    Leisten sofort neu an, oben erscheint eine grüne Meldung.
@@ -210,6 +229,9 @@ mikos-look                                       # meldet keine beiseitegelegten
 der Anmeldebildschirm aus wie vorher – ihn fasst die App nicht an.
 
 ## Wenn etwas nicht geht
+
+**Für jede Rückmeldung hilfreich:** auf der Info-Seite „Bericht kopieren“ und den Text mitschicken
+(oder die Ausgabe von `desktop-studio --report`).
 
 **Das Fenster hat keine Seite „Übersicht“, oder die Layout-Seite zeigt eine einfache Liste ohne
 Vorschau:** Dann startet aus dem Startmenü noch die frühere Python-Fassung. Ihr Starter liegt in

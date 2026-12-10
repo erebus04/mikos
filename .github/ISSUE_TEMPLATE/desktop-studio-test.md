@@ -20,6 +20,9 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Das Fenster sieht aus wie die übrigen KDE-Programme (Farben, Stil, Symbole)
 - [ ] Seitenleiste mit Übersicht, Wallpaper, Layout, Theme – jeweils mit Symbol
 - [ ] „Info“ unten in der Seitenleiste zeigt die Fassung der App und die Lizenz
+- [ ] „Bericht kopieren“ auf der Info-Seite: Der eingefügte Text beginnt mit „Desktop Studio“ und der Fassung, nennt die Sitzung „KDE“ und die Leisten
+- [ ] In der Plasma-Sitzung steht kein gelber Hinweis über den Seiten
+- [ ] Etwas außerhalb der App geändert (z. B. Farbschema), Fenster wieder nach vorn geholt: Die Übersicht zeigt den neuen Stand von selbst
 
 ### C. Übersicht
 - [ ] Oben eine Zeichnung des Desktops: Wallpaper, Leisten an der richtigen Stelle, Fenster in den Farben des Farbschemas
@@ -49,6 +52,7 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 
 ### E. Layout
 - [ ] Fünf Karten mit Vorschau, „MikOS-Standard“ zuerst und als „Vorgabe“ markiert
+- [ ] Die Karte des eingerichteten Layouts trägt „aktiv“; nach „Anwenden“ und nach „Rückgängig“ wandert die Markierung mit (spätestens nach drei Sekunden)
 - [ ] „Anwenden“ fragt nach, bevor es die Leisten ersetzt
 - [ ] „Fokus“: schmale Leiste oben, Dock unten blendet sich aus und kommt am unteren Rand wieder
 - [ ] „COSMIC-Stil“: Leiste oben, Dock unten weicht Fenstern aus
