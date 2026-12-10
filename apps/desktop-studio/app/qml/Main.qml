@@ -183,6 +183,8 @@ Kirigami.ApplicationWindow {
         property int layoutTicks: 0
         property int themeState: 0   // Theme im Selbsttest: sichern, anwenden, exportieren, importieren, löschen
         property int themeTicks: 0
+        property int accentState: 0 // Akzentfarbe im Selbsttest: 0 offen, 1 wird gesetzt, 2 erledigt
+        property int accentTicks: 0
         property bool reportDone: false
         property int wallpaperShot: 0 // 0 Anfang der Seite festhalten, 1 ans Ende geblättert, 2 erledigt
         property int overviewState: 0 // Übersicht im Selbsttest: 0 offen, 1 Vorgabe wird gesetzt, 2 Foto, 3 Liste aufklappen, 4 erledigt
@@ -372,6 +374,20 @@ Kirigami.ApplicationWindow {
                     layoutState = 3
                     return
                 }
+            }
+            if (names[step - 1] === "theme" && current && current.backend && root.studio.selfTestAccent.length > 0 && accentState < 2) {
+                // eine Akzentfarbe setzen, wie es ein Klick auf ein Farbfeld tut
+                if (accentState === 0) {
+                    current.backend.applyAccent(root.studio.selfTestAccent)
+                    accentState = 1
+                    return
+                }
+                if (current.backend.busy && ++accentTicks < 240) {
+                    return
+                }
+                root.studio.report("Selbsttest Akzentfarbe: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
+                accentState = 2
+                return
             }
             if (names[step - 1] === "theme" && current && current.backend && root.studio.selfTestTheme.length > 0 && themeState < 6) {
                 // den jetzigen Stand sichern, anwenden, exportieren, wieder importieren, das Importierte löschen

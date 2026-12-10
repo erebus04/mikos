@@ -46,8 +46,23 @@ Kirigami.ScrollablePage {
         }
     }
 
+    // Akzentfarbe: { current, default, custom, presets: [{ name, color }] }
+    readonly property var accent: JSON.parse(backend.accentJson.length > 0 ? backend.accentJson : "{}")
+    readonly property var accentPresets: accent.presets ?? []
+
     title: "Theme"
     Component.onCompleted: backend.load()
+
+    ColorDialog {
+        id: colorDialog
+
+        title: "Akzentfarbe wählen"
+        onAccepted: {
+            // als #rrggbb, ohne Deckkraft
+            const part = v => Math.round(v * 255).toString(16).padStart(2, "0")
+            page.backend.applyAccent("#" + part(selectedColor.r) + part(selectedColor.g) + part(selectedColor.b))
+        }
+    }
 
     Connections {
         target: page.backend
@@ -109,6 +124,81 @@ Kirigami.ScrollablePage {
                 Layout.preferredHeight: Kirigami.Units.iconSizes.medium
                 running: page.backend.busy
                 visible: running
+            }
+        }
+
+        // Akzentfarbe: unabhängig vom Theme wählbar. Das erste Feld ist die Farbe der Vorgaben.
+        Kirigami.AbstractCard {
+            Layout.fillWidth: true
+            visible: page.accentPresets.length > 0
+
+            contentItem: ColumnLayout {
+                spacing: Kirigami.Units.smallSpacing
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 4
+                        text: "Akzentfarbe"
+                    }
+                    QQC2.Label {
+                        text: page.accent.custom ? "eigene Farbe " + page.accent.current : "wie vorgegeben"
+                        color: Kirigami.Theme.disabledTextColor
+                    }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Repeater {
+                        model: page.accentPresets
+
+                        delegate: QQC2.AbstractButton {
+                            id: swatch
+
+                            required property var modelData
+                            required property int index
+                            readonly property bool isCurrent: modelData.color === page.accent.current
+
+                            implicitWidth: Kirigami.Units.gridUnit * 2
+                            implicitHeight: Kirigami.Units.gridUnit * 2
+                            enabled: !page.backend.busy
+                            Accessible.name: modelData.name + (isCurrent ? ", gewählt" : "")
+                            QQC2.ToolTip.text: modelData.name
+                            QQC2.ToolTip.visible: hovered
+                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                            onClicked: index === 0 ? page.backend.resetAccent() : page.backend.applyAccent(modelData.color)
+
+                            background: Rectangle {
+                                radius: width / 2
+                                color: swatch.modelData.color
+                                border.width: swatch.isCurrent ? 3 : 1
+                                border.color: swatch.isCurrent ? Kirigami.Theme.textColor
+                                    : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.3)
+                            }
+                        }
+                    }
+                    QQC2.Button {
+                        text: "Eigene …"
+                        icon.name: "color-picker"
+                        enabled: !page.backend.busy
+                        onClicked: {
+                            if (page.accent.current.length > 0) {
+                                colorDialog.selectedColor = page.accent.current
+                            }
+                            colorDialog.open()
+                        }
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Gilt für Plasma, KDE- und Qt-Programme. GTK-Programme und die Ordner-Icons behalten die Farbe des Themes."
+                }
             }
         }
 

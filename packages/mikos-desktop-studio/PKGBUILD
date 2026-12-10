@@ -118,6 +118,15 @@ STUB
   printf '[Colors:Window]\nBackgroundNormal=36,41,50\nForegroundNormal=216,222,233\n[Colors:View]\nBackgroundNormal=46,52,64\n[Colors:Selection]\nBackgroundNormal=108,180,238\n' \
     > "$data/color-schemes/Probe.colors"
   printf '[Icon Theme]\nName=ProbeIcons\n' > "$data/icons/ProbeIcons/index.theme"
+  # Akzentfarbe: ein Kvantum-Theme "des Systems" mit dem Namen aus den Vorgaben, eingestellt wie auf
+  # MikOS. Daraus erzeugt die App die Fassung in der gewählten Farbe.
+  local share="$srcdir/share" kv="$srcdir/home/.config/Kvantum"
+  rm -rf "$share"
+  install -dm755 "$share/Kvantum/ColloidNord" "$kv"
+  printf '[GeneralColors]\nwindow.color=#242932\nhighlight.color=#6cb4ee\ninactive.highlight.color=#6cb4ee\nhighlight.text.color=#1e222a\n' \
+    > "$share/Kvantum/ColloidNord/ColloidNordDark.kvconfig"
+  printf '<svg><rect style="fill:#6cb4ee"/><rect style="fill:#6CB4EE;stroke:#242932"/></svg>\n' > "$share/Kvantum/ColloidNord/ColloidNordDark.svg"
+  printf '[General]\ntheme=ColloidNordDark\n' > "$kv/kvantum.kvconfig"
   rm -f "$script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
@@ -136,7 +145,8 @@ STUB
     && ! grep -qF "$srcdir" <<< "$printed" \
     || { echo "$printed"; echo "mikos-desktop-studio: Der Bericht für die Fehlersuche sieht nicht aus wie erwartet." >&2; return 1; }
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
-       XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$PATH" \
+       XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$PATH" XDG_DATA_DIRS="$share:/usr/local/share:/usr/share" \
+       DESKTOP_STUDIO_SELFTEST_ACCENT='#bf616a' \
        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
        DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" \
        DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
@@ -211,7 +221,20 @@ STUB
     && grep -qxF 'plasma-changeicons ProbeIcons' "$calls" \
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Fusion' "$calls" \
     || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Anwenden des Themes." >&2; return 1; }
-  [[ $(wc -l < "$calls") == 14 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
+  # Die Akzentfarbe: für Plasma festgehalten und eingerechnet, für Qt-Programme ein Kvantum-Theme
+  # in dieser Farbe erzeugt und eingestellt – die Vorlage "des Systems" bleibt unberührt.
+  grep -qF 'Selbsttest Akzentfarbe: Die Akzentfarbe ist jetzt #bf616a.' "$out" \
+    && grep -qxF 'kwriteconfig6 --file kdeglobals --group General --key AccentColor 191,97,106' "$calls" \
+    && grep -qxF 'plasma-apply-colorscheme --accent-color #bf616a' "$calls" \
+    && grep -qxF 'kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme MikOSAkzentDark' "$calls" \
+    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Setzen der Akzentfarbe im Selbsttest hat nicht geklappt." >&2; return 1; }
+  grep -qx 'highlight.color=#bf616a' "$kv/MikOSAkzent/MikOSAkzentDark.kvconfig" \
+    && [[ $(grep -o '#bf616a' "$kv/MikOSAkzent/MikOSAkzentDark.svg" | wc -l) == 2 ]] \
+    && ! grep -qi '6cb4ee' "$kv/MikOSAkzent/MikOSAkzentDark.svg" "$kv/MikOSAkzent/MikOSAkzentDark.kvconfig" \
+    && grep -q '#6cb4ee' "$share/Kvantum/ColloidNord/ColloidNordDark.kvconfig" \
+    || { ls -R "$kv"; echo "mikos-desktop-studio: Das erzeugte Kvantum-Theme sieht nicht aus wie erwartet." >&2; return 1; }
+  # 14 Aufrufe wie bisher, 3 für die Akzentfarbe, 1 mehr beim Anwenden des Themes (das Kvantum-Theme gehört jetzt dazu)
+  [[ $(wc -l < "$calls") == 18 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
 }
 
 package() {

@@ -85,6 +85,9 @@ if ((FIRST_LOGIN)); then
 fi
 
 echo "==> Plasma-Design (mikos-settings $(pacman -Q mikos-settings 2>/dev/null | cut -d' ' -f2), mikos-theme-kde $(pacman -Q mikos-theme-kde 2>/dev/null | cut -d' ' -f2))"
+# Eine eigene Akzentfarbe (Systemeinstellungen oder Desktop Studio) rechnet Plasma in jedes
+# Farbschema ein. Zum Auslieferungszustand gehört die Farbe des Schemas selbst.
+kwriteconfig6 --file kdeglobals --group General --key AccentColor --delete 2>/dev/null || true
 if [[ "${1:-}" == "--layout" ]]; then
   plasma-apply-lookandfeel --apply "$LOOK_AND_FEEL" --resetLayout
 else

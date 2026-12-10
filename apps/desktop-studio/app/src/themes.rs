@@ -22,6 +22,7 @@ pub mod qobject {
         #[qproperty(QString, message)]
         #[qproperty(bool, message_ok, cxx_name = "messageOk")]
         #[qproperty(QString, last_id, cxx_name = "lastId")]
+        #[qproperty(QString, accent_json, cxx_name = "accentJson")]
         type Themes = super::ThemesRust;
 
         /// Die Auswahl einlesen.
@@ -41,6 +42,17 @@ pub mod qobject {
         /// Ein Theme anwenden; der jetzige Stand wird vorher festgehalten.
         #[qinvokable]
         fn apply(self: Pin<&mut Self>, id: &QString);
+
+        /// Die Akzentfarbe setzen (`#rrggbb`): für Plasma und KDE-Programme sofort, für Qt-Programme
+        /// über ein erzeugtes Kvantum-Theme.
+        #[qinvokable]
+        #[cxx_name = "applyAccent"]
+        fn apply_accent(self: Pin<&mut Self>, color: &QString);
+
+        /// Die eigene Akzentfarbe zurücknehmen.
+        #[qinvokable]
+        #[cxx_name = "resetAccent"]
+        fn reset_accent(self: Pin<&mut Self>);
 
         /// Eine einzelne Einstellung (Kennung wie in der Übersicht) auf die Vorgabe von MikOS setzen;
         /// der jetzige Stand wird vorher festgehalten.
@@ -79,6 +91,7 @@ use cxx_qt::Threading;
 use cxx_qt_lib::{QString, QUrl};
 use desktop_studio_core::run::SystemRunner;
 use desktop_studio_core::{theme, Defaults, Env};
+use desktop_studio_core::accent;
 
 /// Die Daten hinter dem Objekt `Themes`.
 #[derive(Default)]
@@ -114,6 +127,7 @@ impl qobject::Themes {
         let entries = theme::catalog(&env, defaults.as_ref());
         self.as_mut().set_mikos(defaults.is_some());
         self.as_mut().set_entries_json(QString::from(&theme::catalog_json(&entries)));
+        self.as_mut().set_accent_json(QString::from(&accent::state_json(&env, defaults.as_ref())));
     }
 
     /// Meldung ausblenden.
@@ -157,6 +171,38 @@ impl qobject::Themes {
                 this.load();
             });
         });
+    }
+
+    /// Im Hintergrund arbeiten, danach Ergebnis zeigen und den Stand neu einlesen.
+    fn work(mut self: Pin<&mut Self>, job: impl FnOnce(&Env, Option<&Defaults>) -> (bool, String) + Send + 'static) {
+        if *self.busy() {
+            return;
+        }
+        self.as_mut().set_busy(true);
+        self.as_mut().set_message(QString::default());
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let env = Env::from_system();
+            let defaults = Defaults::load(&env.defaults_file);
+            let (ok, text) = job(&env, defaults.as_ref());
+            let _ = qt_thread.queue(move |mut this| {
+                this.as_mut().set_message_ok(ok);
+                this.as_mut().set_message(QString::from(&text));
+                this.as_mut().set_busy(false);
+                this.load();
+            });
+        });
+    }
+
+    /// Die Akzentfarbe setzen (im Hintergrund).
+    pub fn apply_accent(self: Pin<&mut Self>, color: &QString) {
+        let color = color.to_string();
+        self.work(move |env, defaults| accent::apply(&mut SystemRunner, env, defaults, &color));
+    }
+
+    /// Die eigene Akzentfarbe zurücknehmen (im Hintergrund).
+    pub fn reset_accent(self: Pin<&mut Self>) {
+        self.work(|env, defaults| accent::reset(&mut SystemRunner, env, defaults));
     }
 
     /// Eine einzelne Einstellung auf die Vorgabe setzen (im Hintergrund).

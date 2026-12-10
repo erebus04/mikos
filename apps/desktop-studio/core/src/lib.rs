@@ -4,6 +4,7 @@
 //! lässt sich deshalb ohne Bildschirm prüfen (`cargo test -p desktop-studio-core`). Befehle, die
 //! etwas ändern, laufen über [`run::Runner`]; in den Tests steht dort eine Attrappe.
 
+pub mod accent;
 pub mod defaults;
 pub mod desk;
 pub mod env;

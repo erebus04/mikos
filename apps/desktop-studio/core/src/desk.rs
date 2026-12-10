@@ -9,7 +9,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::{layout, theme, wallpaper, Defaults, Env, Overview, State};
+use crate::{accent, layout, theme, wallpaper, Defaults, Env, Overview, State};
 
 /// Bildschirmgröße, nach der das Vorschaubild eines Wallpaper-Pakets gewählt wird. Die Vorschau
 /// ist klein und im Format 16:9; dafür genügt diese Größe auf jedem Bildschirm.
@@ -107,7 +107,13 @@ impl Desk {
             matching,
             differing,
             unset,
-            colors: row("color-scheme").and_then(|r| theme::scheme_colors(env, &r.current)),
+            // die Farben des Farbschemas, mit der Akzentfarbe, die wirklich gilt
+            colors: row("color-scheme").and_then(|r| theme::scheme_colors(env, &r.current)).map(|mut colors| {
+                if let Some(accent) = accent::current(env) {
+                    colors.accent = accent;
+                }
+                colors
+            }),
             theme_name,
             wallpaper_name,
             wallpaper_image,
@@ -237,6 +243,10 @@ mod tests {
         assert_eq!((d.differing, d.matching), (1, 3));
         assert_eq!((d.wallpaper_name.as_str(), d.wallpaper_image.as_str()), ("Mein See", own.to_string_lossy().as_ref()));
         assert_eq!((d.layout_name.as_str(), d.layout_detail.as_str()), ("Eigene Anordnung", "Leiste oben"));
+
+        // eine eigene Akzentfarbe zeigt sich in den Farben der Vorschau
+        fs::write(env.config_home.join("kdeglobals"), fs::read_to_string(env.config_home.join("kdeglobals")).unwrap().replace("[General]", "[General]\nAccentColor=191,97,106")).unwrap();
+        assert_eq!(read(&env).colors.unwrap().accent, "#bf616a");
 
         // ein gesichertes Theme, das zum Stand passt, gibt ihm seinen Namen
         theme::save_current(&env, "Sommer", 1).unwrap();
