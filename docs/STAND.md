@@ -285,6 +285,8 @@ Anmeldung, 5 Snapshots eingestellt.
      von Mike bestätigt), ob `desktops()` mit `screen` im Skript für das Wallpaper-Rückgängig
      die richtigen Arbeitsflächen trifft, und ob nach einem Profilwechsel alle Programmarten
      folgen.
+     Veröffentlicht als `mikos-desktop-studio 0.7.0.r43` (Probebau mit Bildern angesehen,
+     Paketquelle geprüft). Zweig `profile` ist zusammengeführt und kann gelöscht werden.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (11) Fenster-Aufteilung für den breiten Monitor (KWin-Kacheln; Dateiformat erst im
      Quelltext nachlesen), (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
