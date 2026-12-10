@@ -350,7 +350,16 @@ Anmeldung, 5 Snapshots eingestellt.
      Aufräumen (verwaiste Pakete mit Größe, Zwischenspeicher mit dem, was `paccache -rk3`/`-ruk0`
      frei machen würden, `paccache.timer`, Snapshots über snapper, wenn lesbar). Nichts davon
      ändert etwas. Dazu `desktop-studio --system`. Beispieldaten für Paketbau und Probe:
-     `apps/desktop-studio/testdata/system-beispiel.sh`.
+     `apps/desktop-studio/testdata/system-beispiel.sh`. Probe grün (im Container und mit
+     Beispieldaten, normal und schmal). Veröffentlicht am 10.12. als
+     `mikos-desktop-studio 0.12.0.r59` und `mikos-sddm r310.790576b.m7`. Dabei aufgefallen und in
+     `mikos-repo` behoben: Der Paketbau ermittelte den Stand der Quellen für `state.txt` erst am
+     Ende – kam während des Baus ein Commit, galt er als gebaut, obwohl der ältere gebaut war
+     (zuerst kam so r57 statt r59 heraus). Jetzt wird der Stand vor dem Holen festgehalten.
+     SDDM-Probe mit dem veröffentlichten Paket grün: eigenes Bild gesetzt, `/etc/passwd` abgelehnt,
+     ein nur für root lesbares Bild über `PKEXEC_UID` abgelehnt, ein lesbares angenommen,
+     Anmeldebildschirm geladen, `pacman -Qkk mikos-sddm` ohne Änderungen, zurückgesetzt, beim
+     Entfernen keine Reste. Zweig `system` ist in main; Mike kann ihn löschen.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
