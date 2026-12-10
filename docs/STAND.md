@@ -313,7 +313,12 @@ Anmeldung, 5 Snapshots eingestellt.
      MikOS genügt, dass sie keinem Paket gehört). Der Fork von SilentSDDM lädt Hintergründe mit
      absolutem Pfad (Commit 790576b) und fällt bei einem Ladefehler auf `mikos.png` zurück. Vorgaben:
      `SDDM_BACKGROUND_CHANGE="tool"`, neu `SDDM_BACKGROUND_TOOL`, `SDDM_BACKGROUND_DIR`. An echtem
-     SDDM noch nicht geprüft; die SDDM-Probe lädt den Anmeldebildschirm mit eigenem Bild.
+     SDDM noch nicht geprüft. Die SDDM-Probe (veröffentlichtes Paket) hat mit dem Werkzeug ein
+     eigenes Bild gesetzt, `/etc/passwd` abgelehnt, den Anmeldebildschirm damit ohne Fehlermeldung
+     geladen, `pacman -Qkk mikos-sddm` ohne Änderungen gemeldet und sauber zurückgesetzt.
+     Veröffentlicht am 10.12. als `mikos-desktop-studio 0.11.0.r53` und
+     `mikos-sddm r310.790576b.m5`. Zusammengeführte Zweige, die Mike löschen kann: `kacheln`,
+     `wallpaper-bildschirme`, `theme-dateien`, `anmeldebildschirm` (dazu `profile`).
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
