@@ -50,8 +50,33 @@ Kirigami.ScrollablePage {
         backend.apply(id)
     }
 
+    // Vom Hauptfenster gerufen, wenn es wieder nach vorn kommt.
+    function refreshFromSystem() {
+        if (!backend.busy) {
+            backend.load()
+        }
+    }
+
     title: "Layout"
     Component.onCompleted: backend.load()
+
+    // Plasma schreibt seine Dateien mit etwas Verzug. Nach einem Wechsel deshalb kurz darauf noch
+    // einmal nachsehen, welches Layout jetzt eingerichtet ist.
+    Timer {
+        id: settleTimer
+
+        interval: 3000
+        onTriggered: page.refreshFromSystem()
+    }
+    Connections {
+        target: page.backend
+
+        function onBusyChanged() {
+            if (!page.backend.busy) {
+                settleTimer.restart()
+            }
+        }
+    }
 
     actions: [
         Kirigami.Action {
@@ -157,6 +182,11 @@ Kirigami.ScrollablePage {
                                 visible: card.modelData.isDefault
                                 text: "Vorgabe"
                                 color: Kirigami.Theme.disabledTextColor
+                            }
+                            QQC2.Label {
+                                visible: card.modelData.current
+                                text: "aktiv"
+                                color: Kirigami.Theme.positiveTextColor
                             }
                         }
                         QQC2.Label {

@@ -1,4 +1,4 @@
-// Info: Name und Fassung der App, Lizenz, Verweise. Aufbau und Beschriftungen kommen von Kirigami
+// Info: Name und Fassung der App, Lizenz, Verweise; dazu der Bericht für die Fehlersuche. Aufbau und Beschriftungen kommen von Kirigami
 // (dieselbe Seite wie in anderen KDE-Programmen), die Angaben von hier.
 import QtQuick
 import org.kde.kirigami as Kirigami
@@ -9,7 +9,18 @@ Kirigami.AboutPage {
     // Die Verbindung zur Programmlogik (app/src/backend.rs)
     required property var studio
 
+    // Der Benutzer möchte den Bericht für die Fehlersuche in der Zwischenablage haben.
+    signal copyRequested(string text)
+
     title: "Über Desktop Studio"
+    actions: [
+        Kirigami.Action {
+            text: "Bericht kopieren"
+            icon.name: "edit-copy"
+            tooltip: "Fassung, Sitzung, erkannte Leisten und die Übersicht als Text in die Zwischenablage legen – zum Weitergeben, wenn etwas nicht stimmt"
+            onTriggered: page.copyRequested(page.studio.diagnosis())
+        }
+    ]
     aboutData: ({
         displayName: "Desktop Studio",
         productName: "desktop-studio",

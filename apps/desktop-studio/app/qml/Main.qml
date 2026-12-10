@@ -22,6 +22,44 @@ Kirigami.ApplicationWindow {
         pageStack.push(component)
     }
 
+    // Text in die Zwischenablage legen (QML kann das nur über ein Textfeld).
+    function copyText(text) {
+        clipboardHelper.text = text
+        clipboardHelper.selectAll()
+        clipboardHelper.copy()
+        clipboardHelper.text = ""
+    }
+
+    // Kommt das Fenster wieder nach vorn, kann sich inzwischen etwas geändert haben – in den
+    // Systemeinstellungen oder im Terminal. Dann den Stand neu lesen; auch die offene Seite, wenn
+    // sie das anbietet. Im Selbsttest nicht: Dort bestimmt der Ablauf, was wann geschieht.
+    onActiveChanged: {
+        if (!active || studio.selfTest) {
+            return
+        }
+        studio.refresh()
+        const page = pageStack.currentItem
+        if (page && typeof page.refreshFromSystem === "function") {
+            page.refreshFromSystem()
+        }
+    }
+
+    TextEdit {
+        id: clipboardHelper
+
+        visible: false
+    }
+
+    // Desktop Studio stellt Plasma ein. In einer anderen Sitzung (etwa Vela) sagt es das deutlich,
+    // statt Knöpfe anzubieten, die dort nichts bewirken.
+    header: Kirigami.InlineMessage {
+        visible: !root.studio.plasma
+        position: Kirigami.InlineMessage.Position.Header
+        type: Kirigami.MessageType.Warning
+        text: "Diese Sitzung ist nicht KDE Plasma (erkannt: " + root.studio.sessionName + "). Desktop Studio stellt Plasma ein: "
+              + "Was hier geändert wird, gilt für die Plasma-Sitzung; manches lässt sich nur dort anwenden."
+    }
+
     // Von der Übersicht aus zu einer Seite springen; die Seitenleiste zieht mit.
     function go(name) {
         const targets = {
@@ -118,7 +156,13 @@ Kirigami.ApplicationWindow {
 
     Component {
         id: infoPage
-        InfoPage { studio: root.studio }
+        InfoPage {
+            studio: root.studio
+            onCopyRequested: text => {
+                root.copyText(text)
+                root.showPassiveNotification("Der Bericht liegt in der Zwischenablage.")
+            }
+        }
     }
 
     // Selbsttest (desktop-studio --selftest): jede Seite einmal öffnen, dann beenden. Lässt sich eine
@@ -139,6 +183,7 @@ Kirigami.ApplicationWindow {
         property int layoutTicks: 0
         property int themeState: 0   // Theme im Selbsttest: sichern, anwenden, exportieren, importieren, löschen
         property int themeTicks: 0
+        property bool reportDone: false
         property int wallpaperShot: 0 // 0 Anfang der Seite festhalten, 1 ans Ende geblättert, 2 erledigt
         property int overviewState: 0 // Übersicht im Selbsttest: 0 offen, 1 Vorgabe wird gesetzt, 2 Foto, 3 Liste aufklappen, 4 erledigt
         property int overviewTicks: 0
@@ -289,6 +334,13 @@ Kirigami.ApplicationWindow {
                     wallpaperShot = 2
                     return
                 }
+            }
+            if (names[step - 1] === "info" && current && !reportDone) {
+                // den Bericht erzeugen und kopieren, wie es der Knopf der Seite tut
+                reportDone = true
+                const text = root.studio.diagnosis()
+                current.copyRequested(text)
+                root.studio.report("Selbsttest Bericht: " + text.split("\n").length + " Zeilen, beginnt mit „" + text.split("\n")[0] + "“")
             }
             if (names[step - 1] === "layout" && current && current.backend && root.studio.selfTestLayout.length > 0) {
                 // anwenden, dann wieder zurücknehmen – jeweils abwarten und das Ergebnis melden

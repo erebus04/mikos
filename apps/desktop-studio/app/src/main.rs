@@ -13,6 +13,7 @@ mod wallpapers;
 
 use cxx_qt_lib::{QCoreApplication, QGuiApplication, QQmlApplicationEngine, QQuickStyle, QString, QUrl};
 use cxx_qt_lib_extras::QApplication;
+use desktop_studio_core::report::{self, Session};
 use desktop_studio_core::{Desk, Env, Overview, APP_ID, VERSION};
 
 const MAIN_QML: &str = "qrc:/qt/qml/io/github/erebus04/desktopstudio/qml/Main.qml";
@@ -23,6 +24,7 @@ Aufruf: desktop-studio [Option]
 
   (ohne Option)   Oberfläche öffnen
   --print         Übersicht als Text ausgeben
+  --report        Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht)
   --crop BILD BxH [LAGE]
                   Bild für einen Bildschirm der Größe BxH zuschneiden (z. B. 5120x1440) und im
                   eigenen Wallpaper-Ordner ablegen, ohne es zu setzen. LAGE verschiebt den
@@ -79,6 +81,11 @@ fn main() {
         let env = Env::from_system();
         let overview = Overview::read(&env);
         print!("{}\n{}", overview.to_text(), Desk::read(&env, &overview).to_text());
+        return;
+    }
+
+    if has("--report") {
+        print!("{}", report::diagnosis(&Env::from_system(), &Session::from_system()));
         return;
     }
 

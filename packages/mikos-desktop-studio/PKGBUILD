@@ -128,6 +128,13 @@ STUB
   grep -qxF 'Wallpaper: 3840x2160' <<< "$printed" && grep -qxF 'Layout:    MikOS-Standard (Leiste unten, schwebend)' <<< "$printed" \
     && grep -qxF 'Theme:     Eigene Zusammenstellung' <<< "$printed" \
     || { echo "$printed"; echo "mikos-desktop-studio: Die Übersicht erkennt Wallpaper, Leisten oder Theme nicht wie erwartet." >&2; return 1; }
+  # Der Bericht für die Fehlersuche: Fassung, Sitzung (im Bau keine), die erkannte Leiste – und kein Pfad aus dem Benutzerordner.
+  printed=$(HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
+            XDG_CURRENT_DESKTOP= DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" "$app" --report)
+  grep -q '^Desktop Studio [0-9]' <<< "$printed" && grep -q 'keine Plasma-Sitzung$' <<< "$printed" \
+    && grep -qxF 'Leisten:   bottom · volle Breite · Höhe 44 · schwebend · Ausblenden: none · Inhalt 2/0/2' <<< "$printed" \
+    && ! grep -qF "$srcdir" <<< "$printed" \
+    || { echo "$printed"; echo "mikos-desktop-studio: Der Bericht für die Fehlersuche sieht nicht aus wie erwartet." >&2; return 1; }
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
        XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$PATH" \
        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
@@ -156,6 +163,9 @@ STUB
   # Das Setzen: Meldung der Oberfläche, Aufrufe der Werkzeuge, die zugeschnittene Datei
   grep -qF 'Selbsttest Wallpaper: „Mein Testbild.png“ ist gesetzt als Desktop-Hintergrund und Sperrbildschirm.' "$out" \
     || { cat "$out"; echo "mikos-desktop-studio: Das Setzen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
+  # Die Info-Seite: der Bericht lässt sich erzeugen und kopieren
+  grep -q 'Selbsttest Bericht: [0-9]* Zeilen, beginnt mit „Desktop Studio ' "$out" \
+    || { cat "$out"; echo "mikos-desktop-studio: Der Bericht der Info-Seite im Selbsttest fehlt." >&2; return 1; }
   # „Mehr Hintergründe“: ein Aufruf über pkexec, mit festem Paketnamen und ohne Auffrischen der Listen
   grep -qF 'Selbsttest Zusatzpaket: „archlinux-wallpaper“ ist installiert.' "$out" \
     && grep -qxF 'pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar archlinux-wallpaper' "$calls" \

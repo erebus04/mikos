@@ -21,6 +21,8 @@ pub mod qobject {
         #[qproperty(bool, all_match, cxx_name = "allMatch")]
         #[qproperty(QString, summary)]
         #[qproperty(QString, app_version, cxx_name = "appVersion")]
+        #[qproperty(bool, plasma)]
+        #[qproperty(QString, session_name, cxx_name = "sessionName")]
         #[qproperty(bool, self_test, cxx_name = "selfTest")]
         #[qproperty(QString, self_test_apply, cxx_name = "selfTestApply")]
         #[qproperty(QString, self_test_layout, cxx_name = "selfTestLayout")]
@@ -36,6 +38,10 @@ pub mod qobject {
         #[qinvokable]
         fn refresh(self: Pin<&mut Self>);
 
+        /// Bericht für die Fehlersuche: was Desktop Studio auf diesem Rechner vorfindet, als Text.
+        #[qinvokable]
+        fn diagnosis(self: &Studio) -> QString;
+
         /// Eine Zeile auf die Standardausgabe schreiben (Meldungen des Selbsttests).
         #[qinvokable]
         fn report(self: &Studio, message: &QString);
@@ -44,6 +50,7 @@ pub mod qobject {
 
 use core::pin::Pin;
 use cxx_qt_lib::QString;
+use desktop_studio_core::report::{self, Session};
 use desktop_studio_core::{Desk, Env, Overview};
 
 /// Die Daten hinter dem Objekt `Studio`.
@@ -79,6 +86,10 @@ pub struct StudioRust {
     /// exportieren, wieder importieren und das Importierte löschen
     /// (`DESKTOP_STUDIO_SELFTEST_THEME=/pfad/export.json`), sonst leer. Ebenfalls nur für den Paketbau.
     self_test_theme: QString,
+    /// Läuft das Programm in einer Plasma-Sitzung? Wenn nicht, greifen die Knöpfe ins Leere.
+    plasma: bool,
+    /// Name der Sitzung für die Anzeige, zum Beispiel „KDE (wayland)“
+    session_name: QString,
     /// Im Selbsttest zusätzlich diese Einstellung der Übersicht auf die Vorgabe setzen
     /// (`DESKTOP_STUDIO_SELFTEST_RESET=widget-style`), sonst leer. Ebenfalls nur für den Paketbau.
     self_test_reset: QString,
@@ -99,6 +110,7 @@ impl Default for StudioRust {
     fn default() -> Self {
         let env = Env::from_system();
         let overview = Overview::read(&env);
+        let session = Session::from_system();
         let (self_test_width, self_test_height) = std::env::var("DESKTOP_STUDIO_SELFTEST_SIZE")
             .ok()
             .and_then(|v| {
@@ -120,6 +132,8 @@ impl Default for StudioRust {
             self_test_apply: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_APPLY").unwrap_or_default()),
             self_test_layout: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_LAYOUT").unwrap_or_default()),
             self_test_theme: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_THEME").unwrap_or_default()),
+            plasma: session.is_plasma(),
+            session_name: QString::from(&session.label()),
             self_test_reset: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_RESET").unwrap_or_default()),
             self_test_install: std::env::var("DESKTOP_STUDIO_SELFTEST_INSTALL").is_ok_and(|v| v == "1"),
             shot_dir: QString::from(&std::env::var("DESKTOP_STUDIO_SHOTS").unwrap_or_default()),
@@ -130,6 +144,11 @@ impl Default for StudioRust {
 }
 
 impl qobject::Studio {
+    /// Bericht für die Fehlersuche.
+    pub fn diagnosis(&self) -> QString {
+        QString::from(&report::diagnosis(&Env::from_system(), &Session::from_system()))
+    }
+
     /// Eine Zeile auf die Standardausgabe schreiben. Der Selbsttest meldet sich so, weil Qt eigene
     /// Meldungen ohne Terminal ins Systemprotokoll statt in die Ausgabe schreibt.
     pub fn report(&self, message: &QString) {

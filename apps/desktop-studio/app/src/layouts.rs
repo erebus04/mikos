@@ -79,7 +79,8 @@ impl qobject::Layouts {
     pub fn load(mut self: Pin<&mut Self>) {
         let env = Env::from_system();
         let defaults = Defaults::load(&env.defaults_file);
-        let entries = layout::catalog(defaults.as_ref());
+        let mut entries = layout::catalog(defaults.as_ref());
+        layout::mark_current(&mut entries, &env, defaults.as_ref());
         let backups = layout::backups(&env);
         self.as_mut().set_mikos(defaults.is_some());
         self.as_mut().set_entries_json(QString::from(&layout::catalog_json(&entries)));

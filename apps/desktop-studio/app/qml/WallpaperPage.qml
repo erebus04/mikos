@@ -71,6 +71,13 @@ Kirigami.ScrollablePage {
         backend.load(screen.width, screen.height)
     }
 
+    // Vom Hauptfenster gerufen, wenn es wieder nach vorn kommt.
+    function refreshFromSystem() {
+        if (!backend.busy) {
+            reload()
+        }
+    }
+
     // Für den Selbsttest im Paketbau: `path` als eigenes Bild wählen, den Ausschnitt verschieben
     // und setzen – derselbe Weg wie über „Eigenes Bild …“ und „Anwenden“.
     function selfTestApply(path) {

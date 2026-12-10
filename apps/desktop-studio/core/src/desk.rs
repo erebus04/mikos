@@ -94,8 +94,9 @@ impl Desk {
 
         let (wallpaper_name, wallpaper_image) = current_wallpaper(env, defaults.as_ref());
         let panels = layout::current_panels(env);
-        let layout_name = match layout::matching_title(&panels, defaults.as_ref()) {
-            Some(title) => title.to_string(),
+        let current = layout::current_id(env, &panels, defaults.as_ref());
+        let layout_name = match layout::catalog(defaults.as_ref()).into_iter().find(|l| Some(l.id) == current) {
+            Some(entry) => entry.title.to_string(),
             None if panels.is_empty() => "Nicht erkannt".to_string(),
             None => "Eigene Anordnung".to_string(),
         };

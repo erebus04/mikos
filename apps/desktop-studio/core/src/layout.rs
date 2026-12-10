@@ -73,6 +73,8 @@ pub struct Layout {
     pub note: &'static str,
     /// das Standardlayout von MikOS
     pub is_default: bool,
+    /// Die Leisten sind gerade so eingerichtet. [`catalog`] lässt das offen, [`mark_current`] setzt es.
+    pub current: bool,
     /// die Leisten für die Vorschau
     pub panels: Vec<PanelSketch>,
     #[serde(skip)]
@@ -98,6 +100,7 @@ pub fn catalog(defaults: Option<&Defaults>) -> Vec<Layout> {
             description: "Eine schwebende Leiste unten über die volle Breite – so wird MikOS ausgeliefert.",
             note: "Stellt neben den Leisten auch Design und Wallpaper von MikOS wieder her.",
             is_default: true,
+            current: false,
             panels: vec![bar("bottom", 44, true, 6, 0, 3)],
             source: Source::MikosCommand,
         });
@@ -109,6 +112,7 @@ pub fn catalog(defaults: Option<&Defaults>) -> Vec<Layout> {
                       Lässt Fenstern die volle Höhe.",
         note: "",
         is_default: false,
+        current: false,
         panels: vec![bar("top", 30, false, 2, 1, 1), dock(56, "autohide", 4)],
         source: Source::Script { script: include_str!("../layouts/fokus.js"), fallback_icon: "start-here-kde-symbolic" },
     });
@@ -118,6 +122,7 @@ pub fn catalog(defaults: Option<&Defaults>) -> Vec<Layout> {
         description: "Leiste oben mit Arbeitsflächen, Uhr in der Mitte und Systemabschnitt; Dock unten in der Mitte, das Fenstern ausweicht.",
         note: "",
         is_default: false,
+        current: false,
         panels: vec![bar("top", 34, true, 1, 1, 1), dock(60, "dodgewindows", 5)],
         source: Source::Script { script: include_str!("../layouts/cosmic.js"), fallback_icon: "view-app-grid-symbolic" },
     });
@@ -127,6 +132,7 @@ pub fn catalog(defaults: Option<&Defaults>) -> Vec<Layout> {
         description: "Ein einziges schwebendes Dock unten in der Mitte: Starter, Programme, Systemabschnitt und Uhr. Es weicht Fenstern aus.",
         note: "",
         is_default: false,
+        current: false,
         panels: vec![dock(60, "dodgewindows", 8)],
         source: Source::Script { script: include_str!("../layouts/deepin.js"), fallback_icon: "view-app-grid-symbolic" },
     });
@@ -136,6 +142,7 @@ pub fn catalog(defaults: Option<&Defaults>) -> Vec<Layout> {
         description: "Eine Leiste unten über die volle Breite, wie bei Plasma üblich.",
         note: "",
         is_default: false,
+        current: false,
         panels: vec![bar("bottom", 44, true, 6, 0, 3)],
         source: Source::Script { script: include_str!("../layouts/klassisch.js"), fallback_icon: "start-here-kde-symbolic" },
     });
@@ -298,16 +305,47 @@ pub fn describe(panels: &[PanelSketch]) -> String {
 /// Kanten, volle Breite oder Dock, schwebend oder nicht, dasselbe Ausblenden. Was in den Leisten
 /// steckt, wird nicht verglichen. Bei gleicher Form gewinnt der frühere Eintrag der Auswahl.
 pub fn matching_title(panels: &[PanelSketch], defaults: Option<&Defaults>) -> Option<&'static str> {
-    fn shape(panels: &[PanelSketch]) -> Vec<(&'static str, bool, bool, &'static str)> {
-        let mut out: Vec<_> = panels.iter().map(|p| (p.edge, p.fill, p.floating, p.hiding)).collect();
-        out.sort_unstable();
-        out
-    }
     if panels.is_empty() {
         return None;
     }
     let wanted = shape(panels);
     catalog(defaults).into_iter().find(|l| shape(&l.panels) == wanted).map(|l| l.title)
+}
+
+/// Die Form von Leisten, unabhängig von ihrer Reihenfolge.
+fn shape(panels: &[PanelSketch]) -> Vec<(&'static str, bool, bool, &'static str)> {
+    let mut out: Vec<_> = panels.iter().map(|p| (p.edge, p.fill, p.floating, p.hiding)).collect();
+    out.sort_unstable();
+    out
+}
+
+/// Merkzettel: die Kennung des Layouts, das Desktop Studio zuletzt angewendet hat. Zwei Vorlagen
+/// können dieselbe Form haben („MikOS-Standard“ und „Klassisch“); an den Leisten allein ist dann
+/// nicht zu sehen, welche gewählt wurde.
+fn applied_file(env: &Env) -> PathBuf {
+    env.data_home.join("desktop-studio").join("layout-applied")
+}
+
+/// Kennung des Eintrags der Auswahl, dem die übergebenen Leisten entsprechen. Verglichen wird die
+/// Form (siehe [`matching_title`]). Passt das zuletzt hier angewendete Layout dazu, ist es dieses;
+/// sonst der erste Eintrag gleicher Form.
+pub fn current_id(env: &Env, panels: &[PanelSketch], defaults: Option<&Defaults>) -> Option<&'static str> {
+    if panels.is_empty() {
+        return None;
+    }
+    let wanted = shape(panels);
+    let entries = catalog(defaults);
+    let applied = std::fs::read_to_string(applied_file(env)).unwrap_or_default();
+    let fits = |l: &&Layout| shape(&l.panels) == wanted;
+    entries.iter().filter(fits).find(|l| l.id == applied.trim()).or_else(|| entries.iter().find(fits)).map(|l| l.id)
+}
+
+/// Markiert in der Auswahl den Eintrag, der gerade eingerichtet ist.
+pub fn mark_current(entries: &mut [Layout], env: &Env, defaults: Option<&Defaults>) {
+    let current = current_id(env, &current_panels(env), defaults);
+    for entry in entries {
+        entry.current = Some(entry.id) == current;
+    }
 }
 
 // --- Sicherungen -----------------------------------------------------------------------------
@@ -468,6 +506,12 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, id
         }
     };
     let undo = if saved { " Die vorherige Anordnung ist gesichert; „Rückgängig“ holt sie zurück." } else { "" };
+    if failure.is_none() {
+        // nur ein Merkzettel für die Anzeige – scheitert das Schreiben, ändert das am Ergebnis nichts
+        let memo = applied_file(env);
+        let _ = memo.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(&memo, layout.id);
+    }
     match failure {
         None => (true, format!("Das Layout „{}“ ist angewendet.{undo}", layout.title)),
         Some(why) => (false, format!("Das Layout „{}“ ließ sich nicht anwenden. {why}", layout.title)),
@@ -508,6 +552,8 @@ pub fn restore(runner: &mut dyn Runner, env: &Env) -> (bool, String) {
         return (false, format!("Die Sicherung ließ sich nicht zurückspielen ({why})."));
     }
     let _ = std::fs::remove_dir_all(&latest.dir);
+    // welches Layout jetzt wieder gilt, ist nicht bekannt
+    let _ = std::fs::remove_file(applied_file(env));
     match start_error {
         None => (true, "Die vorherige Anordnung ist wiederhergestellt.".to_string()),
         Some(why) => (false, format!("Die Sicherung ist zurückgespielt, aber die Arbeitsfläche startet nicht ({why}). \
@@ -841,5 +887,39 @@ mod tests {
             drawn.sort();
             assert_eq!(seen, drawn, "Layout {}", layout.id);
         }
+    }
+
+    #[test]
+    fn das_aktive_layout_markieren() {
+        let (env, root) = scratch("aktiv");
+        let d = Defaults::parse(DEFAULTS);
+        let marked = |defaults: Option<&Defaults>| -> Vec<&'static str> {
+            let mut entries = catalog(defaults);
+            mark_current(&mut entries, &env, defaults);
+            entries.iter().filter(|e| e.current).map(|e| e.id).collect()
+        };
+        assert!(marked(Some(&d)).is_empty(), "ohne Dateien von Plasma ist nichts markiert");
+
+        // Leiste oben, Dock unten: eindeutig „Fokus“
+        write_panels(&env, FOKUS_APPLETS, FOKUS_VIEWS);
+        assert_eq!(marked(Some(&d)), ["fokus"]);
+
+        // Eine schwebende Leiste unten haben zwei Vorlagen. Ohne Merkzettel gilt die erste …
+        write_panels(&env, "[Containments][3]\nplugin=org.kde.panel\nlocation=4\n", "");
+        assert_eq!(marked(Some(&d)), [MIKOS_ID]);
+        assert_eq!(marked(None), ["klassisch"]);
+        // … nach dem Anwenden von „Klassisch“ diese (die Attrappe ändert die Dateien nicht) …
+        let mut r = RecordingRunner::default();
+        assert!(apply(&mut r, &env, Some(&d), "klassisch", 1_796_835_900).0);
+        assert_eq!(marked(Some(&d)), ["klassisch"]);
+        assert_eq!(current_id(&env, &current_panels(&env), Some(&d)), Some("klassisch"));
+        // … ein Merkzettel, der nicht zur Form passt, zählt nicht …
+        write_panels(&env, FOKUS_APPLETS, FOKUS_VIEWS);
+        assert_eq!(marked(Some(&d)), ["fokus"]);
+        // … und nach „Rückgängig“ ist er weg.
+        write_panels(&env, "[Containments][3]\nplugin=org.kde.panel\nlocation=4\n", "");
+        assert!(restore(&mut r, &env).0);
+        assert_eq!(marked(Some(&d)), [MIKOS_ID]);
+        let _ = fs::remove_dir_all(root);
     }
 }

@@ -39,6 +39,13 @@ Kirigami.ScrollablePage {
         }
     }
 
+    // Vom Hauptfenster gerufen, wenn es wieder nach vorn kommt.
+    function refreshFromSystem() {
+        if (!backend.busy) {
+            backend.load()
+        }
+    }
+
     title: "Theme"
     Component.onCompleted: backend.load()
 
