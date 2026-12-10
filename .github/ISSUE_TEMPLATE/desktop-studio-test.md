@@ -52,6 +52,11 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] „Installieren“ fragt nach dem Passwort; danach stehen die neuen Hintergründe in der Auswahl, das Angebot ist weg
 - [ ] Passwortabfrage geschlossen: Meldung „Abgebrochen“, nichts installiert
 - [ ] „Rückgängig“ nach einem „Anwenden“: Desktop und Sperrbildschirm zeigen wieder das Bild davor; danach ist der Knopf grau
+- [ ] „Jetzt –“ nennt Desktop und Sperrbildschirm richtig; das Bild des Sperrbildschirms trägt das Schloss-Symbol
+- [ ] Mit Dock: „nur auf …“ setzt das Bild nur auf dem gewählten Bildschirm; zwei Bildschirme, zwei Bilder
+- [ ] Nur „Sperrbildschirm“ angehakt: `Super+L` zeigt das neue Bild, der Desktop bleibt
+- [ ] „Diashow …“ mit „jede Minute“: Desktop wechselt das Bild; mit Sperrbildschirm auch dort
+- [ ] „Rückgängig“ nach der Diashow: das Einzelbild davor ist zurück
 
 ### E. Layout
 - [ ] Fünf Karten mit Vorschau, „MikOS-Standard“ zuerst und als „Vorgabe“ markiert

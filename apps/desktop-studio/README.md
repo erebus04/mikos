@@ -6,6 +6,19 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.9:
+
+- **Wallpaper je Bildschirm** – „nur auf <Bildschirm>“ setzt das Bild über die Skript-Schnittstelle
+  von Plasma nur auf den Arbeitsflächen dieses Bildschirms. Zugeordnet wird über die Lage (linke
+  obere Ecke in logischen Pixeln: bei Qt `virtualX/virtualY`, bei Plasma `screenGeometry()`),
+  weil die Nummern, unter denen Plasma Bildschirme führt, der Oberfläche nicht bekannt sind.
+- **Sperrbildschirm** – die Seite nennt, was auf Desktop und Sperrbildschirm zu sehen ist, und
+  markiert das Bild des Sperrbildschirms.
+- **Diashow** – Modul `org.kde.slideshow` mit `SlidePaths` und `SlideInterval` (10 s bis 7 Tage),
+  für Desktop (alle Bildschirme oder einen) und Sperrbildschirm (`kscreenlockerrc`). „Rückgängig“
+  und Profile halten auch die Diashow fest. Am Sperrbildschirm schreibt die App nur die Werte, die
+  sich ändern.
+
 Fassung 0.8:
 
 - **Einstellungen als Kacheln** (Übersicht) – die neun Einstellungen mit kleiner Zeichnung aus

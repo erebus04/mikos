@@ -294,6 +294,11 @@ Anmeldung, 5 Snapshots eingestellt.
      echte Symbole). Bei Colloid liegen die skalierbaren App-Symbole der dunklen Fassung in einem
      verknüpften Ordner der hellen; die Suche folgt Verknüpfungen. Ein Plasma-Stil ohne eigene
      `colors`-Datei (so Colloid) folgt dem Farbschema und wird so gezeichnet.
+     Veröffentlicht am 10.12.
+   - **0.9.0 Wallpaper je Bildschirm, Sperrbildschirm, Diashow – gebaut am 10.12.** Zuordnung des
+     Bildschirms über seine Lage (Qt und Plasma geben dieselbe linke obere Ecke an); an echtem
+     Plasma mit Dock noch nicht geprüft. Diashow über `org.kde.slideshow` für Desktop und
+     Sperrbildschirm.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf

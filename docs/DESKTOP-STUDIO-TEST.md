@@ -1,7 +1,7 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.8 – Übersicht, Wallpaper, Layout, Theme und
+Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.9 – Übersicht, Wallpaper, Layout, Theme und
 Profile.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
@@ -147,8 +147,27 @@ darunter die Auswahl. Auf einem frischen System ist „MikOS Gipfel“ der erste
    Farbe eingestellt war. Der Knopf ist nur nach einem Setzen aktiv; sein Hinweis nennt die
    Uhrzeit. Ein Schritt zurück, danach ist er wieder grau.
 
-Gesetzt wird auf allen Bildschirmen dasselbe Bild. Zugeschnitten ist es für den gewählten; auf
-den anderen schneidet Plasma es selbst mittig zu.
+**Neu in 0.9:**
+
+- **Was jetzt zu sehen ist:** Unter der Meldung steht „Jetzt – Desktop: … · Sperrbildschirm: …“.
+  Die Karte des Bildes auf dem Sperrbildschirm trägt ein Schloss-Symbol, die des Desktops „gesetzt“.
+- **Nur auf einem Bildschirm:** Mit Dock steht neben „Desktop-Hintergrund“ das Kästchen
+  „nur auf DP-1“ (Name des oben gewählten Bildschirms). Angehakt bekommt nur dieser Bildschirm das
+  Bild, der andere behält seines. Danach oben den anderen Bildschirm wählen, ein anderes Bild,
+  wieder „nur auf …“ – jetzt hat jeder Bildschirm sein eigenes. „Jetzt –“ nennt beide.
+- **Eigener Sperrbildschirm:** ein Bild nur mit „Sperrbildschirm“ setzen (Desktop-Hintergrund
+  abhaken). `Super+L` zeigt es, der Desktop bleibt.
+- **Diashow …** (oben rechts): Ordner wählen (vorbelegt: die Arch-Hintergründe, wenn installiert),
+  Wechsel („alle 15 Minuten“ …), für Desktop und/oder Sperrbildschirm, mit Dock auch nur für einen
+  Bildschirm. Zum schnellen Prüfen „jede Minute“ wählen. „Rückgängig“ stellt das Bild davor wieder
+  her.
+
+Ohne „nur auf …“ wird auf allen Bildschirmen dasselbe Bild gesetzt. Zugeschnitten ist es für den
+gewählten; auf den anderen schneidet Plasma es selbst mittig zu.
+
+Worauf zu achten ist – geprüft ist das bisher nur mit Attrappen: ob „nur auf …“ wirklich den
+richtigen Bildschirm trifft (zugeordnet wird über die Lage des Bildschirms) und ob die Diashow auf
+dem Sperrbildschirm wechselt.
 
 **Mehr Hintergründe:** Solange das Paket `archlinux-wallpaper` fehlt, steht am Ende der Seite
 das Angebot „Mehr Hintergründe“ mit dem Knopf „Installieren“. Er fragt über das übliche
