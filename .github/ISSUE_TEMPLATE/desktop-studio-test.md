@@ -105,6 +105,9 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] „Löschen“ entfernt ein eigenes Theme
 - [ ] „MikOS“ anwenden stellt den Auslieferungszustand wieder her
 - [ ] „Rückgängig“ (oben rechts) nach einem Theme-Wechsel oder „Hell“: der Stand davor ist zurück; danach grau
+- [ ] Theme mit fehlenden Teilen: „Installieren …“ nennt die Pakete, installiert nach Passwort; danach fehlt nichts mehr
+- [ ] „Exportieren …“ → „Samt Dateien“: Archiv entsteht, Meldung nennt Inhalt und Größe
+- [ ] Archiv auf anderem Konto/VM importiert: Meldung zählt Eingerichtetes auf; Theme angewendet sieht aus wie im Original
 - [ ] Seitenleiste lässt sich ein- und ausklappen
 
 ### G. Profile
@@ -116,6 +119,7 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] „Rückgängig“ holt „Abends“ vollständig zurück; danach grau
 - [ ] Profil mit gleichen Leisten und gleichem Hintergrund angewendet: Arbeitsfläche startet nicht neu
 - [ ] Diskette überschreibt ein Profil mit dem jetzigen Desktop (mit Rückfrage), Papierkorb löscht es
+- [ ] Profil mit Teilen, die hier fehlen: „Installieren …“ auf der Karte nennt die Pakete
 
 ### H. Nichts verbogen
 - [ ] `pacman -Qkk mikos-settings mikos-sddm` meldet keine veränderten Dateien

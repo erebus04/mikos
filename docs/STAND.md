@@ -298,7 +298,11 @@ Anmeldung, 5 Snapshots eingestellt.
    - **0.9.0 Wallpaper je Bildschirm, Sperrbildschirm, Diashow – gebaut am 10.12.** Zuordnung des
      Bildschirms über seine Lage (Qt und Plasma geben dieselbe linke obere Ecke an); an echtem
      Plasma mit Dock noch nicht geprüft. Diashow über `org.kde.slideshow` für Desktop und
-     Sperrbildschirm.
+     Sperrbildschirm. Veröffentlicht am 10.12.
+   - **0.10.0 Fehlendes nachinstallieren, Themes samt Dateien – gebaut am 10.12.** Paketsuche
+     über eine Liste sicher bekannter Pakete, sonst `pacman -F` (nur mit geladener Dateiliste).
+     Archiv ohne Programmcode; der Import prüft zweimal und ersetzt nichts. Zwei Raster liefen beim
+     Anordnen in eine Schleife (Spalten aus der eigenen Breite); jetzt aus der Seitenbreite.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf

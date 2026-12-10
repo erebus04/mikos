@@ -6,6 +6,21 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.10:
+
+- **Fehlendes nachinstallieren** (Theme- und Profil-Seite, `core/src/packages.rs`) – zu jedem
+  fehlenden Bestandteil das Paket: erst eine kleine Liste sicher bekannter (MikOS, KDE, Papirus,
+  Adwaita), dann die Dateiliste der Paketquellen (`pacman -Fqx`, gibt es nach `pacman -Fy`).
+  Installiert wird mit `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar <Pakete>`;
+  Paketnamen werden geprüft, nichts davon kommt aus Benutzereingaben.
+- **Themes samt Dateien** (`core/src/bundle.rs`) – Archiv mit `theme.json` und den Bestandteilen
+  unter `share/…` und `config/Kvantum/…`; kein Globales Design (QML), keine Programmteile.
+  Verknüpfungen, die aus ihrem Bestandteil hinauszeigen, werden beim Export durch ihren Inhalt
+  ersetzt. Der Import prüft das Verzeichnis des Archivs (nur Dateien, Ordner und Verknüpfungen
+  innerhalb ihres Bestandteils, nur die erlaubten Orte, höchstens 1 GB / 200 000 Einträge),
+  entpackt in einen leeren Ordner, prüft noch einmal und richtet dann unter `~/.local/share` und
+  `~/.config/Kvantum` ein, ohne Vorhandenes zu ersetzen.
+
 Fassung 0.9:
 
 - **Wallpaper je Bildschirm** – „nur auf <Bildschirm>“ setzt das Bild über die Skript-Schnittstelle

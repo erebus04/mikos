@@ -1,7 +1,7 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.9 – Übersicht, Wallpaper, Layout, Theme und
+Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.10 – Übersicht, Wallpaper, Layout, Theme und
 Profile.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
@@ -323,6 +323,21 @@ Einstellung, und beim Anwenden wird sie übersprungen. Eigene Themes liegen unte
 Worauf zu achten ist – das Anwenden eigener Themes ist bisher nur mit Attrappen geprüft: ob nach
 Schritt 3 wirklich jede der neun Einstellungen wieder stimmt (die Übersicht zeigt es), besonders
 Icons, GTK-Theme, Kvantum und Fensterrahmen.
+
+**Fehlendes nachinstallieren (neu in 0.10):** Steht bei einem Theme „nicht installiert“, zeigt die
+Karte darunter „Installieren …“. Die Rückfrage nennt die Pakete, die die fehlenden Teile
+mitbringen; „Installieren“ fragt nach dem Passwort. Zum Ausprobieren ein installiertes Design
+wählen, dem etwas fehlt (etwa „Breeze Dämmerung“ ohne „breeze_cursors“), oder ein Profil, dessen
+Icons es hier nicht gibt. Für Bestandteile außerhalb von MikOS und KDE findet die App das Paket nur,
+wenn die Dateiliste der Paketquellen einmal geladen ist (`sudo pacman -Fy`); sonst sagt sie das.
+
+**Exportieren samt Dateien (neu in 0.10):** „Exportieren …“ fragt jetzt „Nur die Namen“ oder „Samt
+Dateien“. Samt Dateien entsteht ein Archiv (`.tar.gz`) mit Farbschema, Plasma-Stil, Icons,
+Mauszeiger, Kvantum- und GTK-Theme; das Globale Design und Programmteile kommen nur beim Namen mit.
+Die Meldung nennt, was drin ist, und die Größe. Gegenprobe: auf einem anderen Benutzerkonto (oder
+in der VM) „Importieren …“ mit dem Archiv – die Meldung zählt auf, was eingerichtet wurde; was es
+dort schon gibt, wird nicht ersetzt. Danach das Theme anwenden: Es sieht aus wie auf dem ersten
+Rechner, auch wenn die Bestandteile dort nicht installiert waren.
 
 **Rückgängig (neu in 0.7, oben rechts):** wendet „Stand vor dem letzten Wechsel“ an – nach einem
 Theme, nach „Hell“/„Dunkel“ und nach „Vorgabe übernehmen“ in der Übersicht. Grau, wenn der
