@@ -380,7 +380,11 @@ Anmeldung, 5 Snapshots eingestellt.
      Werkzeug einen an, sonst Abbruch), nur fest eingebaute Befehle. Das Werkzeug prüft alles selbst.
      `pacman-contrib` und `polkit` jetzt Abhängigkeiten. Probe prüft die Werkzeuge echt als root
      (ablehnen, ein verwaistes Paket entfernen, ohne Snapshot über pkexec ablehnen). Wording: „Bootmenü“
-     für Limine, „Startmenü“ bleibt für den Starter von Plasma.
+     für Limine, „Startmenü“ bleibt für den Starter von Plasma. Veröffentlicht am 10.12. als
+     `mikos-desktop-studio 0.13.0.r64`; „Paketquelle prüfen“ bestätigt 755 root und Polkit-Regel.
+     Der Selbsttest fotografiert die Rückfrage über das Element des Dialogs (ein Bild von
+     `root.overlay` oder dem ganzen Fenster liefert grabToImage nicht). Zweige `feinschliff` und
+     `knoepfe` sind in main; Mike kann sie löschen.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
