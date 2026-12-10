@@ -110,6 +110,12 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
   und genau diese zwei Farben, dazu die Liste der Zeilen (Vorgabe von fastfetch – ohne sie zeigt
   fastfetch mit einer Einstellungsdatei nur das Logo; so war es bis 09.12.2026). Die Probe
   der Paketquelle vergleicht Zeilen und Farben mit fastfetch samt CachyOS-Logo.
+- **Fassungsnummern der Theme-Pakete** (`mikos-theme-kde`, `mikos-theme-gtk`, `mikos-icons`,
+  `mikos-sddm`): `r<Commits im Fork>.<Commit>.m<Commits im MikOS-Repo, die den Paketordner
+  ändern>`, wie bei `mikos-vela`. Seit 10.12.: Vorher hing die Fassung nur am Fork, und eine
+  geänderte Bauanleitung allein ergab kein neues Paket (so geschehen mit der hellen GTK-Variante;
+  die Prüfung der Paketquelle hat es bemerkt). pacman sieht `r444.ce7639e5.m5` als neuer als
+  `r444.ce7639e5`.
 - **Dependabot nur für Desktop Studio** (die einzigen fremden Bausteine, die MikOS selbst
   einbaut): Warnungen und Sicherheits-Updates über die Einstellungen des Repos, Versions-Updates
   monatlich gebündelt und nur innerhalb dessen, was `Cargo.toml` erlaubt. Jeder Pull Request an der
