@@ -567,8 +567,9 @@ fn read_orphans(runner: &mut dyn Runner, notes: &mut Vec<String>) -> Vec<Orphan>
     if names.is_empty() {
         return Vec::new();
     }
-    // Feldnamen und Einheiten auf Englisch, unabhängig von der Sprache des Systems
-    let mut call = vec!["LC_ALL=C".to_string(), "pacman".to_string(), "-Qi".to_string(), "--".to_string()];
+    // Feldnamen und Einheiten auf Englisch, unabhängig von der Sprache des Systems. Die Namen
+    // sind geprüft (`valid_package`: keiner beginnt mit „-“).
+    let mut call = vec!["LC_ALL=C".to_string(), "pacman".to_string(), "-Qi".to_string()];
     call.extend(names.iter().cloned());
     let info = runner.run("env", &call).map(|o| parse_info(&o.text)).unwrap_or_default();
     names
@@ -1217,7 +1218,7 @@ mod tests {
         let mut runner = Scripted::default()
             .answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nlinux-cachyos-lts 6.12.60-1\nmesa 25.10.0-1\nchwd 1.17.0-1\n")
             .answer("pacman -Qdtq", 0, "alt-lib\nnoch-eins\n")
-            .answer("env LC_ALL=C pacman -Qi -- alt-lib noch-eins", 0, "Name            : alt-lib\nVersion         : 1.2-3\nDescription     : Eine alte Bibliothek\nInstalled Size  : 1.50 MiB\n\nName            : noch-eins\nVersion         : 0.1-1\nDescription     : Noch eins\nInstalled Size  : 512.00 KiB\n")
+            .answer("env LC_ALL=C pacman -Qi alt-lib noch-eins", 0, "Name            : alt-lib\nVersion         : 1.2-3\nDescription     : Eine alte Bibliothek\nInstalled Size  : 1.50 MiB\n\nName            : noch-eins\nVersion         : 0.1-1\nDescription     : Noch eins\nInstalled Size  : 512.00 KiB\n")
             .answer("snapper", 1, "No permissions.");
         // pacman -Q und pacman -Qdtq beginnen gleich: das längere zuerst prüfen
         runner.answers.sort_by_key(|(start, _)| std::cmp::Reverse(start.len()));
