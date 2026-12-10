@@ -44,6 +44,22 @@ Kirigami.ScrollablePage {
         return days <= 0 ? "heute" : days === 1 ? "gestern" : "vor " + days + " Tagen"
     }
 
+    // Was sich im Paket-Zwischenspeicher frei machen ließe – ohne „0 B“-Teile.
+    function cacheText(cache) {
+        const parts = []
+        if (cache.oldBytes > 0) {
+            parts.push(human(cache.oldBytes) + " ältere Fassungen (mehr als drei je Paket)")
+        }
+        if (cache.goneBytes > 0) {
+            parts.push(human(cache.goneBytes) + " von Paketen, die nicht mehr installiert sind")
+        }
+        if (parts.length === 0) {
+            return "Nichts frei zu machen: höchstens drei Fassungen je Paket, alle noch installiert."
+        }
+        return "Frei zu machen: " + parts.join(" und ") + "."
+               + (cache.oldBytes === 0 ? " Mehr als drei Fassungen hat kein Paket." : "")
+    }
+
     // Für den Selbsttest: was die Seite gelesen hat, in einer Zeile.
     function selfTestSummary() {
         return kernels.installed.length + " Kernel" + (kernels.reboot ? " (Neustart nötig)" : "")
@@ -98,6 +114,8 @@ Kirigami.ScrollablePage {
 
         property string heading
         property string iconName
+        // falls das Icon-Theme das Symbol nicht hat (die Namen oben bringt Colloid mit)
+        property string iconFallback: "applications-system"
         default property alias content: body.data
 
         Layout.fillWidth: true
@@ -115,6 +133,7 @@ Kirigami.ScrollablePage {
                     Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
                     Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
                     source: section.iconName
+                    fallback: section.iconFallback
                 }
                 Kirigami.Heading {
                     Layout.fillWidth: true
@@ -198,6 +217,7 @@ Kirigami.ScrollablePage {
             Section {
                 heading: "Aktualisierungen"
                 iconName: "system-software-update"
+                iconFallback: "update-none"
 
                 Line {
                     text: page.updates.lastUpgradeText.length > 0
@@ -262,7 +282,8 @@ Kirigami.ScrollablePage {
             // --- Kernel -------------------------------------------------------------------------
             Section {
                 heading: "Kernel"
-                iconName: "preferences-system"
+                iconName: "preferences-system-linux"
+                iconFallback: "preferences-system"
 
                 Line {
                     text: "Läuft: " + (page.kernels.running.length > 0 ? page.kernels.running : "unbekannt")
@@ -279,11 +300,14 @@ Kirigami.ScrollablePage {
                         spacing: Kirigami.Units.smallSpacing
 
                         QQC2.Label {
+                            // so breit wie der Text, in einer schmalen Karte gekürzt
                             Layout.fillWidth: true
+                            Layout.maximumWidth: implicitWidth
                             elide: Text.ElideRight
                             text: kernelRow.modelData.name + "  "
                                   + (kernelRow.modelData.version.length > 0 ? kernelRow.modelData.version : kernelRow.modelData.release)
                         }
+                        // die Merkmale gleich hinter dem Namen, nicht am rechten Rand einer breiten Karte
                         Chip {
                             visible: kernelRow.modelData.running
                             text: "läuft"
@@ -292,6 +316,9 @@ Kirigami.ScrollablePage {
                             visible: kernelRow.modelData.lts
                             tone: Kirigami.Theme.linkColor
                             text: "LTS"
+                        }
+                        Item {
+                            Layout.fillWidth: true
                         }
                     }
                 }
@@ -311,7 +338,8 @@ Kirigami.ScrollablePage {
             // --- Grafik und Treiber -------------------------------------------------------------
             Section {
                 heading: "Grafik und Treiber"
-                iconName: "video-display"
+                iconName: "cs-drivers"
+                iconFallback: "video-display"
 
                 Line {
                     visible: page.drivers.gpus.length === 0
@@ -393,7 +421,8 @@ Kirigami.ScrollablePage {
             // --- Aufräumen ----------------------------------------------------------------------
             Section {
                 heading: "Aufräumen"
-                iconName: "edit-clear-all"
+                iconName: "user-trash-full"
+                iconFallback: "edit-clear-all"
 
                 Line {
                     font.weight: Font.DemiBold
@@ -448,11 +477,7 @@ Kirigami.ScrollablePage {
                 }
                 Line {
                     visible: !!page.cleanup.cache
-                    text: !page.cleanup.cache ? ""
-                        : page.cleanup.cache.oldBytes + page.cleanup.cache.goneBytes === 0
-                          ? "Nichts frei zu machen: höchstens drei Fassungen je Paket, alle noch installiert."
-                          : "Frei zu machen: " + page.human(page.cleanup.cache.oldBytes) + " ältere Fassungen (mehr als drei je Paket) und "
-                            + page.human(page.cleanup.cache.goneBytes) + " von Paketen, die nicht mehr installiert sind."
+                    text: !page.cleanup.cache ? "" : page.cacheText(page.cleanup.cache)
                 }
                 Line {
                     visible: !!page.cleanup.cache

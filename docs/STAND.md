@@ -360,6 +360,13 @@ Anmeldung, 5 Snapshots eingestellt.
      ein nur für root lesbares Bild über `PKEXEC_UID` abgelehnt, ein lesbares angenommen,
      Anmeldebildschirm geladen, `pacman -Qkk mikos-sddm` ohne Änderungen, zurückgesetzt, beim
      Entfernen keine Reste. Zweig `system` ist in main; Mike kann ihn löschen.
+     Mikes erstes Foto der Seite (10.12. abends, Intel TigerLake, linux-cachyos 7.3.8 + LTS 6.18,
+     chwd-Profile intel und fprint, 3,4 GiB Zwischenspeicher, `paccache.timer` aus): Angaben stimmen.
+     Nachgebessert: Snapshots zeigten „nicht lesbar – Keine Berechtigungen.“, weil snapper deutsch
+     antwortet und nur „permission“ erkannt wurde (jetzt „nur mit Verwalterrechten lesbar“);
+     „Frei zu machen: 0 B ältere Fassungen …“ ohne Null-Teile; „läuft“/„LTS“ direkt hinter dem
+     Kernel statt am rechten Rand; Symbole der Karten einheitlich farbig aus Colloid
+     (Tux, Grafikchip `cs-drivers`, Papierkorb) mit Ersatz für andere Icon-Themes.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf

@@ -711,8 +711,9 @@ fn read_snapshots(runner: &mut dyn Runner) -> Snapshots {
         Err(_) => return Snapshots { state: "missing".into(), ..Snapshots::default() },
     };
     if out.code != 0 {
+        // snapper meldet in der Sprache des Systems: „No permissions.“ / „Keine Berechtigungen.“
         let lower = out.text.to_lowercase();
-        let state = if lower.contains("permission") { "denied" } else { "error" };
+        let state = if lower.contains("permission") || lower.contains("berechtigung") { "denied" } else { "error" };
         return Snapshots { state: state.into(), note: first_line(&out.text), ..Snapshots::default() };
     }
     let Ok(json) = serde_json::from_str::<serde_json::Value>(&out.text) else {
@@ -1293,6 +1294,17 @@ mod tests {
         assert!(text.contains("Neustart nötig:  ja"), "{text}");
         assert!(text.contains("NVIDIA-Modul fehlt für: linux-cachyos-lts"), "{text}");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn snapper_denied_in_any_language() {
+        for text in ["No permissions.", "Keine Berechtigungen."] {
+            let mut runner = Scripted::default().answer("snapper", 1, text);
+            assert_eq!(read_snapshots(&mut runner).state, "denied", "{text}");
+        }
+        let mut runner = Scripted::default().answer("snapper", 1, "Unknown config.");
+        let s = read_snapshots(&mut runner);
+        assert_eq!((s.state.as_str(), s.note.as_str()), ("error", "Unknown config."));
     }
 
     #[test]
