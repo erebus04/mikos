@@ -176,6 +176,8 @@ Kirigami.ScrollablePage {
 
         Layout.fillWidth: true
         Layout.fillHeight: true
+        // Die Breite gibt das Raster vor; lange Namen werden gekürzt statt die Kachel zu verbreitern.
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 12
 
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
@@ -541,18 +543,21 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     visible: !page.studio.mikos || page.showAll
-                    columns: Math.max(1, Math.floor((width + columnSpacing) / (Kirigami.Units.gridUnit * 12 + columnSpacing)))
+                    // Spalten nach der Breite der Seite, nicht nach der eigenen: Die hängt von den
+                    // Kacheln ab, und das gäbe eine Schleife beim Anordnen.
+                    columns: Math.max(1, Math.floor((page.width - Kirigami.Units.gridUnit * 3 + columnSpacing)
+                                                    / (Kirigami.Units.gridUnit * 12 + columnSpacing)))
                     rowSpacing: Kirigami.Units.largeSpacing
                     columnSpacing: Kirigami.Units.largeSpacing
                     uniformCellWidths: true
 
                     Repeater {
-                        model: settingGrid.visible ? page.rows : []
+                        model: page.rows
 
                         delegate: SettingTile {}
                     }
                     Repeater {
-                        model: settingGrid.visible ? Math.max(0, settingGrid.columns - page.rows.length) : 0
+                        model: Math.max(0, settingGrid.columns - page.rows.length)
 
                         delegate: Item {
                             Layout.fillWidth: true
