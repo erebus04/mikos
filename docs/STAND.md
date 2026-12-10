@@ -253,14 +253,17 @@ Anmeldung, 5 Snapshots eingestellt.
      das erzeugte Kvantum-Theme aussieht und ob das Zurücknehmen den Auslieferungszustand genau
      trifft (es rechnet die Farbe der Vorgaben ein, statt das Schema neu anzuwenden – dasselbe
      Schema noch einmal anzuwenden, lehnt Plasma ab).
-   - **0.6.1 Hell/Dunkel – offen** (zweiter Teil von Punkt 7). Befund: Die hellen Varianten
-     gibt es in allen drei Colloid-Forks; gepackt sind bisher nur die dunklen (Farbschema,
-     Plasma-Stil, GTK). Das helle Kvantum-Theme und die hellen Icons sind schon installiert.
-     Zu tun: im KDE-Fork die helle Nord-Variante auf die MikOS-Akzentfarbe umstellen (für Hell
-     eher das dunklere `#3f6fb5`), `mikos-theme-kde` und `mikos-theme-gtk` um die hellen
-     Varianten erweitern, Vorgaben um die hellen Namen ergänzen, die Übersicht gegen die
-     Variante vergleichen lassen, die gerade gilt, und den Schalter bauen. Der Schalter darf
-     das Wallpaper nicht zurücksetzen (anders als „MikOS“ anwenden).
+   - **0.6.1 Hell/Dunkel – gebaut am 10.12.** (zweiter Teil von Punkt 7). Mike hat für hell
+     das dunklere MikOS-Blau `#3f6fb5` gewählt. KDE-Fork: helles Nord-Farbschema und helles
+     Kvantum-Theme von Nord-Blau auf `#3f6fb5` (Hover `#2f5a96`; weiße Schrift erreicht 5:1).
+     GTK-Fork: die helle Variante hatte `#3f6fb5` schon. Neu in den Paketen: helles Farbschema,
+     Plasma-Stil `Colloid-light-nord` (unverändert aus dem Original), helle Fensterrahmen, GTK
+     `Colloid-Light-Nord`; die hellen Icons waren schon da. Vorgaben: `LIGHT_`-Schlüssel.
+     Der Schalter zieht auch die Kopien von `mikos-look` mit (GTK 4, `~/.themes`, Flatpak,
+     Kvantum-Ordner im Benutzerordner) – ohne das blieben GTK-4- und Flatpak-Programme dunkel.
+     „MikOS“ anwenden und `mikos-look` stellen weiterhin die dunkle Darstellung her. An echtem
+     Plasma noch nicht geprüft: das Aussehen der hellen Darstellung selbst, ob alle Programmarten
+     folgen, ob Plasma beim Wechsel des Farbschemas eine eigene Akzentfarbe richtig mitnimmt.
    - **0.7:** (9) Desktop-Profile – Theme, Wallpaper und Layout zusammen sichern und wechseln;
      dabei (10) eigene Layouts mit Namen und (3) einheitliches „Rückgängig“ auf allen Seiten.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,

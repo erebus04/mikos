@@ -66,6 +66,13 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] „MikOS-Standard“ stellt die Leiste des Auslieferungszustands wieder her
 
 ### F. Theme
+- [ ] Nach `sudo pacman -Syu`: Karte „Darstellung“ mit „Dunkel“ (gedrückt) und „Hell“
+- [ ] „Hell“: Plasma, Leiste, KDE-Programme hell, Markierungen dunkelblau; Wallpaper und Leisten bleiben
+- [ ] Neu gestartet hell: Qt-Programm (Kvantum), GTK-3-Programm, GTK-4-Programm, Flatpak-Programm (soweit vorhanden)
+- [ ] Übersicht in hell: „9 von 9 wie MikOS-Vorgabe (hell)“, Überschrift „MikOS, helle Darstellung“
+- [ ] In hell ist das erste Farbfeld „Dunkelblau (Vorgabe)“
+- [ ] „Dunkel“ stellt den Auslieferungszustand wieder her
+- [ ] Eine eigene Akzentfarbe übersteht den Wechsel auf hell und zurück, auch in Qt-Programmen
 - [ ] Karte „Akzentfarbe“ mit Farbfeldern; das Feld der geltenden Farbe (Eisblau) ist hervorgehoben
 - [ ] Ein anderes Feld anklicken: Markierungen in Plasma und KDE-Programmen wechseln sofort die Farbe
 - [ ] Ein neu gestartetes Qt-Programm (Kvantum) zeigt die neue Farbe ebenfalls

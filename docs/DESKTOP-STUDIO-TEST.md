@@ -191,6 +191,33 @@ Die Seite hat drei Abschnitte:
 Karten zeigen das Vorschaubild des Designs oder, wo es keines gibt, eine Zeichnung aus den Farben
 des Farbschemas. „aktiv“ steht an dem Eintrag, dem der jetzige Stand entspricht.
 
+### Hell oder dunkel (neu in 0.6.1)
+
+Oben auf der Seite steht die Karte „Darstellung“ mit den Knöpfen „Dunkel“ und „Hell“; gedrückt
+ist der, der gilt – im Auslieferungszustand „Dunkel“. Vorher `sudo pacman -Syu`: Die helle
+Darstellung kommt mit neuen Fassungen von `mikos-theme-kde`, `mikos-theme-gtk` und `mikos-settings`.
+
+1. **Hell:** „Hell“ anklicken. Plasma, Leiste, Startmenü und KDE-Programme werden hell, der
+   Auswahlbalken und Markierungen dunkelblau (`#3f6fb5`), die Icons dunkel. Oben erscheint eine
+   grüne Meldung. Wallpaper, Leisten und Fensterrahmen bleiben, wie sie sind.
+2. **Programme neu starten:** Ein Qt-Programm (Kvantum), ein GTK-3-Programm und – falls
+   vorhanden – ein GTK-4-Programm (zum Beispiel aus GNOME) und ein Flatpak-Programm schließen
+   und neu öffnen: alle hell.
+3. **Übersicht:** Das Feld lautet „9 von 9 wie MikOS-Vorgabe (hell)“, die Überschrift
+   „MikOS, helle Darstellung“, die Zeichnung ist hell. `desktop-studio --print` nennt
+   „MikOS-Vorgaben: Fassung 1, helle Darstellung“.
+4. **Akzentfarbe in hell:** Das erste Farbfeld ist jetzt „Dunkelblau (Vorgabe)“. Eine andere
+   Farbe wählen und wieder zurück – wie in der dunklen Darstellung.
+5. **Dunkel:** „Dunkel“ anklicken; alles ist wieder wie ausgeliefert. Unter „Eigene Themes“
+   steht der Stand davor als „Stand vor dem letzten Wechsel“.
+6. **Mit eigener Akzentfarbe wechseln:** in dunkel eine Farbe wählen, dann „Hell“ – die
+   eigene Farbe bleibt, auch in Qt-Programmen.
+
+Fehlt ein Teil der hellen Darstellung (Pakete nicht aktualisiert), sagt die rote Meldung, was
+fehlt, und es ändert sich nichts. Liegt in `~/.config/gtk-4.0` eine eigene `gtk.css`, bleibt
+sie, und die Meldung weist darauf hin. „MikOS“ anwenden (unten in der Liste) stellt immer
+die dunkle Darstellung her.
+
 ### Akzentfarbe (neu in 0.6)
 
 Oben auf der Seite steht die Karte „Akzentfarbe“ mit runden Farbfeldern. Das erste Feld ist

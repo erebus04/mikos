@@ -6,7 +6,18 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
-Fassung 0.6:
+Fassung 0.6 (Stand 0.6.1):
+
+- **Hell oder dunkel** (Theme-Seite) – schaltet zwischen den beiden Darstellungen von MikOS um:
+  Farbschema, Plasma-Stil, Icons, Kvantum und GTK nach den `LIGHT_`-Werten der Vorgaben
+  (docs/VORGABEN.md); Globales Design, Anwendungsstil, Mauszeiger, Fensterrahmen, Wallpaper und
+  Leisten bleiben. Vorher wird geprüft, ob alle Teile installiert sind. Mitgezogen werden die
+  Kopien, die `mikos-look` für GTK-4- und Flatpak-Programme anlegt: `~/.config/gtk-4.0` (nur wenn
+  dort keine eigene `gtk.css` liegt), `~/.themes/<GTK-Theme>` und die Flatpak-Vorgabe
+  `GTK_THEME` (nur wenn es Flatpak gibt), dazu `gsettings` (`color-scheme`, `gtk-theme`,
+  `icon-theme`). Die Kopie des Kvantum-Ordners im Benutzerordner wird für das Theme der
+  Darstellung aufgefrischt, weil sie Vorrang vor dem System hat. Die Übersicht vergleicht in der
+  hellen Darstellung mit deren Vorgaben; die Vorgabe der Akzentfarbe ist dort `LIGHT_ACCENT_COLOR`.
 
 - **Akzentfarbe** (Theme-Seite) – die Farbe für Auswahl, Markierungen und Knöpfe, unabhängig vom
   Theme: die Farbe der Vorgaben (`ACCENT_COLOR`), Vorschläge aus der Nord-Palette oder eine
