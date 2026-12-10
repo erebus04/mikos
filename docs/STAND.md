@@ -160,6 +160,11 @@ Anmeldung, 5 Snapshots eingestellt.
   09.12. hat die englische Leiste noch. (2) Desktop Studio war nicht dabei: `mikos-desktop`
   hängt jetzt von `mikos-desktop-studio` ab. Das wirkt ohne neues ISO, weil der Installer die
   MikOS-Pakete aus dem Netz holt, und auf bestehenden Systemen mit dem nächsten Update.
+  **ISO vom 10.12., 06:55 Uhr** (von Mike selbst über „Run workflow“ gestartet – auch dieser
+  Weg ist damit erprobt): heruntergeladen, Prüfsumme stimmt, ausgelesen. Im Live-System steckt
+  die Umstellung mit der Anpassung der Schrittleiste, die Leiste von CachyOS liegt dort, wo die
+  Umstellung sie sucht, `mikos-settings` hat den Stand r75. Am laufenden Installer von Mike noch
+  nicht angesehen.
 - **Vela:** Das Paket `mikos-vela` baut auf GitHub (rund 6 Minuten) und liegt in der Paketquelle.
   Die Probe installiert es samt Abhängigkeiten in einen Container mit den CachyOS-Paketen und
   bestätigt: Sitzung `vela.desktop` vorhanden, alle Programme finden ihre Bibliotheken und lassen
@@ -225,6 +230,32 @@ Anmeldung, 5 Snapshots eingestellt.
    übernehmen“ und das Anwenden von Themes an echtem Plasma.
    Hinweis aus dem Test: Wer früher die Python-Fassung mit `install-local.sh` eingerichtet hat,
    hat in `~/.local/share/applications` einen Starter gleichen Namens, der die neue App verdeckt.
+   **Fahrplan, mit Mike am 10.12. abgestimmt** („genau so gehen wir vor“). Die Nummern sind die
+   der Vorschlagsliste aus dem Gespräch:
+   - **0.5.2 Feinschliff:** (1) Übersicht und Seiten lesen sich neu ein, wenn das Fenster wieder
+     nach vorn kommt; (2) die Layout-Seite markiert das aktive Layout; (4) Hinweis, wenn die
+     Sitzung nicht Plasma ist; (8) Bericht für die Fehlersuche per Knopf auf der Info-Seite.
+   - **0.6:** (7) Akzentfarbe und Hell/Dunkel als schnelle Schalter auf der Theme-Seite. Vorher
+     prüfen, ob die hellen Colloid-Varianten in den MikOS-Paketen stecken.
+   - **0.7:** (9) Desktop-Profile – Theme, Wallpaper und Layout zusammen sichern und wechseln;
+     dabei (10) eigene Layouts mit Namen und (3) einheitliches „Rückgängig“ auf allen Seiten.
+   - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
+     (11) Fenster-Aufteilung für den breiten Monitor (KWin-Kacheln; Dateiformat erst im
+     Quelltext nachlesen), (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
+     (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
+     nachinstallieren, (15) Themes samt Dateien exportieren.
+   - **Bereich „System“** (Mikes Idee vom 10.12.: Treiber prüfen, Kernel installieren,
+     ungenutzte Pakete aufräumen), hinter den Punkten oben. Aufsetzen auf dem, was CachyOS
+     mitbringt (`chwd` ist im ISO vom 10.12. enthalten, der Kernel Manager im Live-System nicht –
+     für das installierte System noch nachsehen). Drei Seiten: Treiber, Kernel (nur Standard und
+     LTS anbieten), Aufräumen (verwaiste Pakete, Paket-Zwischenspeicher, Snapshots), dazu der
+     Update-Stand. Zuerst nur lesend, dann die Knöpfe einzeln: Aufräumen, Reserve-Kernel,
+     Treiber. Regeln für jeden Eingriff: erst zeigen, dann tun; Snapshot davor; nur fest
+     eingebaute Befehle über die Passwortabfrage des Systems; der laufende und der letzte Kernel
+     lassen sich nicht entfernen; verwaiste Pakete nur nach Auswahl. Der Name „Desktop Studio“
+     wird dafür zu eng – entscheiden, wenn der Bereich steht.
+   - **Bewusst nicht:** Themes aus dem KDE-Store laden (können Code ausführen), eigene Seiten
+     für Schriften oder Effekte, Übersetzungen (erst, wenn andere die App nutzen sollen).
 5. **Später:** Pakete signieren; automatischer Installationstest des ISO (CachyOS hat dafür
    `testiso.sh` mit QEMU in seinem Bauablauf).
 
