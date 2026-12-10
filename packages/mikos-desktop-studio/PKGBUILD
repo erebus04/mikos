@@ -83,7 +83,7 @@ check() {
   install -dm755 "$srcdir/stubs"
   local tool
   for tool in plasma-apply-wallpaperimage kwriteconfig6 plasma-apply-colorscheme plasma-apply-desktoptheme \
-              plasma-apply-cursortheme plasma-apply-lookandfeel plasma-changeicons mikos-look pkexec; do
+              plasma-apply-cursortheme plasma-apply-lookandfeel plasma-changeicons mikos-look pkexec gsettings flatpak; do
     printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$tool" "$calls" > "$srcdir/stubs/$tool"
     chmod 755 "$srcdir/stubs/$tool"
   done
@@ -127,6 +127,17 @@ STUB
     > "$share/Kvantum/ColloidNord/ColloidNordDark.kvconfig"
   printf '<svg><rect style="fill:#6cb4ee"/><rect style="fill:#6CB4EE;stroke:#242932"/></svg>\n' > "$share/Kvantum/ColloidNord/ColloidNordDark.svg"
   printf '[General]\ntheme=ColloidNordDark\n' > "$kv/kvantum.kvconfig"
+  # Hell/Dunkel: die helle Darstellung "installiert", mit den Namen aus den Vorgaben
+  printf '[General]\ntheme=ColloidNord\n[GeneralColors]\nhighlight.color=#3f6fb5\n' > "$share/Kvantum/ColloidNord/ColloidNord.kvconfig"
+  printf '<svg><rect style="fill:#3f6fb5"/></svg>\n' > "$share/Kvantum/ColloidNord/ColloidNord.svg"
+  install -dm755 "$data/plasma/desktoptheme/Colloid-light-nord" "$data/icons/Colloid-Nord-Light" \
+    "$share/themes/Colloid-Light-Nord/gtk-4.0/assets" "$share/themes/Colloid-Light-Nord/gtk-3.0"
+  printf '[Colors:Window]\nBackgroundNormal=248,250,252\n[Colors:Selection]\nBackgroundNormal=63,111,181\n' > "$data/color-schemes/ColloidLightNord.colors"
+  printf '[Icon Theme]\nName=Colloid-Nord-Light\n' > "$data/icons/Colloid-Nord-Light/index.theme"
+  printf '/* hell */\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/gtk.css"
+  printf '/* hell, dunkel */\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/gtk-dark.css"
+  printf 'png\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/assets/knopf.png"
+  printf '/* hell, GTK 3 */\n' > "$share/themes/Colloid-Light-Nord/gtk-3.0/gtk.css"
   rm -f "$script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
@@ -146,7 +157,7 @@ STUB
     || { echo "$printed"; echo "mikos-desktop-studio: Der Bericht für die Fehlersuche sieht nicht aus wie erwartet." >&2; return 1; }
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
        XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$PATH" XDG_DATA_DIRS="$share:/usr/local/share:/usr/share" \
-       DESKTOP_STUDIO_SELFTEST_ACCENT='#bf616a' \
+       DESKTOP_STUDIO_SELFTEST_ACCENT='#bf616a' DESKTOP_STUDIO_SELFTEST_APPEARANCE=light \
        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
        DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" \
        DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
@@ -233,8 +244,24 @@ STUB
     && ! grep -qi '6cb4ee' "$kv/MikOSAkzent/MikOSAkzentDark.svg" "$kv/MikOSAkzent/MikOSAkzentDark.kvconfig" \
     && grep -q '#6cb4ee' "$share/Kvantum/ColloidNord/ColloidNordDark.kvconfig" \
     || { ls -R "$kv"; echo "mikos-desktop-studio: Das erzeugte Kvantum-Theme sieht nicht aus wie erwartet." >&2; return 1; }
-  # 14 Aufrufe wie bisher, 3 für die Akzentfarbe, 1 mehr beim Anwenden des Themes (das Kvantum-Theme gehört jetzt dazu)
-  [[ $(wc -l < "$calls") == 18 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
+  # Hell/Dunkel: fünf Einstellungen der hellen Darstellung, Flatpak und GNOME-Einstellungen; die Kopien
+  # für GTK-4- und Flatpak-Programme liegen im (umgeleiteten) Benutzerordner, das Wallpaper bleibt.
+  local light_calls='plasma-apply-colorscheme ColloidLightNord
+plasma-apply-desktoptheme Colloid-light-nord
+plasma-changeicons Colloid-Nord-Light
+kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme ColloidNord
+busctl --user call org.kde.GtkConfig /GtkConfig org.kde.GtkConfig setGtkTheme
+flatpak override --user --env=GTK_THEME=Colloid-Light-Nord
+gsettings set org.gnome.desktop.interface color-scheme default
+gsettings set org.gnome.desktop.interface gtk-theme Colloid-Light-Nord
+gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
+  grep -qF 'Selbsttest Darstellung: Die helle Darstellung ist eingestellt.' "$out" \
+    && grep -A8 -xF 'plasma-apply-colorscheme ColloidLightNord' "$calls" | head -n 9 | diff -q - <(echo "$light_calls") > /dev/null \
+    && grep -qx '/\* hell \*/' "$srcdir/home/.config/gtk-4.0/gtk.css" && [[ -f "$srcdir/home/.config/gtk-4.0/assets/knopf.png" ]] \
+    && [[ -f "$srcdir/home/.themes/Colloid-Light-Nord/gtk-3.0/gtk.css" ]] \
+    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Umstellen auf die helle Darstellung im Selbsttest hat nicht geklappt." >&2; return 1; }
+  # 18 Aufrufe wie bisher, 9 für die helle Darstellung
+  [[ $(wc -l < "$calls") == 27 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
 }
 
 package() {

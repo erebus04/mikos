@@ -23,9 +23,10 @@ use crate::{theme, Defaults, Env};
 /// Name des erzeugten Kvantum-Themes (helle Fassung); die dunkle heißt `…Dark`, wie Kvantum es erwartet.
 pub const GENERATED: &str = "MikOSAkzent";
 
-/// Vorschläge neben der Farbe der Vorgaben: die Farben der Nord-Palette.
-const PRESETS: [(&str, &str); 8] = [
-    ("Frost", "#88c0d0"), ("Gletscher", "#81a1c1"), ("Tiefblau", "#5e81ac"), ("Rot", "#bf616a"),
+/// Vorschläge: die beiden MikOS-Blau (Eisblau der dunklen, Dunkelblau der hellen Darstellung)
+/// und Farben der Nord-Palette. Die Farbe der Vorgaben steht in der Auswahl vorn.
+const PRESETS: [(&str, &str); 9] = [
+    ("Eisblau", "#6cb4ee"), ("Dunkelblau", "#3f6fb5"), ("Frost", "#88c0d0"), ("Tiefblau", "#5e81ac"), ("Rot", "#bf616a"),
     ("Orange", "#d08770"), ("Gelb", "#ebcb8b"), ("Grün", "#a3be8c"), ("Violett", "#b48ead"),
 ];
 
@@ -70,7 +71,7 @@ fn from_kde(value: &str) -> Option<String> {
 }
 
 /// Die eigene Akzentfarbe aus `kdeglobals`, wenn eine gewählt ist.
-fn chosen(env: &Env) -> Option<String> {
+pub(crate) fn chosen(env: &Env) -> Option<String> {
     Ini::load(&env.config_home.join("kdeglobals")).and_then(|ini| ini.get("General", "AccentColor").and_then(from_kde))
 }
 
@@ -78,9 +79,10 @@ fn current_scheme(env: &Env) -> String {
     crate::Overview::read(env).rows.into_iter().find(|r| r.id == "color-scheme").map(|r| r.current).unwrap_or_default()
 }
 
-/// Die Farbe ohne eigene Wahl.
+/// Die Farbe ohne eigene Wahl: die der Vorgaben für die geltende Darstellung.
 fn default_color(env: &Env, defaults: Option<&Defaults>) -> String {
-    defaults.and_then(|d| d.get("ACCENT_COLOR")).and_then(parse).map(hex)
+    let light = crate::overview::is_light(env, defaults);
+    defaults.and_then(|d| crate::overview::expected_value(d, "ACCENT_COLOR", light)).and_then(parse).map(hex)
         .or_else(|| theme::scheme_colors(env, &current_scheme(env)).map(|c| c.accent))
         .unwrap_or_default()
 }
@@ -96,7 +98,12 @@ pub fn state(env: &Env, defaults: Option<&Defaults>) -> Accent {
     let chosen = chosen(env);
     let mut presets = Vec::new();
     if !default.is_empty() {
-        presets.push(Preset { name: if defaults.is_some() { "Eisblau (Vorgabe)" } else { "Farbschema" }.to_string(), color: default.clone() });
+        let name = match (defaults.is_some(), PRESETS.iter().find(|(_, c)| *c == default)) {
+            (true, Some((name, _))) => format!("{name} (Vorgabe)"),
+            (true, None) => "Vorgabe".to_string(),
+            (false, _) => "Farbschema".to_string(),
+        };
+        presets.push(Preset { name, color: default.clone() });
     }
     presets.extend(PRESETS.iter().filter(|(_, c)| *c != default).map(|(n, c)| Preset { name: (*n).to_string(), color: (*c).to_string() }));
     Accent {
@@ -137,7 +144,7 @@ fn replace_color(text: &str, from: &str, to: &str) -> String {
 }
 
 /// Der Ordner des Kvantum-Themes der Vorgaben, so wie das System ihn mitbringt.
-fn kvantum_source(env: &Env, defaults: Option<&Defaults>) -> Option<(PathBuf, String)> {
+pub(crate) fn kvantum_source(env: &Env, defaults: Option<&Defaults>) -> Option<(PathBuf, String)> {
     let dir = defaults?.get("KVANTUM_DIR").filter(|d| !d.is_empty() && !d.contains('/') && !d.starts_with('.'))?;
     env.data_dirs.iter().map(|d| d.join("Kvantum").join(dir)).find(|p| p.is_dir()).map(|p| (p, dir.to_string()))
 }
@@ -145,7 +152,7 @@ fn kvantum_source(env: &Env, defaults: Option<&Defaults>) -> Option<(PathBuf, St
 /// Erzeugt aus dem Kvantum-Theme der Vorgaben die Fassung in der gewählten Farbe (hell und dunkel,
 /// soweit vorhanden) im Benutzerordner. Gibt die Namen der erzeugten Themes zurück, zugeordnet zu
 /// den Namen ihrer Vorlagen.
-fn generate_kvantum(env: &Env, defaults: Option<&Defaults>, color: &str) -> Result<Vec<(String, String)>, String> {
+pub(crate) fn generate_kvantum(env: &Env, defaults: Option<&Defaults>, color: &str) -> Result<Vec<(String, String)>, String> {
     let Some((source, base)) = kvantum_source(env, defaults) else {
         return Ok(Vec::new());
     };
@@ -301,6 +308,15 @@ mod tests {
         assert_eq!((s.current.as_str(), s.default.as_str(), s.custom), ("#6cb4ee", "#6cb4ee", false));
         assert_eq!(s.presets.len(), 9);
         assert_eq!((s.presets[0].name.as_str(), s.presets[0].color.as_str()), ("Eisblau (Vorgabe)", "#6cb4ee"));
+        assert_eq!(s.presets.iter().filter(|p| p.color == "#6cb4ee").count(), 1, "die Vorgabe steht nicht doppelt da");
+        // in der hellen Darstellung ist das dunklere Blau die Vorgabe
+        fs::write(&env.defaults_file, format!("{DEFAULTS}LIGHT_COLOR_SCHEME=\"Taglicht\"\nLIGHT_ACCENT_COLOR=\"#3F6FB5\"\n")).unwrap();
+        fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Taglicht\n").unwrap();
+        let light = Defaults::load(&env.defaults_file).unwrap();
+        let s = state(&env, Some(&light));
+        assert_eq!((s.default.as_str(), s.presets[0].name.as_str(), s.presets[1].name.as_str()), ("#3f6fb5", "Dunkelblau (Vorgabe)", "Eisblau"));
+        fs::write(&env.defaults_file, DEFAULTS).unwrap();
+        fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Nordlicht\n").unwrap();
         // ohne MikOS-Vorgaben gilt die Farbe des Farbschemas
         let s = state(&env, None);
         assert_eq!((s.default.as_str(), s.presets[0].name.as_str()), ("#6cb4ee", "Farbschema"));

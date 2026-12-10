@@ -185,6 +185,8 @@ Kirigami.ApplicationWindow {
         property int themeTicks: 0
         property int accentState: 0 // Akzentfarbe im Selbsttest: 0 offen, 1 wird gesetzt, 2 erledigt
         property int accentTicks: 0
+        property int appearanceState: 0 // Hell/Dunkel im Selbsttest: 0 offen, 1 wird umgestellt, 2 erledigt
+        property int appearanceTicks: 0
         property bool reportDone: false
         property int wallpaperShot: 0 // 0 Anfang der Seite festhalten, 1 ans Ende geblättert, 2 erledigt
         property int overviewState: 0 // Übersicht im Selbsttest: 0 offen, 1 Vorgabe wird gesetzt, 2 Foto, 3 Liste aufklappen, 4 erledigt
@@ -387,6 +389,20 @@ Kirigami.ApplicationWindow {
                 }
                 root.studio.report("Selbsttest Akzentfarbe: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
                 accentState = 2
+                return
+            }
+            if (names[step - 1] === "theme" && current && current.backend && root.studio.selfTestAppearance.length > 0 && appearanceState < 2) {
+                // auf die andere Darstellung umstellen, wie es ein Klick auf „Hell“ oder „Dunkel“ tut
+                if (appearanceState === 0) {
+                    current.backend.applyAppearance(root.studio.selfTestAppearance)
+                    appearanceState = 1
+                    return
+                }
+                if (current.backend.busy && ++appearanceTicks < 240) {
+                    return
+                }
+                root.studio.report("Selbsttest Darstellung: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
+                appearanceState = 2
                 return
             }
             if (names[step - 1] === "theme" && current && current.backend && root.studio.selfTestTheme.length > 0 && themeState < 6) {

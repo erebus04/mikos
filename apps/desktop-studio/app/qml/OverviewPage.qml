@@ -298,7 +298,7 @@ Kirigami.ScrollablePage {
                         spacing: Kirigami.Units.smallSpacing
 
                         Chip {
-                            text: page.desk.matching + " von " + page.desk.compared + " wie MikOS-Vorgabe"
+                            text: page.desk.matching + " von " + page.desk.compared + " wie MikOS-Vorgabe" + (page.desk.light ? " (hell)" : "")
                         }
                         Chip {
                             visible: page.desk.differing > 0

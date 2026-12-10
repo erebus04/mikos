@@ -29,6 +29,7 @@ pub mod qobject {
         #[qproperty(QString, self_test_theme, cxx_name = "selfTestTheme")]
         #[qproperty(QString, self_test_reset, cxx_name = "selfTestReset")]
         #[qproperty(QString, self_test_accent, cxx_name = "selfTestAccent")]
+        #[qproperty(QString, self_test_appearance, cxx_name = "selfTestAppearance")]
         #[qproperty(bool, self_test_install, cxx_name = "selfTestInstall")]
         #[qproperty(QString, shot_dir, cxx_name = "shotDir")]
         #[qproperty(i32, self_test_width, cxx_name = "selfTestWidth")]
@@ -97,6 +98,9 @@ pub struct StudioRust {
     /// Im Selbsttest auf der Theme-Seite zusätzlich diese Akzentfarbe setzen
     /// (`DESKTOP_STUDIO_SELFTEST_ACCENT=#bf616a`), sonst leer. Nur für den Paketbau.
     self_test_accent: QString,
+    /// Im Selbsttest auf der Theme-Seite zusätzlich auf diese Darstellung umstellen
+    /// (`DESKTOP_STUDIO_SELFTEST_APPEARANCE=light`), sonst leer. Nur für den Paketbau.
+    self_test_appearance: QString,
     /// Im Selbsttest auf der Wallpaper-Seite zusätzlich „Installieren“ auslösen
     /// (`DESKTOP_STUDIO_SELFTEST_INSTALL=1`). Nur für den Paketbau, wo `pkexec` eine Attrappe ist –
     /// und nur zusammen mit `DESKTOP_STUDIO_SELFTEST_APPLY`.
@@ -140,6 +144,7 @@ impl Default for StudioRust {
             session_name: QString::from(&session.label()),
             self_test_reset: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_RESET").unwrap_or_default()),
             self_test_accent: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_ACCENT").unwrap_or_default()),
+            self_test_appearance: QString::from(&std::env::var("DESKTOP_STUDIO_SELFTEST_APPEARANCE").unwrap_or_default()),
             self_test_install: std::env::var("DESKTOP_STUDIO_SELFTEST_INSTALL").is_ok_and(|v| v == "1"),
             shot_dir: QString::from(&std::env::var("DESKTOP_STUDIO_SHOTS").unwrap_or_default()),
             self_test_width,

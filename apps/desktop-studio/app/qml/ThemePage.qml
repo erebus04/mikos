@@ -49,6 +49,8 @@ Kirigami.ScrollablePage {
     // Akzentfarbe: { current, default, custom, presets: [{ name, color }] }
     readonly property var accent: JSON.parse(backend.accentJson.length > 0 ? backend.accentJson : "{}")
     readonly property var accentPresets: accent.presets ?? []
+    // Hell oder dunkel: { available, current: "light" | "dark" | "" }
+    readonly property var appearance: JSON.parse(backend.appearanceJson.length > 0 ? backend.appearanceJson : "{}")
 
     title: "Theme"
     Component.onCompleted: backend.load()
@@ -127,13 +129,60 @@ Kirigami.ScrollablePage {
             }
         }
 
-        // Akzentfarbe: unabhängig vom Theme wählbar. Das erste Feld ist die Farbe der Vorgaben.
+        // Darstellung: hell oder dunkel (nur auf MikOS), dazu die Akzentfarbe – beides unabhängig
+        // vom Theme. Das erste Farbfeld ist die Farbe der Vorgaben für die geltende Darstellung.
         Kirigami.AbstractCard {
             Layout.fillWidth: true
-            visible: page.accentPresets.length > 0
+            visible: page.accentPresets.length > 0 || page.appearance.available === true
 
             contentItem: ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: Kirigami.Units.largeSpacing
+                    visible: page.appearance.available === true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 4
+                        text: "Darstellung"
+                    }
+                    QQC2.Button {
+                        text: "Dunkel"
+                        icon.name: "weather-clear-night"
+                        checkable: true
+                        checked: page.appearance.current === "dark"
+                        enabled: !page.backend.busy
+                        QQC2.ToolTip.text: "Die dunkle Darstellung von MikOS, so wie es ausgeliefert wird"
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        // gedrückt bleibt, was gilt – bis der neue Stand eingelesen ist
+                        onClicked: {
+                            checked = Qt.binding(() => page.appearance.current === "dark")
+                            if (page.appearance.current !== "dark") {
+                                page.backend.applyAppearance("dark")
+                            }
+                        }
+                    }
+                    QQC2.Button {
+                        text: "Hell"
+                        icon.name: "weather-clear"
+                        checkable: true
+                        checked: page.appearance.current === "light"
+                        enabled: !page.backend.busy
+                        QQC2.ToolTip.text: "Helle Farben für Plasma, KDE-, Qt- und GTK-Programme; Wallpaper, Leisten und Fensterrahmen bleiben"
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        onClicked: {
+                            checked = Qt.binding(() => page.appearance.current === "light")
+                            if (page.appearance.current !== "light") {
+                                page.backend.applyAppearance("light")
+                            }
+                        }
+                    }
+                }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -197,7 +246,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     color: Kirigami.Theme.disabledTextColor
-                    text: "Gilt für Plasma, KDE- und Qt-Programme. GTK-Programme und die Ordner-Icons behalten die Farbe des Themes."
+                    text: "Die Akzentfarbe gilt für Plasma, KDE- und Qt-Programme. GTK-Programme und die Ordner-Icons behalten die Farbe des Themes."
                 }
             }
         }

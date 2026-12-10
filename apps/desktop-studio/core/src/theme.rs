@@ -115,7 +115,7 @@ fn data_roots(env: &Env) -> Vec<PathBuf> {
     std::iter::once(env.data_home.clone()).chain(env.data_dirs.iter().cloned()).collect()
 }
 
-fn find_in_data(env: &Env, relative: &str) -> Option<PathBuf> {
+pub(crate) fn find_in_data(env: &Env, relative: &str) -> Option<PathBuf> {
     data_roots(env).into_iter().map(|d| d.join(relative)).find(|p| p.exists())
 }
 
@@ -200,7 +200,7 @@ fn components_from(env: &Env, values: &BTreeMap<String, String>) -> Vec<Componen
     }).collect()
 }
 
-fn current_map(env: &Env) -> BTreeMap<String, String> {
+pub(crate) fn current_map(env: &Env) -> BTreeMap<String, String> {
     overview::current_values(env).into_iter()
         .filter(|(_, _, v)| !v.is_empty())
         .map(|(id, _, v)| (id.to_string(), v))
@@ -507,7 +507,7 @@ fn run_ok(runner: &mut dyn Runner, program: &str, list: &[&str]) -> Option<Strin
 }
 
 /// Setzt eine einzelne Einstellung auf dem Weg, den Plasma dafür vorsieht.
-fn apply_component(runner: &mut dyn Runner, env: &Env, id: &str, value: &str) -> Option<String> {
+pub(crate) fn apply_component(runner: &mut dyn Runner, env: &Env, id: &str, value: &str) -> Option<String> {
     let kwrite = |runner: &mut dyn Runner, file: &str, group: &str, key: &str, value: &str| {
         run_ok(runner, "kwriteconfig6", &["--file", file, "--group", group, "--key", key, value])
     };
@@ -551,11 +551,11 @@ fn apply_component(runner: &mut dyn Runner, env: &Env, id: &str, value: &str) ->
 const APPLY_ORDER: [&str; 9] = ["look-and-feel", "color-scheme", "plasma-theme", "icons", "cursor", "widget-style",
                                 "kvantum", "gtk-theme", "decoration"];
 
-const RESTART_HINT: &str = "Bereits geöffnete Programme übernehmen es zum Teil erst nach einem Neustart des Programms.";
+pub(crate) const RESTART_HINT: &str = "Bereits geöffnete Programme übernehmen es zum Teil erst nach einem Neustart des Programms.";
 
 /// Hält den jetzigen Stand als „Stand vor dem letzten Wechsel“ fest – außer er entspricht schon
 /// dem Theme, das gleich angewendet wird, oder es ist nichts eingestellt.
-fn remember_previous(env: &Env, target: &BTreeMap<String, String>, now: u64) {
+pub(crate) fn remember_previous(env: &Env, target: &BTreeMap<String, String>, now: u64) {
     let current = current_map(env);
     if current.is_empty() || matches_current(target, &current) {
         return;

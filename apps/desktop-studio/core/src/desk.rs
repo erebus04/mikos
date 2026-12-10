@@ -29,6 +29,8 @@ pub struct Desk {
     pub differing: usize,
     /// davon sind auf dem System nicht gesetzt
     pub unset: usize,
+    /// Gilt die helle Darstellung von MikOS? Verglichen wird dann mit ihren Vorgaben.
+    pub light: bool,
     /// Farben des eingestellten Farbschemas; `None`, wenn es nicht zu finden ist
     pub colors: Option<theme::Colors>,
     /// Name des Themes, dem der Stand entspricht, sonst eine Umschreibung
@@ -79,6 +81,7 @@ impl Desk {
         let compared = matching + differing + unset;
         let as_shipped = overview.mikos && compared > 0 && matching == compared;
         let headline = match (&named, overview.mikos) {
+            _ if as_shipped && overview.light => "MikOS, helle Darstellung".to_string(),
             _ if as_shipped => "MikOS, wie ausgeliefert".to_string(),
             (Some(name), _) => format!("Theme „{name}“"),
             (None, true) if differing == 1 => "MikOS, mit einer eigenen Änderung".to_string(),
@@ -87,6 +90,7 @@ impl Desk {
             (None, false) => "Eigene Zusammenstellung".to_string(),
         };
         let theme_name = named.unwrap_or_else(|| match (mikos_design, differing) {
+            (true, 0) if overview.light => "MikOS hell",
             (true, 0) => "MikOS",
             (true, _) => "MikOS (angepasst)",
             (false, _) => "Eigene Zusammenstellung",
@@ -107,6 +111,7 @@ impl Desk {
             matching,
             differing,
             unset,
+            light: overview.light,
             // die Farben des Farbschemas, mit der Akzentfarbe, die wirklich gilt
             colors: row("color-scheme").and_then(|r| theme::scheme_colors(env, &r.current)).map(|mut colors| {
                 if let Some(accent) = accent::current(env) {

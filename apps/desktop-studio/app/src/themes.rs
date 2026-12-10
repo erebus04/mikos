@@ -23,6 +23,7 @@ pub mod qobject {
         #[qproperty(bool, message_ok, cxx_name = "messageOk")]
         #[qproperty(QString, last_id, cxx_name = "lastId")]
         #[qproperty(QString, accent_json, cxx_name = "accentJson")]
+        #[qproperty(QString, appearance_json, cxx_name = "appearanceJson")]
         type Themes = super::ThemesRust;
 
         /// Die Auswahl einlesen.
@@ -48,6 +49,11 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "applyAccent"]
         fn apply_accent(self: Pin<&mut Self>, color: &QString);
+
+        /// Auf die helle (`light`) oder dunkle (`dark`) Darstellung von MikOS umstellen.
+        #[qinvokable]
+        #[cxx_name = "applyAppearance"]
+        fn apply_appearance(self: Pin<&mut Self>, mode: &QString);
 
         /// Die eigene Akzentfarbe zurücknehmen.
         #[qinvokable]
@@ -91,7 +97,7 @@ use cxx_qt::Threading;
 use cxx_qt_lib::{QString, QUrl};
 use desktop_studio_core::run::SystemRunner;
 use desktop_studio_core::{theme, Defaults, Env};
-use desktop_studio_core::accent;
+use desktop_studio_core::{accent, appearance};
 
 /// Die Daten hinter dem Objekt `Themes`.
 #[derive(Default)]
@@ -110,6 +116,8 @@ pub struct ThemesRust {
     last_id: QString,
     /// Stand der Akzentfarbe als JSON (`desktop_studio_core::accent::Accent`)
     accent_json: QString,
+    /// Hell oder dunkel als JSON (`desktop_studio_core::appearance::State`)
+    appearance_json: QString,
 }
 
 fn now() -> u64 {
@@ -130,6 +138,7 @@ impl qobject::Themes {
         self.as_mut().set_mikos(defaults.is_some());
         self.as_mut().set_entries_json(QString::from(&theme::catalog_json(&entries)));
         self.as_mut().set_accent_json(QString::from(&accent::state_json(&env, defaults.as_ref())));
+        self.as_mut().set_appearance_json(QString::from(&appearance::state_json(&env, defaults.as_ref())));
     }
 
     /// Meldung ausblenden.
@@ -200,6 +209,12 @@ impl qobject::Themes {
     pub fn apply_accent(self: Pin<&mut Self>, color: &QString) {
         let color = color.to_string();
         self.work(move |env, defaults| accent::apply(&mut SystemRunner, env, defaults, &color));
+    }
+
+    /// Die Darstellung umstellen (im Hintergrund).
+    pub fn apply_appearance(self: Pin<&mut Self>, mode: &QString) {
+        let light = mode.to_string() == "light";
+        self.work(move |env, defaults| appearance::apply(&mut SystemRunner, env, defaults, light, now()));
     }
 
     /// Die eigene Akzentfarbe zurücknehmen (im Hintergrund).

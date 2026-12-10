@@ -46,7 +46,26 @@ pub struct Overview {
     pub system_name: String,
     /// Fassung der Vorgaben-Datei.
     pub defaults_version: String,
+    /// Gilt die helle Darstellung? Dann wird mit den `LIGHT_`-Werten der Vorgaben verglichen.
+    pub light: bool,
     pub rows: Vec<Row>,
+}
+
+/// Vorsatz der Schlüssel für die helle Darstellung in der Vorgaben-Datei (`LIGHT_COLOR_SCHEME` …).
+pub const LIGHT_PREFIX: &str = "LIGHT_";
+
+/// Gilt die helle Darstellung von MikOS? Das ist sie, wenn das Farbschema der hellen Darstellung
+/// eingestellt ist; alles andere zählt als dunkle (die Auslieferung) oder als eigene Wahl.
+pub fn is_light(env: &Env, defaults: Option<&Defaults>) -> bool {
+    let wanted = defaults.and_then(|d| d.get("LIGHT_COLOR_SCHEME")).filter(|v| !v.is_empty());
+    wanted.is_some() && read_setting(env, "kdeglobals", "General", "ColorScheme").as_deref() == wanted
+}
+
+/// Der Wert eines Schlüssels der Vorgaben für die geltende Darstellung: in der hellen der
+/// `LIGHT_`-Wert, soweit es einen gibt, sonst der gemeinsame.
+pub fn expected_value<'a>(defaults: &'a Defaults, key: &str, light: bool) -> Option<&'a str> {
+    let light_value = if light { defaults.get(&format!("{LIGHT_PREFIX}{key}")) } else { None };
+    light_value.or_else(|| defaults.get(key))
 }
 
 /// Eine Einstellung: wo sie steht und welche Schlüssel der Vorgaben-Datei dazugehören.
@@ -120,10 +139,11 @@ impl Overview {
         let os = Defaults::load(&env.os_release).unwrap_or_default();
         let system_name = os.get("PRETTY_NAME").or_else(|| os.get("NAME")).unwrap_or("Linux").to_string();
 
+        let light = is_light(env, defaults.as_ref());
         let rows = SETTINGS.iter().map(|s| {
             let current: Vec<Option<String>> = s.places.iter().map(|(f, g, k)| read_setting(env, f, g, k)).collect();
             let expected: Vec<Option<String>> = s.defaults.iter()
-                .map(|k| defaults.as_ref().and_then(|d| d.get(k)).map(str::to_string)).collect();
+                .map(|k| defaults.as_ref().and_then(|d| expected_value(d, k, light)).map(str::to_string)).collect();
             let state = if expected.iter().all(Option::is_none) {
                 State::Plain
             } else if current.iter().all(Option::is_none) {
@@ -140,6 +160,7 @@ impl Overview {
             mikos: defaults.is_some(),
             system_name,
             defaults_version: defaults.as_ref().and_then(Defaults::version).unwrap_or("").to_string(),
+            light,
             rows,
         }
     }
@@ -167,6 +188,7 @@ impl Overview {
         }
         const ALLOWED: &str = "Abweichungen sind erlaubt – eigene Einstellungen bleiben bei Updates erhalten.";
         match (self.deviations(), self.unset()) {
+            (0, 0) if self.light => "Alles entspricht den Vorgaben von MikOS für die helle Darstellung.".to_string(),
             (0, 0) => "Alles entspricht den Vorgaben von MikOS.".to_string(),
             (0, 1) => "Eine Einstellung ist auf diesem System nicht gesetzt; die übrigen entsprechen den Vorgaben von MikOS.".to_string(),
             (0, u) => format!("{u} Einstellungen sind auf diesem System nicht gesetzt; die übrigen entsprechen den Vorgaben von MikOS."),
@@ -191,7 +213,8 @@ impl Overview {
     pub fn to_text(&self) -> String {
         let mut out = format!("System: {}\n", self.system_name);
         if self.mikos {
-            out += &format!("MikOS-Vorgaben: Fassung {}\n", if self.defaults_version.is_empty() { "?" } else { &self.defaults_version });
+            out += &format!("MikOS-Vorgaben: Fassung {}{}\n", if self.defaults_version.is_empty() { "?" } else { &self.defaults_version },
+                            if self.light { ", helle Darstellung" } else { "" });
         }
         out.push('\n');
         for r in &self.rows {

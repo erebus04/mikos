@@ -15,6 +15,8 @@ pub struct Env {
     pub os_release: PathBuf,
     /// Daten des Benutzers (`$XDG_DATA_HOME`, sonst `~/.local/share`).
     pub data_home: PathBuf,
+    /// Der Benutzerordner (`$HOME`). Für Kopien, die Programme nur dort suchen (`~/.themes`).
+    pub home: PathBuf,
     /// Systemweite Daten (`$XDG_DATA_DIRS`, sonst `/usr/local/share` und `/usr/share`).
     pub data_dirs: Vec<PathBuf>,
     /// Ordner mit Hintergrundbildern, die keine Plasma-Wallpaper-Pakete sind (`/usr/share/backgrounds`).
@@ -50,6 +52,7 @@ impl Env {
             PathBuf::from("/etc/os-release"),
         );
         env.data_home = absolute_var("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share"));
+        env.home = home;
         env.data_dirs = std::env::var_os("XDG_DATA_DIRS")
             .map(|v| std::env::split_paths(&v).filter(|p| p.is_absolute()).collect())
             .filter(|v: &Vec<PathBuf>| !v.is_empty())
@@ -73,8 +76,9 @@ impl Env {
             config_dirs.insert(0, kdedefaults);
         }
         // Für Tests: Daten neben den Einstellungen, keine systemweiten Ordner. `from_system` setzt die echten.
-        let data_home = config_home.parent().map(|p| p.join(".local/share")).unwrap_or_else(|| PathBuf::from("/nonexistent"));
-        Self { config_home, config_dirs, defaults_file, os_release, data_home, data_dirs: Vec::new(), background_dirs: Vec::new(),
+        let home = config_home.parent().map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/nonexistent"));
+        let data_home = home.join(".local/share");
+        Self { config_home, config_dirs, defaults_file, os_release, data_home, home, data_dirs: Vec::new(), background_dirs: Vec::new(),
                change_icons: None }
     }
 
