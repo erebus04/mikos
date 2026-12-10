@@ -124,7 +124,7 @@ Kirigami.ApplicationWindow {
                 id: profileAction
 
                 text: "Profile"
-                icon.name: "bookmarks"
+                icon.name: "preferences-desktop-activities"
                 checkable: true
                 QQC2.ActionGroup.group: pageGroup
                 onTriggered: root.openPage(profilePage)

@@ -31,6 +31,9 @@ Fassung 0.7:
   (`~/.local/share/desktop-studio/wallpaper-vorher.json`); „Rückgängig“ trägt ihn über die
   Skript-Schnittstelle von Plasma und `kwriteconfig6` wieder ein. Theme: „Rückgängig“ wendet
   den Stand vor dem letzten Wechsel an. Layout und Profile: wie oben.
+- **Hell/Dunkel beim Anwenden** – Ist das Farbschema eines eigenen Themes oder Profils eine der
+  beiden Darstellungen von MikOS und gilt gerade die andere, läuft zuerst der Schalter Hell/Dunkel
+  (samt GTK 4, Flatpak und `gsettings`); so führt auch „Rückgängig“ nach „Hell“ ganz zurück.
 
 Fassung 0.6 (Stand 0.6.1):
 

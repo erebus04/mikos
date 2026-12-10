@@ -198,19 +198,6 @@ pub fn images(env: &Env) -> Vec<String> {
 
 // --- Was zeigt ein Profil? -------------------------------------------------------------------
 
-/// Gehört das Farbschema zur hellen (`Some(true)`) oder dunklen (`Some(false)`) Darstellung von MikOS?
-fn mode_of(defaults: Option<&Defaults>, components: &BTreeMap<String, String>) -> Option<bool> {
-    let d = defaults.filter(|d| appearance::available(Some(d)))?;
-    let scheme = components.get("color-scheme")?;
-    if Some(scheme.as_str()) == d.get("LIGHT_COLOR_SCHEME") {
-        Some(true)
-    } else if Some(scheme.as_str()) == d.get("COLOR_SCHEME") {
-        Some(false)
-    } else {
-        None
-    }
-}
-
 fn desktop_images(applets: Option<&Ini>) -> Vec<String> {
     let mut out: Vec<String> = applets.map(|ini| ini.find_all("][Wallpaper][org.kde.image][General", "Image")
         .into_iter().map(wallpaper::normalize).collect()).unwrap_or_default();
@@ -237,7 +224,7 @@ fn entry(env: &Env, defaults: Option<&Defaults>, slug: String, path: &Path, file
     let stored = Ini::load(&path.join(layout::CONFIG_FILES[0]));
     let views = Ini::load(&path.join(layout::CONFIG_FILES[1])).unwrap_or_default();
     let panels = stored.as_ref().map(|a| layout::panels_from(a, &views)).unwrap_or_default();
-    let mode = mode_of(defaults, &file.components);
+    let mode = appearance::mode_of(defaults, &file.components);
 
     let scheme = file.components.get("color-scheme").cloned().unwrap_or_default();
     let colors = theme::scheme_colors(env, &scheme).map(|mut c| {
@@ -363,15 +350,10 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, sl
     let (mut skipped, mut failed): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
 
     // 1. helle oder dunkle Darstellung von MikOS
-    let mut by_appearance = BTreeMap::new();
-    if let (Some(light), Some(d)) = (mode_of(defaults, &file.components), defaults) {
-        if appearance::state(env, defaults).current != if light { "light" } else { "dark" } {
-            match appearance::apply(runner, env, defaults, light, now) {
-                (true, _) => by_appearance = appearance::targets(d, light),
-                (false, why) => failed.push(format!("Darstellung ({why})")),
-            }
-        }
-    }
+    let by_appearance = appearance::follow(runner, env, defaults, &file.components, now).unwrap_or_else(|why| {
+        failed.push(format!("Darstellung ({why})"));
+        BTreeMap::new()
+    });
 
     // 2. die übrigen Einstellungen des Themes
     let current = theme::current_map(env);
@@ -623,9 +605,9 @@ mod tests {
         let d = Defaults::parse("COLOR_SCHEME=\"Nacht\"\nPLASMA_THEME=\"a\"\nICON_THEME=\"b\"\nKVANTUM_THEME=\"c\"\nGTK_THEME=\"d\"\n\
                                  LIGHT_COLOR_SCHEME=\"Tag\"\nLIGHT_PLASMA_THEME=\"e\"\nLIGHT_ICON_THEME=\"f\"\nLIGHT_KVANTUM_THEME=\"g\"\nLIGHT_GTK_THEME=\"h\"\n");
         let with = |s: &str| BTreeMap::from([("color-scheme".to_string(), s.to_string())]);
-        assert_eq!(mode_of(Some(&d), &with("Tag")), Some(true));
-        assert_eq!(mode_of(Some(&d), &with("Nacht")), Some(false));
-        assert_eq!(mode_of(Some(&d), &with("Anders")), None);
-        assert_eq!(mode_of(None, &with("Tag")), None);
+        assert_eq!(appearance::mode_of(Some(&d), &with("Tag")), Some(true));
+        assert_eq!(appearance::mode_of(Some(&d), &with("Nacht")), Some(false));
+        assert_eq!(appearance::mode_of(Some(&d), &with("Anders")), None);
+        assert_eq!(appearance::mode_of(None, &with("Tag")), None);
     }
 }

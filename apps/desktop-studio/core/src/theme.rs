@@ -599,8 +599,22 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, id
         }
         _ => {
             let (mut done, mut skipped, mut failed) = (0, Vec::new(), Vec::new());
+            // helle oder dunkle Darstellung von MikOS: zuerst den Schalter, der auch GTK 4 und Flatpak mitnimmt
+            let by_appearance = match crate::appearance::follow(runner, env, defaults, &values, now) {
+                Ok(set) => {
+                    done += set.len();
+                    set
+                }
+                Err(why) => {
+                    failed.push(format!("Darstellung ({why})"));
+                    BTreeMap::new()
+                }
+            };
             for step in APPLY_ORDER {
                 let Some(c) = found.components.iter().find(|c| c.id == step && !c.value.is_empty()) else { continue };
+                if by_appearance.get(c.id) == Some(&c.value) {
+                    continue;
+                }
                 if !c.installed {
                     skipped.push(format!("{} „{}“", c.label, c.value));
                     continue;

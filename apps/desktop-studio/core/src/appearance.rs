@@ -157,6 +157,41 @@ fn replace_gtk4_copy(env: &Env, defaults: &Defaults, target: &Path) -> Option<St
 
 /// Stellt die Darstellung um. Gibt Erfolg und einen Text für die Oberfläche zurück.
 pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, light: bool, now: u64) -> (bool, String) {
+    switch(runner, env, defaults, light, now, true)
+}
+
+/// Gehört das Farbschema dieser Einstellungen zur hellen (`Some(true)`) oder dunklen
+/// (`Some(false)`) Darstellung von MikOS?
+pub(crate) fn mode_of(defaults: Option<&Defaults>, components: &BTreeMap<String, String>) -> Option<bool> {
+    let d = defaults.filter(|d| available(Some(d)))?;
+    let scheme = components.get("color-scheme")?;
+    if Some(scheme.as_str()) == d.get("LIGHT_COLOR_SCHEME") {
+        Some(true)
+    } else if Some(scheme.as_str()) == d.get("COLOR_SCHEME") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Für ein Theme oder Profil, das gleich angewendet wird: Ist sein Farbschema eine der beiden
+/// Darstellungen von MikOS und gilt gerade die andere (oder keine), wird zuerst umgestellt – sonst
+/// blieben die Kopien für GTK 4 und Flatpak und die GNOME-Einstellungen in der alten Darstellung.
+/// Den Stand davor hält der Aufrufer selbst fest. Gibt zurück, was die Umstellung schon gesetzt
+/// hat (Kennung → Wert), oder den Grund, warum sie scheiterte.
+pub(crate) fn follow(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, components: &BTreeMap<String, String>,
+                     now: u64) -> Result<BTreeMap<String, String>, String> {
+    let (Some(light), Some(d)) = (mode_of(defaults, components), defaults) else { return Ok(BTreeMap::new()) };
+    if state(env, defaults).current == if light { "light" } else { "dark" } {
+        return Ok(BTreeMap::new());
+    }
+    match switch(runner, env, defaults, light, now, false) {
+        (true, _) => Ok(targets(d, light)),
+        (false, why) => Err(why),
+    }
+}
+
+fn switch(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, light: bool, now: u64, remember: bool) -> (bool, String) {
     let Some(d) = defaults.filter(|d| available(Some(d))) else {
         return (false, "Die Vorgaben nennen keine helle und dunkle Darstellung; nichts geändert.".to_string());
     };
@@ -190,7 +225,9 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, li
     for (id, _, value) in &targets {
         target_map.insert((*id).to_string(), value.clone());
     }
-    theme::remember_previous(env, &target_map, now);
+    if remember {
+        theme::remember_previous(env, &target_map, now);
+    }
 
     let mut failures = Vec::new();
     for (id, label, value) in &targets {
@@ -415,6 +452,31 @@ mod tests {
         // Kvantum steht noch auf dunkel: das ist in der hellen Darstellung eine Abweichung
         assert_eq!((row("kvantum").expected.as_str(), row("kvantum").state), ("Frost", crate::State::Differs));
         assert!(o.to_text().contains(", helle Darstellung"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn rueckgaengig_auf_der_theme_seite_nimmt_die_darstellung_mit() {
+        let (env, root) = scratch("rueckgaengig");
+        let d = Defaults::load(&env.defaults_file).unwrap();
+        assert!(apply(&mut RecordingRunner::default(), &env, Some(&d), true, 1000).0);
+        let config = &env.config_home;
+        assert_eq!(fs::read_to_string(config.join("gtk-4.0/gtk.css")).unwrap(), "/* hell */");
+        // so, wie Plasma die Dateien nach dem Umstellen hinterlässt
+        fs::write(config.join("kdeglobals"), "[General]\nColorScheme=Tag\n[Icons]\nTheme=Symbole-Hell\n").unwrap();
+        fs::write(config.join("Kvantum/kvantum.kvconfig"), "[General]\ntheme=Frost\n").unwrap();
+
+        // „Rückgängig“ auf der Theme-Seite: der Stand davor, mit dem Schalter für GTK 4 und Flatpak
+        let mut r = RecordingRunner::default();
+        let (ok, text) = theme::apply(&mut r, &env, Some(&d), &format!("saved:{}", theme::PREVIOUS_SLUG), 2000);
+        assert!(ok, "{text}");
+        let calls = calls(&r);
+        assert!(calls.contains(&"gsettings set org.gnome.desktop.interface color-scheme prefer-dark".to_string()), "{calls:?}");
+        assert_eq!(calls.iter().filter(|c| c.as_str() == "plasma-apply-colorscheme Nacht").count(), 1, "nicht doppelt: {calls:?}");
+        assert_eq!(fs::read_to_string(config.join("gtk-4.0/gtk.css")).unwrap(), "/* dunkel */");
+        // der festgehaltene Stand bleibt, wie er war
+        let previous = theme::saved(&env).into_iter().find(|(slug, _)| slug == theme::PREVIOUS_SLUG).unwrap();
+        assert_eq!(previous.1.created, 1000);
         fs::remove_dir_all(root).unwrap();
     }
 }
