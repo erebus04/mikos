@@ -57,6 +57,16 @@ pub mod qobject {
         /// Den Stand vor dem letzten Profilwechsel zurückholen.
         #[qinvokable]
         fn undo(self: Pin<&mut Self>);
+
+        /// Was einem Profil hier fehlt und welche Pakete es mitbringen, als JSON.
+        #[qinvokable]
+        #[cxx_name = "missingJson"]
+        fn missing_json(self: &Profiles, id: &QString) -> QString;
+
+        /// Die Pakete installieren, die einem Profil fehlen (fragt nach dem Passwort).
+        #[qinvokable]
+        #[cxx_name = "installMissing"]
+        fn install_missing(self: Pin<&mut Self>, id: &QString);
     }
 
     impl cxx_qt::Threading for Profiles {}
@@ -68,7 +78,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use cxx_qt::Threading;
 use cxx_qt_lib::{QString, QUrl};
 use desktop_studio_core::run::SystemRunner;
-use desktop_studio_core::{profile, Defaults, Env};
+use desktop_studio_core::{packages, profile, Defaults, Env};
 
 /// Die Daten hinter dem Objekt `Profiles`.
 #[derive(Default)]
@@ -119,7 +129,12 @@ impl qobject::Profiles {
     }
 
     /// Im Hintergrund wechseln, danach Ergebnis zeigen und neu einlesen.
-    fn work(mut self: Pin<&mut Self>, slug: String) {
+    fn work(self: Pin<&mut Self>, slug: String) {
+        self.run(move |env, defaults| profile::apply(&mut SystemRunner, env, defaults, &slug, now()));
+    }
+
+    /// Im Hintergrund arbeiten, danach Ergebnis zeigen und neu einlesen.
+    fn run(mut self: Pin<&mut Self>, job: impl FnOnce(&Env, Option<&Defaults>) -> (bool, String) + Send + 'static) {
         if *self.busy() {
             return;
         }
@@ -129,7 +144,7 @@ impl qobject::Profiles {
         std::thread::spawn(move || {
             let env = Env::from_system();
             let defaults = Defaults::load(&env.defaults_file);
-            let (ok, text) = profile::apply(&mut SystemRunner, &env, defaults.as_ref(), &slug, now());
+            let (ok, text) = job(&env, defaults.as_ref());
             let _ = qt_thread.queue(move |mut this| {
                 this.as_mut().set_message_ok(ok);
                 this.as_mut().set_message(QString::from(&text));
@@ -179,5 +194,25 @@ impl qobject::Profiles {
     /// Den Stand vor dem letzten Wechsel zurückholen.
     pub fn undo(self: Pin<&mut Self>) {
         self.work(profile::PREVIOUS_SLUG.to_string());
+    }
+
+    /// Was einem Profil fehlt, als JSON.
+    pub fn missing_json(&self, id: &QString) -> QString {
+        let env = Env::from_system();
+        let missing = profile::components(&env, &id.to_string())
+            .map(|c| packages::missing(&mut SystemRunner, &env, &c)).unwrap_or_default();
+        QString::from(&missing.to_json())
+    }
+
+    /// Die fehlenden Pakete eines Profils installieren (im Hintergrund).
+    pub fn install_missing(self: Pin<&mut Self>, id: &QString) {
+        let id = id.to_string();
+        self.run(move |env, _| {
+            let Some(components) = profile::components(env, &id) else {
+                return (false, "Dieses Profil gibt es nicht (mehr).".to_string());
+            };
+            let missing = packages::missing(&mut SystemRunner, env, &components);
+            packages::install(&mut SystemRunner, &missing.packages)
+        });
     }
 }

@@ -153,6 +153,11 @@ STUB
   printf '{"format":1,"name":"Abend","created":1700000000,"components":{"color-scheme":"ColloidLightNord","plasma-theme":"Colloid-light-nord","icons":"Colloid-Nord-Light","kvantum":"MikOSAkzent","gtk-theme":"Colloid-Light-Nord","widget-style":"kvantum"},"accent":"#a3be8c","lock":{"plugin":"org.kde.image","image":"file:///abend.png"},"layout":""}\n' \
     > "$profile/profil.json"
   sed 's/^location=4$/location=3/' "$before" > "$profile/plasma-org.kde.plasma.desktop-appletsrc"
+  # Ein eigenes Theme, dessen Icons hier fehlen: Die Theme-Seite ermittelt das Paket dazu und
+  # „installiert“ es (pkexec ist eine Attrappe).
+  install -Dm644 /dev/stdin "$data/desktop-studio/themes/fehlt.json" <<'JSON'
+{"format":1,"name":"Fehlt","components":{"icons":"Colloid-Nord-Fehlt","color-scheme":"Probe"}}
+JSON
   rm -f "$script" "$undo_script" "$slide_script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
@@ -177,7 +182,7 @@ STUB
        DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" \
        DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
        DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus DESKTOP_STUDIO_SELFTEST_RESET=widget-style DESKTOP_STUDIO_SELFTEST_INSTALL=1 \
-       DESKTOP_STUDIO_SELFTEST_PROFILE=abend \
+       DESKTOP_STUDIO_SELFTEST_PROFILE=abend DESKTOP_STUDIO_SELFTEST_MISSING=saved:fehlt \
        DESKTOP_STUDIO_SELFTEST_THEME="$exported" DESKTOP_STUDIO_CHANGE_ICONS="$srcdir/stubs/plasma-changeicons" \
        timeout 180 "$app" --selftest > "$out" 2>&1; then
     cat "$out"
@@ -252,20 +257,35 @@ STUB
     && grep -qF 'Selbsttest eigenes Layout: Das Layout „Selbsttest-Layout“ ist angewendet; der Desktop-Hintergrund ist geblieben.' "$out" \
     && cmp -s "$data/desktop-studio/layouts/selbsttest-layout/plasma-org.kde.plasma.desktop-appletsrc" "$before" \
     || { cat "$out"; echo "mikos-desktop-studio: Das eigene Layout im Selbsttest hat nicht geklappt." >&2; return 1; }
-  # Das Theme: gesichert, angewendet (jeder Bestandteil über sein Werkzeug), exportiert, importiert, gelöscht.
-  local line
+  # Das Theme: gesichert, angewendet (jeder Bestandteil über sein Werkzeug), exportiert (nur Namen
+  # und samt Dateien), beides importiert und wieder gelöscht, Fehlendes nachinstalliert.
+  local line archive="${exported%.json}.tar.gz"
   for line in 'sichern: Der jetzige Stand ist als „Selbsttest“ gesichert.' \
               'anwenden: Das Theme „Selbsttest“ ist angewendet.' \
               "exportieren: Exportiert nach $exported." \
+              "samt Dateien exportieren: Exportiert nach $archive – samt Dateien" \
               'importieren: „Selbsttest“ ist importiert' \
-              'löschen: Das Theme ist gelöscht.'; do
+              'löschen: Das Theme ist gelöscht.' \
+              'samt Dateien importieren: „Selbsttest“ ist importiert und steht unter den eigenen Themes. Eingerichtet: ~/.config/Kvantum/ColloidNord/ColloidNordDark.kvconfig' \
+              'fehlt: {"packages":["mikos-icons"],"unknown":[],"count":1}' \
+              'Fehlendes installieren: Installiert: „mikos-icons“.'; do
     grep -qF "Selbsttest Theme $line" "$out" \
       || { cat "$out"; echo "mikos-desktop-studio: Selbsttest der Theme-Seite – es fehlt: $line" >&2; return 1; }
   done
   grep -qF '"color-scheme": "Probe"' "$exported" && grep -qF '"icons": "ProbeIcons"' "$exported" \
     || { cat "$exported"; echo "mikos-desktop-studio: Die exportierte Theme-Datei stimmt nicht." >&2; return 1; }
+  # das Archiv: Theme-Datei, Farbschema, Icons, Kvantum – und nichts vom Globalen Design
+  local listing
+  listing=$(tar -tzf "$archive")
+  grep -qxF './theme.json' <<< "$listing" && grep -qxF './share/color-schemes/Probe.colors' <<< "$listing" \
+    && grep -qxF './share/icons/ProbeIcons/index.theme' <<< "$listing" \
+    && grep -qxF './config/Kvantum/ColloidNord/ColloidNordDark.kvconfig' <<< "$listing" \
+    && ! grep -q 'look-and-feel' <<< "$listing" \
+    && [[ -f "$kv/ColloidNord/ColloidNordDark.svg" ]] \
+    && grep -qxF 'pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar mikos-icons' "$calls" \
+    || { echo "$listing"; echo "mikos-desktop-studio: Das Archiv samt Dateien sieht nicht aus wie erwartet." >&2; return 1; }
   # (dazu der Stand, den die Übersicht vor dem Zurücksetzen festgehalten hat)
-  [[ $(ls "$data/desktop-studio/themes" | tr '\n' ' ') == "selbsttest.json vor-dem-letzten-wechsel.json " ]] \
+  [[ $(ls "$data/desktop-studio/themes" | tr '\n' ' ') == "fehlt.json selbsttest.json vor-dem-letzten-wechsel.json " ]] \
     || { ls "$data/desktop-studio/themes"; echo "mikos-desktop-studio: unerwartete Dateien unter den eigenen Themes." >&2; return 1; }
   grep -qxF 'plasma-apply-colorscheme Probe' "$calls" && grep -qxF 'plasma-apply-desktoptheme default' "$calls" \
     && grep -qxF 'plasma-changeicons ProbeIcons' "$calls" \
@@ -315,9 +335,9 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     && grep -qF '"name": "Stand vor dem letzten Profilwechsel"' "$data/desktop-studio/profiles/vor-dem-letzten-wechsel/profil.json" \
     || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
   # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 1 für das
-  # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 18 für das Profil und 3
-  # für dessen Rücknahme
-  [[ $(wc -l < "$calls") == 56 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 56)." >&2; return 1; }
+  # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 1 für das Nachinstallieren,
+  # 18 für das Profil und 3 für dessen Rücknahme
+  [[ $(wc -l < "$calls") == 57 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 57)." >&2; return 1; }
 }
 
 package() {

@@ -75,10 +75,21 @@ pub mod qobject {
         #[qinvokable]
         fn remove(self: Pin<&mut Self>, id: &QString);
 
-        /// Ein Theme als Datei exportieren.
+        /// Ein Theme als Datei exportieren; `with_files`: als Archiv samt Dateien.
         #[qinvokable]
         #[cxx_name = "exportTo"]
-        fn export_to(self: Pin<&mut Self>, id: &QString, target: &QUrl);
+        fn export_to(self: Pin<&mut Self>, id: &QString, target: &QUrl, with_files: bool);
+
+        /// Was einem Theme hier fehlt und welche Pakete es mitbringen, als JSON
+        /// (`desktop_studio_core::packages::Missing`).
+        #[qinvokable]
+        #[cxx_name = "missingJson"]
+        fn missing_json(self: &Themes, id: &QString) -> QString;
+
+        /// Die Pakete installieren, die einem Theme fehlen (fragt nach dem Passwort).
+        #[qinvokable]
+        #[cxx_name = "installMissing"]
+        fn install_missing(self: Pin<&mut Self>, id: &QString);
 
         /// Eine Theme-Datei in die eigenen Themes aufnehmen.
         #[qinvokable]
@@ -96,7 +107,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use cxx_qt::Threading;
 use cxx_qt_lib::{QString, QUrl};
 use desktop_studio_core::run::SystemRunner;
-use desktop_studio_core::{theme, Defaults, Env};
+use desktop_studio_core::{bundle, packages, theme, Defaults, Env};
 use desktop_studio_core::{accent, appearance};
 
 /// Die Daten hinter dem Objekt `Themes`.
@@ -259,7 +270,18 @@ impl qobject::Themes {
     }
 
     /// Ein Theme exportieren.
-    pub fn export_to(self: Pin<&mut Self>, id: &QString, target: &QUrl) {
+    pub fn export_to(self: Pin<&mut Self>, id: &QString, target: &QUrl, with_files: bool) {
+        if with_files {
+            let (id, target) = (id.to_string(), local_path(target));
+            self.work(move |env, defaults| match target {
+                None => (false, "Als Ziel kommt nur eine Datei auf diesem Rechner in Frage.".to_string()),
+                Some(path) => match bundle::export(&mut SystemRunner, env, defaults, &id, &path, now()) {
+                    Ok((_, text)) => (true, text),
+                    Err(why) => (false, why),
+                },
+            });
+            return;
+        }
         let result = match local_path(target) {
             None => Err("Als Ziel kommt nur eine Datei auf diesem Rechner in Frage.".to_string()),
             Some(path) => {
@@ -275,6 +297,31 @@ impl qobject::Themes {
 
     /// Eine Theme-Datei importieren.
     pub fn import_from(mut self: Pin<&mut Self>, source: &QUrl) {
+        if let Some(path) = local_path(source).filter(|p| bundle::is_bundle(p)) {
+            if *self.busy() {
+                return;
+            }
+            self.as_mut().set_busy(true);
+            self.as_mut().set_message(QString::default());
+            let qt_thread = self.qt_thread();
+            std::thread::spawn(move || {
+                let result = bundle::import(&mut SystemRunner, &Env::from_system(), &path, now());
+                let _ = qt_thread.queue(move |mut this| {
+                    let (ok, text) = match result {
+                        Ok((id, _, text)) => {
+                            this.as_mut().set_last_id(QString::from(&id));
+                            (true, text)
+                        }
+                        Err(why) => (false, why),
+                    };
+                    this.as_mut().set_message_ok(ok);
+                    this.as_mut().set_message(QString::from(&text));
+                    this.as_mut().set_busy(false);
+                    this.load();
+                });
+            });
+            return;
+        }
         let result = match local_path(source) {
             None => Err("Importieren lässt sich nur eine Datei von diesem Rechner.".to_string()),
             Some(path) => theme::import(&Env::from_system(), &path, now()).map(|(id, name)| {
@@ -284,4 +331,31 @@ impl qobject::Themes {
         };
         self.finish(result);
     }
+
+    /// Was einem Theme fehlt, als JSON.
+    pub fn missing_json(&self, id: &QString) -> QString {
+        let env = Env::from_system();
+        let defaults = Defaults::load(&env.defaults_file);
+        let missing = components_of(&env, defaults.as_ref(), &id.to_string())
+            .map(|c| packages::missing(&mut SystemRunner, &env, &c)).unwrap_or_default();
+        QString::from(&missing.to_json())
+    }
+
+    /// Die fehlenden Pakete eines Themes installieren (im Hintergrund).
+    pub fn install_missing(self: Pin<&mut Self>, id: &QString) {
+        let id = id.to_string();
+        self.work(move |env, defaults| {
+            let Some(components) = components_of(env, defaults, &id) else {
+                return (false, "Dieses Theme gibt es nicht (mehr).".to_string());
+            };
+            let missing = packages::missing(&mut SystemRunner, env, &components);
+            packages::install(&mut SystemRunner, &missing.packages)
+        });
+    }
+}
+
+/// Die Einstellungen eines Themes der Auswahl.
+fn components_of(env: &Env, defaults: Option<&Defaults>, id: &str) -> Option<std::collections::BTreeMap<String, String>> {
+    let entry = theme::catalog(env, defaults).into_iter().find(|e| e.id == id)?;
+    Some(entry.components.into_iter().filter(|c| !c.value.is_empty()).map(|c| (c.id.to_string(), c.value)).collect())
 }

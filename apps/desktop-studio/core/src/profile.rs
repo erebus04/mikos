@@ -182,6 +182,11 @@ pub fn delete(env: &Env, slug: &str) -> Result<(), String> {
     std::fs::remove_dir_all(&path).map_err(|e| format!("{} ließ sich nicht löschen: {e}", path.display()))
 }
 
+/// Die Einstellungen des Themes eines Profils (für das Nachinstallieren fehlender Bestandteile).
+pub fn components(env: &Env, slug: &str) -> Option<BTreeMap<String, String>> {
+    load(env, slug).map(|(_, file)| file.components)
+}
+
 /// Die Bilder, auf die gesicherte Profile verweisen (Werte, wie Plasma sie ablegt) – sie dürfen
 /// beim Aufräumen alter Zuschnitte nicht verschwinden.
 pub fn images(env: &Env) -> Vec<String> {

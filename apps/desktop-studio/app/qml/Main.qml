@@ -522,11 +522,14 @@ Kirigami.ApplicationWindow {
                 appearanceState = 2
                 return
             }
-            if (names[step - 1] === "theme" && current && current.backend && root.studio.selfTestTheme.length > 0 && themeState < 6) {
-                // den jetzigen Stand sichern, anwenden, exportieren, wieder importieren, das Importierte löschen
+            if (names[step - 1] === "theme" && current && current.backend && root.studio.selfTestTheme.length > 0 && themeState < 10) {
+                // den jetzigen Stand sichern, anwenden, exportieren (nur Namen und samt Dateien), beides
+                // wieder importieren und das Importierte löschen; dann Fehlendes nachinstallieren
                 const themes = current.backend
                 const file = themes.fileUrl(root.studio.selfTestTheme)
-                const done = ["", "sichern", "anwenden", "exportieren", "importieren", "löschen"]
+                const archive = themes.fileUrl(root.studio.selfTestTheme.replace(/\.json$/, "") + ".tar.gz")
+                const done = ["", "sichern", "anwenden", "exportieren", "samt Dateien exportieren", "importieren", "löschen",
+                              "samt Dateien importieren", "löschen", "Fehlendes installieren"]
                 if (themes.busy && ++themeTicks < 240) {
                     return
                 }
@@ -543,15 +546,36 @@ Kirigami.ApplicationWindow {
                     themes.apply(themes.lastId)
                     break
                 case 2:
-                    themes.exportTo(themes.lastId, file)
+                    themes.exportTo(themes.lastId, file, false)
                     break
                 case 3:
-                    themes.importFrom(file)
+                    themes.exportTo(themes.lastId, archive, true)
                     break
                 case 4:
-                    themes.remove(themes.lastId)
+                    themes.importFrom(file)
                     break
                 case 5:
+                    themes.remove(themes.lastId)
+                    break
+                case 6:
+                    themes.importFrom(archive)
+                    break
+                case 7:
+                    themes.remove(themes.lastId)
+                    break
+                case 8:
+                    // ein Theme, dem etwas fehlt: die Pakete dazu ermitteln und „installieren“ (im Bau eine Attrappe)
+                    if (root.studio.selfTestMissing.length > 0) {
+                        root.studio.report("Selbsttest Theme fehlt: " + themes.missingJson(root.studio.selfTestMissing))
+                        themes.installMissing(root.studio.selfTestMissing)
+                        break
+                    }
+                    if (current.entries.length > 0) {
+                        current.selectedId = current.entries[current.entries.length - 1].id
+                    }
+                    themeState = 10
+                    return
+                case 9:
                     // fürs Bildschirmfoto: einen Eintrag auswählen, damit seine Bestandteile zu sehen sind
                     if (current.entries.length > 0) {
                         current.selectedId = current.entries[current.entries.length - 1].id

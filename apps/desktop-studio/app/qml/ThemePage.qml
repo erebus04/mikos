@@ -35,10 +35,21 @@ Kirigami.ScrollablePage {
     // Für den Selbsttest im Paketbau: jede Rückfrage einmal öffnen und schließen – ein Fehler
     // darin fiele sonst erst beim Bedienen auf.
     function selfTestDialogs() {
-        for (const d of [saveDialog, confirmDialog, deleteDialog]) {
+        missingInfo = { packages: ["beispiel"], unknown: ["Icons „X“"], count: 2 }
+        for (const d of [saveDialog, confirmDialog, deleteDialog, exportChoice, installDialog]) {
             d.open()
             d.close()
         }
+    }
+
+    // was einem Theme fehlt: { packages: [...], unknown: [...], count }
+    property var missingInfo: ({ packages: [], unknown: [], count: 0 })
+    property string missingFor: ""
+
+    function askInstall(id) {
+        missingFor = id
+        missingInfo = JSON.parse(backend.missingJson(id))
+        installDialog.open()
     }
 
     // Vom Hauptfenster gerufen, wenn es wieder nach vorn kommt.
@@ -282,7 +293,7 @@ Kirigami.ScrollablePage {
                         text: "Exportieren …"
                         icon.name: "document-export"
                         enabled: !page.backend.busy
-                        onClicked: exportDialog.open()
+                        onClicked: exportChoice.open()
                     }
                     QQC2.Button {
                         visible: page.selected !== null && page.selected.origin === "saved"
@@ -334,12 +345,25 @@ Kirigami.ScrollablePage {
                         }
                     }
                 }
-                QQC2.Label {
+                RowLayout {
                     Layout.fillWidth: true
-                    visible: page.selected !== null && page.selected.missing > 0 && page.selected.origin === "saved"
-                    wrapMode: Text.WordWrap
-                    color: Kirigami.Theme.disabledTextColor
-                    text: "Was nicht installiert ist, wird beim Anwenden übersprungen."
+                    visible: page.selected !== null && page.selected.missing > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: page.selected && page.selected.origin === "saved"
+                              ? "Was nicht installiert ist, wird beim Anwenden übersprungen – oder hier nachinstalliert."
+                              : "Fehlende Bestandteile lassen sich nachinstallieren."
+                    }
+                    QQC2.Button {
+                        text: "Installieren …"
+                        icon.name: "download"
+                        enabled: !page.backend.busy
+                        onClicked: page.askInstall(page.selected.id)
+                    }
                 }
             }
         }
@@ -576,21 +600,91 @@ Kirigami.ScrollablePage {
         id: importDialog
 
         title: "Theme importieren"
-        nameFilters: ["Themes von Desktop Studio (*.json)", "Alle Dateien (*)"]
+        nameFilters: ["Themes von Desktop Studio (*.json *.tar.gz *.tgz)", "Alle Dateien (*)"]
         onAccepted: page.backend.importFrom(selectedFile)
     }
 
     FileDialog {
         id: exportDialog
 
-        title: "Theme exportieren"
+        // samt Dateien (Archiv) oder nur die Namen
+        property bool withFiles: false
+
+        title: withFiles ? "Theme samt Dateien exportieren" : "Theme exportieren"
         fileMode: FileDialog.SaveFile
-        defaultSuffix: "json"
-        nameFilters: ["Themes von Desktop Studio (*.json)"]
+        defaultSuffix: withFiles ? "tar.gz" : "json"
+        nameFilters: withFiles ? ["Archiv samt Dateien (*.tar.gz)"] : ["Themes von Desktop Studio (*.json)"]
         onAccepted: {
             if (page.selected) {
-                page.backend.exportTo(page.selected.id, selectedFile)
+                page.backend.exportTo(page.selected.id, selectedFile, withFiles)
             }
         }
+    }
+
+    Kirigami.PromptDialog {
+        id: exportChoice
+
+        title: page.selected ? "„" + page.selected.name + "“ exportieren" : ""
+        subtitle: "Nur die Namen: eine kleine Textdatei; auf einem anderen Rechner müssen die Bestandteile installiert sein.\n\n"
+                  + "Samt Dateien: ein Archiv mit Farbschema, Plasma-Stil, Icons, Mauszeiger, Kvantum- und GTK-Theme, "
+                  + "so wie sie hier installiert sind. Das Globale Design und Programmteile (Anwendungsstil, manche "
+                  + "Fensterrahmen) kommen nur beim Namen mit – sie können Programmcode enthalten."
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Abbrechen"
+                icon.name: "dialog-cancel"
+                onTriggered: exportChoice.close()
+            },
+            Kirigami.Action {
+                text: "Nur die Namen …"
+                icon.name: "text-x-generic"
+                onTriggered: {
+                    exportChoice.close()
+                    exportDialog.withFiles = false
+                    exportDialog.open()
+                }
+            },
+            Kirigami.Action {
+                text: "Samt Dateien …"
+                icon.name: "package-x-generic"
+                onTriggered: {
+                    exportChoice.close()
+                    exportDialog.withFiles = true
+                    exportDialog.open()
+                }
+            }
+        ]
+    }
+
+    Kirigami.PromptDialog {
+        id: installDialog
+
+        title: "Fehlendes installieren?"
+        subtitle: (page.missingInfo.packages.length > 0
+                   ? "Diese Pakete bringen die fehlenden Bestandteile mit: " + page.missingInfo.packages.join(", ")
+                     + ". Das System fragt nach dem Passwort."
+                   : "Für die fehlenden Bestandteile ließ sich kein Paket finden.")
+                  + (page.missingInfo.unknown.length > 0
+                     ? "\n\nOhne bekanntes Paket: " + page.missingInfo.unknown.join(", ")
+                       + ". Welches Paket eine Datei enthält, zeigt „pacman -F“ – dafür muss die Dateiliste einmal geladen sein (sudo pacman -Fy)."
+                     : "")
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: page.missingInfo.packages.length > 0 ? "Abbrechen" : "Schließen"
+                icon.name: "dialog-cancel"
+                onTriggered: installDialog.close()
+            },
+            Kirigami.Action {
+                text: "Installieren"
+                icon.name: "download"
+                enabled: page.missingInfo.packages.length > 0
+                onTriggered: {
+                    installDialog.close()
+                    page.backend.installMissing(page.missingFor)
+                }
+            }
+        ]
     }
 }

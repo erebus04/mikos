@@ -52,9 +52,18 @@ Kirigami.ScrollablePage {
 
     // Für den Selbsttest im Paketbau: jede Rückfrage einmal öffnen und schließen – ein Fehler
     // darin fiele sonst erst beim Bedienen auf.
+    // was einem Profil fehlt: { packages: [...], unknown: [...], count }
+    property var missingInfo: ({ packages: [], unknown: [], count: 0 })
+
+    function askInstall(entry) {
+        asked = entry
+        missingInfo = JSON.parse(backend.missingJson(entry.id))
+        installDialog.open()
+    }
+
     function selfTestDialogs() {
         asked = entries.length > 0 ? entries[0] : null
-        for (const d of [saveDialog, applyDialog, overwriteDialog, deleteDialog]) {
+        for (const d of [saveDialog, applyDialog, overwriteDialog, deleteDialog, installDialog]) {
             d.open()
             d.close()
         }
@@ -260,12 +269,23 @@ Kirigami.ScrollablePage {
                             text: "Leisten: " + card.modelData.layoutName
                                   + (card.modelData.wallpaperName.length > 0 ? "\nHintergrund: " + card.modelData.wallpaperName : "")
                         }
-                        QQC2.Label {
+                        RowLayout {
                             Layout.fillWidth: true
                             visible: card.modelData.missing.length > 0
-                            wrapMode: Text.WordWrap
-                            color: Kirigami.Theme.neutralTextColor
-                            text: "Hier nicht installiert, wird übersprungen: " + card.modelData.missing.join(", ")
+                            spacing: Kirigami.Units.smallSpacing
+
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                color: Kirigami.Theme.neutralTextColor
+                                text: "Hier nicht installiert, wird übersprungen: " + card.modelData.missing.join(", ")
+                            }
+                            QQC2.Button {
+                                text: "Installieren …"
+                                icon.name: "download"
+                                enabled: !page.backend.busy
+                                onClicked: page.askInstall(card.modelData)
+                            }
                         }
                         QQC2.Label {
                             Layout.fillWidth: true
@@ -435,6 +455,39 @@ Kirigami.ScrollablePage {
                         if (page.selectedId === page.asked.id) {
                             page.selectedId = ""
                         }
+                    }
+                }
+            }
+        ]
+    }
+
+    Kirigami.PromptDialog {
+        id: installDialog
+
+        title: "Fehlendes installieren?"
+        subtitle: (page.missingInfo.packages.length > 0
+                   ? "Diese Pakete bringen die fehlenden Bestandteile mit: " + page.missingInfo.packages.join(", ")
+                     + ". Das System fragt nach dem Passwort."
+                   : "Für die fehlenden Bestandteile ließ sich kein Paket finden.")
+                  + (page.missingInfo.unknown.length > 0
+                     ? "\n\nOhne bekanntes Paket: " + page.missingInfo.unknown.join(", ")
+                       + ". Welches Paket eine Datei enthält, zeigt „pacman -F“ – dafür muss die Dateiliste einmal geladen sein (sudo pacman -Fy)."
+                     : "")
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: page.missingInfo.packages.length > 0 ? "Abbrechen" : "Schließen"
+                icon.name: "dialog-cancel"
+                onTriggered: installDialog.close()
+            },
+            Kirigami.Action {
+                text: "Installieren"
+                icon.name: "download"
+                enabled: page.missingInfo.packages.length > 0
+                onTriggered: {
+                    installDialog.close()
+                    if (page.asked) {
+                        page.backend.installMissing(page.asked.id)
                     }
                 }
             }

@@ -5,6 +5,7 @@
 //! etwas ändern, laufen über [`run::Runner`]; in den Tests steht dort eine Attrappe.
 
 pub mod accent;
+pub mod bundle;
 pub mod appearance;
 pub mod defaults;
 pub mod desk;
@@ -13,6 +14,7 @@ pub mod ini;
 pub mod layout;
 pub mod overview;
 pub mod own_layout;
+pub mod packages;
 pub mod profile;
 pub mod report;
 pub mod run;
