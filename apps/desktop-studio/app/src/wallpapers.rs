@@ -19,6 +19,7 @@ pub mod qobject {
         #[qproperty(QString, entries_json, cxx_name = "entriesJson")]
         #[qproperty(bool, mikos)]
         #[qproperty(bool, busy)]
+        #[qproperty(bool, installing)]
         #[qproperty(QString, message)]
         #[qproperty(bool, message_ok, cxx_name = "messageOk")]
         type Wallpapers = super::WallpapersRust;
@@ -41,6 +42,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "dismissMessage"]
         fn dismiss_message(self: Pin<&mut Self>);
+
+        /// Das Paket mit den zum Design passenden Hintergründen installieren. Fragt über das
+        /// System nach dem Verwalter-Passwort; danach wird die Auswahl neu eingelesen.
+        #[qinvokable]
+        #[cxx_name = "installExtra"]
+        fn install_extra(self: Pin<&mut Self>);
 
         /// Ein Wallpaper setzen. `path` ist der Ordner eines Pakets oder eine Bilddatei; Bilder
         /// werden vorher für den Bildschirm zugeschnitten.
@@ -79,8 +86,10 @@ pub struct WallpapersRust {
     entries_json: QString,
     /// Ist das ein MikOS-System?
     mikos: bool,
-    /// Läuft gerade ein Zuschnitt oder das Setzen?
+    /// Läuft gerade ein Zuschnitt, das Setzen oder eine Installation?
     busy: bool,
+    /// Wird gerade das Zusatzpaket installiert?
+    installing: bool,
     /// Ergebnis des letzten Setzens, leer wenn es nichts zu melden gibt
     message: QString,
     /// Hat das letzte Setzen geklappt?
@@ -146,6 +155,28 @@ impl qobject::Wallpapers {
     /// Meldung ausblenden.
     pub fn dismiss_message(self: Pin<&mut Self>) {
         self.set_message(QString::default());
+    }
+
+    /// Das Zusatzpaket installieren (im Hintergrund).
+    pub fn install_extra(mut self: Pin<&mut Self>) {
+        if *self.busy() {
+            return;
+        }
+        self.as_mut().set_busy(true);
+        self.as_mut().set_installing(true);
+        self.as_mut().set_message(QString::default());
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let (ok, text) = wallpaper::install_extra(&mut SystemRunner);
+            let _ = qt_thread.queue(move |mut this| {
+                this.as_mut().set_message_ok(ok);
+                this.as_mut().set_message(QString::from(&text));
+                this.as_mut().set_installing(false);
+                this.as_mut().set_busy(false);
+                let (w, h) = this.rust().target;
+                this.load(w as i32, h as i32);
+            });
+        });
     }
 
     /// Ein Wallpaper setzen (im Hintergrund).

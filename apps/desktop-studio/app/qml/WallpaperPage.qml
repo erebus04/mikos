@@ -333,12 +333,51 @@ Kirigami.ScrollablePage {
             onClicked: page.showAll = !page.showAll
         }
 
-        Kirigami.InlineMessage {
+        // Mehr Auswahl: das Paket mit den dunklen Hintergründen, solange es fehlt
+        Kirigami.AbstractCard {
             Layout.fillWidth: true
-            visible: !page.hasRecommended
-            type: Kirigami.MessageType.Information
-            text: "Mehr Auswahl: Das Paket „archlinux-wallpaper“ bringt dunkle Hintergründe mit, die zum Design passen. "
-                  + "Im Terminal: sudo pacman -S archlinux-wallpaper – danach erscheinen sie hier."
+            visible: !page.hasRecommended || page.backend.installing
+
+            contentItem: RowLayout {
+                spacing: Kirigami.Units.largeSpacing
+
+                Kirigami.Icon {
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                    source: "preferences-desktop-wallpaper"
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 4
+                        text: "Mehr Hintergründe"
+                        elide: Text.ElideRight
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: page.backend.installing
+                            ? "Wird geladen und installiert …"
+                            : "Dunkle Hintergründe, die zum Design passen (Paket „archlinux-wallpaper“, rund 36 MB). Fragt nach dem Passwort."
+                    }
+                }
+                QQC2.BusyIndicator {
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                    running: page.backend.installing
+                    visible: running
+                }
+                QQC2.Button {
+                    text: "Installieren"
+                    icon.name: "download"
+                    enabled: !page.backend.busy
+                    onClicked: page.backend.installExtra()
+                }
+            }
         }
 
     }

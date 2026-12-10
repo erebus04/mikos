@@ -139,6 +139,7 @@ Kirigami.ApplicationWindow {
         property int layoutTicks: 0
         property int themeState: 0   // Theme im Selbsttest: sichern, anwenden, exportieren, importieren, löschen
         property int themeTicks: 0
+        property int wallpaperShot: 0 // 0 Anfang der Seite festhalten, 1 ans Ende geblättert, 2 erledigt
         property int overviewState: 0 // Übersicht im Selbsttest: 0 offen, 1 Vorgabe wird gesetzt, 2 Foto, 3 Liste aufklappen, 4 erledigt
         property int overviewTicks: 0
         readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, infoPage]
@@ -255,9 +256,37 @@ Kirigami.ApplicationWindow {
                     }
                     root.studio.report("Selbsttest Wallpaper: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
                     applyState = 2
+                    // danach das Zusatzpaket „installieren“ (im Paketbau antwortet eine Attrappe)
+                    if (root.studio.selfTestInstall) {
+                        current.backend.installExtra()
+                        applyState = 3
+                        applyTicks = 0
+                    }
+                    return
+                }
+                if (applyState === 3) {
+                    if (current.backend.busy && ++applyTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Zusatzpaket: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
+                    applyState = 2
                     return
                 }
                 if (root.studio.shotDir.length > 0 && ++settle < 5) {
+                    return
+                }
+                // zwei Fotos: der Anfang der Seite und ihr Ende mit dem Angebot „Mehr Hintergründe“
+                if (wallpaperShot === 0) {
+                    wallpaperShot = 1
+                    shoot(root.pageStack, "2-wallpaper", function () {
+                        if (current.flickable) {
+                            current.flickable.contentY = Math.max(0, current.flickable.contentHeight - current.flickable.height)
+                        }
+                    })
+                    return
+                }
+                if (wallpaperShot === 1) {
+                    wallpaperShot = 2
                     return
                 }
             }
@@ -325,7 +354,7 @@ Kirigami.ApplicationWindow {
                 themeTicks = 0
                 return
             }
-            shoot(root.pageStack, step + "-" + names[step - 1] + (names[step - 1] === "uebersicht" ? "-alle" : ""), afterPage)
+            shoot(root.pageStack, step + "-" + names[step - 1] + (names[step - 1] === "uebersicht" ? "-alle" : names[step - 1] === "wallpaper" ? "-ende" : ""), afterPage)
         }
     }
 }

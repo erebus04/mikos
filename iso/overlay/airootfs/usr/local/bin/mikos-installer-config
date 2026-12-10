@@ -368,6 +368,24 @@ def patch_branding(root, report):
         style["SidebarTextCurrent"] = "#1E222A"
     dump(d, desc_path, "Erzeugt von mikos-installer-config aus dem Branding 'cachyos'")
 
+    # Die Leiste mit den Schritten (unten im Fenster) ist in QML geschrieben und zeigt die Namen aus
+    # dem Programm. Wechselt man auf der ersten Seite die Sprache, erfährt die Leiste davon nichts,
+    # die Schritte blieben englisch. Abhilfe: die Beschriftung an zwei Werte hängen, die sich bei
+    # jedem Sprachwechsel (nextLabel) und bei jedem Schritt (currentStepIndex) melden – dann fragt
+    # sie den Namen neu ab.
+    sidebar = dst / "calamares-sidebar.qml"
+    plain = "text: display;"
+    following = ("text: { var anstoss = ViewManager.nextLabel + ViewManager.currentStepIndex; "
+                 "return anstoss.length >= 0 ? display : \"\"; }  // MikOS: folgt dem Sprachwechsel")
+    text = sidebar.read_text(encoding="utf-8") if sidebar.is_file() else ""
+    if text.count(plain) == 1 and "import io.calamares.ui" in text:
+        sidebar.write_text(text.replace(plain, following), encoding="utf-8")
+        report.append("Leiste der Schritte folgt dem Sprachwechsel")
+    else:
+        # nur ein Schönheitsfehler – kein Grund, den Installer nicht zu starten
+        report.append("HINWEIS: Leiste der Schritte nicht angepasst (calamares-sidebar.qml von CachyOS "
+                      "sieht anders aus als erwartet); nach einem Sprachwechsel bleiben die Schritte englisch")
+
     assets = root / "usr/share/mikos/installer"
     # Eigene Bilderfolge statt der von CachyOS
     if (assets / "show.qml").is_file():

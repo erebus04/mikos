@@ -13,6 +13,8 @@ depends=(
   'mikos-theme-kde' 'mikos-theme-gtk' 'mikos-icons' 'mikos-sddm' 'kvantum'
   # Anwendungen
   'onlyoffice-bin' 'helium-browser-bin' 'freecad' 'flatpak'
+  # Desktop Studio: Wallpaper, Layout und Theme einstellen
+  'mikos-desktop-studio'
 )
 _root="$startdir/../.."
 

@@ -83,7 +83,7 @@ check() {
   install -dm755 "$srcdir/stubs"
   local tool
   for tool in plasma-apply-wallpaperimage kwriteconfig6 plasma-apply-colorscheme plasma-apply-desktoptheme \
-              plasma-apply-cursortheme plasma-apply-lookandfeel plasma-changeicons mikos-look; do
+              plasma-apply-cursortheme plasma-apply-lookandfeel plasma-changeicons mikos-look pkexec; do
     printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$tool" "$calls" > "$srcdir/stubs/$tool"
     chmod 755 "$srcdir/stubs/$tool"
   done
@@ -133,7 +133,7 @@ STUB
        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
        DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" \
        DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
-       DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus DESKTOP_STUDIO_SELFTEST_RESET=widget-style \
+       DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus DESKTOP_STUDIO_SELFTEST_RESET=widget-style DESKTOP_STUDIO_SELFTEST_INSTALL=1 \
        DESKTOP_STUDIO_SELFTEST_THEME="$exported" DESKTOP_STUDIO_CHANGE_ICONS="$srcdir/stubs/plasma-changeicons" \
        timeout 180 "$app" --selftest > "$out" 2>&1; then
     cat "$out"
@@ -156,6 +156,10 @@ STUB
   # Das Setzen: Meldung der Oberfläche, Aufrufe der Werkzeuge, die zugeschnittene Datei
   grep -qF 'Selbsttest Wallpaper: „Mein Testbild.png“ ist gesetzt als Desktop-Hintergrund und Sperrbildschirm.' "$out" \
     || { cat "$out"; echo "mikos-desktop-studio: Das Setzen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
+  # „Mehr Hintergründe“: ein Aufruf über pkexec, mit festem Paketnamen und ohne Auffrischen der Listen
+  grep -qF 'Selbsttest Zusatzpaket: „archlinux-wallpaper“ ist installiert.' "$out" \
+    && grep -qxF 'pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar archlinux-wallpaper' "$calls" \
+    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Installieren des Zusatzpakets im Selbsttest hat nicht geklappt." >&2; return 1; }
   local set_file
   set_file=$(sed -n 's/^plasma-apply-wallpaperimage //p' "$calls")
   [[ $set_file == "$srcdir"/home/.local/share/wallpapers/desktop-studio/Mein-Testbild-*x*-m020.png && -f $set_file ]] \
@@ -197,7 +201,7 @@ STUB
     && grep -qxF 'plasma-changeicons ProbeIcons' "$calls" \
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Fusion' "$calls" \
     || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Anwenden des Themes." >&2; return 1; }
-  [[ $(wc -l < "$calls") == 13 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
+  [[ $(wc -l < "$calls") == 14 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest." >&2; return 1; }
 }
 
 package() {

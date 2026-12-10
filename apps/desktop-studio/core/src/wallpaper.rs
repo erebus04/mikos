@@ -398,6 +398,34 @@ fn run_step(runner: &mut dyn Runner, label: &'static str, program: &str, args: &
     }
 }
 
+/// Das Paket mit den dunklen Hintergründen, die zum Design passen (siehe [`HINTS`]).
+pub const EXTRA_PACKAGE: &str = "archlinux-wallpaper";
+
+/// Installiert [`EXTRA_PACKAGE`]. Dazu braucht es Verwalterrechte: `pkexec` fragt in einem eigenen
+/// Fenster nach dem Passwort und startet dann `pacman`. Das Paket steht fest im Aufruf; von außen
+/// kommt nichts hinein. Gibt Erfolg und einen Text für die Oberfläche zurück.
+///
+/// Bewusst ohne `-y`: Die Paketlisten nur für ein einzelnes Paket aufzufrischen, kann ein System
+/// in einen halb aktualisierten Zustand bringen. Sind die Listen veraltet, schlägt das Laden fehl,
+/// und die Meldung rät zum Aktualisieren.
+pub fn install_extra(runner: &mut dyn Runner) -> (bool, String) {
+    let args: Vec<String> = ["/usr/bin/pacman", "-S", "--needed", "--noconfirm", "--noprogressbar", EXTRA_PACKAGE]
+        .iter().map(|a| (*a).to_string()).collect();
+    match runner.run("pkexec", &args) {
+        Err(why) => (false, format!("Das Installieren ließ sich nicht starten: {why}.")),
+        Ok(out) if out.code == 0 => (true, format!("„{EXTRA_PACKAGE}“ ist installiert. Die neuen Hintergründe stehen jetzt in der Auswahl.")),
+        // pkexec: 126 = Passwortabfrage geschlossen, 127 = Anmeldung nicht möglich oder abgelehnt
+        Ok(out) if out.code == 126 => (false, "Abgebrochen – es wurde nichts installiert.".to_string()),
+        Ok(out) if out.code == 127 => (false, "Die Anmeldung als Verwalter hat nicht geklappt – es wurde nichts installiert.".to_string()),
+        Ok(out) => {
+            let lines: Vec<&str> = out.text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+            let why = lines.iter().rev().find(|l| l.starts_with("error:") || l.starts_with("Fehler:")).or(lines.last())
+                .map_or_else(|| format!("pacman meldet einen Fehler (Code {})", out.code), |l| (*l).to_string());
+            (false, format!("„{EXTRA_PACKAGE}“ ließ sich nicht installieren: {why} – oft hilft es, zuerst das System zu aktualisieren (im Terminal: sudo pacman -Syu) und es dann noch einmal zu versuchen."))
+        }
+    }
+}
+
 /// Setzt ein Wallpaper als Desktop-Hintergrund (alle Bildschirme) und/oder Sperrbildschirm.
 ///
 /// `path` ist eine Bilddatei oder der Ordner eines Wallpaper-Pakets. Benutzt werden nur die Wege,
@@ -665,5 +693,33 @@ mod tests {
         let steps = apply(&mut r, "/x.png", Kind::Image, false, true);
         assert_eq!(steps[0].detail, "„kwriteconfig6“ ist nicht installiert");
         assert_eq!(r.calls.len(), 1, "nach dem ersten Fehler keine weiteren Aufrufe");
+    }
+
+    #[test]
+    fn zusatzpaket_installieren() {
+        // genau ein Aufruf, mit festem Paketnamen und ohne Auffrischen der Paketlisten
+        let mut r = RecordingRunner::default();
+        let (ok, text) = install_extra(&mut r);
+        assert!(ok && text.starts_with("„archlinux-wallpaper“ ist installiert."), "{text}");
+        assert_eq!(r.calls, [["pkexec", "/usr/bin/pacman", "-S", "--needed", "--noconfirm", "--noprogressbar", "archlinux-wallpaper"]]);
+
+        // pacman scheitert: die Fehlerzeile steht in der Meldung, nicht die letzte Zeile der Ausgabe
+        let mut r = RecordingRunner { failing: vec![("pkexec".into(), "resolving dependencies...\nerror: failed retrieving file 'x.pkg.tar.zst' from mirror : 404\nwarning: failed to retrieve some files\n".into())], ..Default::default() };
+        let (ok, text) = install_extra(&mut r);
+        assert!(!ok && text.contains("error: failed retrieving file") && text.contains("sudo pacman -Syu"), "{text}");
+        // pkexec fehlt
+        let mut r = RecordingRunner { missing: vec!["pkexec".into()], ..Default::default() };
+        assert_eq!(install_extra(&mut r), (false, "Das Installieren ließ sich nicht starten: „pkexec“ ist nicht installiert.".to_string()));
+
+        // Passwortabfrage geschlossen oder Anmeldung abgelehnt: keine Fehlermeldung von pacman
+        struct Code(i32);
+        impl Runner for Code {
+            fn run(&mut self, _: &str, _: &[String]) -> Result<crate::run::Output, String> {
+                Ok(crate::run::Output { code: self.0, text: "Error executing command as another user: Request dismissed".into() })
+            }
+        }
+        assert_eq!(install_extra(&mut Code(126)), (false, "Abgebrochen – es wurde nichts installiert.".to_string()));
+        assert!(install_extra(&mut Code(127)).1.starts_with("Die Anmeldung als Verwalter"));
+        assert!(install_extra(&mut Code(1)).1.contains("Request dismissed"));
     }
 }
