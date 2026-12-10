@@ -1,7 +1,7 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.10 – Übersicht, Wallpaper, Layout, Theme und
+Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.11 – Übersicht, Wallpaper, Layout, Theme und
 Profile.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
@@ -161,6 +161,16 @@ darunter die Auswahl. Auf einem frischen System ist „MikOS Gipfel“ der erste
   Wechsel („alle 15 Minuten“ …), für Desktop und/oder Sperrbildschirm, mit Dock auch nur für einen
   Bildschirm. Zum schnellen Prüfen „jede Minute“ wählen. „Rückgängig“ stellt das Bild davor wieder
   her.
+
+**Anmeldebildschirm (neu in 0.11):** Unter „Setzen als“ steht „Anmeldebildschirm: Hintergrund von
+MikOS – ändern fragt nach dem Passwort“ und der Knopf „Für die Anmeldung übernehmen“. Er übernimmt
+das gewählte Bild (zugeschnitten wie für den Desktop) für den Anmeldebildschirm; das System fragt
+nach dem Passwort, das Fenster nennt „Hintergrund des Anmeldebildschirms ändern“. Abmelden: Der
+Anmeldebildschirm zeigt das Bild. „Vorgabe“ stellt den Gipfel wieder her (wieder mit Passwort).
+Dafür braucht es das neue `mikos-sddm` (kommt mit `sudo pacman -Syu`); ohne steht dort „lässt
+sich hier nicht ändern“. Gegenprobe danach: `pacman -Qkk mikos-sddm` meldet keine geänderten
+Dateien – die Wahl steht in `configs/mikos.conf.user` und `/var/lib/mikos-sddm`, die dem Paket
+nicht gehören.
 
 Ohne „nur auf …“ wird auf allen Bildschirmen dasselbe Bild gesetzt. Zugeschnitten ist es für den
 gewählten; auf den anderen schneidet Plasma es selbst mittig zu.

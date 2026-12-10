@@ -132,7 +132,7 @@ Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, ode
   Probe der Paketquelle sucht in Desktop Studio und Vela nach AVX-512-Befehlen.
 - **Gebaut wird gegen die Pakete von CachyOS** (Stufe x86-64-v3), nicht gegen die von Arch, damit
   übersetzte Pakete zu den Bibliotheken auf den Rechnern passen.
-- **Anmelde-Hintergrund** ist nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).
+- **Anmelde-Hintergrund** ändert nur das Werkzeug von `mikos-sddm` (`SDDM_BACKGROUND_CHANGE="tool"`, seit 0.11 von Desktop Studio).
 
 ## Erledigt und von Mike am Notebook bestätigt (08.12.)
 
@@ -303,6 +303,17 @@ Anmeldung, 5 Snapshots eingestellt.
      über eine Liste sicher bekannter Pakete, sonst `pacman -F` (nur mit geladener Dateiliste).
      Archiv ohne Programmcode; der Import prüft zweimal und ersetzt nichts. Zwei Raster liefen beim
      Anordnen in eine Schleife (Spalten aus der eigenen Breite); jetzt aus der Seitenbreite.
+     Veröffentlicht am 10.12.
+   - **0.11.0 Hintergrund des Anmeldebildschirms – gebaut am 10.12.** Neue Regel in
+     VORGABEN.md (Punkt 5): Den Hintergrund ändert nur das Werkzeug von `mikos-sddm`
+     (`/usr/lib/mikos/sddm-hintergrund`, über `pkexec`, Polkit-Regel mit Anmeldung als Verwalter).
+     Es kopiert das Bild nach `/var/lib/mikos-sddm` und schreibt `configs/mikos.conf.user` in den
+     Theme-Ordner – das ist der Weg, den SDDM vorsieht und den auch die Einstellungsseite von KDE
+     geht (Debian hält eine Datei unter `/usr` für falsch, KDE sagt, SDDM erwarte sie dort; für
+     MikOS genügt, dass sie keinem Paket gehört). Der Fork von SilentSDDM lädt Hintergründe mit
+     absolutem Pfad (Commit 790576b) und fällt bei einem Ladefehler auf `mikos.png` zurück. Vorgaben:
+     `SDDM_BACKGROUND_CHANGE="tool"`, neu `SDDM_BACKGROUND_TOOL`, `SDDM_BACKGROUND_DIR`. An echtem
+     SDDM noch nicht geprüft; die SDDM-Probe lädt den Anmeldebildschirm mit eigenem Bild.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf

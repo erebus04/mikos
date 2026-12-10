@@ -6,6 +6,16 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.11:
+
+- **Anmeldebildschirm** (Wallpaper-Seite, `core/src/login.rs`) – nur über das Werkzeug von
+  `mikos-sddm` (`/usr/lib/mikos/sddm-hintergrund`, Aufruf `pkexec … setzen BILD` bzw.
+  `zuruecksetzen`, Polkit-Regel `org.mikos.sddm-hintergrund`). Das Werkzeug kopiert das Bild nach
+  `/var/lib/mikos-sddm` und trägt es in `configs/mikos.conf.user` im Theme-Ordner ein (SDDM liest
+  zur Theme-Konfiguration eine gleichnamige `.user`-Datei); der Fork von SilentSDDM lädt dafür
+  Hintergründe mit absolutem Pfad. Angeboten wird das nur, wenn die Vorgaben es erlauben
+  (`SDDM_BACKGROUND_CHANGE="tool"`) und das Werkzeug da ist.
+
 Fassung 0.10:
 
 - **Fehlendes nachinstallieren** (Theme- und Profil-Seite, `core/src/packages.rs`) – zu jedem
@@ -119,8 +129,9 @@ Fassung 0.6 (Stand 0.6.1):
   Sperrbildschirm, über die Wege, die Plasma dafür vorsieht (`plasma-apply-wallpaperimage`,
   `kwriteconfig6`) und ohne Systemrechte. Zuschnitte liegen unter
   `~/.local/share/wallpapers/desktop-studio`; das Original bleibt unverändert.
-  Auf MikOS steht das Standard-Wallpaper an erster Stelle, und der Anmeldebildschirm wird nicht
-  angefasst – anders als in der Python-Fassung, die auch SilentSDDM umgestellt hat.
+  Auf MikOS steht das Standard-Wallpaper an erster Stelle. Den Anmeldebildschirm ändert die App
+  nur über das Werkzeug von `mikos-sddm` (siehe 0.11) – anders als die Python-Fassung, die
+  SilentSDDM selbst umgestellt hat.
   Fehlt das Paket `archlinux-wallpaper` mit den dunklen Hintergründen, die zum Design passen,
   bietet die Seite an, es zu installieren. Das ist die einzige Stelle, an der Desktop Studio
   Systemrechte braucht: ein fester Aufruf `pkexec /usr/bin/pacman -S --needed --noconfirm

@@ -57,6 +57,8 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Nur „Sperrbildschirm“ angehakt: `Super+L` zeigt das neue Bild, der Desktop bleibt
 - [ ] „Diashow …“ mit „jede Minute“: Desktop wechselt das Bild; mit Sperrbildschirm auch dort
 - [ ] „Rückgängig“ nach der Diashow: das Einzelbild davor ist zurück
+- [ ] „Für die Anmeldung übernehmen“: Passwortabfrage „Hintergrund des Anmeldebildschirms ändern“; nach dem Abmelden zeigt der Anmeldebildschirm das Bild
+- [ ] „Vorgabe“ beim Anmeldebildschirm: wieder der Gipfel; `pacman -Qkk mikos-sddm` meldet nichts
 
 ### E. Layout
 - [ ] Fünf Karten mit Vorschau, „MikOS-Standard“ zuerst und als „Vorgabe“ markiert
