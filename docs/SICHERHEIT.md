@@ -1,6 +1,6 @@
 # Sicherheit von Desktop Studio
 
-Stand: 10.12.2026, Fassung 0.12. Durchgesehen wurden der ganze Quelltext der App
+Stand: 10.12.2026, Fassung 0.13. Durchgesehen wurden der ganze Quelltext der App
 (`apps/desktop-studio`), das Werkzeug für den Anmeldebildschirm (`packages/mikos-sddm`) und die
 Rust-Bausteine, die eingebaut werden. Diese Datei hält fest, wovor die App sich schützt, wo sie
 Systemrechte braucht und was bewusst offen bleibt. Bei jeder neuen Stelle mit Systemrechten oder
@@ -19,13 +19,16 @@ fremden Dateien wird sie fortgeschrieben.
 
 ## Wo Systemrechte gebraucht werden
 
-Nur an drei Stellen, jeweils über `pkexec` mit fest eingebautem Programm. Das System fragt nach
-dem Passwort eines Verwalters; die App selbst sieht es nie.
+Nur an diesen Stellen, jeweils über `pkexec` mit fest eingebautem Programm. Das System fragt nach
+dem Passwort eines Verwalters; die App selbst sieht es nie. Einzige Ausnahme ohne Passwort ist das
+Werkzeug, das nur die Liste der Snapshots liest.
 
 | Stelle | Aufruf | Geprüft wird |
 |---|---|---|
 | Wallpaper: Zusatzpaket | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar archlinux-wallpaper` | fester Paketname |
 | Theme/Profil: Fehlendes nachinstallieren | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar <Pakete>` | Pakete kommen aus einer festen Liste oder aus `pacman -Fqx` zu Dateinamen; jeder Name muss wie ein Paketname aussehen (Kleinbuchstaben, Ziffern, `@._+-`, nicht mit `-` oder `.` am Anfang) – Optionen lassen sich so nicht einschleusen |
+| System: Snapshots lesen (0.13) | `pkexec /usr/lib/desktop-studio/snapshots-lesen` | nimmt keine Argumente, führt nur `snapper --jsonout -c root list` aus. Polkit-Regel `org.mikos.desktop-studio.snapshots`: ohne Passwort, aber nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`, sonst `no`) – die Liste nennt Zeitpunkte und Paketbefehle, nichts Vertrauliches |
+| System: ändern (0.13) | `pkexec /usr/lib/desktop-studio/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.desktop-studio.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts` (fest auf linux-cachyos bzw. linux-cachyos-lts abgebildet), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Grafikpakete nur aus einer festen Liste; Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Pakete ohne `-y` (keine halbe Aktualisierung) |
 | Anmeldebildschirm | `pkexec /usr/lib/mikos/sddm-hintergrund setzen BILD` bzw. `zuruecksetzen` | Pfad des Werkzeugs aus den Vorgaben von MikOS; die App nimmt es nur, wenn es ein absoluter Pfad zu einer Datei ist, die nur ihr Besitzer ändern darf. Die Polkit-Regel `org.mikos.sddm-hintergrund` gilt nur für genau dieses Programm (`auth_admin_keep`) |
 
 `pacman` wird nie über die Shell aufgerufen; alle Befehle laufen mit getrennten Argumenten
@@ -88,7 +91,12 @@ eingebaut; das Symbol des Starters aus den Vorgaben darf nur Buchstaben, Ziffern
 - Umgebungsvariablen für Tests (`DESKTOP_STUDIO_DEFAULTS`, `DESKTOP_STUDIO_CHANGE_ICONS`,
   `DESKTOP_STUDIO_SYSTEM_ROOT`, `DESKTOP_STUDIO_SELFTEST_*`) wirken nur für den Benutzer, der sie
   setzt, und führen zu keinem Recht, das er nicht schon hat. Die Selbsttest-Abläufe laufen nur
-  mit `--selftest`.
+  mit `--selftest`. Zeigen die Vorgaben auf andere Werkzeuge (`SYSTEM_TOOL_DIR`, nur über
+  `DESKTOP_STUDIO_DEFAULTS` möglich), fragt pkexec für diese nach der allgemeinen Regel – mit
+  Passwort und ihrem Pfad in der Abfrage; das kann der Benutzer auch ohne die App.
+- `system-aendern` kennt einen Testschalter (`DESKTOP_STUDIO_OHNE_SNAPSHOT=1`, für die Probe im
+  Container ohne Btrfs). Er wirkt nur, wenn das Werkzeug **nicht** über pkexec läuft – also nur für
+  root selbst; pkexec gibt solche Variablen ohnehin nicht weiter.
 - Der Bericht für die Fehlersuche (`--report`, „Bericht kopieren“) enthält keine Pfade aus dem
   Benutzerordner.
 - Eigene Dateien (Themes, Profile, Layouts) und die zurückgespielten Leisten-Dateien schreibt die
@@ -117,6 +125,17 @@ Aktualisierungen vor ([DEPENDABOT.md](DEPENDABOT.md)); beim Paketbau sind die Fa
 - **`LAYOUT_COMMAND` und `APPLY_COMMAND`** aus den Vorgaben werden ausgeführt. Die Vorgaben-Datei
   gehört root (`/usr/share/mikos/defaults.conf`); eine andere über `DESKTOP_STUDIO_DEFAULTS`
   betrifft nur den, der sie setzt.
+
+## Bewusste Entscheidungen der System-Seite (0.13)
+
+- **Zwischenspeicher ohne Snapshot:** Ein Snapshot hielte die gelöschten Paketdateien fest und
+  machte keinen Platz frei; die Dateien lädt pacman bei Bedarf neu.
+- **Verwaiste Pakete mit `pacman -R`**, nicht `-Rns`: entfernt wird genau, was in der Rückfrage
+  steht; geänderte Einstellungsdateien bleiben als `.pacsave`.
+- **Kernel mit `pacman -S --needed`**, ohne `-y`: Sind die Paketlisten veraltet, schlägt das Laden
+  fehl, statt eine halbe Aktualisierung zu machen.
+- **Treiber über chwd**: Welches Profil passt (etwa bei NVIDIA welche Treiberfassung), entscheidet
+  chwd von CachyOS, nicht die App.
 
 ## Geändert bei dieser Durchsicht (vor 0.12)
 

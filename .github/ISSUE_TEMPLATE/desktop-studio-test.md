@@ -124,17 +124,17 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Profil mit Teilen, die hier fehlen: „Installieren …“ auf der Karte nennt die Pakete
 
 ### H. System
-- [ ] „System“ steht in der Seitenleiste über „Info“; vier Karten, oben der Satz „sie ändert nichts“
-- [ ] Letzte vollständige Aktualisierung stimmt mit `/var/log/pacman.log` überein
-- [ ] „Nach Updates suchen“: Liste wie bei `checkupdates` – oder ein klarer Hinweis, dass `pacman-contrib` fehlt
-- [ ] Kernel: Liste und „läuft“ stimmen (`uname -r`); ohne LTS-Kernel steht der Hinweis auf einen Reserve-Kernel
-- [ ] Grafikkarte, „Treiber im Kernel“ und Pakete stimmen mit `lspci -k`; Treiberprofil wie bei `chwd --list-installed`
-- [ ] Nichts gelb, was in Ordnung ist (oder: was gelb ist, notiert)
-- [ ] Verwaiste Pakete wie `pacman -Qdtq`, mit Größe
-- [ ] Zwischenspeicher: Größe ungefähr wie `du -sh /var/cache/pacman/pkg`; „frei zu machen“ plausibel
-- [ ] Snapshots: Zahl und Daten – oder „nur mit Verwalterrechten lesbar“
-- [ ] `desktop-studio --system` gibt dasselbe im Terminal aus
-- [ ] Keine Passwortabfrage, nichts verändert
+- [ ] Anzeige wie in 0.12 (Aktualisierungen, Kernel, Grafik, Aufräumen); `desktop-studio --system` gibt dasselbe aus
+- [ ] Snapshots: Zahl, ältester und jüngster – ohne Passwortabfrage; wie bei `sudo snapper list`
+- [ ] „Nach Updates suchen“: Liste wie bei `checkupdates`
+- [ ] Rückfrage abbrechen: nichts passiert; Passwortabfrage abbrechen: rot „Abgebrochen – … Nichts geändert.“
+- [ ] Wöchentlich aufräumen einschalten: danach „an“, `systemctl is-enabled paccache.timer` → enabled
+- [ ] Zwischenspeicher aufräumen: grün mit gelöschten Dateien und frei gewordenem Platz; danach „Nichts frei zu machen“
+- [ ] Verwaistes Paket (`sudo pacman -S --asdeps tree`): ohne Auswahl grau; ausgewählt entfernt, mit Snapshot-Nummern
+- [ ] Kernel: kein „Entfernen“ beim laufenden und beim letzten
+- [ ] (optional) LTS entfernen und wieder installieren; beide im Bootmenü (Limine)
+- [ ] Treiber: kein Knopf, wenn alles da ist
+- [ ] Rückfragen und Meldungen verständlich (sonst notiert, welche)
 
 ### I. Nichts verbogen
 - [ ] `pacman -Qkk mikos-settings mikos-sddm` meldet keine veränderten Dateien

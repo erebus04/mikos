@@ -1,7 +1,7 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.12 – Übersicht, Wallpaper, Layout, Theme,
+Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.13 – Übersicht, Wallpaper, Layout, Theme,
 Profile und System.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
@@ -12,8 +12,9 @@ liest nur. Die Seite **Wallpaper** setzt ein Hintergrundbild für Desktop und Sp
 Seite **Layout** ordnet die Leisten neu an, sichert eigene Anordnungen und kann das wieder
 zurücknehmen. Die Seite **Theme** wechselt das Aussehen als Ganzes und sichert eigene Stände. Die
 Seite **Profile** (neu in 0.7) stellt den ganzen Desktop auf einmal um. Die Seite **System** (neu in
-0.12) zeigt Kernel, Treiber, was sich aufräumen ließe und den Stand der Aktualisierungen – sie
-ändert nichts. Jede Seite, die etwas ändert, hat oben rechts „Rückgängig“. Alles geschieht als
+0.12) zeigt Kernel, Treiber, was sich aufräumen ließe und den Stand der Aktualisierungen; seit 0.13
+lässt sich dort auch aufräumen, ein Kernel installieren oder entfernen und ein Treiber einrichten –
+jeweils erst nach einer Rückfrage und mit dem Passwort eines Verwalters. Jede Seite, die etwas ändert, hat oben rechts „Rückgängig“. Alles geschieht als
 deine eigene Einstellung, ohne Systemrechte und ohne Dateien von MikOS anzufassen.
 
 Der Test geht auf dem Notebook und genauso in der virtuellen Maschine (anders als Vela braucht
@@ -385,52 +386,75 @@ der Karte und wird beim Anwenden übersprungen. Profile liegen unter
 `~/.local/share/desktop-studio/profiles`, der Stand vor dem letzten Wechsel im Unterordner
 `vor-dem-letzten-wechsel`.
 
-## H. System (neu in 0.12)
+## H. System (neu in 0.12, Knöpfe seit 0.13)
 
-Die Seite steht in der Seitenleiste unter einem Strich, über „Info“. Sie **zeigt nur an** – kein
-Knopf hier ändert etwas oder fragt nach dem Passwort. Vier Karten; jede lässt sich mit einem
-Befehl im Terminal gegenprüfen. Dieselben Angaben gibt `desktop-studio --system` im Terminal aus.
+Die Seite steht in der Seitenleiste unter einem Strich, über „Info“. Vier Karten; jede lässt sich
+mit einem Befehl im Terminal gegenprüfen. Dieselben Angaben gibt `desktop-studio --system` aus.
+
+**Anzeigen**
 
 1. **Aktualisierungen:** „Zuletzt vollständig aktualisiert am … – vor N Tagen (N Pakete)“. Gegenprobe:
    ```bash
    grep 'starting full system upgrade' /var/log/pacman.log | tail -n 1
    ```
-   „Nach Updates suchen“ auf der Karte braucht das Programm `checkupdates` aus
-   dem Paket `pacman-contrib`. Fehlt es, steht das dort in Worten. Sonst erscheint nach einigen
-   Sekunden „N Aktualisierungen stehen aus“ mit der Liste (alte → neue Fassung); Gegenprobe:
-   `checkupdates`. Die Suche lädt die Paketlisten in einen eigenen Ordner, ändert nichts.
+   „Nach Updates suchen“ zeigt nach einigen Sekunden „N Aktualisierungen stehen aus“ mit der Liste
+   (alte → neue Fassung); Gegenprobe: `checkupdates`. `pacman-contrib` kommt seit 0.13 mit.
 2. **Kernel:** die installierten Kernel mit Fassung, „läuft“ beim laufenden (Gegenprobe `uname -r`),
-   „LTS“ bei einem mit Langzeitpflege. Ist keiner mit LTS installiert, steht ein Hinweis auf einen
-   Reserve-Kernel darunter. Nach einem Kernel-Update ohne Neustart erscheint oben gelb „Neustart
-   nötig“ – das lässt sich nur prüfen, wenn gerade ein Kernel-Update kam.
+   „LTS“ bei einem mit Langzeitpflege. Nach einem Kernel-Update ohne Neustart erscheint oben gelb
+   „Neustart nötig“.
 3. **Grafik und Treiber:** jede Grafikkarte mit Namen, „Treiber im Kernel: …“ und den wichtigsten
-   Paketen (grün mit Fassung, rot „fehlt“). Darunter das passende Treiberprofil von CachyOS (chwd)
-   und ob es eingerichtet ist. Gegenproben:
+   Paketen (grün mit Fassung, rot „fehlt“), dazu das Treiberprofil von CachyOS (chwd). Gegenproben:
    ```bash
    lspci -k | grep -A 3 -E 'VGA|3D|Display'    # Name und "Kernel driver in use"
    chwd --list-installed                       # eingerichtete Profile
    ```
-   Gelb erscheint nur etwas, wenn ein Netzwerk-, WLAN-, Grafik- oder Audiogerät ohne Treiber ist,
-   oder bei NVIDIA, wenn zu einem installierten Kernel das Modul fehlt.
-4. **Aufräumen:** verwaiste Pakete (als Abhängigkeit installiert, von nichts mehr gebraucht) mit
-   Größe; Gegenprobe `pacman -Qdtq`. Der Paket-Zwischenspeicher mit seiner Größe und was sich frei
-   machen ließe: ältere Fassungen (mehr als drei je Paket) und Pakete, die nicht mehr installiert
-   sind; Gegenprobe (mit `pacman-contrib`, nur Anzeige): `paccache -dk3` und `paccache -duk0`.
-   Dazu, ob `paccache.timer` wöchentlich aufräumt. Snapshots: Zahl, ältester und jüngster – oder
-   „nur mit Verwalterrechten lesbar“ (dann zeigt `sudo snapper list` sie).
-5. **Neu einlesen** (oben rechts) und das Zurückkommen ins Fenster lesen den Stand neu.
+4. **Aufräumen:** verwaiste Pakete (Gegenprobe `pacman -Qdtq`), der Paket-Zwischenspeicher und was
+   sich frei machen ließe (Gegenprobe: `paccache -dk3` und `paccache -duk0`, nur Anzeige),
+   `paccache.timer`. **Snapshots (neu in 0.13):** Zahl, ältester und jüngster – ohne Passwort
+   (über das Werkzeug `snapshots-lesen`, das nur liest). Gegenprobe: `sudo snapper list`.
 
-Worauf zu achten ist: ob die Angaben zu Kernel und Grafikkarte stimmen, ob etwas gelb ist, das in
-Ordnung ist (oder umgekehrt), und ob die Größen ungefähr zu `du -sh /var/cache/pacman/pkg` passen.
-Aufräumen, Reserve-Kernel und Treiber per Knopf kommen erst in späteren Fassungen.
+**Ändern (neu in 0.13).** Jeder Knopf öffnet erst eine Rückfrage: was im Einzelnen geschieht
+(Pakete mit Fassung und Größe), ob vorher ein Snapshot entsteht, und den Knopf zum Ausführen. Danach
+fragt das System nach dem Passwort eines Verwalters (einige Minuten lang nicht erneut). Während es
+läuft, steht oben „Läuft: …“; danach grün, was geschehen ist (bei Paketen mit den Nummern der
+Snapshots davor und danach) oder rot, was nicht geklappt hat. Die Seite liest danach neu ein.
+
+5. **Abbrechen:** einen Knopf drücken, in der Rückfrage „Abbrechen“ – nichts passiert. Dann noch
+   einmal, „Ausführen“, und bei der Passwortabfrage abbrechen: rot „Abgebrochen – … Nichts geändert.“
+6. **Wöchentlich aufräumen einschalten** (Karte Aufräumen): danach „paccache.timer: an“; Gegenprobe
+   `systemctl is-enabled paccache.timer`. Der Knopf heißt dann „Wöchentlich: ausschalten“. (Am
+   besten eingeschaltet lassen.)
+7. **Zwischenspeicher aufräumen:** nur aktiv, wenn es etwas frei zu machen gibt. Danach grün mit
+   „N Paketdateien gelöscht, X frei geworden“; die Zeile „Frei zu machen“ sagt dann „Nichts frei zu
+   machen“. Hierfür entsteht bewusst kein Snapshot (er hielte die Dateien fest).
+8. **Verwaistes Paket entfernen** – zum Testen eins anlegen:
+   ```bash
+   sudo pacman -S --asdeps tree      # als Abhängigkeit installiert, von nichts gebraucht
+   ```
+   „Neu einlesen“: `tree` steht bei den verwaisten Paketen, mit Kästchen. Ohne Auswahl ist
+   „Ausgewählte entfernen“ grau. Kästchen anhaken, entfernen: grün „Entfernt: tree. Snapshots dazu:
+   …“; `pacman -Q tree` findet es nicht mehr; `sudo snapper list | tail -n 3` zeigt die Snapshots
+   von snap-pac.
+9. **Kernel:** Beim laufenden steht kein „Entfernen“, beim letzten auch nicht. Wer mag, entfernt den
+   LTS-Kernel und installiert ihn mit „Reserve-Kernel installieren (LTS)“ wieder (rund 150 MB
+   Download; die Kopfdateien kommen mit, wenn welche installiert sind). Danach `pacman -Q | grep
+   linux-cachyos` und im Bootmenü (Limine) nachsehen, ob beide Kernel dort stehen. Ist das System nicht
+   aktuell, scheitert das Installieren mit einer Meldung – dann erst `sudo pacman -Syu`.
+10. **Treiber:** Ein Knopf erscheint nur, wenn ein Profil oder ein Paket fehlt („Treiber einrichten
+    (chwd)“ bzw. „Fehlende Pakete installieren“). Bei deinem Rechner ist alles da – dann gibt es
+    keinen Knopf.
+11. **Neu einlesen** (oben rechts) und das Zurückkommen ins Fenster lesen den Stand neu.
+
+Worauf zu achten ist: ob die Rückfragen verständlich sagen, was passiert; ob die Meldungen danach
+stimmen; ob etwas gelb ist, das in Ordnung ist (oder umgekehrt).
 
 ## I. Nichts verbogen
 
-Übersicht und System ändern nichts; Wallpaper-, Layout-, Theme- und Profil-Seite ändern nur deine
-eigenen Einstellungen und legen Zuschnitte, Sicherungen, Themes, Layouts und Profile in deinem
-Benutzerordner ab. Systemrechte braucht die App nur zum Nachinstallieren von Paketen und für den
-Hintergrund des Anmeldebildschirms – jeweils mit Passwortabfrage
-([SICHERHEIT.md](SICHERHEIT.md)).
+Die Übersicht ändert nichts; Wallpaper-, Layout-, Theme- und Profil-Seite ändern nur deine eigenen
+Einstellungen und legen Zuschnitte, Sicherungen, Themes, Layouts und Profile in deinem
+Benutzerordner ab. Systemrechte braucht die App nur zum Nachinstallieren von Paketen, für den
+Hintergrund des Anmeldebildschirms und für die Knöpfe der System-Seite – jeweils mit
+Passwortabfrage ([SICHERHEIT.md](SICHERHEIT.md)).
 Gegenproben nach dem Test:
 ```bash
 ls ~/.local/share/wallpapers/desktop-studio/     # die Zuschnitte, sonst nichts

@@ -1012,7 +1012,7 @@ pub struct Plan {
     pub args: Vec<String>,
 }
 
-const SNAPSHOT_NOTE: &str = "Vorher entsteht ein Snapshot (snap-pac); über das Startmenü lässt sich zu ihm zurückkehren.";
+const SNAPSHOT_NOTE: &str = "Vorher entsteht ein Snapshot (snap-pac); über das Bootmenü lässt sich zu ihm zurückkehren.";
 
 /// Die Pakete, die beim Installieren eines Kernels dazukommen – dieselbe Regel wie im Werkzeug
 /// (`helper/system-aendern`): Kopfdateien, wenn schon welche da sind oder ein DKMS-Modul sie braucht;
@@ -1139,7 +1139,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                     if nvidia_only {
                         String::new()
                     } else {
-                        "Limine trägt ihn ins Startmenü ein; gestartet wird weiter der bisherige, bis du ihn dort wählst. ".to_string()
+                        "Limine trägt ihn ins Bootmenü ein; gestartet wird weiter der bisherige, bis du ihn dort wählst. ".to_string()
                     }
                 ),
                 confirm: "Installieren".into(),
@@ -1167,7 +1167,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
             Ok(Plan {
                 title: format!("{} entfernen?", kernel.package),
                 lines: packages.iter().map(|p| format!("{p} {}", state.installed.get(p).map_or("", String::as_str))).collect(),
-                note: format!("Limine nimmt ihn aus dem Startmenü. {SNAPSHOT_NOTE}"),
+                note: format!("Limine nimmt ihn aus dem Bootmenü. {SNAPSHOT_NOTE}"),
                 confirm: "Entfernen".into(),
                 done: format!("Entfernt: {}.", packages.join(", ")),
                 args: vec!["kernel-entfernen".into(), k.to_string()],

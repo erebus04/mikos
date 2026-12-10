@@ -121,7 +121,7 @@ kernel_installieren() {
   # veraltet, schlägt das Laden fehl – dann erst das System aktualisieren.
   "${PACMAN[@]}" -S --needed "${packages[@]}"
   pacman -Q limine-mkinitcpio-hook > /dev/null 2>&1 \
-    || echo "Hinweis: limine-mkinitcpio-hook fehlt – den Eintrag im Startmenü legt dann niemand an."
+    || echo "Hinweis: limine-mkinitcpio-hook fehlt – den Eintrag im Bootmenü legt dann niemand an."
 }
 
 kernel_entfernen() {

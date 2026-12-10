@@ -450,7 +450,7 @@ Kirigami.ScrollablePage {
                     visible: page.kernels.installed.length > 0 && !page.kernels.lts
                     color: Kirigami.Theme.neutralTextColor
                     text: "Kein Reserve-Kernel installiert. Ein zweiter Kernel mit Langzeitpflege (bei CachyOS linux-cachyos-lts) "
-                          + "steht im Startmenü zur Wahl, falls nach einem Update der neue Kernel nicht startet."
+                          + "steht im Bootmenü zur Wahl, falls nach einem Update der neue Kernel nicht startet."
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -720,7 +720,7 @@ Kirigami.ScrollablePage {
                     color: Kirigami.Theme.disabledTextColor
                     text: !snap ? ""
                         : snap.state === "ok" && snap.count > 0 ? "Ältester vom " + snap.oldest + " Uhr, jüngster vom " + snap.newest + " Uhr"
-                        : snap.state === "denied" ? "Die Liste zeigt „sudo snapper list“; die Snapshots stehen auch im Startmenü."
+                        : snap.state === "denied" ? "Die Liste zeigt „sudo snapper list“; die Snapshots stehen auch im Bootmenü."
                           + (page.can.change ? "" : " Mit dem Werkzeug von Desktop Studio zeigt sie auch diese Seite.")
                         : snap.state === "error" ? snap.note
                         : ""

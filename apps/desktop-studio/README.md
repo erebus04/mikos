@@ -6,6 +6,20 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.13:
+
+- **System mit Knöpfen.** Zwei Werkzeuge in `helper/`, installiert unter `/usr/lib/desktop-studio`
+  und über pkexec aufgerufen: `snapshots-lesen` (nur `snapper list`; Polkit erlaubt es dem
+  angemeldeten Benutzer ohne Passwort) und `system-aendern` (Passwort eines Verwalters): verwaiste
+  Pakete nach Auswahl entfernen, Zwischenspeicher aufräumen (`paccache -rk3`, `-ruk0`),
+  `paccache.timer` an/aus, Standard- oder LTS-Kernel installieren und entfernen (nie den laufenden,
+  nie den letzten; Kopfdateien und NVIDIA-Modul wie beim vorhandenen Kernel), Treiber einrichten
+  (`chwd -a`) oder fehlende Grafikpakete installieren. Jeder Knopf zeigt erst einen Plan
+  (`system::plan`), dann führt `system::apply` ihn aus. Vor Paketvorgängen legt snap-pac einen
+  Snapshot an; fehlt snap-pac, legt das Werkzeug selbst einen an – ohne Snapshot ändert es keine
+  Pakete. Die Regeln prüft das Werkzeug selbst noch einmal. `pacman-contrib` und `polkit` sind
+  jetzt Abhängigkeiten. Für Tests nennen die Vorgaben einen anderen Ordner (`SYSTEM_TOOL_DIR`).
+
 Fassung 0.12:
 
 - **System** (`core/src/system.rs`, `app/src/system.rs`, `qml/SystemPage.qml`) – nur lesend, vier
@@ -152,8 +166,9 @@ Fassung 0.6 (Stand 0.6.1):
   Fehlt das Paket `archlinux-wallpaper` mit den dunklen Hintergründen, die zum Design passen,
   bietet die Seite an, es zu installieren: ein fester Aufruf `pkexec /usr/bin/pacman -S --needed
   --noconfirm --noprogressbar archlinux-wallpaper`, das Passwort fragt das System ab. Systemrechte
-  braucht Desktop Studio nur hier, beim Nachinstallieren fehlender Theme-Teile (0.10) und für den
-  Anmeldebildschirm (0.11) – alle drei in [docs/SICHERHEIT.md](../../docs/SICHERHEIT.md).
+  braucht Desktop Studio nur hier, beim Nachinstallieren fehlender Theme-Teile (0.10), für den
+  Anmeldebildschirm (0.11) und für die Knöpfe der System-Seite (0.13) – alle in
+  [docs/SICHERHEIT.md](../../docs/SICHERHEIT.md).
 - **Layout** – fünf Anordnungen der Leisten zur Wahl, jede mit schematischer Vorschau: Fokus,
   COSMIC-Stil, Deepin-Stil, Klassisch (Vorlagen in `core/layouts/`, übernommen aus der
   Python-Fassung) und auf MikOS der Auslieferungszustand. Angewendet wird über die

@@ -367,14 +367,29 @@ Anmeldung, 5 Snapshots eingestellt.
      „Frei zu machen: 0 B ältere Fassungen …“ ohne Null-Teile; „läuft“/„LTS“ direkt hinter dem
      Kernel statt am rechten Rand; Symbole der Karten einheitlich farbig aus Colloid
      (Tux, Grafikchip `cs-drivers`, Papierkorb) mit Ersatz für andere Icon-Themes.
+   - **0.13.0 Knöpfe auf der Seite „System“ – 10.12. abends** (Mike: „mach 1. und dann die Knöpfe
+     gleich mit“, nachdem er die Snapshots nur „mit Verwalterrechten lesbar“ sah). Zwei Werkzeuge
+     im Paket mikos-desktop-studio unter `/usr/lib/desktop-studio` (Quelle `apps/desktop-studio/helper/`),
+     Polkit-Regeln in `org.mikos.desktop-studio.policy`: `snapshots-lesen` (nur `snapper list`,
+     ohne Passwort für den angemeldeten Benutzer) und `system-aendern` (Passwort): verwaiste Pakete
+     nach Auswahl (`pacman -R`), Zwischenspeicher (`paccache -rk3`/`-ruk0`, bewusst ohne Snapshot),
+     `paccache.timer` an/aus, Kernel Standard/LTS installieren (mit Kopfdateien und NVIDIA-Modul wie
+     beim vorhandenen) und entfernen (nie laufend, nie letzter, nicht vor dem Neustart nach einem
+     Kernel-Update), Treiber (`chwd -a`) oder fehlende Grafikpakete (feste Liste). Regeln wie
+     vereinbart: erst zeigen (Rückfrage mit Plan), Snapshot davor (snap-pac; fehlt es, legt das
+     Werkzeug einen an, sonst Abbruch), nur fest eingebaute Befehle. Das Werkzeug prüft alles selbst.
+     `pacman-contrib` und `polkit` jetzt Abhängigkeiten. Probe prüft die Werkzeuge echt als root
+     (ablehnen, ein verwaistes Paket entfernen, ohne Snapshot über pkexec ablehnen). Wording: „Bootmenü“
+     für Limine, „Startmenü“ bleibt für den Starter von Plasma.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
      nachinstallieren, (15) Themes samt Dateien exportieren.
    - **Bereich „System“** (Mikes Idee vom 10.12.: Treiber prüfen, Kernel installieren,
      ungenutzte Pakete aufräumen), hinter den Punkten oben. **Lesender Teil: 0.12 (eine Seite mit
-     vier Karten statt drei Seiten – solange nichts zu bedienen ist, genügt eine).** Offen: ob
-     `pacman-contrib` (für `checkupdates`, `paccache`) auf MikOS installiert ist. Aufsetzen auf dem, was CachyOS
+     vier Karten statt drei Seiten – solange nichts zu bedienen ist, genügt eine).** Knöpfe: 0.13
+     (weiter eine Seite; die Karten tragen ihre Knöpfe selbst). `pacman-contrib` kommt seit 0.13
+     als Abhängigkeit mit. Aufsetzen auf dem, was CachyOS
      mitbringt (`chwd` ist im ISO vom 10.12. enthalten, der Kernel Manager im Live-System nicht –
      für das installierte System noch nachsehen). Drei Seiten: Treiber, Kernel (nur Standard und
      LTS anbieten), Aufräumen (verwaiste Pakete, Paket-Zwischenspeicher, Snapshots), dazu der
