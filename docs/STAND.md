@@ -336,7 +336,9 @@ Anmeldung, 5 Snapshots eingestellt.
      geschrieben (Verknüpfungen und Rechte bleiben). (6) Profile setzen die Akzentfarbe nur, wenn
      sie sich ändert; Beispiel-Icons der Skizzen werden zwischengespeichert. (7) Doku: Die
      Testanleitung sagte noch, die App fasse den Anmeldebildschirm nicht an, das README nannte nur
-     eine Stelle mit Systemrechten. `cargo audit`: 65 Bausteine, keine bekannte Lücke.
+     eine Stelle mit Systemrechten. (8) Skript für Wallpaper je Bildschirm/Diashow: Ein Pfad mit
+     „LAGE“ (etwa Ordner „LAGEPLAN“) zerbrach das Skript, weil der Platzhalter danach ersetzt
+     wurde – jetzt Pfade zuletzt, mit Test. `cargo audit`: 65 Bausteine, keine bekannte Lücke.
      **Arbeitsweise seit 10.12.:** Die App lässt sich hier übersetzen (`QMAKE=/usr/lib/qt6/bin/qmake
      cargo check -p desktop-studio`), QML mit `/usr/lib/qt6/bin/qmllint` prüfen – beides vor jedem
      Hochladen. Ein Klammerfehler aus der Durchsicht war erst in der Probe aufgefallen.

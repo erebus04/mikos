@@ -76,7 +76,8 @@ unverändert. Für den Anmeldebildschirm siehe oben.
 
 **Plasma-Skripte.** Wallpaper je Bildschirm, Diashow und Layouts gehen als Skript an Plasma
 (`evaluateScript`). Werte aus Dateien oder Eingaben stehen darin nur als JSON-Zeichenkette, nie
-als Code. Die Skripte der Layouts sind fest eingebaut.
+als Code, und werden als Letztes eingesetzt (siehe unten). Die Skripte der Layouts sind fest
+eingebaut; das Symbol des Starters aus den Vorgaben darf nur Buchstaben, Ziffern und `-_.` haben.
 
 ## Kleinere Punkte
 
@@ -127,3 +128,8 @@ Aktualisierungen vor ([DEPENDABOT.md](DEPENDABOT.md)); beim Paketbau sind die Fa
 - Die Suche nach fehlenden Paketen (`pacman -F`) läuft im Hintergrund – vorher stand das Fenster
   einige Sekunden still.
 - Dateien werden atomar geschrieben (vorläufiger Name, dann umbenennen) – vorher direkt.
+- Skript für Wallpaper je Bildschirm und Diashow: Die Platzhalter wurden nacheinander ersetzt,
+  der Pfad des Bildes vor dem Platzhalter `LAGE`. Stand „LAGE“ in einem Pfad (etwa ein Ordner
+  „LAGEPLAN“), wurde mitten in die Zeichenkette ein Stück Code eingesetzt und das Skript
+  zerbrach. Ausführen ließ sich so nichts Fremdes (eingesetzt wurden nur Zahlen), aber das
+  Setzen schlug fehl. Jetzt kommen die Pfade als Letztes; ein Test prüft es.

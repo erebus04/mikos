@@ -567,9 +567,11 @@ if (gesetzt === 0) { print("Kein Bildschirm an dieser Stelle gefunden."); }
 fn desktop_script(plugin: &str, values: &[(&str, &str)], screen: Option<ScreenAt>) -> String {
     let list: Vec<[&str; 2]> = values.iter().map(|(k, v)| [*k, *v]).collect();
     let at = screen.map_or_else(|| "null".to_string(), |s| format!("{{\"x\": {}, \"y\": {}}}", s.x, s.y));
+    // Die Werte (Pfade von Bildern und Ordnern) zuletzt einsetzen: Stünde in einem Pfad „LAGE“
+    // oder „MODUL“, würde ein späteres Ersetzen sonst mitten in der Zeichenkette wirken.
     DESKTOP_SCRIPT.replace("MODUL", &serde_json::to_string(plugin).unwrap_or_default())
-        .replace("EINSTELLUNGEN", &serde_json::to_string(&list).unwrap_or_default())
         .replace("LAGE", &at)
+        .replace("EINSTELLUNGEN", &serde_json::to_string(&list).unwrap_or_default())
 }
 
 fn script_step(runner: &mut dyn Runner, label: &'static str, script: &str) -> Step {
@@ -838,6 +840,17 @@ pub fn summarize(name: &str, steps: &[Step]) -> (bool, String) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn script_keeps_paths_with_placeholder_words() {
+        let path = "/home/anna/Bilder/LAGEPLAN MODUL EINSTELLUNGEN/\"x\".png";
+        let script = super::desktop_script(super::IMAGE_PLUGIN, &[("Image", path)], Some(super::ScreenAt { x: 0, y: 0 }));
+        let werte = script.lines().find(|l| l.starts_with("var werte = ")).unwrap();
+        let json = werte.trim_start_matches("var werte = ").trim_end_matches(';');
+        let parsed: Vec<[String; 2]> = serde_json::from_str(json).unwrap();
+        assert_eq!(parsed[0][1], path, "der Pfad steht unverändert im Skript");
+        assert!(script.contains("var lage = {\"x\": 0, \"y\": 0};"));
+    }
+
     use super::*;
     use crate::run::RecordingRunner;
     use std::fs;
