@@ -250,7 +250,7 @@ STUB
 plasma-apply-desktoptheme Colloid-light-nord
 plasma-changeicons Colloid-Nord-Light
 kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme ColloidNord
-busctl --user call org.kde.GtkConfig /GtkConfig org.kde.GtkConfig setGtkTheme
+busctl --user call org.kde.GtkConfig /GtkConfig org.kde.GtkConfig setGtkTheme s
 flatpak override --user --env=GTK_THEME=Colloid-Light-Nord
 gsettings set org.gnome.desktop.interface color-scheme default
 gsettings set org.gnome.desktop.interface gtk-theme Colloid-Light-Nord
