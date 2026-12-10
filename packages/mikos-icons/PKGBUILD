@@ -13,8 +13,14 @@ source=("colloid-icons::git+https://github.com/erebus04/Colloid-icon-theme.git#b
 sha256sums=('SKIP')
 
 pkgver() {
+  # r<Commits im Fork>.<Commit>.m<Paketstand>. Der Paketstand zählt die Commits im MikOS-Repo, die
+  # diesen Ordner geändert haben: Ändert sich nur die Bauanleitung, steigt die Fassung trotzdem,
+  # sonst gälte das neue Paket als unverändert und würde nicht veröffentlicht.
+  local pack
+  pack=$(git -C "$startdir" rev-list --count HEAD -- . 2> /dev/null) || pack=0
+  [[ $pack =~ ^[0-9]+$ ]] || pack=0
   cd colloid-icons
-  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+  printf 'r%s.%s.m%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)" "$pack"
 }
 
 package() {
