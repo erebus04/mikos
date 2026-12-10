@@ -158,6 +158,18 @@ STUB
   install -Dm644 /dev/stdin "$data/desktop-studio/themes/fehlt.json" <<'JSON'
 {"format":1,"name":"Fehlt","components":{"icons":"Colloid-Nord-Fehlt","color-scheme":"Probe"}}
 JSON
+  # Anmeldebildschirm: Vorgaben, die auf ein Werkzeug „von mikos-sddm“ zeigen (eine Attrappe,
+  # aufgerufen über die Attrappe für pkexec), und ein Theme-Ordner mit dem MikOS-Preset
+  local probe_defaults="$srcdir/defaults-probe.conf" sddm_theme="$srcdir/sddm-theme"
+  install -d "$sddm_theme/configs"
+  printf '[LoginScreen]\nbackground = "mikos.png"\n' > "$sddm_theme/configs/mikos.conf"
+  printf '#!/bin/sh\nexit 0\n' > "$srcdir/stubs/sddm-hintergrund"
+  chmod 755 "$srcdir/stubs/sddm-hintergrund"
+  sed -e "s|^SDDM_THEME_DIR=.*|SDDM_THEME_DIR=\"$sddm_theme\"|" \
+      -e "s|^SDDM_BACKGROUND_TOOL=.*|SDDM_BACKGROUND_TOOL=\"$srcdir/stubs/sddm-hintergrund\"|" \
+      "$_root/branding/defaults.conf" > "$probe_defaults"
+  grep -qxF "SDDM_BACKGROUND_TOOL=\"$srcdir/stubs/sddm-hintergrund\"" "$probe_defaults" \
+    || { echo "mikos-desktop-studio: Die Vorgaben für den Selbsttest ließen sich nicht anlegen." >&2; return 1; }
   rm -f "$script" "$undo_script" "$slide_script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
@@ -179,7 +191,7 @@ JSON
        XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$PATH" XDG_DATA_DIRS="$share:/usr/local/share:/usr/share" \
        DESKTOP_STUDIO_SELFTEST_ACCENT='#bf616a' DESKTOP_STUDIO_SELFTEST_APPEARANCE=light \
        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-       DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" \
+       DESKTOP_STUDIO_DEFAULTS="$probe_defaults" \
        DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
        DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus DESKTOP_STUDIO_SELFTEST_RESET=widget-style DESKTOP_STUDIO_SELFTEST_INSTALL=1 \
        DESKTOP_STUDIO_SELFTEST_PROFILE=abend DESKTOP_STUDIO_SELFTEST_MISSING=saved:fehlt \
@@ -234,6 +246,12 @@ JSON
     && grep -qxF "kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.slideshow --group General --key SlidePaths $srcdir/home/Bilder/" "$calls" \
     && grep -qxF 'kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.slideshow' "$calls" \
     || { cat "$out" "$slide_script"; echo "mikos-desktop-studio: Die Diashow im Selbsttest hat nicht geklappt." >&2; return 1; }
+  # Anmeldebildschirm: der Zuschnitt über das Werkzeug übernommen, dann zurückgesetzt
+  grep -qF 'Selbsttest Anmeldebildschirm: Der Anmeldebildschirm zeigt jetzt „Mein Testbild.png“' "$out" \
+    && grep -qF 'Selbsttest Anmeldebildschirm zurück: Der Anmeldebildschirm zeigt wieder den Hintergrund von MikOS.' "$out" \
+    && grep -qxF "pkexec $srcdir/stubs/sddm-hintergrund setzen $set_file" "$calls" \
+    && grep -qxF "pkexec $srcdir/stubs/sddm-hintergrund zuruecksetzen" "$calls" \
+    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Der Anmeldebildschirm im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Layout: angewendet (Skript „Fokus“ mit dem Startsymbol aus den MikOS-Vorgaben an Plasma
   # übergeben), dann zurückgenommen (Arbeitsfläche angehalten, Sicherung zurückgespielt, gestartet).
   grep -qF 'Selbsttest Layout: Das Layout „Fokus“ ist angewendet. Die vorherige Anordnung ist gesichert' "$out" \
@@ -336,8 +354,8 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
   # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 1 für das
   # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 1 für das Nachinstallieren,
-  # 18 für das Profil und 3 für dessen Rücknahme
-  [[ $(wc -l < "$calls") == 57 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 57)." >&2; return 1; }
+  # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm
+  [[ $(wc -l < "$calls") == 59 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 59)." >&2; return 1; }
 }
 
 package() {

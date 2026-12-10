@@ -41,7 +41,8 @@ ersten `=`.
 | `WALLPAPER_NAME`, `WALLPAPER_PATH` | Anzeigename und Ordner des Standard-Wallpapers |
 | `LAYOUT_COMMAND` | Befehl, der das Standardlayout herstellt |
 | `SDDM_THEME`, `SDDM_PRESET`, `SDDM_THEME_DIR` | Anmeldebildschirm: Theme, Preset, Ordner |
-| `SDDM_BACKGROUND_CHANGE` | Ob der Anmelde-Hintergrund von außen änderbar ist (`no`) |
+| `SDDM_BACKGROUND_CHANGE` | Ob der Anmelde-Hintergrund von außen änderbar ist: `no` oder `tool` (nur über das Werkzeug von `mikos-sddm`) |
+| `SDDM_BACKGROUND_TOOL`, `SDDM_BACKGROUND_DIR` | Das Werkzeug dafür (Aufruf über `pkexec`) und der Ordner, in dem es das gewählte Bild ablegt |
 | `PACKAGE_REPO_NAME`, `PACKAGE_REPO_URL` | Öffentliche Paketquelle der MikOS-Pakete |
 | `APPLY_COMMAND`, `INFO_COMMAND` | Design wiederherstellen, Stand anzeigen |
 
@@ -64,8 +65,14 @@ Gilt für Desktop Studio und jedes andere Werkzeug, das am Aussehen dreht.
    `/etc/sddm.conf.d/zz-mikos.conf`. Eine später gelesene Datei – etwa
    `zz-silent-theme.conf` aus `colloid-nord-setup.sh` – würde sie überstimmen;
    `mikos-update` legt diese Datei deshalb nach `/var/lib/mikos/backup-…` beiseite.
-   Der Hintergrund ist derzeit nicht von außen änderbar (`SDDM_BACKGROUND_CHANGE="no"`).
-   Soll das einmal gehen, bekommt MikOS dafür einen eigenen Ort und einen neuen Schlüssel.
+   Den Hintergrund ändert nur das Werkzeug von `mikos-sddm` (`SDDM_BACKGROUND_TOOL`, seit
+   10.12.2026, `SDDM_BACKGROUND_CHANGE="tool"`): Es kopiert das Bild nach
+   `/var/lib/mikos-sddm` (SDDM kann Bilder im Benutzerordner nicht lesen) und trägt es in
+   `configs/mikos.conf.user` im Theme-Ordner ein. SDDM liest zur Konfiguration eines Themes eine
+   gleichnamige Datei mit `.user` und lässt sie vorgehen – so macht es auch die
+   Einstellungsseite von KDE. Die Dateien des Pakets bleiben unverändert; „zurücksetzen“ löscht
+   beides wieder. Aufgerufen wird es über `pkexec` (Polkit-Regel `org.mikos.sddm-hintergrund`,
+   Anmeldung als Verwalter).
 
 ## Gegenproben
 

@@ -12,6 +12,7 @@ pub mod desk;
 pub mod env;
 pub mod ini;
 pub mod layout;
+pub mod login;
 pub mod overview;
 pub mod own_layout;
 pub mod packages;

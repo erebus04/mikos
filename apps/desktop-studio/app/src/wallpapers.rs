@@ -24,6 +24,7 @@ pub mod qobject {
         #[qproperty(bool, message_ok, cxx_name = "messageOk")]
         #[qproperty(f64, undo_time, cxx_name = "undoTime")]
         #[qproperty(QString, current_text, cxx_name = "currentText")]
+        #[qproperty(QString, login_json, cxx_name = "loginJson")]
         type Wallpapers = super::WallpapersRust;
 
         /// Die Auswahl für einen Bildschirm dieser Größe (in Pixeln) einlesen.
@@ -86,6 +87,25 @@ pub mod qobject {
             screen_y: i32,
         );
 
+        /// Das Bild als Hintergrund des Anmeldebildschirms setzen (über das Werkzeug von mikos-sddm,
+        /// fragt nach dem Passwort). Bilder werden wie beim Setzen zugeschnitten.
+        #[qinvokable]
+        #[cxx_name = "applyLogin"]
+        fn apply_login(
+            self: Pin<&mut Self>,
+            path: &QString,
+            name: &QString,
+            is_package: bool,
+            target_width: i32,
+            target_height: i32,
+            offset: f64,
+        );
+
+        /// Den Hintergrund des Anmeldebildschirms auf den von MikOS zurücksetzen.
+        #[qinvokable]
+        #[cxx_name = "resetLogin"]
+        fn reset_login(self: Pin<&mut Self>);
+
         /// Zahl der Bilder in einem Ordner (für den Dialog der Diashow).
         #[qinvokable]
         #[cxx_name = "imageCount"]
@@ -101,6 +121,7 @@ use std::path::Path;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QString, QUrl};
 use desktop_studio_core::run::SystemRunner;
+use desktop_studio_core::login;
 use desktop_studio_core::wallpaper::{self, Kind, ScreenAt};
 use desktop_studio_core::{Defaults, Env};
 
@@ -125,6 +146,8 @@ pub struct WallpapersRust {
     undo_time: f64,
     /// was auf Desktop und Sperrbildschirm zu sehen ist, in Worten
     current_text: QString,
+    /// Stand des Anmeldebildschirms als JSON (`desktop_studio_core::login::State`)
+    login_json: QString,
     /// Bildschirmgröße des letzten Einlesens
     target: (u32, u32),
 }
@@ -177,6 +200,7 @@ impl qobject::Wallpapers {
         let defaults = Defaults::load(&env.defaults_file);
         let entries = wallpaper::catalog(&env, defaults.as_ref(), target);
         self.as_mut().set_current_text(QString::from(&wallpaper::describe_current(&env, &entries)));
+        self.as_mut().set_login_json(QString::from(&login::state_json(defaults.as_ref())));
         self.as_mut().set_mikos(defaults.is_some());
         self.as_mut().set_undo_time(wallpaper::previous(&env).map_or(0.0, |p| p.time.max(1) as f64 * 1000.0));
         self.as_mut().set_entries_json(QString::from(&wallpaper::catalog_json(&entries)));
@@ -323,5 +347,57 @@ impl qobject::Wallpapers {
     /// Zahl der Bilder in einem Ordner.
     pub fn image_count(&self, folder: &QString) -> i32 {
         i32::try_from(wallpaper::image_count(std::path::Path::new(&folder.to_string()))).unwrap_or(i32::MAX)
+    }
+
+    /// Im Hintergrund arbeiten, danach Ergebnis zeigen und neu einlesen.
+    fn work(mut self: Pin<&mut Self>, job: impl FnOnce() -> (bool, String) + Send + 'static) {
+        if *self.busy() {
+            return;
+        }
+        self.as_mut().set_busy(true);
+        self.as_mut().set_message(QString::default());
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let (ok, text) = job();
+            let _ = qt_thread.queue(move |mut this| {
+                this.as_mut().set_message_ok(ok);
+                this.as_mut().set_message(QString::from(&text));
+                this.as_mut().set_busy(false);
+                let (w, h) = this.rust().target;
+                this.load(w as i32, h as i32);
+            });
+        });
+    }
+
+    /// Hintergrund des Anmeldebildschirms setzen (im Hintergrund).
+    pub fn apply_login(self: Pin<&mut Self>, path: &QString, name: &QString, is_package: bool, target_width: i32,
+                       target_height: i32, offset: f64) {
+        let (path, name) = (path.to_string(), name.to_string());
+        let target = size(target_width, target_height);
+        self.work(move || {
+            let env = Env::from_system();
+            let defaults = Defaults::load(&env.defaults_file);
+            // Pakete: das Bild in der passenden Größe; Einzelbilder: zugeschnitten wie beim Setzen
+            let image = if is_package {
+                match wallpaper::best_package_image(Path::new(&path), target) {
+                    Some(p) => p,
+                    None => return (false, "In diesem Wallpaper-Paket fand sich kein Bild.".to_string()),
+                }
+            } else {
+                match imaging::render_wallpaper(&env, Path::new(&path), target, offset) {
+                    Ok(out) => out,
+                    Err(e) => return (false, e),
+                }
+            };
+            login::apply(&mut SystemRunner, defaults.as_ref(), &image, &name)
+        });
+    }
+
+    /// Hintergrund des Anmeldebildschirms zurücksetzen (im Hintergrund).
+    pub fn reset_login(self: Pin<&mut Self>) {
+        self.work(|| {
+            let env = Env::from_system();
+            login::reset(&mut SystemRunner, Defaults::load(&env.defaults_file).as_ref())
+        });
     }
 }

@@ -16,6 +16,8 @@ Kirigami.ScrollablePage {
     readonly property Wallpapers backend: Wallpapers {}
     // [{ id, name, description, kind, path, preview, offset, isDefault, recommended, current }]
     readonly property var entries: JSON.parse(backend.entriesJson.length > 0 ? backend.entriesJson : "[]")
+    // Anmeldebildschirm: { available, custom, image }
+    readonly property var login: JSON.parse(backend.loginJson.length > 0 ? backend.loginJson : "{}")
 
     // Die angeschlossenen Bildschirme: Größe in echten Pixeln (für den Zuschnitt), Lage in
     // logischen Pixeln (damit Plasma weiß, welcher gemeint ist); der breiteste zuerst
@@ -92,6 +94,13 @@ Kirigami.ScrollablePage {
 
     // Für den Selbsttest: den Dialog der Diashow einmal öffnen und schließen, dann eine Diashow
     // aus `folder` nur für den gewählten Bildschirm und den Sperrbildschirm einstellen.
+    // Für den Selbsttest: das eigene Bild für den Anmeldebildschirm übernehmen (derselbe Weg wie der Knopf)
+    function selfTestLogin(path) {
+        customPath = path
+        offset = -0.2
+        backend.applyLogin(selected.path, selected.name, false, screen.width, screen.height, offset)
+    }
+
     function selfTestSlideshow(folder) {
         slideDialog.folder = folder
         slideDialog.open()
@@ -291,12 +300,34 @@ Kirigami.ScrollablePage {
                     }
                 }
 
-                QQC2.Label {
+                // Anmeldebildschirm: nur über das Werkzeug von mikos-sddm, mit Passwort
+                RowLayout {
                     Layout.fillWidth: true
                     visible: page.backend.mikos
-                    wrapMode: Text.WordWrap
-                    color: Kirigami.Theme.disabledTextColor
-                    text: "Der Anmeldebildschirm bleibt, wie MikOS ihn vorgibt."
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Anmeldebildschirm: " + (page.login.custom ? "eigenes Bild" : "Hintergrund von MikOS")
+                              + (page.login.available ? " – ändern fragt nach dem Passwort." : " (lässt sich hier nicht ändern).")
+                    }
+                    QQC2.Button {
+                        visible: page.login.available === true
+                        text: "Für die Anmeldung übernehmen"
+                        icon.name: "system-users"
+                        enabled: !page.backend.busy && page.selected !== null
+                        onClicked: page.backend.applyLogin(page.selected.path, page.selected.name, page.selected.kind === "package",
+                                                           page.screen.width, page.screen.height, page.offset)
+                    }
+                    QQC2.Button {
+                        visible: page.login.available === true && page.login.custom === true
+                        text: "Vorgabe"
+                        icon.name: "edit-undo"
+                        enabled: !page.backend.busy
+                        onClicked: page.backend.resetLogin()
+                    }
                 }
             }
         }

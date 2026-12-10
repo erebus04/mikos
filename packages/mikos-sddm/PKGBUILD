@@ -8,12 +8,17 @@ url="https://github.com/erebus04/SilentSDDM"
 # Theme: GPL-3.0 wie das Original (dort ohne den Zusatz „oder später“);
 # mitgelieferte Schriften „Red Hat“: OFL-1.1
 license=('GPL-3.0-only' 'OFL-1.1')
-depends=('sddm' 'layer-shell-qt' 'qt6-svg' 'qt6-virtualkeyboard' 'qt6-multimedia-ffmpeg' 'qt6-imageformats' 'mikos-icons')
+depends=('sddm' 'layer-shell-qt' 'qt6-svg' 'qt6-virtualkeyboard' 'qt6-multimedia-ffmpeg' 'qt6-imageformats' 'mikos-icons'
+         'polkit' 'file')
 makedepends=('git')
+checkdepends=('file')
 options=('!strip' '!debug')
 backup=('etc/sddm.conf.d/zz-mikos.conf')
-source=("silentsddm::git+https://github.com/erebus04/SilentSDDM.git#branch=mikos")
-sha256sums=('SKIP')
+# dazu der Helfer, mit dem Desktop Studio den Hintergrund ändert, und seine Polkit-Regel
+source=("silentsddm::git+https://github.com/erebus04/SilentSDDM.git#branch=mikos"
+        "sddm-hintergrund"
+        "org.mikos.sddm-hintergrund.policy")
+sha256sums=('SKIP' 'SKIP' 'SKIP')
 
 pkgver() {
   # r<Commits im Fork>.<Commit>.m<Paketstand>. Der Paketstand zählt die Commits im MikOS-Repo, die
@@ -24,6 +29,28 @@ pkgver() {
   [[ $pack =~ ^[0-9]+$ ]] || pack=0
   cd silentsddm
   printf 'r%s.%s.m%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)" "$pack"
+}
+
+check() {
+  # Der Helfer: mit umgebogenen Pfaden und ohne die Prüfung auf Verwalterrechte durchgespielt
+  local t="$srcdir/helfer-probe"
+  rm -rf "$t"; install -d "$t/theme/configs" "$t/bilder"
+  sed -e "s|^readonly THEME=.*|readonly THEME=$t/theme|" -e "s|^readonly DIR=.*|readonly DIR=$t/var|" \
+      -e 's|^\[\[ \$EUID -eq 0 \]\].*||' -e 's/-o root -g root //' "$srcdir/sddm-hintergrund" > "$t/helfer"
+  cp "$srcdir/silentsddm/backgrounds/mikos.png" "$t/bilder/mein bild.png"
+  echo "kein Bild" > "$t/bilder/falsch.png"
+  bash "$t/helfer" setzen "$t/bilder/mein bild.png" > /dev/null \
+    && grep -qxF "background = \"$t/var/hintergrund.png\"" "$t/theme/configs/mikos.conf.user" \
+    && cmp -s "$t/var/hintergrund.png" "$t/bilder/mein bild.png" \
+    || { echo "mikos-sddm: Der Helfer setzt den Hintergrund nicht wie erwartet." >&2; return 1; }
+  ! bash "$t/helfer" setzen "$t/bilder/falsch.png" 2> /dev/null \
+    && ! bash "$t/helfer" setzen "$t/gibt-es-nicht.png" 2> /dev/null && ! bash "$t/helfer" 2> /dev/null \
+    || { echo "mikos-sddm: Der Helfer nimmt, was er ablehnen soll." >&2; return 1; }
+  bash "$t/helfer" zuruecksetzen && [[ ! -e $t/theme/configs/mikos.conf.user && -z $(ls "$t/var") ]] \
+    || { echo "mikos-sddm: Der Helfer setzt nicht zurück." >&2; return 1; }
+  # Das Theme lädt Hintergründe mit absolutem Pfad (für den vom Benutzer gewählten)
+  grep -qF 'function backgroundUrl(name)' "$srcdir/silentsddm/Main.qml" \
+    || { echo "mikos-sddm: Main.qml im Fork kennt keine absoluten Pfade für Hintergründe." >&2; return 1; }
 }
 
 package() {
@@ -80,4 +107,8 @@ Current=silent
 CursorTheme=Colloid-cursors
 CONF
   find "$pkgdir" -type d -exec chmod 755 {} + ; find "$pkgdir" -type f -exec chmod 644 {} +
+
+  # Hintergrund ändern: Helfer und Polkit-Regel (nach dem Setzen der Rechte oben, der Helfer ist ausführbar)
+  install -Dm755 "$srcdir/sddm-hintergrund" "$pkgdir/usr/lib/mikos/sddm-hintergrund"
+  install -Dm644 "$srcdir/org.mikos.sddm-hintergrund.policy" "$pkgdir/usr/share/polkit-1/actions/org.mikos.sddm-hintergrund.policy"
 }

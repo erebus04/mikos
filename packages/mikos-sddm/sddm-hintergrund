@@ -1,0 +1,61 @@
+#!/bin/bash
+# Hintergrund des Anmeldebildschirms (SilentSDDM mit MikOS-Preset) setzen oder auf die Vorgabe
+# zurücksetzen. Gehört zum Paket mikos-sddm; Desktop Studio ruft es über pkexec auf (Regel
+# org.mikos.sddm-hintergrund, Anmeldung als Verwalter).
+#
+#   sddm-hintergrund setzen BILD     Bild (PNG, JPEG, WebP, höchstens 50 MB) übernehmen
+#   sddm-hintergrund zuruecksetzen   wieder der Hintergrund von MikOS
+#
+# Das Bild wird nach /var/lib/mikos-sddm kopiert – SDDM läuft als eigener Benutzer und kann
+# Bilder im Benutzerordner nicht lesen. Eingetragen wird es in configs/mikos.conf.user im
+# Theme-Ordner: SDDM liest zur Konfigurationsdatei eines Themes eine gleichnamige Datei mit
+# „.user“ und lässt deren Werte vorgehen (so macht es auch die Einstellungsseite von KDE). Die
+# Dateien des Pakets bleiben unverändert.
+set -euo pipefail
+
+readonly THEME=/usr/share/sddm/themes/silent
+readonly CONF="$THEME/configs/mikos.conf.user"
+readonly DIR=/var/lib/mikos-sddm
+readonly MAX_BYTES=$((50 * 1024 * 1024))
+
+fail() { echo "sddm-hintergrund: $*" >&2; exit 1; }
+
+[[ $EUID -eq 0 ]] || fail "braucht Verwalterrechte (Aufruf über pkexec)"
+[[ -d $THEME/configs ]] || fail "SilentSDDM ist nicht installiert ($THEME fehlt)"
+
+case "${1:-}" in
+  setzen)
+    [[ $# -eq 2 ]] || fail "Aufruf: sddm-hintergrund setzen BILD"
+    src=$(realpath -e -- "$2" 2> /dev/null) || fail "Das Bild gibt es nicht: $2"
+    [[ -f $src ]] || fail "Das ist keine Datei: $2"
+    size=$(stat -c %s -- "$src")
+    (( size > 0 && size <= MAX_BYTES )) || fail "Das Bild ist leer oder größer als 50 MB."
+    case "$(file --brief --mime-type -- "$src")" in
+      image/png) ext=png ;;
+      image/jpeg) ext=jpg ;;
+      image/webp) ext=webp ;;
+      *) fail "Nur Bilder im Format PNG, JPEG oder WebP." ;;
+    esac
+    install -d -m755 -o root -g root "$DIR"
+    tmp=$(mktemp "$DIR/.neu.XXXXXX")
+    trap 'rm -f -- "$tmp" "$CONF.neu"' EXIT
+    cp -- "$src" "$tmp"
+    chmod 644 -- "$tmp"
+    rm -f -- "$DIR"/hintergrund.*
+    mv -- "$tmp" "$DIR/hintergrund.$ext"
+    {
+      echo "; Vom Benutzer gewählter Hintergrund (Desktop Studio). Löschen stellt den von MikOS wieder her."
+      printf '[LoginScreen]\nbackground = "%s"\n\n[LockScreen]\nbackground = "%s"\n' "$DIR/hintergrund.$ext" "$DIR/hintergrund.$ext"
+    } > "$CONF.neu"
+    chmod 644 -- "$CONF.neu"
+    mv -- "$CONF.neu" "$CONF"
+    echo "$DIR/hintergrund.$ext"
+    ;;
+  zuruecksetzen)
+    [[ $# -eq 1 ]] || fail "Aufruf: sddm-hintergrund zuruecksetzen"
+    rm -f -- "$CONF" "$DIR"/hintergrund.*
+    ;;
+  *)
+    fail "Aufruf: sddm-hintergrund setzen BILD | zuruecksetzen"
+    ;;
+esac

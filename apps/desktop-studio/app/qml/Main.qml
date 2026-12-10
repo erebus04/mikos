@@ -226,7 +226,7 @@ Kirigami.ApplicationWindow {
         property int wallpaperShot: 0 // 0 Anfang der Seite festhalten, 1 ans Ende geblättert, 2 erledigt
         property int overviewState: 0 // Übersicht im Selbsttest: 0 offen, 1 Vorgabe wird gesetzt, 2 Foto, 3 Liste aufklappen, 4 erledigt
         property int overviewTicks: 0
-        property int undoState: 0    // Wallpaper zurücknehmen, dann Diashow: 0 offen, 1 Rückgängig läuft, 3 Diashow läuft, 4 erledigt
+        property int undoState: 0    // 0 offen, 1 Rückgängig läuft, 3 Diashow läuft, 5/6 Anmeldebildschirm setzen/zurück, 4 oder 7 erledigt
         property int profileState: 0 // Profil: 0 offen, 1 sichern, 2 anwenden läuft, 3 Rückgängig läuft, 4 erledigt
         property int profileTicks: 0
         readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, infoPage]
@@ -392,6 +392,27 @@ Kirigami.ApplicationWindow {
                     }
                     root.studio.report("Selbsttest Diashow: " + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
                     undoState = 4
+                    // Anmeldebildschirm: übernehmen und zurücksetzen, wenn das Werkzeug da ist
+                    if (current.login.available === true) {
+                        current.selfTestLogin(root.studio.selfTestApply)
+                        undoState = 5
+                        applyTicks = 0
+                    }
+                    return
+                }
+                if (undoState === 5 || undoState === 6) {
+                    if (current.backend.busy && ++applyTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Anmeldebildschirm" + (undoState === 6 ? " zurück" : "") + ": "
+                                       + (current.backend.busy ? "nicht fertig geworden" : current.backend.message))
+                    if (undoState === 5) {
+                        current.backend.resetLogin()
+                        undoState = 6
+                        applyTicks = 0
+                        return
+                    }
+                    undoState = 7
                     return
                 }
                 if (root.studio.shotDir.length > 0 && ++settle < 5) {
