@@ -112,7 +112,7 @@ use core::pin::Pin;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use cxx_qt::Threading;
+use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QString, QUrl};
 use desktop_studio_core::run::SystemRunner;
 use desktop_studio_core::{bundle, packages, theme, Defaults, Env};

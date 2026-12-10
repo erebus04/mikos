@@ -674,7 +674,7 @@ Kirigami.ScrollablePage {
         id: installDialog
 
         title: "Fehlendes installieren?"
-        subtitle: page.backend.looking ? "Suche die Pakete, die die fehlenden Bestandteile mitbringen …" : (page.missingInfo.packages.length > 0
+        subtitle: page.backend.looking ? "Suche die Pakete, die die fehlenden Bestandteile mitbringen …" : ((page.missingInfo.packages.length > 0
                    ? "Diese Pakete bringen die fehlenden Bestandteile mit: " + page.missingInfo.packages.join(", ")
                      + ". Das System fragt nach dem Passwort."
                    : "Für die fehlenden Bestandteile ließ sich kein Paket finden.")
