@@ -375,7 +375,7 @@ pub fn backup_dir(env: &Env) -> PathBuf {
 }
 
 /// Tage seit 1970 für ein Datum (gregorianisch).
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+pub(crate) fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
     let yoe = y.rem_euclid(400);
@@ -608,7 +608,7 @@ pub(crate) fn put_files(runner: &mut dyn Runner, env: &Env, files: &[(&str, Vec<
     }
     let mut copy_error = None;
     for (file, content) in files {
-        if let Err(e) = std::fs::write(env.config_home.join(file), content) {
+        if let Err(e) = crate::store::write_atomic(&env.config_home.join(file), content) {
             copy_error = Some(format!("{file}: {e}"));
             break;
         }

@@ -2,6 +2,7 @@
 //!
 //! `desktop-studio`             öffnet die Oberfläche
 //! `desktop-studio --print`     gibt die Übersicht als Text aus (ohne Oberfläche)
+//! `desktop-studio --system`    gibt den Stand des Systems aus (Kernel, Treiber, Aufräumen, Updates)
 //! `desktop-studio --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
 
@@ -9,6 +10,7 @@ mod backend;
 mod imaging;
 mod layouts;
 mod profiles;
+mod system;
 mod themes;
 mod wallpapers;
 
@@ -26,6 +28,7 @@ Aufruf: desktop-studio [Option]
   (ohne Option)   Oberfläche öffnen
   --print         Übersicht als Text ausgeben
   --report        Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht)
+  --system        Kernel, Grafik und Treiber, Aufräumen, Stand der Aktualisierungen ausgeben (nur lesend)
   --crop BILD BxH [LAGE]
                   Bild für einen Bildschirm der Größe BxH zuschneiden (z. B. 5120x1440) und im
                   eigenen Wallpaper-Ordner ablegen, ohne es zu setzen. LAGE verschiebt den
@@ -82,6 +85,12 @@ fn main() {
         let env = Env::from_system();
         let overview = Overview::read(&env);
         print!("{}\n{}", overview.to_text(), Desk::read(&env, &overview).to_text());
+        return;
+    }
+
+    if has("--system") {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        println!("{}", desktop_studio_core::system::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system()).text(now));
         return;
     }
 

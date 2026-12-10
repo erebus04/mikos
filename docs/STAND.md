@@ -319,12 +319,44 @@ Anmeldung, 5 Snapshots eingestellt.
      Veröffentlicht am 10.12. als `mikos-desktop-studio 0.11.0.r53` und
      `mikos-sddm r310.790576b.m5`. Die zusammengeführten Zweige hat Mike am 10.12. gelöscht.
      Mike testet 0.11 (und damit 0.9 bis 0.11) ab dem 10.12. nachmittags.
+   - **Durchsicht und Sicherheit vor 0.12 – 10.12.** (Mike: „prüf alles sehr sorgfältig, auch den
+     bisherigen Stand … auch das Thema Security“). Ergebnis in `docs/SICHERHEIT.md` (Annahmen, die
+     drei Stellen mit Systemrechten, Umgang mit fremden Dateien, was bewusst offen bleibt).
+     Gefunden und behoben: (1) `sddm-hintergrund` prüfte die Quelle und kopierte danach – jetzt
+     erst kopieren, dann die Kopie prüfen (Format an den ersten Bytes, `file` nicht mehr nötig);
+     es las als root – jetzt mit den Rechten des Aufrufers (`PKEXEC_UID`, `setpriv`), damit kein
+     nur für root lesbares Bild für alle lesbar wird; beim Entfernen von `mikos-sddm` räumt
+     `mikos-sddm.install` die `.user`-Datei und `/var/lib/mikos-sddm` weg. (2) Login: Werkzeug nur,
+     wenn absoluter Pfad und nur für seinen Besitzer schreibbar. (3) Theme-Archive: höchstens
+     500 MB, `tar` mit Zeitgrenze, Rechte nach dem Auspacken vereinheitlicht (nichts ausführbar);
+     beim Export keine Verknüpfungen aus dem Ordner des Bestandteils hinaus (sonst hätte ein
+     Icon-Theme mit Verknüpfung in den Benutzerordner Dateien von dort ins Archiv gebracht).
+     (4) Die Suche nach fehlenden Paketen (`pacman -F`) hielt das Fenster einige Sekunden an –
+     jetzt im Hintergrund. (5) Eigene Dateien und zurückgespielte Leisten-Dateien werden atomar
+     geschrieben (Verknüpfungen und Rechte bleiben). (6) Profile setzen die Akzentfarbe nur, wenn
+     sie sich ändert; Beispiel-Icons der Skizzen werden zwischengespeichert. (7) Doku: Die
+     Testanleitung sagte noch, die App fasse den Anmeldebildschirm nicht an, das README nannte nur
+     eine Stelle mit Systemrechten. `cargo audit`: 65 Bausteine, keine bekannte Lücke.
+     **Arbeitsweise seit 10.12.:** Die App lässt sich hier übersetzen (`QMAKE=/usr/lib/qt6/bin/qmake
+     cargo check -p desktop-studio`), QML mit `/usr/lib/qt6/bin/qmllint` prüfen – beides vor jedem
+     Hochladen. Ein Klammerfehler aus der Durchsicht war erst in der Probe aufgefallen.
+   - **0.12.0 System, nur lesend – gebaut am 10.12.** Neue Seite „System“ (Seitenleiste unter einem
+     Strich, über Info) mit vier Karten: Aktualisierungen (letzte vollständige aus
+     `/var/log/pacman.log`, „Nach Updates suchen“ mit `checkupdates`), Kernel (installierte,
+     laufender, LTS, „Neustart nötig“), Grafik und Treiber (PCI, Treiber im Kernel, Pakete des
+     passenden chwd-Profils, eingerichtete Profile, Geräte ohne Treiber, fehlende NVIDIA-Module),
+     Aufräumen (verwaiste Pakete mit Größe, Zwischenspeicher mit dem, was `paccache -rk3`/`-ruk0`
+     frei machen würden, `paccache.timer`, Snapshots über snapper, wenn lesbar). Nichts davon
+     ändert etwas. Dazu `desktop-studio --system`. Beispieldaten für Paketbau und Probe:
+     `apps/desktop-studio/testdata/system-beispiel.sh`.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
      nachinstallieren, (15) Themes samt Dateien exportieren.
    - **Bereich „System“** (Mikes Idee vom 10.12.: Treiber prüfen, Kernel installieren,
-     ungenutzte Pakete aufräumen), hinter den Punkten oben. Aufsetzen auf dem, was CachyOS
+     ungenutzte Pakete aufräumen), hinter den Punkten oben. **Lesender Teil: 0.12 (eine Seite mit
+     vier Karten statt drei Seiten – solange nichts zu bedienen ist, genügt eine).** Offen: ob
+     `pacman-contrib` (für `checkupdates`, `paccache`) auf MikOS installiert ist. Aufsetzen auf dem, was CachyOS
      mitbringt (`chwd` ist im ISO vom 10.12. enthalten, der Kernel Manager im Live-System nicht –
      für das installierte System noch nachsehen). Drei Seiten: Treiber, Kernel (nur Standard und
      LTS anbieten), Aufräumen (verwaiste Pakete, Paket-Zwischenspeicher, Snapshots), dazu der

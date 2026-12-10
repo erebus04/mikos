@@ -1,0 +1,129 @@
+# Sicherheit von Desktop Studio
+
+Stand: 10.12.2026, Fassung 0.12. Durchgesehen wurden der ganze Quelltext der App
+(`apps/desktop-studio`), das Werkzeug für den Anmeldebildschirm (`packages/mikos-sddm`) und die
+Rust-Bausteine, die eingebaut werden. Diese Datei hält fest, wovor die App sich schützt, wo sie
+Systemrechte braucht und was bewusst offen bleibt. Bei jeder neuen Stelle mit Systemrechten oder
+fremden Dateien wird sie fortgeschrieben.
+
+## Annahmen
+
+- Desktop Studio läuft als der angemeldete Benutzer, ohne setuid, ohne Hintergrunddienst, ohne
+  eigene Netzverbindung. Was die App im Benutzerordner ändert, könnte der Benutzer auch selbst
+  ändern – dort ist sie keine zusätzliche Angriffsfläche.
+- Ein Programm, das schon als dieser Benutzer läuft, kann ohnehin alles, was die App kann
+  (Plasma per Skript steuern, Einstellungen schreiben). Davor schützt die App nicht und muss es
+  nicht.
+- Geschützt werden muss: **das System** (alles, was Verwalterrechte braucht) und der Benutzer vor
+  **fremden Dateien**, die er hereinholt (Theme-Archive, Theme-Dateien, Bilder).
+
+## Wo Systemrechte gebraucht werden
+
+Nur an drei Stellen, jeweils über `pkexec` mit fest eingebautem Programm. Das System fragt nach
+dem Passwort eines Verwalters; die App selbst sieht es nie.
+
+| Stelle | Aufruf | Geprüft wird |
+|---|---|---|
+| Wallpaper: Zusatzpaket | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar archlinux-wallpaper` | fester Paketname |
+| Theme/Profil: Fehlendes nachinstallieren | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar <Pakete>` | Pakete kommen aus einer festen Liste oder aus `pacman -Fqx` zu Dateinamen; jeder Name muss wie ein Paketname aussehen (Kleinbuchstaben, Ziffern, `@._+-`, nicht mit `-` oder `.` am Anfang) – Optionen lassen sich so nicht einschleusen |
+| Anmeldebildschirm | `pkexec /usr/lib/mikos/sddm-hintergrund setzen BILD` bzw. `zuruecksetzen` | Pfad des Werkzeugs aus den Vorgaben von MikOS; die App nimmt es nur, wenn es ein absoluter Pfad zu einer Datei ist, die nur ihr Besitzer ändern darf. Die Polkit-Regel `org.mikos.sddm-hintergrund` gilt nur für genau dieses Programm (`auth_admin_keep`) |
+
+`pacman` wird nie über die Shell aufgerufen; alle Befehle laufen mit getrennten Argumenten
+(`std::process::Command`), ohne Eingabe (stdin geschlossen).
+
+### Das Werkzeug `sddm-hintergrund` (läuft als root)
+
+- Liest das Bild **mit den Rechten des Aufrufers** (`PKEXEC_UID`, über `setpriv`): Eine Datei,
+  die nur root lesen darf, kann so nicht als Hintergrund – und damit lesbar für alle – unter
+  `/var/lib/mikos-sddm` landen. Die SDDM-Probe prüft das.
+- Kopiert erst (höchstens 50 MB) und prüft dann **die Kopie**: Größe und Format an den ersten
+  Bytes (PNG, JPEG, WebP). So gibt es keinen Moment, in dem die Datei nach der Prüfung noch
+  ausgetauscht werden könnte. Kein Hilfsprogramm legt den Inhalt aus.
+- Schreibt nur zwei feste Orte: `/var/lib/mikos-sddm/hintergrund.<endung>` und
+  `configs/mikos.conf.user` im Theme-Ordner (beides gehört keinem Paket; die Dateien von
+  `mikos-sddm` bleiben unverändert, `pacman -Qkk mikos-sddm` meldet nichts). Arbeitet mit
+  `set -euo pipefail`, festen Pfaden und einer Zwischendatei, die bei jedem Abbruch entfernt wird.
+- Beim Entfernen des Pakets räumt `mikos-sddm.install` beides wieder weg.
+
+## Fremde Dateien
+
+**Theme-Dateien (`.json`) und Profile.** Werte werden geprüft, bevor sie an ein Werkzeug gehen:
+Namen dürfen nicht mit `-` beginnen (sonst könnten sie als Option gelesen werden) und keine
+Steuerzeichen enthalten; Dateien werden höchstens bis 256 KB gelesen. Ordnernamen für eigene
+Themes, Layouts und Profile bildet die App selbst (`store::valid_slug`), nie aus einem Pfad in
+der Datei.
+
+**Theme-Archive (`.tar.gz`, seit 0.10).** Bewusst nicht enthalten: Globale Designs (sie bringen
+QML- und JavaScript-Code mit, den Plasma ausführt), Programmteile (Fensterdekorationen als
+Bibliothek, Anwendungsstile). Erlaubt sind nur Daten: Farbschemata, Plasma-Stile, Icons,
+GTK-Themes, Aurorae-Dekorationen, Kvantum-Themes. Beim Import:
+
+- höchstens 500 MB groß, `tar` läuft mit Zeitgrenze (5 Minuten);
+- das Verzeichnis des Archivs wird **vor** dem Auspacken geprüft: nur Dateien, Ordner und
+  Verknüpfungen; nur die erlaubten Orte; keine absoluten Pfade und kein `..`; Verknüpfungen nur
+  innerhalb ihres Bestandteils; zusammen höchstens 1 GB und 200 000 Einträge;
+- ausgepackt wird in einen eigenen Ordner, ohne Besitzer und Rechte aus dem Archiv
+  (`--no-same-owner --no-same-permissions`), danach werden die Rechte vereinheitlicht (Ordner
+  755, Dateien 644 – nichts wird ausführbar) und der ausgepackte Baum ein zweites Mal geprüft;
+- installiert wird nur, was es noch nicht gibt; Vorhandenes wird nie ersetzt.
+
+Beim **Export** samt Dateien folgt die App Verknüpfungen nur innerhalb des Ordners, in dem der
+Bestandteil liegt (etwa `/usr/share/icons`). Zeigt eine Verknüpfung in einem Icon-Theme in den
+Benutzerordner, gerät von dort nichts ins Archiv.
+
+**Bilder.** Werden mit Qt gelesen und als neue Datei gespeichert (Zuschnitt); das Original bleibt
+unverändert. Für den Anmeldebildschirm siehe oben.
+
+**Plasma-Skripte.** Wallpaper je Bildschirm, Diashow und Layouts gehen als Skript an Plasma
+(`evaluateScript`). Werte aus Dateien oder Eingaben stehen darin nur als JSON-Zeichenkette, nie
+als Code. Die Skripte der Layouts sind fest eingebaut.
+
+## Kleinere Punkte
+
+- Die Seite **System** (0.12) liest nur: `/proc`, `/sys`, `/usr/lib/modules`, `/var/lib/chwd`,
+  den Paket-Zwischenspeicher, `/var/log/pacman.log` (vom Ende höchstens 8 MB), dazu `pacman -Q`,
+  `-Qdtq`, `-Qi` und `snapper list` (nur wenn der Benutzer darf). `checkupdates` läuft nur auf
+  Knopfdruck; es lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System.
+- Umgebungsvariablen für Tests (`DESKTOP_STUDIO_DEFAULTS`, `DESKTOP_STUDIO_CHANGE_ICONS`,
+  `DESKTOP_STUDIO_SYSTEM_ROOT`, `DESKTOP_STUDIO_SELFTEST_*`) wirken nur für den Benutzer, der sie
+  setzt, und führen zu keinem Recht, das er nicht schon hat. Die Selbsttest-Abläufe laufen nur
+  mit `--selftest`.
+- Der Bericht für die Fehlersuche (`--report`, „Bericht kopieren“) enthält keine Pfade aus dem
+  Benutzerordner.
+- Eigene Dateien (Themes, Profile, Layouts) und die zurückgespielten Leisten-Dateien schreibt die
+  App erst unter einem vorläufigen Namen und benennt sie dann um; neue Einträge entstehen in einem
+  Arbeitsordner. Ein Abbruch hinterlässt so keine halb geschriebene Datei. Verknüpfungen und
+  Dateirechte bleiben dabei erhalten.
+
+## Rust-Bausteine
+
+`cargo audit` (RustSec-Datenbank, 10.12.2026): 65 Bausteine, keine bekannte Sicherheitslücke,
+keine Warnung (nicht mehr gepflegt, zurückgezogen). Dependabot meldet neue Lücken und schlägt
+Aktualisierungen vor ([DEPENDABOT.md](DEPENDABOT.md)); beim Paketbau sind die Fassungen durch
+`Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau ab.
+
+## Bewusst offen
+
+- **Pakete sind nicht signiert** (`SigLevel = Optional TrustAll` für die MikOS-Quelle, Übertragung
+  über HTTPS von GitHub). Wer die Releases von `mikos-repo` verändern kann, kann Pakete
+  austauschen. Steht als „Später: Pakete signieren“ in [STAND.md](STAND.md).
+- **`auth_admin_keep`** beim Anmeldebildschirm: Nach einer Anmeldung als Verwalter darf
+  dasselbe Programm das Werkzeug einige Minuten lang ohne erneute Abfrage aufrufen. Das Werkzeug
+  kann nur ein Bild setzen oder zurücksetzen.
+- **Programme, die Theme-Dateien lesen** (Qt für SVG, GTK für CSS), können selbst Fehler haben.
+  Theme-Archive deshalb nur aus Quellen einspielen, denen man traut – wie bei jedem Theme aus dem
+  Netz. Themes aus dem KDE-Store lädt die App bewusst nicht (sie können Code mitbringen).
+- **`LAYOUT_COMMAND` und `APPLY_COMMAND`** aus den Vorgaben werden ausgeführt. Die Vorgaben-Datei
+  gehört root (`/usr/share/mikos/defaults.conf`); eine andere über `DESKTOP_STUDIO_DEFAULTS`
+  betrifft nur den, der sie setzt.
+
+## Geändert bei dieser Durchsicht (vor 0.12)
+
+- `sddm-hintergrund`: liest mit den Rechten des Aufrufers; prüft die Kopie statt der Quelle;
+  braucht `file` nicht mehr. Aufräumen beim Entfernen des Pakets.
+- Login: Werkzeug nur, wenn absolut und nur für seinen Besitzer schreibbar.
+- Theme-Archive: Größengrenze, Zeitgrenze für `tar`, Rechte vereinheitlicht; Export folgt keinen
+  Verknüpfungen aus dem Ordner des Bestandteils hinaus.
+- Die Suche nach fehlenden Paketen (`pacman -F`) läuft im Hintergrund – vorher stand das Fenster
+  einige Sekunden still.
+- Dateien werden atomar geschrieben (vorläufiger Name, dann umbenennen) – vorher direkt.

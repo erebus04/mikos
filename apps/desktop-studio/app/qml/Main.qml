@@ -154,6 +154,15 @@ Kirigami.ApplicationWindow {
                 separator: true
             },
             Kirigami.Action {
+                id: systemAction
+
+                text: "System"
+                icon.name: "computer"
+                checkable: true
+                QQC2.ActionGroup.group: pageGroup
+                onTriggered: root.openPage(systemPage)
+            },
+            Kirigami.Action {
                 text: "Info"
                 icon.name: "help-about"
                 checkable: true
@@ -187,6 +196,10 @@ Kirigami.ApplicationWindow {
     Component {
         id: profilePage
         ProfilePage {}
+    }
+    Component {
+        id: systemPage
+        SystemPage {}
     }
 
     Component {
@@ -229,8 +242,10 @@ Kirigami.ApplicationWindow {
         property int undoState: 0    // 0 offen, 1 Rückgängig läuft, 3 Diashow läuft, 5/6 Anmeldebildschirm setzen/zurück, 4 oder 7 erledigt
         property int profileState: 0 // Profil: 0 offen, 1 sichern, 2 anwenden läuft, 3 Rückgängig läuft, 4 erledigt
         property int profileTicks: 0
-        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, infoPage]
-        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "profile", "info"]
+        property int systemState: 0  // System: 0 Einlesen abwarten, 1 Suche nach Updates läuft, 2 Foto, 3 erledigt
+        property int systemTicks: 0
+        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, systemPage, infoPage]
+        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "profile", "system", "info"]
 
         function advance() {
             waiting = 0
@@ -433,6 +448,38 @@ Kirigami.ApplicationWindow {
                     return
                 }
             }
+            if (names[step - 1] === "system" && current && current.backend && systemState < 3) {
+                // einlesen abwarten, dann nach Updates suchen (im Paketbau antwortet eine Attrappe);
+                // danach den Anfang der Seite festhalten und ans Ende blättern
+                if (systemState === 0) {
+                    if ((current.backend.busy || !current.loaded) && ++systemTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest System: " + (current.loaded ? current.selfTestSummary() : "nicht fertig geworden"))
+                    current.backend.checkUpdates()
+                    systemState = 1
+                    systemTicks = 0
+                    return
+                }
+                if (systemState === 1) {
+                    if (current.backend.checking && ++systemTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Updates: " + (current.backend.checking ? "nicht fertig geworden" : current.backend.updatesMessage))
+                    systemState = 2
+                    return
+                }
+                if (root.studio.shotDir.length > 0 && ++settle < 3) {
+                    return
+                }
+                systemState = 3
+                shoot(root.pageStack, step + "-system", function () {
+                    if (current.flickable) {
+                        current.flickable.contentY = Math.max(0, current.flickable.contentHeight - current.flickable.height)
+                    }
+                })
+                return
+            }
             if (names[step - 1] === "info" && current && !reportDone) {
                 // den Bericht erzeugen und kopieren, wie es der Knopf der Seite tut
                 reportDone = true
@@ -607,7 +654,8 @@ Kirigami.ApplicationWindow {
                 themeTicks = 0
                 return
             }
-            shoot(root.pageStack, step + "-" + names[step - 1] + (names[step - 1] === "uebersicht" ? "-alle" : names[step - 1] === "wallpaper" ? "-ende" : ""), afterPage)
+            shoot(root.pageStack, step + "-" + names[step - 1] + (names[step - 1] === "uebersicht" ? "-alle"
+                  : names[step - 1] === "wallpaper" || names[step - 1] === "system" ? "-ende" : ""), afterPage)
         }
     }
 }

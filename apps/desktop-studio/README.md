@@ -6,6 +6,23 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.12:
+
+- **System** (`core/src/system.rs`, `app/src/system.rs`, `qml/SystemPage.qml`) – nur lesend, vier
+  Karten: **Aktualisierungen** (letzte vollständige aus `/var/log/pacman.log`; auf Knopfdruck
+  `checkupdates` aus pacman-contrib, im Hintergrund), **Kernel** (`/usr/lib/modules/*/pkgbase`,
+  Fassungen aus `pacman -Q`, der laufende aus `/proc/sys/kernel/osrelease`; „Neustart nötig“,
+  wenn der laufende nicht mehr installiert ist; Hinweis, wenn kein LTS-Kernel als Reserve da ist),
+  **Grafik und Treiber** (PCI-Geräte aus `/sys/bus/pci/devices`, Namen aus `hwdata/pci.ids`,
+  Treiber im Kernel, die wichtigsten Pakete des passenden chwd-Profils, eingerichtete Profile aus
+  `/var/lib/chwd/local`; Geräte ohne Treiber; bei NVIDIA fehlende Kernel-Module),
+  **Aufräumen** (verwaiste Pakete `pacman -Qdtq` mit Größe, Paket-Zwischenspeicher mit dem, was
+  `paccache -rk3` und `-ruk0` frei machen würden – Fassungen verglichen wie `vercmp` –,
+  `paccache.timer`, Snapshots über `snapper --jsonout list`, wenn der Benutzer sie lesen darf).
+  `desktop-studio --system` gibt dasselbe als Text aus. `DESKTOP_STUDIO_SYSTEM_ROOT` legt die
+  gelesenen Dateien für Tests unter einen anderen Ordner (`testdata/system-beispiel.sh`).
+- **Durchsicht und Sicherheit** – siehe [docs/SICHERHEIT.md](../../docs/SICHERHEIT.md).
+
 Fassung 0.11:
 
 - **Anmeldebildschirm** (Wallpaper-Seite, `core/src/login.rs`) – nur über das Werkzeug von
@@ -133,9 +150,10 @@ Fassung 0.6 (Stand 0.6.1):
   nur über das Werkzeug von `mikos-sddm` (siehe 0.11) – anders als die Python-Fassung, die
   SilentSDDM selbst umgestellt hat.
   Fehlt das Paket `archlinux-wallpaper` mit den dunklen Hintergründen, die zum Design passen,
-  bietet die Seite an, es zu installieren. Das ist die einzige Stelle, an der Desktop Studio
-  Systemrechte braucht: ein fester Aufruf `pkexec /usr/bin/pacman -S --needed --noconfirm
-  --noprogressbar archlinux-wallpaper`, das Passwort fragt das System ab.
+  bietet die Seite an, es zu installieren: ein fester Aufruf `pkexec /usr/bin/pacman -S --needed
+  --noconfirm --noprogressbar archlinux-wallpaper`, das Passwort fragt das System ab. Systemrechte
+  braucht Desktop Studio nur hier, beim Nachinstallieren fehlender Theme-Teile (0.10) und für den
+  Anmeldebildschirm (0.11) – alle drei in [docs/SICHERHEIT.md](../../docs/SICHERHEIT.md).
 - **Layout** – fünf Anordnungen der Leisten zur Wahl, jede mit schematischer Vorschau: Fokus,
   COSMIC-Stil, Deepin-Stil, Klassisch (Vorlagen in `core/layouts/`, übernommen aus der
   Python-Fassung) und auf MikOS der Auslieferungszustand. Angewendet wird über die
@@ -181,6 +199,8 @@ nach `backend.rs`, zuletzt als Seite nach `qml/`.
 sudo pacman -S mikos-desktop-studio     # aus der MikOS-Paketquelle
 desktop-studio                          # Oberfläche (auch im Startmenü: Desktop Studio)
 desktop-studio --print                  # dieselbe Übersicht als Text im Terminal
+desktop-studio --system                 # Kernel, Treiber, Aufräumen, Aktualisierungen (nur lesend)
+desktop-studio --report                 # Bericht für die Fehlersuche
 desktop-studio --crop foto.jpg 5120x1440 -20
                                         # Bild zuschneiden, ohne es zu setzen (Lage -100 … 100)
 ```
@@ -199,6 +219,7 @@ Von Hand, auf einem Rechner mit Rust, Qt 6 und Kirigami
 ```bash
 cd apps/desktop-studio
 cargo test -p desktop-studio-core       # Logik; braucht weder Qt noch Bildschirm
+cargo check -p desktop-studio           # App übersetzen (braucht die Entwicklungsdateien von Qt 6)
 cargo run -p desktop-studio             # App aus dem Quelltext starten
 ```
 

@@ -13,6 +13,8 @@ depends=('sddm' 'layer-shell-qt' 'qt6-svg' 'qt6-virtualkeyboard' 'qt6-multimedia
 makedepends=('git')
 options=('!strip' '!debug')
 backup=('etc/sddm.conf.d/zz-mikos.conf')
+# räumt beim Entfernen auf, was der Helfer angelegt hat
+install=mikos-sddm.install
 # dazu der Helfer, mit dem Desktop Studio den Hintergrund ändert, und seine Polkit-Regel
 source=("silentsddm::git+https://github.com/erebus04/SilentSDDM.git#branch=mikos"
         "sddm-hintergrund"

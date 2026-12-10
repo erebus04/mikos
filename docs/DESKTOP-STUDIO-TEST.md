@@ -1,8 +1,8 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.11 – Übersicht, Wallpaper, Layout, Theme und
-Profile.
+Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.12 – Übersicht, Wallpaper, Layout, Theme,
+Profile und System.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
 – einmal auf „Create“ klicken, danach lassen sich die Kästchen anklicken.
@@ -11,8 +11,9 @@ Die **Übersicht** zeigt, was eingestellt ist, und vergleicht es mit den Vorgabe
 liest nur. Die Seite **Wallpaper** setzt ein Hintergrundbild für Desktop und Sperrbildschirm. Die
 Seite **Layout** ordnet die Leisten neu an, sichert eigene Anordnungen und kann das wieder
 zurücknehmen. Die Seite **Theme** wechselt das Aussehen als Ganzes und sichert eigene Stände. Die
-Seite **Profile** (neu in 0.7) stellt den ganzen Desktop auf einmal um. Jede Seite, die etwas
-ändert, hat oben rechts „Rückgängig“. Alles geschieht als
+Seite **Profile** (neu in 0.7) stellt den ganzen Desktop auf einmal um. Die Seite **System** (neu in
+0.12) zeigt Kernel, Treiber, was sich aufräumen ließe und den Stand der Aktualisierungen – sie
+ändert nichts. Jede Seite, die etwas ändert, hat oben rechts „Rückgängig“. Alles geschieht als
 deine eigene Einstellung, ohne Systemrechte und ohne Dateien von MikOS anzufassen.
 
 Der Test geht auf dem Notebook und genauso in der virtuellen Maschine (anders als Vela braucht
@@ -384,19 +385,61 @@ der Karte und wird beim Anwenden übersprungen. Profile liegen unter
 `~/.local/share/desktop-studio/profiles`, der Stand vor dem letzten Wechsel im Unterordner
 `vor-dem-letzten-wechsel`.
 
-## H. Nichts verbogen
+## H. System (neu in 0.12)
 
-Die Übersicht ändert nichts; Wallpaper-, Layout-, Theme- und Profil-Seite ändern nur deine eigenen
-Einstellungen und legen Zuschnitte, Sicherungen, Themes, Layouts und Profile in deinem
-Benutzerordner ab.
+Die Seite steht in der Seitenleiste unter einem Strich, über „Info“. Sie **zeigt nur an** – kein
+Knopf hier ändert etwas oder fragt nach dem Passwort. Vier Karten; jede lässt sich mit einem
+Befehl im Terminal gegenprüfen. Dieselben Angaben gibt `desktop-studio --system` im Terminal aus.
+
+1. **Aktualisierungen:** „Zuletzt vollständig aktualisiert am … – vor N Tagen (N Pakete)“. Gegenprobe:
+   ```bash
+   grep 'starting full system upgrade' /var/log/pacman.log | tail -n 1
+   ```
+   „Nach Updates suchen“ (auf der Karte und oben rechts) braucht das Programm `checkupdates` aus
+   dem Paket `pacman-contrib`. Fehlt es, steht das dort in Worten. Sonst erscheint nach einigen
+   Sekunden „N Aktualisierungen stehen aus“ mit der Liste (alte → neue Fassung); Gegenprobe:
+   `checkupdates`. Die Suche lädt die Paketlisten in einen eigenen Ordner, ändert nichts.
+2. **Kernel:** die installierten Kernel mit Fassung, „läuft“ beim laufenden (Gegenprobe `uname -r`),
+   „LTS“ bei einem mit Langzeitpflege. Ist keiner mit LTS installiert, steht ein Hinweis auf einen
+   Reserve-Kernel darunter. Nach einem Kernel-Update ohne Neustart erscheint oben gelb „Neustart
+   nötig“ – das lässt sich nur prüfen, wenn gerade ein Kernel-Update kam.
+3. **Grafik und Treiber:** jede Grafikkarte mit Namen, „Treiber im Kernel: …“ und den wichtigsten
+   Paketen (grün mit Fassung, rot „fehlt“). Darunter das passende Treiberprofil von CachyOS (chwd)
+   und ob es eingerichtet ist. Gegenproben:
+   ```bash
+   lspci -k | grep -A 3 -E 'VGA|3D|Display'    # Name und "Kernel driver in use"
+   chwd --list-installed                       # eingerichtete Profile
+   ```
+   Gelb erscheint nur etwas, wenn ein Netzwerk-, WLAN-, Grafik- oder Audiogerät ohne Treiber ist,
+   oder bei NVIDIA, wenn zu einem installierten Kernel das Modul fehlt.
+4. **Aufräumen:** verwaiste Pakete (als Abhängigkeit installiert, von nichts mehr gebraucht) mit
+   Größe; Gegenprobe `pacman -Qdtq`. Der Paket-Zwischenspeicher mit seiner Größe und was sich frei
+   machen ließe: ältere Fassungen (mehr als drei je Paket) und Pakete, die nicht mehr installiert
+   sind; Gegenprobe (mit `pacman-contrib`, nur Anzeige): `paccache -dk3` und `paccache -duk0`.
+   Dazu, ob `paccache.timer` wöchentlich aufräumt. Snapshots: Zahl, ältester und jüngster – oder
+   „nur mit Verwalterrechten lesbar“ (dann zeigt `sudo snapper list` sie).
+5. **Neu einlesen** (oben rechts) und das Zurückkommen ins Fenster lesen den Stand neu.
+
+Worauf zu achten ist: ob die Angaben zu Kernel und Grafikkarte stimmen, ob etwas gelb ist, das in
+Ordnung ist (oder umgekehrt), und ob die Größen ungefähr zu `du -sh /var/cache/pacman/pkg` passen.
+Aufräumen, Reserve-Kernel und Treiber per Knopf kommen erst in späteren Fassungen.
+
+## I. Nichts verbogen
+
+Übersicht und System ändern nichts; Wallpaper-, Layout-, Theme- und Profil-Seite ändern nur deine
+eigenen Einstellungen und legen Zuschnitte, Sicherungen, Themes, Layouts und Profile in deinem
+Benutzerordner ab. Systemrechte braucht die App nur zum Nachinstallieren von Paketen und für den
+Hintergrund des Anmeldebildschirms – jeweils mit Passwortabfrage
+([SICHERHEIT.md](SICHERHEIT.md)).
 Gegenproben nach dem Test:
 ```bash
 ls ~/.local/share/wallpapers/desktop-studio/     # die Zuschnitte, sonst nichts
 pacman -Qkk mikos-settings mikos-sddm            # keine veränderten Paketdateien
 mikos-look                                       # meldet keine beiseitegelegten Dateien
 ```
-`mikos-look` setzt dabei auch das Wallpaper wieder auf „MikOS Gipfel“. Nach dem Abmelden sieht
-der Anmeldebildschirm aus wie vorher – ihn fasst die App nicht an.
+`mikos-look` setzt dabei auch das Wallpaper wieder auf „MikOS Gipfel“. Den Anmeldebildschirm
+ändert die App nur über „Für die Anmeldung übernehmen“ (Abschnitt D); nach „Vorgabe“ zeigt er
+wieder den Gipfel, und `pacman -Qkk mikos-sddm` meldet auch dann keine veränderten Dateien.
 
 ## Wenn etwas nicht geht
 

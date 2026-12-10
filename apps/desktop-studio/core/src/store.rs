@@ -53,6 +53,32 @@ pub fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
 }
 
+/// Schreibt eine Datei so, dass sie nie halb geschrieben dasteht: erst daneben unter einem
+/// vorläufigen Namen, dann umbenannt. Die Rechte einer vorhandenen Datei bleiben, ebenso eine
+/// Verknüpfung (etwa von einer Verwaltung für Einstellungsdateien) – geschrieben wird an ihr Ziel.
+pub fn write_atomic(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let target = match std::fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_symlink() => std::fs::canonicalize(path)?,
+        _ => path.to_path_buf(),
+    };
+    let name = target.file_name().ok_or_else(|| std::io::Error::other("kein Dateiname"))?.to_string_lossy().into_owned();
+    let tmp = target.with_file_name(format!(".{name}.neu-{}", std::process::id()));
+    let result = (|| {
+        let mut file = std::fs::File::create(&tmp)?;
+        file.write_all(content)?;
+        if let Ok(meta) = std::fs::metadata(&target) {
+            file.set_permissions(meta.permissions())?;
+        }
+        file.sync_all()?;
+        std::fs::rename(&tmp, &target)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
+}
+
 /// Schreibt eine JSON-Datei (der Ordner wird bei Bedarf angelegt).
 pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{} ließ sich nicht schreiben: {e}", path.display());
@@ -61,7 +87,7 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     }
     let mut text = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
     text.push('\n');
-    std::fs::write(path, text).map_err(fail)
+    write_atomic(path, text.as_bytes()).map_err(fail)
 }
 
 /// Die Ordner der Einträge (Name, Pfad), nach Namen sortiert.
@@ -97,6 +123,25 @@ pub fn create(target: &Path, fill: impl FnOnce(&Path) -> Result<(), String>) -> 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn writes_atomically_and_keeps_links_and_modes() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("ds-store-atomar-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("echt")).unwrap();
+        let real = dir.join("echt/datei");
+        std::fs::write(&real, "alt").unwrap();
+        std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o600)).unwrap();
+        std::os::unix::fs::symlink(&real, dir.join("verknuepfung")).unwrap();
+        super::write_atomic(&dir.join("verknuepfung"), b"neu").unwrap();
+        assert!(std::fs::symlink_metadata(dir.join("verknuepfung")).unwrap().file_type().is_symlink(), "die Verknüpfung bleibt");
+        assert_eq!(std::fs::read_to_string(&real).unwrap(), "neu");
+        assert_eq!(std::fs::metadata(&real).unwrap().permissions().mode() & 0o777, 0o600, "die Rechte bleiben");
+        super::write_atomic(&dir.join("frisch"), b"x").unwrap();
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 3, "keine vorläufigen Dateien übrig");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]

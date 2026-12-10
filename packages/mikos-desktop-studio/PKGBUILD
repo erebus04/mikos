@@ -109,7 +109,9 @@ if [ "\$6" = evaluateScript ]; then
 fi
 STUB
   printf '#!/bin/sh\necho "systemctl $*" >> "%s"\n' "$calls" > "$srcdir/stubs/systemctl"
-  chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl"
+  # System-Seite: die Suche nach Aktualisierungen findet zwei (ohne Netz)
+  printf '#!/bin/sh\necho "checkupdates $*" >> "%s"\nprintf "mesa 1:25.3.2-1 -> 1:25.3.3-1\\nfirefox 146.0-1 -> 146.0.1-1\\n"\n' "$calls" > "$srcdir/stubs/checkupdates"
+  chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl" "$srcdir/stubs/checkupdates"
   install -dm755 "$srcdir/home/.config"
   # Die Leisten-Datei, wie Plasma sie schreibt: das MikOS-Wallpaper als Hintergrund und eine Leiste
   # unten. Daraus zeichnet die Übersicht ihre Vorschau.
@@ -187,6 +189,23 @@ JSON
     && grep -qxF 'Leisten:   bottom · volle Breite · Höhe 44 · schwebend · Ausblenden: none · Inhalt 2/0/2' <<< "$printed" \
     && ! grep -qF "$srcdir" <<< "$printed" \
     || { echo "$printed"; echo "mikos-desktop-studio: Der Bericht für die Fehlersuche sieht nicht aus wie erwartet." >&2; return 1; }
+  # System (nur lesend): einmal mit nachgestellten Daten und Attrappen für pacman, snapper und
+  # checkupdates (testdata/system-beispiel.sh), einmal mit dem, was die Bauumgebung hergibt
+  local sysdemo="$srcdir/system-beispiel"
+  bash "$_app/testdata/system-beispiel.sh" "$sysdemo"
+  printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --system)
+  grep -qxF 'Kernel:          linux-cachyos 6.18.1-2 (läuft) · linux-cachyos-lts 6.12.60-1 (LTS)' <<< "$printed" \
+    && grep -qxF 'Neustart nötig:  nein' <<< "$printed" \
+    && grep -qxF 'Grafik:          AMD Navi 21 [Radeon RX 6800/6800 XT / 6900 XT] (1002:73bf) · Treiber amdgpu' <<< "$printed" \
+    && grep -qxF '  Profil (chwd): amd – eingerichtet' <<< "$printed" \
+    && grep -qF 'Ohne Treiber:    Netzwerk – Realtek Semiconductor Co., Ltd. RTL8125 2.5GbE Controller' <<< "$printed" \
+    && grep -qxF 'Verwaist:        2 Pakete, 42,7 MiB (python-alt, qt5-alt)' <<< "$printed" \
+    && grep -qF 'ältere Fassungen 30,0 MiB (1), nicht mehr installiert 12,0 MiB (1)' <<< "$printed" \
+    && grep -qF 'Snapshots:       4 (ältester ' <<< "$printed" \
+    && grep -qF '(3 Pakete, vor 2 Tagen)' <<< "$printed" \
+    || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der System-Seite sieht nicht aus wie erwartet." >&2; return 1; }
+  "$app" --system > "$srcdir/system-bau.txt" 2>&1 \
+    || { cat "$srcdir/system-bau.txt"; echo "mikos-desktop-studio: desktop-studio --system schlägt in der Bauumgebung fehl." >&2; return 1; }
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
        XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$PATH" XDG_DATA_DIRS="$share:/usr/local/share:/usr/share" \
        DESKTOP_STUDIO_SELFTEST_ACCENT='#bf616a' DESKTOP_STUDIO_SELFTEST_APPEARANCE=light \
@@ -201,7 +220,7 @@ JSON
     echo "mikos-desktop-studio: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
     return 1
   fi
-  grep -q 'Selbsttest: 6 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
+  grep -q 'Selbsttest: 7 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
   # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.
@@ -352,10 +371,15 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
   [[ $(ls "$data/desktop-studio/profiles" | tr '\n' ' ') == "abend selbsttest vor-dem-letzten-wechsel " ]] \
     && grep -qF '"name": "Stand vor dem letzten Profilwechsel"' "$data/desktop-studio/profiles/vor-dem-letzten-wechsel/profil.json" \
     || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
+  # Die System-Seite: gelesen hat sie, die Suche nach Aktualisierungen fand die zwei der Attrappe
+  grep -qF 'Selbsttest System: ' "$out" && ! grep -qF 'Selbsttest System: nicht fertig geworden' "$out" \
+    && grep -qF 'Selbsttest Updates: 2 Aktualisierungen stehen aus.' "$out" \
+    && grep -qxF 'checkupdates ' "$calls" \
+    || { cat "$out"; echo "mikos-desktop-studio: Die System-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
   # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 1 für das
   # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 1 für das Nachinstallieren,
-  # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm
-  [[ $(wc -l < "$calls") == 59 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 59)." >&2; return 1; }
+  # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates
+  [[ $(wc -l < "$calls") == 60 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 60)." >&2; return 1; }
 }
 
 package() {

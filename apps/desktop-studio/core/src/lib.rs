@@ -21,6 +21,7 @@ pub mod report;
 pub mod run;
 pub mod sketch;
 pub mod store;
+pub mod system;
 pub mod theme;
 pub mod wallpaper;
 pub mod window;

@@ -274,7 +274,7 @@ fn write_theme(path: &Path, file: &ThemeFile) -> Result<(), String> {
     }
     let mut text = serde_json::to_string_pretty(file).map_err(|e| e.to_string())?;
     text.push('\n');
-    std::fs::write(path, text).map_err(fail)
+    crate::store::write_atomic(path, text.as_bytes()).map_err(fail)
 }
 
 /// Die eigenen Themes: (Dateiname ohne Endung, Inhalt), nach Namen sortiert, der Stand vor dem
