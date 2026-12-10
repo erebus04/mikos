@@ -395,7 +395,7 @@ Befehl im Terminal gegenprüfen. Dieselben Angaben gibt `desktop-studio --system
    ```bash
    grep 'starting full system upgrade' /var/log/pacman.log | tail -n 1
    ```
-   „Nach Updates suchen“ (auf der Karte und oben rechts) braucht das Programm `checkupdates` aus
+   „Nach Updates suchen“ auf der Karte braucht das Programm `checkupdates` aus
    dem Paket `pacman-contrib`. Fehlt es, steht das dort in Worten. Sonst erscheint nach einigen
    Sekunden „N Aktualisierungen stehen aus“ mit der Liste (alte → neue Fassung); Gegenprobe:
    `checkupdates`. Die Suche lädt die Paketlisten in einen eigenen Ordner, ändert nichts.

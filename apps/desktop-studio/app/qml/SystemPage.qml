@@ -64,13 +64,6 @@ Kirigami.ScrollablePage {
 
     actions: [
         Kirigami.Action {
-            text: "Nach Updates suchen"
-            icon.name: "system-software-update"
-            tooltip: "Die Paketlisten in einen eigenen Ordner laden und vergleichen (braucht das Netz, ändert nichts am System)"
-            enabled: !page.backend.checking
-            onTriggered: page.backend.checkUpdates()
-        },
-        Kirigami.Action {
             text: "Neu einlesen"
             icon.name: "view-refresh"
             enabled: !page.backend.busy
@@ -135,6 +128,11 @@ Kirigami.ScrollablePage {
 
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
+            }
+            // Ist die Karte höher als ihr Inhalt (die Nachbarin in derselben Zeile ist länger),
+            // bleibt der Inhalt oben.
+            Item {
+                Layout.fillHeight: true
             }
         }
     }
@@ -215,6 +213,9 @@ Kirigami.ScrollablePage {
                     QQC2.Button {
                         text: page.backend.checking ? "Suche läuft …" : "Nach Updates suchen"
                         icon.name: "system-software-update"
+                        QQC2.ToolTip.text: "Die Paketlisten in einen eigenen Ordner laden und vergleichen – braucht das Netz, ändert nichts am System"
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         enabled: !page.backend.checking
                         onClicked: page.backend.checkUpdates()
                     }
@@ -448,8 +449,10 @@ Kirigami.ScrollablePage {
                 Line {
                     visible: !!page.cleanup.cache
                     text: !page.cleanup.cache ? ""
-                        : "Frei zu machen: ältere Fassungen (mehr als drei je Paket) " + page.human(page.cleanup.cache.oldBytes)
-                          + ", Pakete, die nicht mehr installiert sind, " + page.human(page.cleanup.cache.goneBytes) + "."
+                        : page.cleanup.cache.oldBytes + page.cleanup.cache.goneBytes === 0
+                          ? "Nichts frei zu machen: höchstens drei Fassungen je Paket, alle noch installiert."
+                          : "Frei zu machen: " + page.human(page.cleanup.cache.oldBytes) + " ältere Fassungen (mehr als drei je Paket) und "
+                            + page.human(page.cleanup.cache.goneBytes) + " von Paketen, die nicht mehr installiert sind."
                 }
                 Line {
                     visible: !!page.cleanup.cache
