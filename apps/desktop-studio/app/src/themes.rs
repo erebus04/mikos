@@ -108,6 +108,8 @@ pub struct ThemesRust {
     message_ok: bool,
     /// Kennung des Eintrags, der zuletzt gesichert oder importiert wurde (damit die Oberfläche ihn auswählt)
     last_id: QString,
+    /// Stand der Akzentfarbe als JSON (`desktop_studio_core::accent::Accent`)
+    accent_json: QString,
 }
 
 fn now() -> u64 {
