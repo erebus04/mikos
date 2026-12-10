@@ -28,7 +28,9 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Oben eine Zeichnung des Desktops: Wallpaper, Leisten an der richtigen Stelle, Fenster in den Farben des Farbschemas
 - [ ] Daneben der Stand in Worten („MikOS, wie ausgeliefert“ oder die Zahl der Änderungen) und „… von 9 wie MikOS-Vorgabe“
 - [ ] Drei Kacheln Wallpaper, Layout, Theme mit Vorschau und richtigem Namen; ein Klick öffnet die Seite, die Seitenleiste zieht mit
-- [ ] „Alle 9 Einstellungen anzeigen“ klappt die Liste auf; die Werte stimmen mit `mikos-info` überein
+- [ ] „Alle 9 Einstellungen anzeigen“ zeigt neun Kacheln mit Zeichnung; die Werte stimmen mit `mikos-info` überein
+- [ ] Die Zeichnungen passen: Vorschaubild des Designs, Farben von Farbschema, Kvantum und GTK, vier farbige Symbole bei Icons
+- [ ] Fenster größer gezogen, geschlossen, wieder geöffnet: gleiche Größe; maximiert geschlossen → öffnet maximiert
 - [ ] Anderes Farbschema gewählt → „Neu einlesen“ zeigt die Abweichung mit Vorgabe und dem Knopf „Vorgabe übernehmen“
 - [ ] „Vorgabe übernehmen“ stellt das Farbschema zurück, die Zeile verschwindet
 - [ ] „Als Theme sichern …“ legt ein eigenes Theme an; die Übersicht nennt danach seinen Namen

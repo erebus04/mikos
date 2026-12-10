@@ -108,19 +108,23 @@ pub fn gtk_palette(css: &str) -> Option<Palette> {
     })
 }
 
-/// Sucht im Ordner eines Icon-Themes Bilder für [`SAMPLE_ICONS`]: bevorzugt skalierbare, sonst
-/// die größten. Durchsucht wird höchstens vier Ebenen tief.
+/// Sucht im Ordner eines Icon-Themes Bilder für [`SAMPLE_ICONS`]: bevorzugt skalierbare, dann
+/// große, zuletzt kleine und einfarbige. Verknüpfte Ordner werden mit durchsucht (Colloid verweist
+/// in den dunklen Fassungen auf die hellen), höchstens vier Ebenen tief und jeder Ordner nur einmal.
 pub fn sample_icons(theme_dir: &Path) -> Vec<String> {
     // Name → (Rang, Pfad); kleinerer Rang ist besser
     let mut best: BTreeMap<&str, (u32, String)> = BTreeMap::new();
+    let mut seen = std::collections::HashSet::new();
     let mut stack = vec![(theme_dir.to_path_buf(), 0)];
     while let Some((dir, depth)) = stack.pop() {
+        if !seen.insert(std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone())) {
+            continue;
+        }
         let Ok(entries) = std::fs::read_dir(&dir) else { continue };
         for entry in entries.flatten() {
             let path = entry.path();
-            let Ok(kind) = entry.file_type() else { continue };
-            if kind.is_dir() || (kind.is_symlink() && path.is_dir()) {
-                if depth < 4 && !kind.is_symlink() {
+            if path.is_dir() {
+                if depth < 4 {
                     stack.push((path, depth + 1));
                 }
                 continue;
@@ -133,13 +137,15 @@ pub fn sample_icons(theme_dir: &Path) -> Vec<String> {
                 continue;
             }
             let dir_text = dir.to_string_lossy();
-            // Größe aus dem Ordnernamen ("48", "48x48", "scalable"); klein geratene Symbole meiden
-            let size = dir_text.split('/').rev().find_map(|part| part.split('x').next().and_then(|n| n.parse::<u32>().ok()));
-            let rank = match (ext, size) {
-                ("svg" | "svgz", _) if dir_text.contains("symbolic") => 900,
-                ("svg" | "svgz", Some(s)) if s < 32 => 500 - s,
-                ("svg" | "svgz", _) => 0,
-                ("png", Some(s)) => 1000 - s.min(512),
+            // Größe aus dem Ordnernamen ("48", "48x48", "scalable" = keine)
+            let size = dir_text.rsplit('/').find_map(|part| part.split('x').next().and_then(|n| n.parse::<u32>().ok()));
+            let vector = matches!(ext, "svg" | "svgz");
+            let rank = match size {
+                _ if dir_text.contains("symbolic") => 900,
+                Some(s) if s < 32 => 800 + (32 - s),
+                None if vector => 0,
+                Some(_) if vector => 10,
+                Some(s) if ext == "png" => 100 + (512 - s.min(512)),
                 _ => 2000,
             };
             if best.get(*name).is_none_or(|(r, _)| rank < *r) {
@@ -251,6 +257,10 @@ mod tests {
         write("icons/Eis/places/scalable/folder-symbolic.svg", "nein");
         write("icons/Eis/apps/48/utilities-terminal.png", "png");
         write("icons/Eis/apps/128/utilities-terminal.png", "png");
+        write("icons/Eis/apps/22/preferences-system.svg", "klein");
+        // wie bei Colloid: die skalierbaren Symbole liegen in einem verknüpften Ordner
+        write("icons/Eis-Hell/apps/scalable/preferences-system.svg", "gross");
+        std::os::unix::fs::symlink(share.join("icons/Eis-Hell/apps/scalable"), share.join("icons/Eis/apps/scalable")).unwrap();
         fs::write(config.join("kdeglobals"), "[General]\nColorScheme=Nacht\nAccentColor=191,97,106\n[Icons]\nTheme=Eis\n\
                                               [KDE]\nLookAndFeelPackage=org.mikos.desktop\nwidgetStyle=kvantum\n").unwrap();
         fs::write(config.join("plasmarc"), "[Theme]\nname=Frost\n").unwrap();
@@ -273,9 +283,10 @@ mod tests {
         assert_eq!(get("kvantum").colors.as_ref().unwrap().accent, "#88c0d0");
         assert_eq!(get("gtk-theme").colors.as_ref().unwrap().window, "#111111");
         let icons = &get("icons").icons;
-        assert_eq!(icons.len(), 2, "{icons:?}");
+        assert_eq!(icons.len(), 3, "{icons:?}");
         assert!(icons[0].ends_with("places/scalable/folder.svg"));
         assert!(icons[1].ends_with("apps/128/utilities-terminal.png"));
+        assert!(icons[2].ends_with("Eis/apps/scalable/preferences-system.svg"), "{icons:?}");
         // ohne eigene Daten: die Farben des Farbschemas
         assert_eq!(get("cursor").colors.as_ref().unwrap().window, "#242932");
         assert!(get("cursor").image.is_empty() && get("cursor").icons.is_empty());

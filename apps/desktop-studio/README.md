@@ -6,6 +6,16 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.8:
+
+- **Einstellungen als Kacheln** (Übersicht) – die neun Einstellungen mit kleiner Zeichnung aus
+  den installierten Dateien (`core/src/sketch.rs`): Vorschaubild des Globalen Designs; Farben des
+  Farbschemas, eines Plasma-Stils mit eigener `colors`-Datei, eines Kvantum-Themes
+  (`[GeneralColors]` der `.kvconfig`) und eines GTK-Themes (`@define-color theme_…` in
+  `gtk.css`); vier Symbole aus dem Icon-Theme. Was sich nicht ablesen lässt, zeichnet die
+  Oberfläche in den Farben des Farbschemas.
+- **Fenstergröße** – Breite, Höhe und „maximiert“ in `~/.config/desktop-studiorc` (`[Fenster]`).
+
 Fassung 0.7:
 
 - **Profile** (eigene Seite) – der ganze Desktop unter einem Namen: die neun Einstellungen des

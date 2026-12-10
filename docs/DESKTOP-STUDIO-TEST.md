@@ -1,7 +1,7 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.7 – Übersicht, Wallpaper, Layout, Theme und
+Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.8 – Übersicht, Wallpaper, Layout, Theme und
 Profile.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
@@ -56,6 +56,19 @@ Neu in 0.5.2:
   ohne „Neu einlesen“.
 
 ## C. Übersicht
+
+**Neu in 0.8:** „Alle 9 Einstellungen anzeigen“ zeigt die Einstellungen als Kacheln, jede mit einer
+kleinen Zeichnung: beim Globalen Design sein Vorschaubild, bei Farbschema, Plasma-Stil, Kvantum und
+GTK ein Fenster in den Farben, die das jeweilige Theme selbst mitbringt, bei Icons vier echte
+Symbole aus dem Icon-Theme (Ordner, Papierkorb, Terminal, Einstellungen). Anwendungsstil,
+Mauszeiger und Fensterrahmen sind schematisch gezeichnet. Darunter der Wert und „wie die
+Vorgabe“ oder die Vorgabe. Worauf zu achten ist: ob die Farben der Zeichnungen zu dem passen, was
+man auf dem Bildschirm sieht (etwa Kvantum dunkel, GTK dunkel), und ob die vier Symbole farbig und
+scharf sind.
+
+**Fenstergröße (neu in 0.8):** Das Fenster größer ziehen, schließen, wieder öffnen – es kommt in
+derselben Größe. Maximiert geschlossen, öffnet es sich maximiert. Die Lage auf dem Bildschirm
+bestimmt unter Wayland Plasma selbst.
 
 **Das Bild oben**
 

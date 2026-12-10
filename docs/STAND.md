@@ -287,6 +287,13 @@ Anmeldung, 5 Snapshots eingestellt.
      folgen.
      Veröffentlicht als `mikos-desktop-studio 0.7.0.r43` (Probebau mit Bildern angesehen,
      Paketquelle geprüft). Zweig `profile` ist zusammengeführt und kann gelöscht werden.
+   - **Mike, 10.12.: „setz 1–6 um“** – die Punkte 5, 6, 12, 13, 14, 15 in vier Fassungen: 0.8 (5, 6),
+     0.9 (12), 0.10 (14, 15), 0.11 (13; braucht Verwalterrechte, Weg über SilentSDDM klären).
+   - **0.8.0 Fenstergröße, Einstellungen als Kacheln – gebaut am 10.12.** Kacheln mit Zeichnungen
+     aus den installierten Dateien (Vorschaubild, Farben von Farbschema/Plasma-Stil/Kvantum/GTK,
+     echte Symbole). Bei Colloid liegen die skalierbaren App-Symbole der dunklen Fassung in einem
+     verknüpften Ordner der hellen; die Suche folgt Verknüpfungen. Ein Plasma-Stil ohne eigene
+     `colors`-Datei (so Colloid) folgt dem Farbschema und wird so gezeichnet.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
