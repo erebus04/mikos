@@ -16,7 +16,8 @@ Kirigami.ScrollablePage {
     readonly property SystemInfo backend: SystemInfo {}
     readonly property var info: JSON.parse(backend.stateJson.length > 0 ? backend.stateJson : "{}")
     readonly property bool loaded: backend.stateJson.length > 0
-    readonly property var kernels: info.kernels ?? ({ running: "", installed: [], reboot: false, lts: false, offer: [] })
+    readonly property var kernels: info.kernels ?? ({ running: "", installed: [], reboot: false, lts: false, offer: [],
+                                                     liquorixSource: false, liquorixOurs: false, liquorixLeftover: false })
     readonly property var drivers: info.drivers ?? ({ chwd: "", profiles: [], gpus: [], unbound: [], nvidiaMissing: [],
                                                      fix: "", fixPackages: [], nvidiaFix: [] })
     readonly property var can: info.can ?? ({ change: false, paccache: false })
@@ -82,7 +83,8 @@ Kirigami.ScrollablePage {
     // Überschrift oder warum es keine gibt.
     function selfTestPlans() {
         const kinds = [["zwischenspeicher", []], ["timer", [cleanup.cache && cleanup.cache.timer ? "aus" : "an"]],
-                       ["kernel-installieren", ["lts"]], ["kernel-entfernen", ["lts"]], ["kernel-entfernen", ["standard"]],
+                       ["kernel-installieren", ["lts"]], ["kernel-installieren", ["bore"]], ["kernel-installieren", ["lqx"]],
+                       ["kernel-entfernen", ["lts"]], ["kernel-entfernen", ["standard"]], ["liquorix-entfernen", []],
                        ["treiber", []], ["treiber-pakete", []]]
         return kinds.map(k => {
             const plan = JSON.parse(backend.planFor(k[0], JSON.stringify(k[1])))
@@ -462,22 +464,67 @@ Kirigami.ScrollablePage {
                     text: "Kein Reserve-Kernel installiert. Ein zweiter Kernel mit Langzeitpflege (bei CachyOS linux-cachyos-lts) "
                           + "steht im Bootmenü zur Wahl, falls nach einem Update der neue Kernel nicht startet."
                 }
-                Flow {
+                // Weitere Kernel: je eine Zeile mit Bezeichnung, einem Satz dazu und dem Knopf
+                Kirigami.Separator {
                     Layout.fillWidth: true
                     visible: page.can.change && page.kernels.offer.length > 0
-                    spacing: Kirigami.Units.smallSpacing
+                }
+                Line {
+                    visible: page.can.change && page.kernels.offer.length > 0
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Weitere Kernel (stehen danach im Bootmenü zur Wahl):"
+                }
+                Repeater {
+                    model: page.can.change ? page.kernels.offer : []
 
-                    Repeater {
-                        model: page.kernels.offer
+                    delegate: RowLayout {
+                        id: offerRow
 
-                        delegate: QQC2.Button {
-                            required property string modelData
+                        required property var modelData
 
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                font.weight: Font.DemiBold
+                                text: offerRow.modelData.label + "  ·  " + offerRow.modelData.package
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                color: Kirigami.Theme.disabledTextColor
+                                text: offerRow.modelData.hint
+                            }
+                        }
+                        QQC2.Button {
+                            Layout.alignment: Qt.AlignVCenter
                             enabled: page.changeable
                             icon.name: "list-add"
-                            text: modelData === "lts" ? "Reserve-Kernel installieren (LTS)" : "Standard-Kernel installieren"
-                            onClicked: page.ask("kernel-installieren", [modelData])
+                            text: "Installieren"
+                            onClicked: page.ask("kernel-installieren", [offerRow.modelData.kind])
                         }
+                    }
+                }
+                // eine Paketquelle von Liquorix, die niemand mehr braucht
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.can.change && page.kernels.liquorixLeftover
+
+                    Line {
+                        color: Kirigami.Theme.neutralTextColor
+                        text: "Die Paketquelle von Liquorix ist noch eingetragen, aber kein Liquorix-Kernel installiert."
+                    }
+                    QQC2.Button {
+                        enabled: page.changeable
+                        icon.name: "edit-delete-remove"
+                        text: "Austragen"
+                        onClicked: page.ask("liquorix-entfernen", [])
                     }
                 }
                 Line {

@@ -82,8 +82,28 @@ pub struct Kernels {
     pub reboot: bool,
     /// Ist ein LTS-Kernel installiert (als Reserve)?
     pub lts: bool,
-    /// Was sich installieren ließe: `lts` (Reserve) und/oder `standard`
-    pub offer: Vec<String>,
+    /// Was sich installieren ließe, in dieser Reihenfolge: LTS (Reserve), Standard, BORE, Liquorix
+    pub offer: Vec<KernelOffer>,
+    /// Steht die Paketquelle von Liquorix in /etc/pacman.conf?
+    pub liquorix_source: bool,
+    /// … und zwar von Desktop Studio eingetragen (nur dann trägt die Seite sie auch wieder aus)
+    pub liquorix_ours: bool,
+    /// Von Desktop Studio eingetragen, aber kein Liquorix-Kernel mehr da: austragen anbieten
+    pub liquorix_leftover: bool,
+}
+
+/// Ein Kernel, den die Seite zum Installieren anbietet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KernelOffer {
+    /// `standard`, `lts`, `bore` oder `lqx`
+    pub kind: String,
+    /// Paketname
+    pub package: String,
+    /// Bezeichnung für den Knopf
+    pub label: String,
+    /// Was ihn ausmacht, in einem Satz
+    pub hint: String,
 }
 
 /// Ein Paket und seine installierte Fassung (leer: nicht installiert).
@@ -324,7 +344,10 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
             BTreeMap::new()
         }
     };
-    let kernels = read_kernels(places, &installed);
+    let mut kernels = read_kernels(places, &installed);
+    let conf = std::fs::read_to_string(places.at("/etc/pacman.conf")).unwrap_or_default();
+    kernels.liquorix_source = conf.lines().any(|l| l.trim() == "[liquorix]");
+    kernels.liquorix_ours = conf.lines().any(|l| l.starts_with(LIQUORIX_MARK));
     let drivers = read_drivers(places, &installed, &kernels);
     let orphans = read_orphans(runner, &mut notes);
     let cleanup = Cleanup {
@@ -340,8 +363,8 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     state
 }
 
-/// Was sich ändern ließe – nach den Regeln der Seite (docs/STAND.md): nur Standard und LTS
-/// anbieten; der laufende und der letzte Kernel bleiben; nichts, solange ein Neustart aussteht.
+/// Was sich ändern ließe – nach den Regeln der Seite (docs/STAND.md): nur die Kernel aus
+/// [`KERNELS`]; der laufende und der letzte bleiben; nichts, solange ein Neustart aussteht.
 fn offers(state: &mut State) {
     let installed = &state.installed;
     let k = &mut state.kernels;
@@ -354,11 +377,16 @@ fn offers(state: &mut State) {
     if count > 0 && !installed.is_empty() {
         k.offer = KERNELS
             .iter()
-            .rev()
-            .filter(|(_, package)| !installed.contains_key(*package))
-            .map(|(kind, _)| (*kind).to_string())
+            .filter(|(_, package, _, _)| !installed.contains_key(*package))
+            .map(|(kind, package, label, hint)| KernelOffer {
+                kind: (*kind).to_string(),
+                package: (*package).to_string(),
+                label: (*label).to_string(),
+                hint: (*hint).to_string(),
+            })
             .collect();
     }
+    k.liquorix_leftover = k.liquorix_ours && !installed.is_empty() && !installed.contains_key("linux-lqx");
     let d = &mut state.drivers;
     if !d.chwd.is_empty() && d.gpus.iter().any(|g| !g.profile_installed) {
         d.fix = "chwd".to_string();
@@ -389,12 +417,23 @@ fn read_trimmed(path: &Path) -> String {
     std::fs::read_to_string(path).map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
-/// Die beiden Kernel, die die Seite anbietet: Standard und LTS (von CachyOS).
-const KERNELS: [(&str, &str); 2] = [("standard", "linux-cachyos"), ("lts", "linux-cachyos-lts")];
+/// Die Kernel, die die Seite anbietet (Mike, 10.12.: Standard und LTS, dazu BORE und Liquorix):
+/// Art, Paket, Bezeichnung, Beschreibung – in der Reihenfolge der Anzeige.
+const KERNELS: [(&str, &str, &str, &str); 4] = [
+    ("lts", "linux-cachyos-lts", "Reserve-Kernel (LTS)", "Langzeitpflege, wenige Änderungen – zum Ausweichen, wenn ein neuer Kernel nicht startet."),
+    ("standard", "linux-cachyos", "Standard-Kernel", "Der Kernel von CachyOS, mit dem MikOS kommt."),
+    ("bore", "linux-cachyos-bore", "BORE-Kernel", "CachyOS mit dem BORE-Scheduler: auf schnelle Reaktion am Desktop und beim Spielen ausgelegt."),
+    ("lqx", "linux-lqx", "Liquorix-Kernel", "Desktop-Kernel auf Zen-Basis aus der eigenen Paketquelle von Liquorix (liquorix.net)."),
+];
 
-/// `standard`, `lts` oder leer.
+/// Fingerabdruck des Schlüssels von Liquorix (Steven Barrett) – derselbe wie im Werkzeug.
+pub const LIQUORIX_KEY: &str = "C5ADB4F3FEBBCE27A3E54D7D9AE4078033F8024D";
+/// So beginnt der Abschnitt, den das Werkzeug in /etc/pacman.conf einträgt.
+const LIQUORIX_MARK: &str = "# >>> Liquorix – von Desktop Studio eingetragen";
+
+/// `standard`, `lts`, `bore`, `lqx` oder leer.
 fn kernel_kind(package: &str) -> &'static str {
-    KERNELS.iter().find(|(_, p)| *p == package).map_or("", |(k, _)| k)
+    KERNELS.iter().find(|(_, p, _, _)| *p == package).map_or("", |(k, _, _, _)| k)
 }
 
 /// Ein Kernel mit Langzeitpflege?
@@ -429,7 +468,7 @@ fn read_kernels(places: &Places, installed: &BTreeMap<String, String>) -> Kernel
     // Ohne installierte Kernel (etwa in einem Container) lässt sich nichts über einen Neustart sagen.
     let reboot = !running.is_empty() && !list.is_empty() && !list.iter().any(|k| k.running);
     let lts = list.iter().any(|k| k.lts);
-    Kernels { running, installed: list, reboot, lts, offer: Vec::new() }
+    Kernels { running, installed: list, reboot, lts, ..Kernels::default() }
 }
 
 /// Eine PCI-Karte, wie sie unter `/sys/bus/pci/devices` steht.
@@ -1017,19 +1056,30 @@ const SNAPSHOT_NOTE: &str = "Vorher entsteht ein Snapshot (snap-pac); über das 
 /// Die Pakete, die beim Installieren eines Kernels dazukommen – dieselbe Regel wie im Werkzeug
 /// (`helper/system-aendern`): Kopfdateien, wenn schon welche da sind oder ein DKMS-Modul sie braucht;
 /// bei NVIDIA das Modul in derselben Art wie beim vorhandenen Kernel.
-fn kernel_packages(kernel: &str, installed: &BTreeMap<String, String>) -> Vec<String> {
+/// Für linux-lqx gibt es kein fertiges NVIDIA-Modul: Nutzt das System die Modul-Pakete von
+/// CachyOS (statt DKMS), ist das ein Fehler.
+fn kernel_packages(kernel: &str, installed: &BTreeMap<String, String>) -> Result<Vec<String>, String> {
     let mut list = vec![kernel.to_string()];
     let has = |p: &str| installed.contains_key(p);
-    let headers = KERNELS.iter().any(|(_, k)| has(&format!("{k}-headers"))) || installed.keys().any(|p| p.ends_with("-dkms"));
+    let headers = KERNELS.iter().any(|(_, k, _, _)| has(&format!("{k}-headers"))) || installed.keys().any(|p| p.ends_with("-dkms"));
     if headers {
         list.push(format!("{kernel}-headers"));
     }
-    if KERNELS.iter().any(|(_, k)| has(&format!("{k}-nvidia-open"))) {
-        list.push(format!("{kernel}-nvidia-open"));
-    } else if KERNELS.iter().any(|(_, k)| has(&format!("{k}-nvidia"))) {
-        list.push(format!("{kernel}-nvidia"));
+    let cachyos = KERNELS.iter().filter(|(_, k, _, _)| k.starts_with("linux-cachyos"));
+    let nvidia = if cachyos.clone().any(|(_, k, _, _)| has(&format!("{k}-nvidia-open"))) {
+        "-nvidia-open"
+    } else if cachyos.clone().any(|(_, k, _, _)| has(&format!("{k}-nvidia"))) {
+        "-nvidia"
+    } else {
+        ""
+    };
+    if !nvidia.is_empty() {
+        if !kernel.starts_with("linux-cachyos") {
+            return Err(format!("Für {kernel} gibt es kein fertiges NVIDIA-Modul (nur über DKMS) – mit diesem Kernel liefe die Grafik nicht."));
+        }
+        list.push(format!("{kernel}{nvidia}"));
     }
-    list
+    Ok(list)
 }
 
 /// Der Plan für einen Eingriff. `kind` und `items` kommen von der Oberfläche; geprüft wird gegen
@@ -1116,9 +1166,9 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
         }
         "kernel-installieren" => {
             let k = one();
-            let (_, package) = KERNELS.iter().find(|(kind, _)| *kind == k).ok_or("Nur Standard- oder LTS-Kernel.")?;
+            let (_, package, label, _) = KERNELS.iter().find(|(kind, _, _, _)| *kind == k).ok_or("Diesen Kernel bietet die Seite nicht an.")?;
             let nvidia_only = state.installed.contains_key(*package);
-            if !state.kernels.offer.iter().any(|o| o == k) && !state.drivers.nvidia_fix.iter().any(|o| o == k) {
+            if !state.kernels.offer.iter().any(|o| o.kind == k) && !state.drivers.nvidia_fix.iter().any(|o| o == k) {
                 return Err(if nvidia_only {
                     format!("{package} ist schon installiert.")
                 } else {
@@ -1126,20 +1176,28 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 });
             }
             let packages: Vec<String> =
-                kernel_packages(package, &state.installed).into_iter().filter(|p| !state.installed.contains_key(p)).collect();
-            let title = if nvidia_only {
-                format!("NVIDIA-Modul für {package} installieren?")
-            } else if k == "lts" {
-                "Reserve-Kernel installieren?".to_string()
-            } else {
-                "Standard-Kernel installieren?".to_string()
-            };
+                kernel_packages(package, &state.installed)?.into_iter().filter(|p| !state.installed.contains_key(p)).collect();
+            let title = if nvidia_only { format!("NVIDIA-Modul für {package} installieren?") } else { format!("{label} installieren?") };
+            let lqx = k == "lqx";
+            let mut lines = Vec::new();
+            if lqx && !state.kernels.liquorix_source {
+                lines.push("Paketquelle liquorix.net am Ende von /etc/pacman.conf eintragen".to_string());
+                lines.push(format!("ihrem Schlüssel vertrauen: {} (Steven Barrett, Liquorix)", spaced(LIQUORIX_KEY)));
+            }
+            let from = if lqx { "aus der Paketquelle von Liquorix" } else { "aus den Paketquellen von CachyOS" };
+            lines.extend(packages.iter().map(|p| format!("{p} ({from})")));
             Ok(Plan {
                 title,
-                lines: packages.iter().map(|p| format!("{p} (aus den Paketquellen von CachyOS)")).collect(),
+                lines,
                 note: format!(
-                    "{}{SNAPSHOT_NOTE} Ist das System nicht aktuell, lädt pacman die Pakete nicht – dann erst aktualisieren \
+                    "{}{}{SNAPSHOT_NOTE} Ist das System nicht aktuell, lädt pacman die Pakete nicht – dann erst aktualisieren \
                      (sudo pacman -Syu) und noch einmal versuchen.",
+                    if lqx && !state.kernels.liquorix_source {
+                        "Der Schlüssel gilt danach für Pakete aus allen Quellen, nicht nur für Liquorix; mit dem Kernel \
+                         entfernt die Seite Quelle und Schlüssel wieder. Liquorix wird danach mit „pacman -Syu“ aktualisiert. "
+                    } else {
+                        ""
+                    },
                     if nvidia_only {
                         String::new()
                     } else {
@@ -1168,13 +1226,39 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 .map(|suffix| format!("{}{suffix}", kernel.package))
                 .filter(|p| state.installed.contains_key(p))
                 .collect();
+            let mut lines: Vec<String> = packages.iter().map(|p| format!("{p} {}", state.installed.get(p).map_or("", String::as_str))).collect();
+            if k == "lqx" && state.kernels.liquorix_ours {
+                lines.push("danach: Paketquelle liquorix.net und ihren Schlüssel wieder austragen".to_string());
+            }
             Ok(Plan {
                 title: format!("{} entfernen?", kernel.package),
-                lines: packages.iter().map(|p| format!("{p} {}", state.installed.get(p).map_or("", String::as_str))).collect(),
+                lines,
                 note: format!("Limine nimmt ihn aus dem Bootmenü. {SNAPSHOT_NOTE}"),
                 confirm: "Entfernen".into(),
                 done: format!("Entfernt: {}.", packages.join(", ")),
                 args: vec!["kernel-entfernen".into(), k.to_string()],
+            })
+        }
+        "liquorix-entfernen" => {
+            if !state.kernels.liquorix_source {
+                return Err("Die Paketquelle von Liquorix ist nicht eingetragen.".into());
+            }
+            if state.installed.contains_key("linux-lqx") {
+                return Err("linux-lqx ist noch installiert – erst den Kernel entfernen.".into());
+            }
+            if !state.kernels.liquorix_ours {
+                return Err("Die Paketquelle von Liquorix wurde nicht von Desktop Studio eingetragen – sie bleibt, wie sie ist.".into());
+            }
+            Ok(Plan {
+                title: "Paketquelle von Liquorix austragen?".into(),
+                lines: vec![
+                    "Abschnitt [liquorix] aus /etc/pacman.conf entfernen".into(),
+                    format!("Schlüssel {} wieder herausnehmen (wenn die Seite ihn eingetragen hat)", spaced(LIQUORIX_KEY)),
+                ],
+                note: "Es ist kein Liquorix-Kernel installiert; die Quelle wird nicht mehr gebraucht.".into(),
+                confirm: "Austragen".into(),
+                done: "Die Paketquelle von Liquorix ist ausgetragen.".into(),
+                args: vec!["liquorix-entfernen".into()],
             })
         }
         "treiber" => {
@@ -1215,6 +1299,11 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
         }
         _ => Err(format!("Unbekannter Eingriff: {kind}")),
     }
+}
+
+/// Fingerabdruck in Vierergruppen, wie gpg ihn zeigt.
+fn spaced(fingerprint: &str) -> String {
+    fingerprint.as_bytes().chunks(4).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(" ")
 }
 
 /// „==> finished: 3 packages removed (disk space saved: 120.50 MiB)“ (paccache) auf Deutsch.
@@ -1402,6 +1491,9 @@ impl State {
         out.push(format!("Neustart nötig:  {}", if k.reboot { "ja – der laufende Kernel ist nicht mehr installiert" } else { "nein" }));
         if !k.installed.is_empty() && !k.lts {
             out.push("Reserve-Kernel:  keiner (kein LTS-Kernel installiert)".to_string());
+        }
+        if k.liquorix_source {
+            out.push(format!("Liquorix-Quelle: eingetragen ({})", if k.liquorix_ours { "von Desktop Studio" } else { "von Hand" }));
         }
         let d = &self.drivers;
         if d.gpus.is_empty() {
@@ -1775,7 +1867,9 @@ mod tests {
         let (root, state, _) = sample("angebote", "");
         let k = &state.kernels;
         assert!(state.can.change && state.can.paccache);
-        assert!(k.offer.is_empty(), "Standard und LTS sind da");
+        assert_eq!(k.offer.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>(), ["bore", "lqx"], "Standard und LTS sind da");
+        assert_eq!(k.offer[1].package, "linux-lqx");
+        assert!(!k.liquorix_source && !k.liquorix_leftover);
         assert_eq!(k.installed.iter().map(|x| (x.kind.as_str(), x.running, x.removable)).collect::<Vec<_>>(),
                    [("standard", true, false), ("lts", false, true)], "nie der laufende");
         // vulkan-radeon fehlt, das Profil ist eingerichtet: Pakete nachinstallieren
@@ -1791,14 +1885,14 @@ mod tests {
         pci(&root, "0000:03:00.0", "0x030000", "0x8086", "0x9a49", Some("i915"), true);
         let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nchwd 1.17-1\n");
         let state = read(&mut runner, &Places::under(&root), &Tools::default());
-        assert_eq!(state.kernels.offer, ["lts"]);
+        assert_eq!(state.kernels.offer.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>(), ["lts", "bore", "lqx"]);
         assert!(!state.kernels.installed[0].removable, "der letzte bleibt");
         assert_eq!(state.drivers.fix, "chwd");
         assert!(!state.can.change);
         assert!(plan(&state, "kernel-installieren", &["lts".into()]).unwrap_err().contains("Werkzeug"), "ohne Werkzeug kein Plan");
         let mut with_tool = state.clone();
         with_tool.can.change = true;
-        assert_eq!(plan(&with_tool, "kernel-installieren", &["lts".into()]).unwrap().title, "Reserve-Kernel installieren?");
+        assert_eq!(plan(&with_tool, "kernel-installieren", &["lts".into()]).unwrap().title, "Reserve-Kernel (LTS) installieren?");
         with_tool.kernels.offer.clear();
         assert!(plan(&with_tool, "kernel-installieren", &["lts".into()]).unwrap_err().starts_with("Hier wird kein Kernel angeboten"));
         let _ = fs::remove_dir_all(&root);
@@ -1838,13 +1932,71 @@ mod tests {
         // Pakete fürs Installieren: Kopfdateien (vorhanden bzw. DKMS), NVIDIA-Modul nur, wenn es eins gibt
         let installed: BTreeMap<String, String> = [("linux-cachyos", "1"), ("linux-cachyos-headers", "1"), ("linux-cachyos-nvidia-open", "1")]
             .iter().map(|(a, b)| ((*a).to_string(), (*b).to_string())).collect();
-        assert_eq!(kernel_packages("linux-cachyos-lts", &installed), ["linux-cachyos-lts", "linux-cachyos-lts-headers", "linux-cachyos-lts-nvidia-open"]);
-        assert_eq!(kernel_packages("linux-cachyos-lts", &BTreeMap::new()), ["linux-cachyos-lts"]);
+        assert_eq!(kernel_packages("linux-cachyos-lts", &installed).unwrap(), ["linux-cachyos-lts", "linux-cachyos-lts-headers", "linux-cachyos-lts-nvidia-open"]);
+        assert_eq!(kernel_packages("linux-cachyos-bore", &installed).unwrap(), ["linux-cachyos-bore", "linux-cachyos-bore-headers", "linux-cachyos-bore-nvidia-open"]);
+        assert!(kernel_packages("linux-lqx", &installed).unwrap_err().contains("kein fertiges NVIDIA-Modul"), "lqx mit Modul-Paketen");
+        assert_eq!(kernel_packages("linux-cachyos-lts", &BTreeMap::new()).unwrap(), ["linux-cachyos-lts"]);
+        // mit DKMS: Kopfdateien, kein Modul-Paket – auch für lqx
+        let dkms: BTreeMap<String, String> = [("nvidia-open-dkms", "1")].iter().map(|(a, b)| ((*a).to_string(), (*b).to_string())).collect();
+        assert_eq!(kernel_packages("linux-lqx", &dkms).unwrap(), ["linux-lqx", "linux-lqx-headers"]);
         // Grafik: die fehlenden Pakete
         let p = plan(&state, "treiber-pakete", &[]).unwrap();
         assert_eq!(p.args, ["treiber-pakete", "vulkan-radeon"]);
         assert!(plan(&state, "treiber", &[]).is_err(), "das Profil ist eingerichtet");
         assert!(plan(&state, "quatsch", &[]).is_err());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn liquorix_source_and_kernel() {
+        // ohne Quelle: der Plan nennt Quelle und Schlüssel
+        let (root, state, _) = sample("liquorix", "");
+        let p = plan(&state, "kernel-installieren", &["lqx".into()]).unwrap();
+        assert_eq!(p.title, "Liquorix-Kernel installieren?");
+        assert_eq!(p.lines, [
+            "Paketquelle liquorix.net am Ende von /etc/pacman.conf eintragen",
+            "ihrem Schlüssel vertrauen: C5AD B4F3 FEBB CE27 A3E5 4D7D 9AE4 0780 33F8 024D (Steven Barrett, Liquorix)",
+            "linux-lqx (aus der Paketquelle von Liquorix)",
+            "linux-lqx-headers (aus der Paketquelle von Liquorix)",
+        ]);
+        assert!(p.note.contains("für Pakete aus allen Quellen"));
+        assert_eq!(p.args, ["kernel-installieren", "lqx"]);
+        assert_eq!(plan(&state, "kernel-installieren", &["bore".into()]).unwrap().title, "BORE-Kernel installieren?");
+        assert!(plan(&state, "kernel-installieren", &["mainline".into()]).is_err());
+        assert_eq!(plan(&state, "liquorix-entfernen", &[]).unwrap_err(), "Die Paketquelle von Liquorix ist nicht eingetragen.");
+        let _ = fs::remove_dir_all(&root);
+
+        // von Desktop Studio eingetragen, Kernel installiert: Entfernen nimmt die Quelle mit
+        let root = tmp("liquorix-da");
+        write(&root, "proc/sys/kernel/osrelease", "6.18.1-2-cachyos\n");
+        write(&root, "usr/lib/modules/6.18.1-2-cachyos/pkgbase", "linux-cachyos\n");
+        write(&root, "usr/lib/modules/6.18.9-lqx1-1-lqx/pkgbase", "linux-lqx\n");
+        write(&root, "etc/pacman.conf", &format!("[options]\n\n[mikos]\nServer = x\n\n{LIQUORIX_MARK}; entfernen über Desktop Studio (Seite System)\n[liquorix]\nServer = y\n# <<< Liquorix\n"));
+        let tools = tool_dir(&root);
+        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nlinux-lqx 6.18.9.lqx1-1\n");
+        let state = read(&mut runner, &Places::under(&root), &tools);
+        assert!(state.kernels.liquorix_source && state.kernels.liquorix_ours && !state.kernels.liquorix_leftover);
+        let lqx = state.kernels.installed.iter().find(|k| k.kind == "lqx").unwrap();
+        assert!(lqx.removable && !lqx.lts);
+        let p = plan(&state, "kernel-entfernen", &["lqx".into()]).unwrap();
+        assert_eq!(p.lines.last().unwrap(), "danach: Paketquelle liquorix.net und ihren Schlüssel wieder austragen");
+        assert!(plan(&state, "liquorix-entfernen", &[]).unwrap_err().starts_with("linux-lqx ist noch installiert"));
+        assert!(!state.kernels.offer.iter().any(|o| o.kind == "lqx"));
+        // ohne den Kernel: austragen anbieten
+        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\n");
+        fs::remove_dir_all(root.join("usr/lib/modules/6.18.9-lqx1-1-lqx")).unwrap();
+        let state = read(&mut runner, &Places::under(&root), &tools);
+        assert!(state.kernels.liquorix_leftover);
+        assert_eq!(plan(&state, "liquorix-entfernen", &[]).unwrap().args, ["liquorix-entfernen"]);
+        // eine Quelle, die nicht von uns stammt, bleibt
+        write(&root, "etc/pacman.conf", "[options]\n[liquorix]\nServer = y\n");
+        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\n");
+        let state = read(&mut runner, &Places::under(&root), &tools);
+        assert!(state.kernels.liquorix_source && !state.kernels.liquorix_ours && !state.kernels.liquorix_leftover);
+        assert!(plan(&state, "liquorix-entfernen", &[]).unwrap_err().contains("nicht von Desktop Studio"));
+        // mit Quelle (fremd) braucht lqx keine neue Quelle
+        let p = plan(&state, "kernel-installieren", &["lqx".into()]).unwrap();
+        assert_eq!(p.lines, ["linux-lqx (aus der Paketquelle von Liquorix)"]);
         let _ = fs::remove_dir_all(&root);
     }
 

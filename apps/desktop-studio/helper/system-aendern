@@ -7,8 +7,10 @@
 #   system-aendern verwaiste PAKET…               ausgewählte verwaiste Pakete entfernen (pacman -R)
 #   system-aendern zwischenspeicher               Paket-Zwischenspeicher aufräumen (paccache -rk3, -ruk0)
 #   system-aendern aufraeumen-timer an|aus        paccache.timer ein- oder ausschalten
-#   system-aendern kernel-installieren standard|lts
-#   system-aendern kernel-entfernen standard|lts  nie den laufenden, nie den letzten
+#   system-aendern kernel-installieren standard|lts|bore|lqx
+#   system-aendern kernel-entfernen standard|lts|bore|lqx   nie den laufenden, nie den letzten
+#   system-aendern liquorix-einbinden             Paketquelle liquorix.net samt Schlüssel eintragen
+#   system-aendern liquorix-entfernen             … und wieder austragen (nur, wenn linux-lqx fehlt)
 #   system-aendern treiber                        Treiberprofile einrichten lassen (chwd -a)
 #   system-aendern treiber-pakete PAKET…          fehlende Grafikpakete (nur aus einer festen Liste)
 #
@@ -16,6 +18,12 @@
 # mikos-boot). Fehlt snap-pac, legt dieses Werkzeug selbst einen an – ohne Snapshot ändert es
 # keine Pakete. Den Zwischenspeicher räumt es ohne Snapshot auf: Ein Snapshot hielte die Dateien
 # fest und machte keinen Platz frei; gelöschte Paketdateien lädt pacman bei Bedarf neu.
+#
+# Liquorix (linux-lqx) gibt es nur aus der eigenen Paketquelle seines Entwicklers. Eingetragen wird
+# sie am Ende von /etc/pacman.conf, zwischen zwei Markierungen, damit sie sich wieder austragen
+# lässt. Ihr Schlüssel (fest eingetragener Fingerabdruck) wird vom Schlüsselserver geholt und
+# lokal signiert – pacman vertraut ihm dann für Pakete aus allen Quellen. Beim Entfernen von
+# linux-lqx gehen Quelle und Schlüssel wieder.
 # shellcheck disable=SC1111  # deutsche Anführungszeichen in Meldungen sind gewollt
 set -euo pipefail
 export LC_ALL=C
@@ -32,6 +40,16 @@ readonly GPU_PACKAGES=" mesa vulkan-radeon vulkan-intel nvidia-utils vulkan-virt
 
 PACMAN=(pacman --noconfirm --noprogressbar)
 
+readonly CONF=/etc/pacman.conf
+# Steven Barrett <steven@liquorix.net>, wie ihn liquorix.net/install-liquorix.sh nennt (9AE4078033F8024D)
+readonly LIQUORIX_KEY=C5ADB4F3FEBBCE27A3E54D7D9AE4078033F8024D
+# shellcheck disable=SC2016  # $repo und $arch setzt pacman ein
+readonly LIQUORIX_SERVER='https://liquorix.net/archlinux/$repo/$arch'
+readonly MARK_BEGIN='# >>> Liquorix – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)'
+readonly MARK_END='# <<< Liquorix'
+# hier merkt sich das Werkzeug, dass es den Schlüssel selbst signiert hat (dann nimmt es ihn auch wieder heraus)
+readonly STATE_DIR=/var/lib/desktop-studio
+
 # Nummer des jüngsten Snapshots (0, wenn keiner da oder snapper fehlt)
 last_snapshot() {
   local n
@@ -41,8 +59,8 @@ last_snapshot() {
 }
 
 # Sorgt für einen Snapshot vor einem Paketvorgang.
-snapshot_before() {  # <Beschreibung>
-  if [[ -f /usr/share/libalpm/hooks/05-snap-pac-pre.hook ]]; then
+snapshot_before() {  # <Beschreibung> [selbst]  – „selbst“: auch mit snap-pac einen anlegen
+  if [[ -f /usr/share/libalpm/hooks/05-snap-pac-pre.hook && ${2:-} != selbst ]]; then
     return 0
   fi
   # nur beim Testen als root ohne pkexec (Probe im Container ohne Btrfs)
@@ -59,12 +77,67 @@ snapshot_before() {  # <Beschreibung>
 
 installed() { pacman -Q "$1" > /dev/null 2>&1; }
 
-kernel_package() {  # standard|lts → Paketname
+kernel_package() {  # standard|lts|bore|lqx → Paketname
   case ${1:-} in
     standard) echo linux-cachyos ;;
     lts) echo linux-cachyos-lts ;;
-    *) fail "Nur „standard“ oder „lts“." ;;
+    bore) echo linux-cachyos-bore ;;
+    lqx) echo linux-lqx ;;
+    *) fail "Nur „standard“, „lts“, „bore“ oder „lqx“." ;;
   esac
+}
+
+liquorix_present() { grep -qxF '[liquorix]' "$CONF"; }
+
+liquorix_einbinden() {
+  if ! pacman-key --list-keys "$LIQUORIX_KEY" > /dev/null 2>&1; then
+    # nach vollem Fingerabdruck: gpg nimmt nur einen Schlüssel an, der genau dazu passt
+    pacman-key --keyserver hkps://keyserver.ubuntu.com --recv-keys "$LIQUORIX_KEY" \
+      || pacman-key --keyserver hkps://keys.openpgp.org --recv-keys "$LIQUORIX_KEY" \
+      || fail "Der Schlüssel von Liquorix ließ sich nicht laden (Schlüsselserver nicht erreichbar?)."
+    pacman-key --list-keys "$LIQUORIX_KEY" > /dev/null 2>&1 || fail "Der geladene Schlüssel passt nicht zum Fingerabdruck."
+    install -d -m 755 "$STATE_DIR"
+    : > "$STATE_DIR/liquorix-schluessel"
+  fi
+  pacman-key --lsign-key "$LIQUORIX_KEY" > /dev/null
+  echo "Schlüssel $LIQUORIX_KEY vertraut."
+  if ! liquorix_present; then
+    printf '\n%s\n[liquorix]\nSigLevel = Required DatabaseOptional\nServer = %s\n%s\n' \
+      "$MARK_BEGIN" "$LIQUORIX_SERVER" "$MARK_END" >> "$CONF"
+    echo "Paketquelle [liquorix] am Ende von $CONF eingetragen."
+  fi
+  # Nur die Paketliste dieser Quelle laden. Ein „pacman -Sy“ für alle Quellen und dann ein einzelnes
+  # Paket wäre eine halbe Aktualisierung.
+  local tmp
+  tmp=$(mktemp)
+  printf '[options]\nArchitecture = auto\n[liquorix]\nSigLevel = Required DatabaseOptional\nServer = %s\n' "$LIQUORIX_SERVER" > "$tmp"
+  pacman --noconfirm --noprogressbar -Sy --config "$tmp" || { rm -f "$tmp"; fail "Die Paketliste von liquorix.net ließ sich nicht laden."; }
+  rm -f "$tmp"
+}
+
+liquorix_entfernen() {
+  ! installed linux-lqx || fail "linux-lqx ist noch installiert – erst den Kernel entfernen."
+  if grep -qxF "$MARK_BEGIN" "$CONF"; then
+    local tmp
+    tmp=$(mktemp "$CONF.XXXXXX")
+    # den markierten Abschnitt entfernen, samt der Leerzeile davor
+    awk -v b="$MARK_BEGIN" -v e="$MARK_END" '
+      $0 == b { if (hold && held != "") print held; hold = 0; skip = 1; next }
+      skip { if ($0 == e) skip = 0; next }
+      { if (hold) print held; held = $0; hold = 1 }
+      END { if (hold) print held }' "$CONF" > "$tmp"
+    chmod 644 "$tmp"
+    mv "$tmp" "$CONF"
+    echo "Paketquelle [liquorix] aus $CONF entfernt."
+  elif liquorix_present; then
+    fail "[liquorix] steht in $CONF, aber nicht von Desktop Studio eingetragen – das bleibt, wie es ist."
+  fi
+  rm -f /var/lib/pacman/sync/liquorix.db /var/lib/pacman/sync/liquorix.db.sig /var/lib/pacman/sync/liquorix.files
+  if [[ -f $STATE_DIR/liquorix-schluessel ]]; then
+    pacman-key --delete "$LIQUORIX_KEY" > /dev/null 2>&1 || true
+    rm -f "$STATE_DIR/liquorix-schluessel"
+    echo "Schlüssel $LIQUORIX_KEY entfernt."
+  fi
 }
 
 # das Paket des laufenden Kernels; leer, wenn er nicht mehr installiert ist (nach einem Update)
@@ -107,14 +180,25 @@ kernel_installieren() {
   list=$(pacman -Qq)
   local packages=("$k")
   # Kopfdateien, wenn sie schon zu einem Kernel da sind oder ein DKMS-Modul sie braucht
-  if grep -qE '^linux-cachyos(-lts)?-headers$|-dkms$' <<< "$list"; then
+  if grep -qE '^(linux-cachyos(-lts|-bore)?|linux-lqx)-headers$|-dkms$' <<< "$list"; then
     packages+=("$k-headers")
   fi
-  # NVIDIA: das Modul zum neuen Kernel, in derselben Art wie beim vorhandenen
-  if grep -qE '^linux-cachyos(-lts)?-nvidia-open$' <<< "$list"; then
-    packages+=("$k-nvidia-open")
-  elif grep -qE '^linux-cachyos(-lts)?-nvidia$' <<< "$list"; then
-    packages+=("$k-nvidia")
+  # NVIDIA: das Modul zum neuen Kernel, in derselben Art wie beim vorhandenen. Für linux-lqx gibt
+  # es kein fertiges Modul – dort geht NVIDIA nur über DKMS.
+  local nvidia=""
+  if grep -qE '^linux-cachyos(-lts|-bore)?-nvidia-open$' <<< "$list"; then
+    nvidia=-nvidia-open
+  elif grep -qE '^linux-cachyos(-lts|-bore)?-nvidia$' <<< "$list"; then
+    nvidia=-nvidia
+  fi
+  if [[ -n $nvidia ]]; then
+    [[ $k != linux-lqx ]] || fail "Für linux-lqx gibt es kein fertiges NVIDIA-Modul (nur über DKMS) – deshalb nicht installiert."
+    packages+=("$k$nvidia")
+  fi
+  if [[ $k == linux-lqx ]] && ! liquorix_present; then
+    # Quelle und Schlüssel sind keine Paketvorgänge: Snapshot hier selbst, davor
+    snapshot_before "dem Einbinden von Liquorix" selbst
+    liquorix_einbinden
   fi
   snapshot_before "der Installation von $k"
   # ohne Auffrischen der Paketlisten (-y): Das wäre eine halbe Aktualisierung. Sind die Listen
@@ -146,6 +230,10 @@ kernel_entfernen() {
   snapshot_before "dem Entfernen von $k"
   # Hängt noch etwas anderes an diesem Kernel, verweigert pacman das Entfernen (ohne -c).
   "${PACMAN[@]}" -R "${packages[@]}"
+  # Liquorix: mit dem Kernel gehen Quelle und Schlüssel
+  if [[ $k == linux-lqx ]] && liquorix_present; then
+    liquorix_entfernen
+  fi
 }
 
 treiber() {
@@ -172,8 +260,10 @@ case $command in
   verwaiste) verwaiste "$@" ;;
   zwischenspeicher) (( $# == 0 )) || fail "zwischenspeicher nimmt keine Argumente."; zwischenspeicher ;;
   aufraeumen-timer) (( $# == 1 )) || fail "aufraeumen-timer an|aus"; aufraeumen_timer "$1" ;;
-  kernel-installieren) (( $# == 1 )) || fail "kernel-installieren standard|lts"; kernel_installieren "$1" ;;
-  kernel-entfernen) (( $# == 1 )) || fail "kernel-entfernen standard|lts"; kernel_entfernen "$1" ;;
+  kernel-installieren) (( $# == 1 )) || fail "kernel-installieren standard|lts|bore|lqx"; kernel_installieren "$1" ;;
+  kernel-entfernen) (( $# == 1 )) || fail "kernel-entfernen standard|lts|bore|lqx"; kernel_entfernen "$1" ;;
+  liquorix-einbinden) (( $# == 0 )) || fail "liquorix-einbinden nimmt keine Argumente."; liquorix_einbinden ;;
+  liquorix-entfernen) (( $# == 0 )) || fail "liquorix-entfernen nimmt keine Argumente."; liquorix_entfernen ;;
   treiber) (( $# == 0 )) || fail "treiber nimmt keine Argumente."; treiber ;;
   treiber-pakete) treiber_pakete "$@" ;;
   *) fail "Unbekannter Befehl: $command" ;;

@@ -388,7 +388,7 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Aktualisierungen fand die zwei der Attrappe
   grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
-    && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-cachyos-lts ist schon installiert. | kernel-entfernen lts: linux-cachyos-lts entfernen? | kernel-entfernen standard: linux-cachyos läuft gerade und bleibt. | treiber: Die Treiberprofile sind schon eingerichtet. | treiber-pakete: Es fehlen keine Grafikpakete.' "$out" \
+    && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-cachyos-lts ist schon installiert. | kernel-installieren bore: BORE-Kernel installieren? | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-cachyos-lts entfernen? | kernel-entfernen standard: linux-cachyos läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | treiber: Die Treiberprofile sind schon eingerichtet. | treiber-pakete: Es fehlen keine Grafikpakete.' "$out" \
     && grep -qxF 'Selbsttest Ändern: geklappt – Entfernt: python-alt.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern verwaiste python-alt" "$calls" \
     && grep -qF 'Selbsttest Updates: 2 Aktualisierungen stehen aus.' "$out" \
