@@ -543,7 +543,7 @@ mod tests {
     }
 
     fn tools(change: bool) -> Tools {
-        Tools { read: None, change: change.then(|| PathBuf::from("/usr/lib/desktop-studio/system-aendern")) }
+        Tools { read: None, change: change.then(|| PathBuf::from("/usr/lib/desktop-studio/system-aendern")), boot: None }
     }
 
     fn runner(installed: &str) -> Fake {

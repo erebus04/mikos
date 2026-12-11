@@ -17,6 +17,16 @@ pub trait Runner {
     /// Startet `program` mit `args` und wartet auf das Ende.
     /// `Err`, wenn sich das Programm nicht starten lässt (nicht installiert).
     fn run(&mut self, program: &str, args: &[String]) -> Result<Output, String>;
+
+    /// Wie [`Runner::run`], gibt aber jede Zeile der Ausgabe schon während des Laufs an `on_line`
+    /// (für lange Vorgänge wie eine Aktualisierung). Ohne eigene Umsetzung: erst am Ende.
+    fn run_lines(&mut self, program: &str, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<Output, String> {
+        let out = self.run(program, args)?;
+        for line in out.text.lines() {
+            on_line(line);
+        }
+        Ok(out)
+    }
 }
 
 /// Führt die Befehle wirklich aus, ohne Eingabe (stdin geschlossen).
@@ -37,6 +47,78 @@ impl Runner for SystemRunner {
         let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
         text.push_str(&String::from_utf8_lossy(&out.stderr));
         Ok(Output { code: out.status.code().unwrap_or(-1), text: strip_ansi(text.trim_end()) })
+    }
+
+    fn run_lines(&mut self, program: &str, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<Output, String> {
+        use std::io::Read;
+        // Standard- und Fehlerausgabe in dieselbe Leitung, damit die Reihenfolge stimmt
+        let (mut reader, writer) = std::io::pipe().map_err(|e| format!("„{program}“ ließ sich nicht starten: {e}"))?;
+        let writer2 = writer.try_clone().map_err(|e| format!("„{program}“ ließ sich nicht starten: {e}"))?;
+        let mut child = {
+            let mut command = Command::new(program);
+            command.args(args).stdin(Stdio::null()).stdout(writer).stderr(writer2).env("TERM", "dumb");
+            command.spawn().map_err(|e| match e.kind() {
+                std::io::ErrorKind::NotFound => format!("„{program}“ ist nicht installiert"),
+                _ => format!("„{program}“ ließ sich nicht starten: {e}"),
+            })?
+            // hier endet `command` und mit ihm die Schreib-Enden dieses Prozesses: Das Lesen endet,
+            // wenn das Programm (und alles, was es gestartet hat) fertig ist.
+        };
+        // Gelesen wird in einem eigenen Faden: Hält ein Nachkomme des Programms die Leitung offen
+        // (ein gestarteter Dienst), endet das Warten trotzdem kurz nach dem Programm selbst.
+        let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+        std::thread::spawn(move || {
+            let mut pending: Vec<u8> = Vec::new();
+            let mut buf = [0u8; 8192];
+            loop {
+                let n = match reader.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => n,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(_) => break,
+                };
+                pending.extend_from_slice(&buf[..n]);
+                // Zeilen enden mit \n; \r (Fortschritt in derselben Zeile) gilt auch als Ende
+                while let Some(pos) = pending.iter().position(|b| *b == b'\n' || *b == b'\r') {
+                    let mut line: Vec<u8> = pending.drain(..=pos).collect();
+                    line.pop();
+                    if tx.send(line).is_err() {
+                        return;
+                    }
+                }
+            }
+            if !pending.is_empty() {
+                let _ = tx.send(pending);
+            }
+        });
+        let mut all = String::new();
+        let mut take = |bytes: Vec<u8>| {
+            if bytes.iter().all(u8::is_ascii_whitespace) {
+                return;
+            }
+            let line = strip_ansi(String::from_utf8_lossy(&bytes).trim_end());
+            on_line(&line);
+            all.push_str(&line);
+            all.push('\n');
+        };
+        let tick = std::time::Duration::from_millis(200);
+        let status = loop {
+            match rx.recv_timeout(tick) {
+                Ok(bytes) => take(bytes),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break child.wait().map_err(|e| format!("„{program}“: {e}"))?,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    if let Some(status) = child.try_wait().map_err(|e| format!("„{program}“: {e}"))? {
+                        // was noch unterwegs ist, höchstens zwei Sekunden lang
+                        let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
+                        while let Ok(bytes) = rx.recv_timeout(until.saturating_duration_since(std::time::Instant::now())) {
+                            take(bytes);
+                        }
+                        break status;
+                    }
+                }
+            }
+        };
+        Ok(Output { code: status.code().unwrap_or(-1), text: all.trim_end().to_string() })
     }
 }
 
@@ -101,6 +183,22 @@ mod tests {
     fn farbzeichen_werden_entfernt() {
         assert_eq!(strip_ansi("\u{1b}[1m\u{1b}[32m  ✔ fertig\u{1b}[0m"), "  ✔ fertig");
         assert_eq!(strip_ansi("ohne"), "ohne");
+    }
+
+    #[test]
+    fn zeilen_waehrend_des_laufs() {
+        let mut r = SystemRunner;
+        let mut lines = Vec::new();
+        let out = r
+            .run_lines("sh", &["-c".into(), "echo eins; echo zwei >&2; printf 'drei\\r vier\\n\\n'; printf fünf; exit 4".into()], &mut |l| {
+                lines.push(l.to_string())
+            })
+            .unwrap();
+        assert_eq!(out.code, 4);
+        assert_eq!(lines, ["eins", "zwei", "drei", " vier", "fünf"]);
+        assert_eq!(out.text, "eins\nzwei\ndrei\n vier\nfünf");
+        let err = r.run_lines("desktop-studio-gibt-es-nicht", &[], &mut |_| {}).unwrap_err();
+        assert!(err.contains("nicht installiert"), "{err}");
     }
 
     #[test]

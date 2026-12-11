@@ -201,10 +201,19 @@ JSON
     && ! grep -qF "$srcdir" <<< "$printed" \
     || { echo "$printed"; echo "mikos-desktop-studio: Der Bericht für die Fehlersuche sieht nicht aus wie erwartet." >&2; return 1; }
   # Die Werkzeuge der System-Seite: Syntax, und dass sie Unbekanntes ablehnen, ohne etwas zu tun
-  bash -n "$_app/helper/system-aendern" && bash -n "$_app/helper/snapshots-lesen" \
+  bash -n "$_app/helper/system-aendern" && bash -n "$_app/helper/snapshots-lesen" && bash -n "$_app/helper/bootmenue-lesen" \
     || { echo "mikos-desktop-studio: Die Werkzeuge der System-Seite haben Syntaxfehler." >&2; return 1; }
-  if bash "$_app/helper/system-aendern" quatsch 2> /dev/null || bash "$_app/helper/snapshots-lesen" egal 2> /dev/null; then
+  if bash "$_app/helper/system-aendern" quatsch 2> /dev/null || bash "$_app/helper/snapshots-lesen" egal 2> /dev/null \
+     || bash "$_app/helper/bootmenue-lesen" egal 2> /dev/null; then
     echo "mikos-desktop-studio: Die Werkzeuge nehmen unbekannte Befehle an." >&2; return 1
+  fi
+  # Aktualisieren und Bootmenü: feste Befehle, nur bekannte Kernel
+  if bash "$_app/helper/system-aendern" aktualisieren --dbonly 2> /dev/null \
+     || bash "$_app/helper/system-aendern" standard-kernel 2> /dev/null \
+     || bash "$_app/helper/system-aendern" standard-kernel mainline 2> /dev/null \
+     || bash "$_app/helper/system-aendern" standard-kernel lts extra 2> /dev/null \
+     || bash "$_app/helper/system-aendern" bootmenue-eintragen /boot 2> /dev/null; then
+    echo "mikos-desktop-studio: Das Werkzeug nimmt beim Aktualisieren oder beim Bootmenü Angaben an, die es ablehnen soll." >&2; return 1
   fi
   # Drucker: nur dnssd-Adressen mit UUID, keine Namen, die wie Optionen aussehen
   if bash "$_app/helper/system-aendern" drucker-einrichten ipp://192.168.1.2/ipp/print Drucker 2> /dev/null \
@@ -230,6 +239,8 @@ JSON
     && grep -qxF 'Verwaist:        2 Pakete, 42,7 MiB (python-alt, qt5-alt)' <<< "$printed" \
     && grep -qF 'ältere Fassungen 30,0 MiB (1), nicht mehr installiert 12,0 MiB (1)' <<< "$printed" \
     && grep -qF 'Snapshots:       4 (ältester ' <<< "$printed" \
+    && grep -qxF 'Bootmenü:        MikOS (/boot/limine.conf): linux-cachyos, linux-cachyos-lts' <<< "$printed" \
+    && grep -qxF '  ohne Wahl:     der zuletzt gewählte Eintrag (nach 5 s)' <<< "$printed" \
     && grep -qF '(3 Pakete, vor 2 Tagen)' <<< "$printed" \
     || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der System-Seite sieht nicht aus wie erwartet." >&2; return 1; }
   "$app" --system > "$srcdir/system-bau.txt" 2>&1 \
@@ -431,12 +442,18 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Aktualisierungen fand die zwei der Attrappe
   grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
-    && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-cachyos-lts ist schon installiert. | kernel-installieren bore: BORE-Kernel installieren? | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-cachyos-lts entfernen? | kernel-entfernen standard: linux-cachyos läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | treiber: Die Treiberprofile sind schon eingerichtet. | treiber-pakete: Es fehlen keine Grafikpakete.' "$out" \
+    && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-cachyos-lts ist schon installiert. | kernel-installieren bore: BORE-Kernel installieren? | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-cachyos-lts entfernen? | kernel-entfernen standard: linux-cachyos läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | treiber: Die Treiberprofile sind schon eingerichtet. | treiber-pakete: Es fehlen keine Grafikpakete. | standard-kernel lts: linux-cachyos-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-cachyos-lts steht schon im Bootmenü. | aktualisieren: System aktualisieren?' "$out" \
     && grep -qxF 'Selbsttest Ändern: geklappt – Entfernt: python-alt.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern verwaiste python-alt" "$calls" \
     && grep -qF 'Selbsttest Updates: 2 Aktualisierungen stehen aus.' "$out" \
     && grep -qxF 'checkupdates ' "$calls" \
     || { cat "$out"; echo "mikos-desktop-studio: Die System-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
+  # Bootmenü: gelesen; LTS als Standard-Kernel festgelegt (pkexec ist eine Attrappe)
+  grep -qxF 'Selbsttest Bootmenü: MikOS: linux-cachyos, linux-cachyos-lts; ohne Wahl: zuletzt gewählter; festlegbar: ja' "$out" \
+    && grep -qF 'Selbsttest Standard-Rückfrage: linux-cachyos-lts als Standard-Kernel? / • Limine startet ohne Wahl nach 5 Sekunden: linux-cachyos-lts / • bisher: der zuletzt gewählte Eintrag – das Bootmenü merkt sich die Wahl danach nicht mehr / • Reihenfolge im Bootmenü danach: linux-cachyos-lts, linux-cachyos / ' "$out" \
+    && grep -qxF 'Selbsttest Standard-Kernel: geklappt – linux-cachyos-lts startet jetzt ohne Wahl.' "$out" \
+    && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern standard-kernel lts" "$calls" \
+    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Bootmenü im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Die Drucker-Seite: gelesen, Rückfragen, den Brother ohne Treiber eingerichtet (pkexec ist eine
   # Attrappe), eine Testseite an den Standarddrucker geschickt
   local brother='dnssd://Brother%20MFC-L8690CDW%20series._ipp._tcp.local/?uuid=e3248000-80ce-11db-8000-30055c773bcf'
@@ -457,8 +474,9 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
   # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 1 für das
   # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 1 für das Nachinstallieren,
   # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates,
-  # 1 für das Entfernen eines verwaisten Pakets, 1 für das Einrichten eines Druckers, 1 für Vela
-  [[ $(wc -l < "$calls") == 63 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 63)." >&2; return 1; }
+  # 1 für das Entfernen eines verwaisten Pakets, 1 für den Standard-Kernel, 1 für das Einrichten eines
+  # Druckers, 1 für Vela
+  [[ $(wc -l < "$calls") == 64 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 64)." >&2; return 1; }
 }
 
 package() {
@@ -469,6 +487,7 @@ package() {
   # Seite „System“: die Werkzeuge, die die App über pkexec aufruft, und ihre Polkit-Regeln
   install -Dm755 "$_app/helper/snapshots-lesen" "$pkgdir/usr/lib/desktop-studio/snapshots-lesen"
   install -Dm755 "$_app/helper/system-aendern" "$pkgdir/usr/lib/desktop-studio/system-aendern"
+  install -Dm755 "$_app/helper/bootmenue-lesen" "$pkgdir/usr/lib/desktop-studio/bootmenue-lesen"
   install -Dm644 "$_app/helper/org.mikos.desktop-studio.policy" \
     "$pkgdir/usr/share/polkit-1/actions/org.mikos.desktop-studio.policy"
 

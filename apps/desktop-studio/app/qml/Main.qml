@@ -264,7 +264,7 @@ Kirigami.ApplicationWindow {
         property int undoState: 0    // 0 offen, 1 Rückgängig läuft, 3 Diashow läuft, 5/6 Anmeldebildschirm setzen/zurück, 4 oder 7 erledigt
         property int profileState: 0 // Profil: 0 offen, 1 sichern, 2 anwenden läuft, 3 Rückgängig läuft, 4 erledigt
         property int profileTicks: 0
-        property int systemState: 0  // System: 0 Einlesen, 1 Updates, 2 Rückfrage, 3 Ändern, 4 Foto, 6 erledigt
+        property int systemState: 0  // System: 0 Einlesen, 1 Updates, 2 Rückfrage, 3 Ändern, 4–6 Standard-Kernel, 8 Foto, 10 erledigt
         property int systemTicks: 0
         property int printerState: 0 // Drucker: 0 Einlesen, 1 Rückfrage, 2 Einrichten, 3 Testseite, 4 Foto, 6 erledigt
         property int printerTicks: 0
@@ -474,7 +474,7 @@ Kirigami.ApplicationWindow {
                     return
                 }
             }
-            if (names[step - 1] === "system" && current && current.backend && systemState < 6) {
+            if (names[step - 1] === "system" && current && current.backend && systemState < 10) {
                 // einlesen abwarten, dann nach Updates suchen (im Paketbau antwortet eine Attrappe);
                 // die möglichen Rückfragen melden; ein verwaistes Paket auswählen, die Rückfrage
                 // festhalten und bestätigen (pkexec ist eine Attrappe); danach den Anfang der Seite
@@ -523,10 +523,39 @@ Kirigami.ApplicationWindow {
                     settle = 0
                     return
                 }
+                if (systemState === 4) {
+                    // das Bootmenü, dann einen anderen Kernel als Standard festlegen (pkexec ist eine Attrappe)
+                    root.studio.report("Selbsttest Bootmenü: " + current.selfTestBoot())
+                    systemState = current.selfTestAskStandard() ? 5 : 8
+                    settle = 0
+                    return
+                }
+                if (systemState === 5) {
+                    if (root.studio.shotDir.length > 0 && ++settle < 3) {
+                        return
+                    }
+                    systemState = 6
+                    root.studio.report("Selbsttest Standard-Rückfrage: " + current.selfTestConfirmText())
+                    shoot(current.confirmView ?? root.pageStack, step + "-system-standard", function () {
+                        current.confirmAsked()
+                        systemTicks = 0
+                    })
+                    return
+                }
+                if (systemState === 6) {
+                    if ((current.backend.working || current.backend.busy) && ++systemTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Standard-Kernel: " + (current.backend.working ? "nicht fertig geworden"
+                                       : (current.backend.resultOk ? "geklappt – " : "Fehler – ") + current.backend.resultText))
+                    systemState = 8
+                    settle = 0
+                    return
+                }
                 if (root.studio.shotDir.length > 0 && ++settle < 3) {
                     return
                 }
-                systemState = 6
+                systemState = 10
                 shoot(root.pageStack, step + "-system", function () {
                     if (current.flickable) {
                         current.flickable.contentY = Math.max(0, current.flickable.contentHeight - current.flickable.height)

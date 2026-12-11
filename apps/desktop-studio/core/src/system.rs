@@ -68,6 +68,10 @@ pub struct Kernel {
     pub kind: String,
     /// Lässt er sich hier entfernen? Nur Standard und LTS, nie der laufende, nie der letzte.
     pub removable: bool,
+    /// Steht er im Bootmenü (Limine) unter dem Eintrag dieses Systems?
+    pub in_boot_menu: bool,
+    /// Startet Limine ihn ohne Wahl (fester Standard-Kernel)?
+    pub boot_default: bool,
 }
 
 /// Die Kernel.
@@ -264,12 +268,40 @@ pub struct Updates {
     pub last_upgrade_packages: usize,
 }
 
+/// Das Bootmenü (Limine), so weit die Seite es braucht.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Boot {
+    /// `ok` (gelesen), `kein` (kein Limine) oder `unlesbar` (die Datei ließ sich nicht lesen)
+    pub state: String,
+    /// Pfad der limine.conf
+    pub conf: String,
+    /// Name des Eintrags dieses Systems (bei MikOS „MikOS“)
+    pub os: String,
+    /// die Kernel unter diesem Eintrag, in der Reihenfolge des Menüs (Paketnamen)
+    pub kernels: Vec<String>,
+    /// Wartezeit in Sekunden, wie sie in limine.conf steht (leer: nicht gesetzt)
+    pub timeout: String,
+    /// Startet Limine den zuletzt gewählten Eintrag (`remember_last_entry: yes`)?
+    pub remember_last: bool,
+    /// der Kernel, den Limine ohne Wahl startet, wenn es sich nichts merkt (leer: unklar)
+    pub default_kernel: String,
+    /// Lässt sich der Standard-Kernel hier festlegen? (Aufbau wie erwartet, Werkzeuge da)
+    pub settable: bool,
+    /// Warum nicht – oder was sonst auffällt
+    pub note: String,
+    /// BOOT_ORDER aus /etc/default/limine (leer: Vorgabe der Limine-Werkzeuge)
+    pub boot_order: String,
+}
+
 /// Alles zusammen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct State {
     /// Kernel
     pub kernels: Kernels,
+    /// Bootmenü
+    pub boot: Boot,
     /// Grafik und Treiber
     pub drivers: Drivers,
     /// Aufräumen
@@ -293,6 +325,8 @@ pub struct Abilities {
     pub change: bool,
     /// `paccache` ist da (pacman-contrib) – für das Aufräumen des Zwischenspeichers.
     pub paccache: bool,
+    /// `flatpak` ist da – „Jetzt aktualisieren“ bringt dann auch die Flatpak-Apps auf Stand.
+    pub flatpak: bool,
 }
 
 /// Die beiden Werkzeuge, die über pkexec laufen. Sie gehören zum Paket mikos-desktop-studio;
@@ -303,6 +337,8 @@ pub struct Tools {
     pub read: Option<PathBuf>,
     /// `system-aendern`
     pub change: Option<PathBuf>,
+    /// `bootmenue-lesen`
+    pub boot: Option<PathBuf>,
 }
 
 /// Wo die Werkzeuge liegen.
@@ -313,7 +349,7 @@ impl Tools {
     pub fn find(defaults: Option<&Defaults>) -> Self {
         let dir = PathBuf::from(defaults.and_then(|d| d.get("SYSTEM_TOOL_DIR")).unwrap_or(TOOL_DIR));
         let at = |name: &str| Some(dir.join(name)).filter(|p| trusted_tool(p));
-        Self { read: at("snapshots-lesen"), change: at("system-aendern") }
+        Self { read: at("snapshots-lesen"), change: at("system-aendern"), boot: at("bootmenue-lesen") }
     }
 }
 
@@ -357,10 +393,172 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
         snapshots: read_snapshots(runner, tools),
     };
     let updates = read_updates(&places.at("/var/log/pacman.log"));
-    let can = Abilities { change: tools.change.is_some(), paccache: places.at("/usr/bin/paccache").is_file() };
-    let mut state = State { kernels, drivers, cleanup, updates, notes, can, installed };
+    let can = Abilities {
+        change: tools.change.is_some(),
+        paccache: places.at("/usr/bin/paccache").is_file(),
+        flatpak: places.at("/usr/bin/flatpak").is_file(),
+    };
+    let boot = read_boot(runner, places, tools);
+    let mut state = State { kernels, boot, drivers, cleanup, updates, notes, can, installed };
     offers(&mut state);
     state
+}
+
+// --- Bootmenü (Limine) -----------------------------------------------------------------------
+
+/// Ein Wert aus /etc/default/limine (die letzte Zeile gilt), ohne Anführungszeichen.
+fn limine_setting(text: &str, name: &str) -> Option<String> {
+    text.lines()
+        .filter_map(|l| l.trim().strip_prefix(name)?.strip_prefix('=').map(|v| v.trim().trim_matches('"').trim().to_string()))
+        .last()
+}
+
+/// Eine Zeile des Menüs, die einen Eintrag beginnt: Tiefe (Zahl der „/“) und Name (ohne „+“).
+fn menu_entry(line: &str) -> Option<(usize, String)> {
+    let line = line.trim();
+    let depth = line.chars().take_while(|c| *c == '/').count();
+    if depth == 0 {
+        return None;
+    }
+    let name = line[depth..].strip_prefix('+').unwrap_or(&line[depth..]).trim();
+    Some((depth, name.to_string()))
+}
+
+/// Liest das Bootmenü aus dem Text der limine.conf (oder der Ausgabe von `bootmenue-lesen`).
+/// `target` ist TARGET_OS_NAME aus /etc/default/limine.
+pub fn parse_boot(text: &str, target: Option<&str>) -> Boot {
+    // alle Einträge in der Reihenfolge der Datei: (Tiefe, Name, oberer Eintrag, Kennung des Kernels)
+    let mut entries: Vec<(usize, String, String, String)> = Vec::new();
+    let mut top = String::new();
+    let mut timeout = String::new();
+    let mut default_entry = String::new();
+    let mut remember = false;
+    for raw in text.lines() {
+        if let Some(v) = raw.strip_prefix("timeout:") {
+            timeout = v.trim().to_string();
+        } else if let Some(v) = raw.strip_prefix("default_entry:") {
+            default_entry = v.trim().to_string();
+        } else if let Some(v) = raw.strip_prefix("remember_last_entry:") {
+            remember = v.trim() == "yes";
+        } else if let Some((depth, name)) = menu_entry(raw) {
+            if depth == 1 {
+                top = name.clone();
+            }
+            entries.push((depth, name, top.clone(), String::new()));
+        } else if let Some(id) = raw.trim().strip_prefix("comment: kernel-id=") {
+            if let Some(last) = entries.last_mut() {
+                if last.0 == 2 && last.3.is_empty() {
+                    last.3 = id.trim().to_string();
+                }
+            }
+        }
+    }
+    let os = target
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
+        .or_else(|| entries.iter().find(|e| e.0 == 2 && !e.3.is_empty()).map(|e| e.2.clone()))
+        .unwrap_or_default();
+    let kernels: Vec<String> = entries.iter().filter(|e| e.0 == 2 && e.2 == os && !e.3.is_empty()).map(|e| e.3.clone()).collect();
+    // ohne Wahl: default_entry als Nummer (gezählt über alle Einträge) oder als Pfad „MikOS/linux-cachyos“
+    let pointed = if let Ok(n) = default_entry.parse::<usize>() {
+        entries.get(n.saturating_sub(1))
+    } else if let Some((dir, name)) = default_entry.split_once('/') {
+        entries.iter().find(|e| e.0 == 2 && e.2 == dir && e.1 == name)
+    } else if default_entry.is_empty() {
+        entries.first()
+    } else {
+        None
+    };
+    let default_kernel = pointed.filter(|e| e.0 == 2 && e.2 == os && !e.3.is_empty()).map(|e| e.3.clone()).unwrap_or_default();
+    // Der erste Eintrag oben muss der aufgeklappte des Systems sein: dann ist Eintrag 2 sein erster Kernel.
+    let first_top = text.lines().find(|l| menu_entry(l).is_some_and(|(d, _)| d == 1)).map(str::trim).unwrap_or("");
+    let mut note = String::new();
+    let mut settable = false;
+    if kernels.is_empty() {
+        note = format!("Im Bootmenü steht unter „{os}“ kein Kernel.");
+    } else if first_top != format!("/+{os}") {
+        note = format!("Das Bootmenü ist anders aufgebaut als erwartet (oben steht nicht der aufgeklappte Eintrag „{os}“).");
+    } else {
+        settable = true;
+        if !remember && default_kernel.is_empty() {
+            // kein Hindernis: Festlegen behebt es
+            note = format!("Ohne Wahl startet kein Kernel dieses Systems (default_entry: {default_entry}).");
+        }
+    }
+    Boot {
+        state: "ok".into(),
+        os,
+        settable,
+        kernels,
+        timeout,
+        remember_last: remember,
+        default_kernel: if remember { String::new() } else { default_kernel },
+        note,
+        ..Boot::default()
+    }
+}
+
+/// Liest das Bootmenü: limine.conf direkt, wenn der Benutzer sie lesen darf, sonst über das
+/// Werkzeug `bootmenue-lesen` (pkexec, ohne Passwort).
+fn read_boot(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> Boot {
+    let defaults = std::fs::read_to_string(places.at("/etc/default/limine")).ok();
+    let setting = |name: &str| defaults.as_deref().and_then(|t| limine_setting(t, name)).filter(|v| !v.is_empty());
+    let mut dirs: Vec<String> = setting("ESP_PATH").into_iter().collect();
+    dirs.extend(["/efi", "/boot", "/boot/efi", "/limine"].map(String::from));
+    let mut found: Option<(String, String)> = None;
+    let mut denied = false;
+    for dir in &dirs {
+        let path = format!("{}/limine.conf", dir.trim_end_matches('/'));
+        match std::fs::read_to_string(places.at(&path)) {
+            Ok(text) => {
+                found = Some((path, text));
+                break;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => denied = true,
+            Err(_) => {}
+        }
+    }
+    if found.is_none() && (denied || defaults.is_some()) {
+        if let Some(tool) = &tools.boot {
+            if let Ok(out) = runner.run("pkexec", &[tool.to_string_lossy().into_owned()]) {
+                match out.code {
+                    0 => {
+                        let path = out.text.lines().next().and_then(|l| l.strip_prefix("# ")).unwrap_or("").to_string();
+                        found = Some((path, out.text));
+                    }
+                    3 => return Boot { state: "kein".into(), ..Boot::default() },
+                    _ => {}
+                }
+            }
+        }
+    }
+    let Some((conf, text)) = found else {
+        return if denied || defaults.is_some() {
+            Boot { state: "unlesbar".into(), note: "Das Bootmenü (limine.conf) ließ sich nicht lesen.".into(), ..Boot::default() }
+        } else {
+            Boot { state: "kein".into(), ..Boot::default() }
+        };
+    };
+    let mut boot = parse_boot(&text, setting("TARGET_OS_NAME").as_deref());
+    boot.conf = conf;
+    boot.boot_order = setting("BOOT_ORDER").unwrap_or_default();
+    // Ändern geht nur mit den Limine-Werkzeugen und ihren Einstellungen
+    if boot.settable {
+        let blocker = if !places.at("/usr/bin/limine-mkinitcpio").is_file() {
+            "limine-mkinitcpio fehlt (Paket limine-mkinitcpio-hook)."
+        } else if defaults.is_none() {
+            "/etc/default/limine fehlt (Einstellungen der Limine-Werkzeuge)."
+        } else if setting("ENABLE_ENROLL_LIMINE_CONFIG").as_deref() == Some("yes") {
+            "Die Prüfsumme der limine.conf ist im Startprogramm eingetragen (ENABLE_ENROLL_LIMINE_CONFIG=yes) – das Bootmenü ändert die Seite dann nicht."
+        } else {
+            ""
+        };
+        if !blocker.is_empty() {
+            boot.settable = false;
+            boot.note = blocker.to_string();
+        }
+    }
+    boot
 }
 
 /// Was sich ändern ließe – nach den Regeln der Seite (docs/STAND.md): nur die Kernel aus
@@ -370,8 +568,11 @@ fn offers(state: &mut State) {
     let k = &mut state.kernels;
     let count = k.installed.len();
     let reboot = k.reboot;
+    let boot = &state.boot;
     for kernel in &mut k.installed {
         kernel.removable = !kernel.kind.is_empty() && !kernel.running && !reboot && count > 1;
+        kernel.in_boot_menu = boot.kernels.contains(&kernel.package);
+        kernel.boot_default = !boot.remember_last && boot.default_kernel == kernel.package;
     }
     // Ohne installierte Kernel (Container) oder ohne Paketdatenbank wird nichts angeboten.
     if count > 0 && !installed.is_empty() {
@@ -458,6 +659,8 @@ fn read_kernels(places: &Places, installed: &BTreeMap<String, String>) -> Kernel
                 running: release == running,
                 kind: kernel_kind(&package).to_string(),
                 removable: false,
+                in_boot_menu: false,
+                boot_default: false,
                 package,
                 version,
                 release,
@@ -1200,6 +1403,8 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                     },
                     if nvidia_only {
                         String::new()
+                    } else if state.boot.state == "ok" && !state.boot.remember_last && !state.boot.default_kernel.is_empty() {
+                        format!("Limine trägt ihn ins Bootmenü ein; ohne Wahl startet weiter {}. ", state.boot.default_kernel)
                     } else {
                         "Limine trägt ihn ins Bootmenü ein; gestartet wird weiter der bisherige, bis du ihn dort wählst. ".to_string()
                     }
@@ -1230,10 +1435,16 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
             if k == "lqx" && state.kernels.liquorix_ours {
                 lines.push("danach: Paketquelle liquorix.net und ihren Schlüssel wieder austragen".to_string());
             }
+            // War er der feste Standard, startet danach der nächste im Bootmenü.
+            let next = state.boot.kernels.iter().find(|p| **p != kernel.package);
+            let default_note = match next {
+                Some(next) if kernel.boot_default => format!("Er ist der Standard-Kernel; danach startet {next} ohne Wahl. "),
+                _ => String::new(),
+            };
             Ok(Plan {
                 title: format!("{} entfernen?", kernel.package),
                 lines,
-                note: format!("Limine nimmt ihn aus dem Bootmenü. {SNAPSHOT_NOTE}"),
+                note: format!("Limine nimmt ihn aus dem Bootmenü. {default_note}{SNAPSHOT_NOTE}"),
                 confirm: "Entfernen".into(),
                 done: format!("Entfernt: {}.", packages.join(", ")),
                 args: vec!["kernel-entfernen".into(), k.to_string()],
@@ -1297,6 +1508,108 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 args: std::iter::once("treiber-pakete".to_string()).chain(packages.iter().cloned()).collect(),
             })
         }
+        "standard-kernel" => {
+            let k = one();
+            let kernel = state.kernels.installed.iter().find(|x| x.kind == k && !k.is_empty()).ok_or("Diesen Kernel gibt es hier nicht.")?;
+            let boot = &state.boot;
+            if boot.state != "ok" {
+                return Err("Das Bootmenü (Limine) ließ sich nicht lesen.".into());
+            }
+            if !boot.settable {
+                return Err(boot.note.clone());
+            }
+            if !kernel.in_boot_menu {
+                return Err(format!("{} steht nicht im Bootmenü – erst „Ins Bootmenü“ eintragen.", kernel.package));
+            }
+            if kernel.boot_default {
+                return Err(format!("{} ist schon der Standard-Kernel.", kernel.package));
+            }
+            let order: Vec<&str> =
+                std::iter::once(kernel.package.as_str()).chain(boot.kernels.iter().map(String::as_str).filter(|p| *p != kernel.package)).collect();
+            let wait = if boot.timeout.is_empty() { String::new() } else { format!(" nach {} Sekunden", boot.timeout) };
+            let mut lines = vec![format!("Limine startet ohne Wahl{wait}: {}", kernel.package)];
+            lines.push(if boot.remember_last {
+                "bisher: der zuletzt gewählte Eintrag – das Bootmenü merkt sich die Wahl danach nicht mehr".to_string()
+            } else {
+                format!("bisher: {}", if boot.default_kernel.is_empty() { "unklar" } else { &boot.default_kernel })
+            });
+            lines.push(format!("Reihenfolge im Bootmenü danach: {}", order.join(", ")));
+            lines.push(format!("dafür: BOOT_ORDER in /etc/default/limine nennt {} zuerst; limine-mkinitcpio trägt ihn neu ein", kernel.package));
+            Ok(Plan {
+                title: format!("{} als Standard-Kernel?", kernel.package),
+                lines,
+                note: "Die anderen Kernel bleiben im Bootmenü zur Wahl – die Wahl gilt dann nur für diesen Start. Das Eintragen \
+                       dauert etwa zehn Sekunden. Vorher entsteht ein Snapshot (für /etc/default/limine); die limine.conf liegt auf \
+                       der EFI-Partition, die kein Snapshot erfasst – eine Kopie kommt nach /var/lib/desktop-studio. Stimmt das \
+                       Ergebnis nicht, stellt das Werkzeug den vorherigen Stand wieder her."
+                    .into(),
+                confirm: "Festlegen".into(),
+                done: format!("{} startet jetzt ohne Wahl.", kernel.package),
+                args: vec!["standard-kernel".into(), k.to_string()],
+            })
+        }
+        "bootmenue-eintragen" => {
+            let k = one();
+            let kernel = state.kernels.installed.iter().find(|x| x.kind == k && !k.is_empty()).ok_or("Diesen Kernel gibt es hier nicht.")?;
+            let boot = &state.boot;
+            if boot.state != "ok" {
+                return Err("Das Bootmenü (Limine) ließ sich nicht lesen.".into());
+            }
+            if kernel.in_boot_menu {
+                return Err(format!("{} steht schon im Bootmenü.", kernel.package));
+            }
+            Ok(Plan {
+                title: format!("{} ins Bootmenü eintragen?", kernel.package),
+                lines: vec![format!("limine-mkinitcpio {}: Initramfs bauen und den Eintrag unter „{}“ schreiben", kernel.package, boot.os)],
+                note: "Das erledigen sonst die Limine-Werkzeuge beim Installieren eines Kernels. Kein Snapshot: Es ändert sich nur \
+                       das Bootmenü auf der EFI-Partition; die Limine-Werkzeuge legen selbst eine Kopie an (limine.conf.old)."
+                    .into(),
+                confirm: "Eintragen".into(),
+                done: format!("{} steht im Bootmenü.", kernel.package),
+                args: vec!["bootmenue-eintragen".into(), k.to_string()],
+            })
+        }
+        "aktualisieren" => {
+            if items.is_empty() {
+                return Err("Erst nach Updates suchen – es steht keine Aktualisierung aus.".into());
+            }
+            if let Some(bad) = items.iter().find(|n| !valid_package(n)) {
+                return Err(format!("Unerwarteter Paketname: {bad}"));
+            }
+            let n = items.len();
+            let shown: Vec<&str> = items.iter().take(6).map(String::as_str).collect();
+            let rest = if n > shown.len() { format!(" und {} weitere", n - shown.len()) } else { String::new() };
+            let mut lines = vec![format!(
+                "{} aus den Paketquellen (pacman -Syu): {}{rest}",
+                if n == 1 { "1 Paket".to_string() } else { format!("{n} Pakete") },
+                shown.join(", ")
+            )];
+            if state.can.flatpak {
+                lines.push("danach die Flatpak-Apps (flatpak update)".into());
+            }
+            // Ein neuer Kernel (oder ein neues Modul dazu) wird erst nach einem Neustart benutzt.
+            let kernel = items.iter().any(|name| {
+                KERNELS.iter().any(|(_, k, _, _)| name == k || name.starts_with(&format!("{k}-")))
+                    || state.kernels.installed.iter().any(|k| name == &k.package)
+            });
+            Ok(Plan {
+                title: "System aktualisieren?".into(),
+                lines,
+                note: format!(
+                    "{SNAPSHOT_NOTE} {}Das kann einige Minuten dauern; die App zeigt laufend, was geschieht. Was in der Zwischenzeit \
+                     dazugekommen ist, wird mit aktualisiert. Stellt pacman eine Frage, die sich nicht von selbst beantworten lässt \
+                     (etwa bei einem Paketkonflikt), bricht es ab, ohne etwas zu ändern – dann im Terminal „sudo pacman -Syu“.",
+                    if kernel { "Ein neuer Kernel ist dabei: danach neu starten. " } else { "" }
+                ),
+                confirm: "Aktualisieren".into(),
+                done: if kernel {
+                    "Das System ist aktualisiert. Bitte neu starten – ein neuer Kernel ist dabei.".into()
+                } else {
+                    "Das System ist aktualisiert.".into()
+                },
+                args: vec!["aktualisieren".into()],
+            })
+        }
         _ => Err(format!("Unbekannter Eingriff: {kind}")),
     }
 }
@@ -1317,10 +1630,15 @@ fn paccache_done(line: &str) -> Option<String> {
 
 /// Führt einen Plan aus: `pkexec system-aendern …`. Ergebnis: die Meldung für die Oberfläche.
 pub fn apply(runner: &mut dyn Runner, tools: &Tools, plan: &Plan) -> Result<String, String> {
+    apply_lines(runner, tools, plan, &mut |_| {})
+}
+
+/// Wie [`apply`]; jede Zeile, die das Werkzeug schreibt, geht schon während des Laufs an `on_line`.
+pub fn apply_lines(runner: &mut dyn Runner, tools: &Tools, plan: &Plan, on_line: &mut dyn FnMut(&str)) -> Result<String, String> {
     let tool = tools.change.as_ref().ok_or("Das Werkzeug für Änderungen fehlt – mikos-desktop-studio neu installieren.")?;
     let mut args = vec![tool.to_string_lossy().into_owned()];
     args.extend(plan.args.iter().cloned());
-    match runner.run("pkexec", &args) {
+    match runner.run_lines("pkexec", &args, on_line) {
         Err(e) => Err(format!("pkexec ließ sich nicht starten: {e}")),
         Ok(out) if out.code == 0 => {
             let mut text = plan.done.clone();
@@ -1348,6 +1666,23 @@ pub fn apply(runner: &mut dyn Runner, tools: &Tools, plan: &Plan) -> Result<Stri
             Err(format!("Das hat nicht geklappt (Rückgabewert {}):\n{tail}", out.code))
         }
     }
+}
+
+/// Die Flatpak-Apps des Benutzers aktualisieren (die des Systems erledigt `system-aendern
+/// aktualisieren`). Braucht keine Verwalterrechte. `None`, wenn der Benutzer keine eigenen hat.
+pub fn update_user_flatpaks(runner: &mut dyn Runner, on_line: &mut dyn FnMut(&str)) -> Option<Result<String, String>> {
+    let list = ["--user", "list", "--app", "--columns=application"].map(String::from);
+    let apps = runner.run("flatpak", &list).ok().filter(|o| o.code == 0)?;
+    if apps.text.trim().is_empty() {
+        return None;
+    }
+    on_line("==> Flatpak-Apps des Benutzers (flatpak update --user)");
+    let args = ["--user", "update", "--noninteractive"].map(String::from);
+    Some(match runner.run_lines("flatpak", &args, on_line) {
+        Ok(out) if out.code == 0 => Ok("Die eigenen Flatpak-Apps sind ebenfalls aktuell.".into()),
+        Ok(out) => Err(format!("Die eigenen Flatpak-Apps ließen sich nicht aktualisieren: {}", first_line(&out.text))),
+        Err(e) => Err(format!("Die eigenen Flatpak-Apps ließen sich nicht aktualisieren: {e}")),
+    })
 }
 
 // --- Fassungen vergleichen -------------------------------------------------------------------
@@ -1494,6 +1829,30 @@ impl State {
         }
         if k.liquorix_source {
             out.push(format!("Liquorix-Quelle: eingetragen ({})", if k.liquorix_ours { "von Desktop Studio" } else { "von Hand" }));
+        }
+        let b = &self.boot;
+        match b.state.as_str() {
+            "ok" => {
+                out.push(format!("Bootmenü:        {} ({}): {}", b.os, b.conf, if b.kernels.is_empty() { "kein Kernel".to_string() } else { b.kernels.join(", ") }));
+                let start = if b.remember_last {
+                    "der zuletzt gewählte Eintrag".to_string()
+                } else if b.default_kernel.is_empty() {
+                    "unklar".to_string()
+                } else {
+                    b.default_kernel.clone()
+                };
+                let wait = if b.timeout.is_empty() { String::new() } else { format!(" (nach {} s)", b.timeout) };
+                out.push(format!("  ohne Wahl:     {start}{wait}"));
+                let missing: Vec<&str> = k.installed.iter().filter(|x| !x.in_boot_menu).map(|x| x.package.as_str()).collect();
+                if !missing.is_empty() {
+                    out.push(format!("  fehlt:         {}", missing.join(", ")));
+                }
+                if !b.note.is_empty() {
+                    out.push(format!("  Hinweis:       {}", b.note));
+                }
+            }
+            "unlesbar" => out.push(format!("Bootmenü:        {}", b.note)),
+            _ => out.push("Bootmenü:        kein Limine gefunden".to_string()),
         }
         let d = &self.drivers;
         if d.gpus.is_empty() {
@@ -1809,7 +2168,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = root.join("werkzeuge");
         fs::create_dir_all(&dir).unwrap();
-        for name in ["snapshots-lesen", "system-aendern"] {
+        for name in ["snapshots-lesen", "system-aendern", "bootmenue-lesen"] {
             fs::write(dir.join(name), "#!/bin/sh\n").unwrap();
             fs::set_permissions(dir.join(name), fs::Permissions::from_mode(0o755)).unwrap();
         }
@@ -1847,6 +2206,101 @@ mod tests {
         (root, state, tools)
     }
 
+    /// limine.conf wie auf Mikes Rechner (gekürzt): drei Kernel, darunter die Snapshots, unten EFI fallback.
+    const LIMINE: &str = "timeout: 5\ndefault_entry: 2\nremember_last_entry: yes\nwallpaper: boot():/mikos-splash.png\n\n\
+comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos\n  comment: Kernel version: 7.3.8-1-cachyos\n\
+  comment: kernel-id=linux-cachyos \n  protocol: linux\n  cmdline: quiet root=UUID=1\n\n  //linux-lqx\n  comment: kernel-id=linux-lqx \n\
+  //linux-cachyos-lts\n  comment: kernel-id=linux-cachyos-lts \n    //Snapshots\n    comment: 5 / 5 snapshots\n\
+    ///15 | 2026-12-11 16:41:14\n    ////linux-cachyos\n    comment: kernel-id=linux-cachyos\n\
+/EFI fallback\ncomment: Default EFI loader\ncomment: order-priority=10\n";
+
+    #[test]
+    fn boot_menu_of_limine() {
+        let b = parse_boot(LIMINE, Some("MikOS"));
+        assert_eq!(b.kernels, ["linux-cachyos", "linux-lqx", "linux-cachyos-lts"]);
+        assert_eq!((b.os.as_str(), b.timeout.as_str(), b.remember_last, b.default_kernel.as_str(), b.settable), ("MikOS", "5", true, "", true));
+        assert!(b.note.is_empty(), "{}", b.note);
+        // ohne TARGET_OS_NAME: der Eintrag oben mit Kerneln darunter
+        assert_eq!(parse_boot(LIMINE, None).os, "MikOS");
+        // fester Standard: Eintrag 2 ist der erste Kernel, 4 (gezählt über alle Einträge) der dritte, ein Pfad geht auch
+        let fixed = LIMINE.replace("remember_last_entry: yes", "remember_last_entry: no");
+        assert_eq!(parse_boot(&fixed, Some("MikOS")).default_kernel, "linux-cachyos");
+        assert_eq!(parse_boot(&fixed.replace("default_entry: 2", "default_entry: 4"), Some("MikOS")).default_kernel, "linux-cachyos-lts");
+        assert_eq!(parse_boot(&fixed.replace("default_entry: 2", "default_entry: MikOS/linux-lqx"), Some("MikOS")).default_kernel, "linux-lqx");
+        // Eintrag 1 ist das Verzeichnis: kein Kernel startet von selbst – Festlegen geht trotzdem
+        let b = parse_boot(&fixed.replace("default_entry: 2", "default_entry: 1"), Some("MikOS"));
+        assert!(b.default_kernel.is_empty() && b.settable && b.note.contains("default_entry: 1"), "{b:?}");
+        // zugeklappt oder nicht oben: dann zählt default_entry anders – nicht festlegen
+        let b = parse_boot(&LIMINE.replace("/+MikOS", "/MikOS"), Some("MikOS"));
+        assert!(!b.settable && b.note.contains("anders aufgebaut"), "{b:?}");
+        let b = parse_boot(&format!("timeout: 5\n/Windows\nprotocol: efi\n{}", LIMINE.replace("timeout: 5\n", "")), Some("MikOS"));
+        assert!(!b.settable);
+        assert!(!parse_boot("timeout: 5\n", Some("MikOS")).settable);
+    }
+
+    #[test]
+    fn boot_menu_read_and_plans() {
+        let (root, _, tools) = sample("bootmenue", "");
+        write(&root, "boot/limine.conf", &LIMINE.replace("  //linux-lqx\n  comment: kernel-id=linux-lqx \n", ""));
+        write(&root, "etc/default/limine", "ESP_PATH=\"/boot\"\nBOOT_ORDER=\"*, *lts, *fallback, Snapshots\"\nTARGET_OS_NAME=\"MikOS\"\n");
+        write(&root, "usr/bin/limine-mkinitcpio", "");
+        let places = Places::under(&root);
+        let read_with = |runner: &mut Scripted| read(runner, &places, &tools);
+        let mut runner = Scripted::default().answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nlinux-cachyos-lts 6.12.60-1\n");
+        let state = read_with(&mut runner);
+        let b = &state.boot;
+        assert_eq!((b.state.as_str(), b.conf.as_str(), b.settable, b.boot_order.as_str()), ("ok", "/boot/limine.conf", true, "*, *lts, *fallback, Snapshots"));
+        assert!(state.kernels.installed.iter().all(|k| k.in_boot_menu && !k.boot_default));
+        // Standard festlegen: LTS
+        let p = plan(&state, "standard-kernel", &["lts".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("linux-cachyos-lts als Standard-Kernel?", &["standard-kernel".to_string(), "lts".to_string()][..]));
+        assert_eq!(p.lines[0], "Limine startet ohne Wahl nach 5 Sekunden: linux-cachyos-lts");
+        assert!(p.lines[1].contains("zuletzt gewählte") && p.lines[2] == "Reihenfolge im Bootmenü danach: linux-cachyos-lts, linux-cachyos");
+        assert!(p.note.contains("Snapshot") && p.note.contains("EFI-Partition"));
+        assert!(plan(&state, "standard-kernel", &["bore".into()]).is_err());
+        assert_eq!(plan(&state, "bootmenue-eintragen", &["lts".into()]).unwrap_err(), "linux-cachyos-lts steht schon im Bootmenü.");
+        // fester Standard LTS: schon gesetzt; Entfernen nennt den Nachfolger; neuer Kernel: „weiter LTS“
+        write(&root, "boot/limine.conf", "timeout: 5\ndefault_entry: 2\nremember_last_entry: no\n/+MikOS\n  //linux-cachyos-lts\n  comment: kernel-id=linux-cachyos-lts\n  //linux-cachyos\n  comment: kernel-id=linux-cachyos\n  //linux-lqx\n  comment: kernel-id=linux-lqx\n    //Snapshots\n/EFI fallback\n");
+        let state = read_with(&mut runner);
+        assert_eq!(state.boot.kernels, ["linux-cachyos-lts", "linux-cachyos", "linux-lqx"]);
+        assert_eq!(state.boot.default_kernel, "linux-cachyos-lts");
+        assert!(state.kernels.installed.iter().find(|k| k.kind == "lts").unwrap().boot_default);
+        assert_eq!(plan(&state, "standard-kernel", &["lts".into()]).unwrap_err(), "linux-cachyos-lts ist schon der Standard-Kernel.");
+        assert!(plan(&state, "kernel-entfernen", &["lts".into()]).unwrap().note.contains("Er ist der Standard-Kernel; danach startet linux-cachyos ohne Wahl."));
+        assert!(plan(&state, "kernel-installieren", &["bore".into()]).unwrap().note.contains("ohne Wahl startet weiter linux-cachyos-lts"));
+        // ein Kernel fehlt im Bootmenü
+        write(&root, "boot/limine.conf", "timeout: 5\ndefault_entry: 2\nremember_last_entry: no\n/+MikOS\n  //linux-cachyos\n  comment: kernel-id=linux-cachyos\n");
+        let state = read_with(&mut runner);
+        assert!(!state.kernels.installed.iter().find(|k| k.kind == "lts").unwrap().in_boot_menu);
+        assert_eq!(plan(&state, "standard-kernel", &["lts".into()]).unwrap_err(), "linux-cachyos-lts steht nicht im Bootmenü – erst „Ins Bootmenü“ eintragen.");
+        let p = plan(&state, "bootmenue-eintragen", &["lts".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("linux-cachyos-lts ins Bootmenü eintragen?", &["bootmenue-eintragen".to_string(), "lts".to_string()][..]));
+        // Prüfsumme eingetragen oder Werkzeuge fehlen: nicht festlegen
+        write(&root, "etc/default/limine", "ESP_PATH=\"/boot\"\nENABLE_ENROLL_LIMINE_CONFIG=yes\n");
+        let state = read_with(&mut runner);
+        assert!(!state.boot.settable && state.boot.note.contains("ENABLE_ENROLL_LIMINE_CONFIG"));
+        assert!(plan(&state, "standard-kernel", &["standard".into()]).unwrap_err().contains("Prüfsumme"));
+        write(&root, "etc/default/limine", "ESP_PATH=\"/boot\"\n");
+        fs::remove_file(root.join("usr/bin/limine-mkinitcpio")).unwrap();
+        assert!(read_with(&mut runner).boot.note.contains("limine-mkinitcpio fehlt"));
+        // nicht lesbar: über das Werkzeug (Ausgabe wie bootmenue-lesen), oder kein Limine
+        fs::remove_file(root.join("boot/limine.conf")).unwrap();
+        let tool = format!("pkexec {}", tools.boot.as_ref().unwrap().display());
+        let mut runner = Scripted::default().answer(&tool, 0, &format!("# /boot/limine.conf\n{LIMINE}"));
+        let b = read_with(&mut runner).boot;
+        assert_eq!((b.state.as_str(), b.conf.as_str(), b.kernels.len()), ("ok", "/boot/limine.conf", 3));
+        let mut runner = Scripted::default().answer(&tool, 3, "bootmenue-lesen: keine limine.conf gefunden.");
+        assert_eq!(read_with(&mut runner).boot.state, "kein");
+        let mut runner = Scripted::default().answer(&tool, 127, "");
+        assert_eq!(read_with(&mut runner).boot.state, "unlesbar");
+        // ganz ohne Limine: nichts lesen, nichts fragen
+        fs::remove_file(root.join("etc/default/limine")).unwrap();
+        let mut runner = Scripted::default();
+        assert_eq!(read_with(&mut runner).boot.state, "kein");
+        assert!(runner.calls.iter().all(|c| c[0] != "pkexec" || !c[1].ends_with("bootmenue-lesen")));
+        let _ = fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn snapshots_via_the_read_tool() {
         let (root, state, _) = sample("lesewerkzeug", "");
@@ -1856,7 +2310,7 @@ mod tests {
         let mut runner = Scripted::default().answer("snapper", 1, "Keine Berechtigungen.");
         assert_eq!(read_snapshots(&mut runner, &Tools::default()).state, "denied");
         // das Werkzeug verweigert (etwa in einer entfernten Sitzung): ebenso
-        let tools = Tools { read: Some(PathBuf::from("/x/snapshots-lesen")), change: None };
+        let tools = Tools { read: Some(PathBuf::from("/x/snapshots-lesen")), change: None, boot: None };
         let mut runner = Scripted::default().answer("snapper", 1, "No permissions.").answer("pkexec", 127, "Not authorized");
         assert_eq!(read_snapshots(&mut runner, &tools).state, "denied");
         let _ = fs::remove_dir_all(&root);
@@ -1875,7 +2329,7 @@ mod tests {
         // vulkan-radeon fehlt, das Profil ist eingerichtet: Pakete nachinstallieren
         assert_eq!((state.drivers.fix.as_str(), state.drivers.fix_packages.as_slice()), ("pakete", &["vulkan-radeon".to_string()][..]));
         let json = state.to_json();
-        assert!(json.contains("\"can\":{\"change\":true,\"paccache\":true}") && !json.contains("installed\":{"), "{json}");
+        assert!(json.contains("\"can\":{\"change\":true,\"paccache\":true,\"flatpak\":false}") && !json.contains("installed\":{"), "{json}");
         let _ = fs::remove_dir_all(&root);
 
         // nur ein Kernel: Er bleibt, LTS wird angeboten; ohne Profil richtet chwd ein
@@ -1944,6 +2398,17 @@ mod tests {
         assert_eq!(p.args, ["treiber-pakete", "vulkan-radeon"]);
         assert!(plan(&state, "treiber", &[]).is_err(), "das Profil ist eingerichtet");
         assert!(plan(&state, "quatsch", &[]).is_err());
+        // Aktualisieren: nur nach einer Suche; Liste gekürzt; Kernel dabei → Neustart
+        assert!(plan(&state, "aktualisieren", &[]).unwrap_err().starts_with("Erst nach Updates suchen"));
+        assert!(plan(&state, "aktualisieren", &["--dbonly".into()]).is_err());
+        let names: Vec<String> = ["mesa", "firefox", "a", "b", "c", "d", "e", "f"].iter().map(|n| (*n).to_string()).collect();
+        let p = plan(&state, "aktualisieren", &names).unwrap();
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("System aktualisieren?", &["aktualisieren".to_string()][..]));
+        assert_eq!(p.lines[0], "8 Pakete aus den Paketquellen (pacman -Syu): mesa, firefox, a, b, c, d und 2 weitere");
+        assert!(!p.note.contains("neu starten") && p.done == "Das System ist aktualisiert.");
+        let p = plan(&state, "aktualisieren", &["linux-cachyos".into()]).unwrap();
+        assert!(p.lines[0].starts_with("1 Paket aus") && p.note.contains("danach neu starten") && p.done.contains("neu starten"));
+        assert!(plan(&state, "aktualisieren", &["linux-cachyos-lts-headers".into()]).unwrap().note.contains("danach neu starten"));
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -2029,6 +2494,23 @@ mod tests {
         assert_eq!(apply(&mut runner, &tools, &p).unwrap(), "Der Zwischenspeicher ist aufgeräumt. 1 Paketdateien gelöscht, 10 B frei geworden.");
         assert_eq!(paccache_done("==> finished: 12 packages removed (disk space saved: 1.20 GiB)").unwrap(), "12 Paketdateien gelöscht, 1,20 GiB frei geworden.");
         assert!(apply(&mut Scripted::default(), &Tools::default(), &p).is_err(), "ohne Werkzeug");
+        // Aktualisieren: die Zeilen kommen einzeln an; „Hinweis:“ wandert in die Meldung
+        let p = plan(&state, "aktualisieren", &["mesa".into()]).unwrap();
+        let mut runner = Scripted::default().answer("pkexec", 0, "==> Systempakete (pacman -Syu)\n(1/1) upgrading mesa\nHinweis: Die Flatpak-Apps ließen sich nicht aktualisieren.\nNeue Snapshots: 60 61");
+        let mut seen = Vec::new();
+        let text = apply_lines(&mut runner, &tools, &p, &mut |l| seen.push(l.to_string())).unwrap();
+        assert_eq!(seen.len(), 4);
+        assert_eq!(text, "Das System ist aktualisiert. Hinweis: Die Flatpak-Apps ließen sich nicht aktualisieren. Snapshots dazu: 60, 61.");
+        assert_eq!(runner.calls[0][2], "aktualisieren");
+        // die eigenen Flatpak-Apps: nur, wenn es welche gibt
+        let mut runner = Scripted::default().answer("flatpak --user list", 0, "");
+        assert!(update_user_flatpaks(&mut runner, &mut |_| {}).is_none());
+        assert!(update_user_flatpaks(&mut Scripted::default(), &mut |_| {}).is_none(), "ohne flatpak");
+        let mut runner = Scripted::default().answer("flatpak --user list", 0, "org.example.App\n").answer("flatpak --user update", 0, "Nothing to do.");
+        assert_eq!(update_user_flatpaks(&mut runner, &mut |_| {}).unwrap().unwrap(), "Die eigenen Flatpak-Apps sind ebenfalls aktuell.");
+        assert_eq!(runner.calls[1], ["flatpak", "--user", "update", "--noninteractive"]);
+        let mut runner = Scripted::default().answer("flatpak --user list", 0, "org.example.App\n").answer("flatpak --user update", 1, "error: no network");
+        assert!(update_user_flatpaks(&mut runner, &mut |_| {}).unwrap().unwrap_err().ends_with("error: no network"));
         let _ = fs::remove_dir_all(&root);
     }
 

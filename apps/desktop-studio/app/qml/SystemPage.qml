@@ -18,9 +18,16 @@ Kirigami.ScrollablePage {
     readonly property bool loaded: backend.stateJson.length > 0
     readonly property var kernels: info.kernels ?? ({ running: "", installed: [], reboot: false, lts: false, offer: [],
                                                      liquorixSource: false, liquorixOurs: false, liquorixLeftover: false })
+    readonly property var boot: info.boot ?? ({ state: "", conf: "", os: "", kernels: [], timeout: "", rememberLast: false,
+                                               defaultKernel: "", settable: false, note: "", bootOrder: "" })
+    // Kernel, die sich als Standard festlegen lassen (im Bootmenü, von der Seite bekannt)
+    readonly property var bootChoices: kernels.installed.filter(k => k.inBootMenu && k.kind.length > 0)
+                                                        .map(k => ({ text: k.name + (k.bootDefault ? " (jetzt Standard)" : ""),
+                                                                     kind: k.kind, current: k.bootDefault }))
+    readonly property int bootChoiceIndex: bootChoices.findIndex(c => c.current)
     readonly property var drivers: info.drivers ?? ({ chwd: "", profiles: [], gpus: [], unbound: [], nvidiaMissing: [],
                                                      fix: "", fixPackages: [], nvidiaFix: [] })
-    readonly property var can: info.can ?? ({ change: false, paccache: false })
+    readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false })
     // Knöpfe, die etwas ändern: nur mit Werkzeug, nicht während etwas läuft
     readonly property bool changeable: can.change && !backend.working && !backend.busy
     readonly property var cleanup: info.cleanup ?? ({ orphans: [], orphansBytes: 0, cache: null, snapshots: null })
@@ -37,6 +44,8 @@ Kirigami.ScrollablePage {
     property var askedPlan: ({})
     // Fehler beim Vorbereiten einer Rückfrage
     property string planError: ""
+    // die Ausgabe des letzten Eingriffs zeigen (während er läuft, immer)
+    property bool showLog: false
 
     Connections {
         target: page.backend
@@ -72,6 +81,7 @@ Kirigami.ScrollablePage {
 
     function confirmAsked() {
         confirmDialog.close()
+        showLog = false
         backend.run(askedKind, JSON.stringify(askedItems))
         // die Auswahl ist erledigt (auch wenn der Stand danach gleich aussieht)
         if (askedKind === "verwaiste") {
@@ -85,7 +95,8 @@ Kirigami.ScrollablePage {
         const kinds = [["zwischenspeicher", []], ["timer", [cleanup.cache && cleanup.cache.timer ? "aus" : "an"]],
                        ["kernel-installieren", ["lts"]], ["kernel-installieren", ["bore"]], ["kernel-installieren", ["lqx"]],
                        ["kernel-entfernen", ["lts"]], ["kernel-entfernen", ["standard"]], ["liquorix-entfernen", []],
-                       ["treiber", []], ["treiber-pakete", []]]
+                       ["treiber", []], ["treiber-pakete", []],
+                       ["standard-kernel", ["lts"]], ["bootmenue-eintragen", ["lts"]], ["aktualisieren", pending.map(p => p.name)]]
         return kinds.map(k => {
             const plan = JSON.parse(backend.planFor(k[0], JSON.stringify(k[1])))
             return k[0] + (k[1].length > 0 ? " " + k[1][0] : "") + ": " + (plan.ok ? plan.title : plan.error)
@@ -96,6 +107,26 @@ Kirigami.ScrollablePage {
     readonly property Item confirmView: confirmDialog.contentItem ? confirmDialog.contentItem.parent : null
     function selfTestConfirmText() {
         return confirmDialog.title + " / " + confirmDialog.subtitle.replace(/\n+/g, " / ")
+    }
+
+    // Für den Selbsttest: einen anderen Kernel als Standard wählen und die Rückfrage öffnen.
+    function selfTestAskStandard() {
+        const choice = bootChoices.find(c => !c.current)
+        if (!can.change || !boot.settable || !choice) {
+            return false
+        }
+        ask("standard-kernel", [choice.kind])
+        return confirmDialog.opened || confirmDialog.visible
+    }
+
+    // Für den Selbsttest: das Bootmenü in einer Zeile.
+    function selfTestBoot() {
+        if (boot.state !== "ok") {
+            return boot.state + (boot.note.length > 0 ? " – " + boot.note : "")
+        }
+        return boot.os + ": " + boot.kernels.join(", ") + "; ohne Wahl: "
+               + (boot.rememberLast ? "zuletzt gewählter" : (boot.defaultKernel.length > 0 ? boot.defaultKernel : "unklar"))
+               + "; festlegbar: " + (boot.settable ? "ja" : "nein")
     }
 
     // Für den Selbsttest: das erste verwaiste Paket auswählen und die Rückfrage öffnen.
@@ -287,11 +318,45 @@ Kirigami.ScrollablePage {
             // nicht showCloseButton: Das setzte „visible“ fest und die nächste Meldung bliebe unsichtbar
             actions: [
                 Kirigami.Action {
+                    text: page.showLog ? "Ausgabe ausblenden" : "Ausgabe zeigen"
+                    icon.name: "utilities-terminal"
+                    visible: page.backend.logText.length > 0
+                    onTriggered: page.showLog = !page.showLog
+                },
+                Kirigami.Action {
                     text: "Schließen"
                     icon.name: "dialog-close"
-                    onTriggered: page.backend.dismissResult()
+                    onTriggered: {
+                        page.showLog = false
+                        page.backend.dismissResult()
+                    }
                 }
             ]
+        }
+        // Was das Werkzeug schreibt (pacman, flatpak …): während des Laufs immer, danach auf Wunsch
+        QQC2.ScrollView {
+            id: logView
+
+            Layout.fillWidth: true
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 12
+            visible: page.backend.logText.length > 0 && (page.backend.working || page.showLog)
+            QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+
+            QQC2.TextArea {
+                id: logArea
+
+                readOnly: true
+                wrapMode: TextEdit.Wrap
+                font.family: "monospace"
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                text: page.backend.logText
+                // immer das Ende zeigen, solange es läuft
+                onTextChanged: {
+                    if (page.backend.working) {
+                        cursorPosition = length
+                    }
+                }
+            }
         }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
@@ -395,10 +460,18 @@ Kirigami.ScrollablePage {
                     text: page.showAllPending ? "Weniger zeigen" : "Alle " + page.pending.length + " zeigen"
                     onClicked: page.showAllPending = !page.showAllPending
                 }
+                QQC2.Button {
+                    visible: page.pending.length > 0 && page.can.change
+                    enabled: page.changeable
+                    icon.name: "system-software-update"
+                    text: "Jetzt aktualisieren"
+                    onClicked: page.ask("aktualisieren", page.pending.map(p => p.name))
+                }
                 Line {
                     color: Kirigami.Theme.disabledTextColor
-                    text: "Aktualisiert wird wie bisher (etwa mit „sudo pacman -Syu“). Die Suche hier lädt die Paketlisten "
-                          + "in einen eigenen Ordner und ändert nichts am System."
+                    text: "Die Suche lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System. "
+                          + "„Jetzt aktualisieren“ tut dasselbe wie „sudo pacman -Syu“ – mit Snapshot davor"
+                          + (page.can.flatpak ? " –, danach kommen die Flatpak-Apps dran." : ".")
                 }
             }
 
@@ -440,8 +513,27 @@ Kirigami.ScrollablePage {
                             tone: Kirigami.Theme.linkColor
                             text: "LTS"
                         }
+                        Chip {
+                            visible: kernelRow.modelData.bootDefault
+                            tone: Kirigami.Theme.linkColor
+                            text: "Standard"
+                        }
+                        Chip {
+                            visible: page.boot.state === "ok" && !kernelRow.modelData.inBootMenu
+                            tone: Kirigami.Theme.negativeTextColor
+                            text: "fehlt im Bootmenü"
+                        }
                         Item {
                             Layout.fillWidth: true
+                        }
+                        QQC2.Button {
+                            visible: page.boot.state === "ok" && !kernelRow.modelData.inBootMenu && kernelRow.modelData.kind.length > 0
+                                     && page.can.change
+                            enabled: page.changeable
+                            flat: true
+                            icon.name: "list-add"
+                            text: "Ins Bootmenü"
+                            onClicked: page.ask("bootmenue-eintragen", [kernelRow.modelData.kind])
                         }
                         QQC2.Button {
                             visible: kernelRow.modelData.removable && page.can.change
@@ -457,6 +549,57 @@ Kirigami.ScrollablePage {
                     visible: page.kernels.installed.length === 0
                     color: Kirigami.Theme.disabledTextColor
                     text: "Keine Kernel-Pakete gefunden (unter /usr/lib/modules steht keiner)."
+                }
+                // Bootmenü (Limine): was ohne Wahl startet; den Standard-Kernel festlegen
+                Line {
+                    visible: page.boot.state === "ok"
+                    text: "Bootmenü: Ohne Wahl startet "
+                          + (page.boot.rememberLast ? "der zuletzt gewählte Eintrag"
+                             : (page.boot.defaultKernel.length > 0 ? page.boot.defaultKernel : "kein Kernel dieses Systems"))
+                          + (page.boot.timeout.length > 0 && page.boot.timeout !== "0" ? " – nach " + page.boot.timeout + " Sekunden" : "") + "."
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.boot.state === "ok" && page.boot.settable && page.can.change && page.bootChoices.length > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Label {
+                        text: "Standard-Kernel:"
+                    }
+                    QQC2.ComboBox {
+                        id: defaultBox
+
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: Kirigami.Units.gridUnit * 16
+                        model: page.bootChoices
+                        textRole: "text"
+                        currentIndex: page.bootChoiceIndex
+                        displayText: currentIndex < 0 ? "– zuletzt gewählter Eintrag –" : currentText
+
+                        // nach jedem Einlesen wieder den tatsächlichen Stand zeigen
+                        Connections {
+                            target: page.backend
+
+                            function onStateJsonChanged() {
+                                defaultBox.currentIndex = Qt.binding(() => page.bootChoiceIndex)
+                            }
+                        }
+                    }
+                    QQC2.Button {
+                        enabled: page.changeable && defaultBox.currentIndex >= 0
+                                 && !page.bootChoices[defaultBox.currentIndex].current
+                        icon.name: "dialog-ok-apply"
+                        text: "Festlegen"
+                        QQC2.ToolTip.text: "Diesen Kernel startet Limine, wenn im Bootmenü niemand etwas wählt"
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        onClicked: page.ask("standard-kernel", [page.bootChoices[defaultBox.currentIndex].kind])
+                    }
+                }
+                Line {
+                    visible: page.boot.state !== "" && page.boot.state !== "kein" && page.boot.note.length > 0
+                    color: Kirigami.Theme.neutralTextColor
+                    text: page.boot.note
                 }
                 Line {
                     visible: page.kernels.installed.length > 0 && !page.kernels.lts

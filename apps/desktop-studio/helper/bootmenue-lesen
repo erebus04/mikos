@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Desktop Studio, Seite „System“: liest das Bootmenü von Limine – nur die Zeilen, die die Seite
+# braucht: die Einstellungen oben (Wartezeit, Standard-Eintrag, „zuletzt gewählten merken“), die
+# Namen der Einträge und die Kennungen der Kernel. Keine Kernel-Parameter, keine Pfade.
+# limine.conf liegt auf der EFI-Partition, die meist nur root lesen darf; die Polkit-Regel
+# (org.mikos.desktop-studio.bootmenue) erlaubt dieses Werkzeug dem angemeldeten Benutzer ohne
+# Passwort, weil es nichts ändert und keine Eingaben nimmt.
+# Ausgabe: erste Zeile „# <Pfad der limine.conf>“, dann die Zeilen. Rückgabewert 3: kein Limine.
+set -euo pipefail
+export LC_ALL=C
+export PATH=/usr/bin
+(( $# == 0 )) || { echo "bootmenue-lesen: nimmt keine Argumente." >&2; exit 2; }
+# wie die Limine-Werkzeuge: ESP_PATH aus /etc/default/limine, sonst die üblichen Orte
+esp=""
+if [[ -r /etc/default/limine ]]; then
+  esp=$(sed -nE 's/^[[:space:]]*ESP_PATH="?([^"]*)"?[[:space:]]*$/\1/p' /etc/default/limine | tail -n 1)
+fi
+for d in "$esp" /efi /boot /boot/efi /limine; do
+  if [[ -n $d && -f $d/limine.conf ]]; then
+    echo "# $d/limine.conf"
+    grep -E '^(timeout|default_entry|remember_last_entry):|^[[:space:]]*/{1,2}[^/]|^[[:space:]]*comment: kernel-id=' "$d/limine.conf" || true
+    exit 0
+  fi
+done
+echo "bootmenue-lesen: keine limine.conf gefunden." >&2
+exit 3

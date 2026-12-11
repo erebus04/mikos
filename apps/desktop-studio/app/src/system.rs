@@ -23,6 +23,7 @@ pub mod qobject {
         #[qproperty(bool, working)]
         #[qproperty(QString, result_text, cxx_name = "resultText")]
         #[qproperty(bool, result_ok, cxx_name = "resultOk")]
+        #[qproperty(QString, log_text, cxx_name = "logText")]
         type SystemInfo = super::SystemInfoRust;
 
         /// Den Stand einlesen (im Hintergrund).
@@ -82,6 +83,10 @@ pub struct SystemInfoRust {
     result_text: QString,
     /// Hat er geklappt?
     result_ok: bool,
+    /// Was das Werkzeug beim letzten Eingriff geschrieben hat (die letzten Zeilen)
+    log_text: QString,
+    /// dieselben Zeilen einzeln
+    log_lines: Vec<String>,
     /// der zuletzt gelesene Stand – für die Pläne
     last: Option<system::State>,
     /// die Werkzeuge (beim Einlesen ermittelt)
@@ -141,11 +146,32 @@ impl qobject::SystemInfo {
             }
         };
         let tools = self.rust().tools.clone();
+        let update = plan.args.first().is_some_and(|a| a == "aktualisieren");
         self.as_mut().set_result_text(QString::default());
+        self.as_mut().rust_mut().log_lines.clear();
+        self.as_mut().set_log_text(QString::default());
         self.as_mut().set_working(true);
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
-            let result = system::apply(&mut SystemRunner, &tools, &plan);
+            // jede Zeile gleich an die Oberfläche
+            let lines_thread = qt_thread.clone();
+            let mut on_line = move |line: &str| {
+                let line = line.to_string();
+                let _ = lines_thread.queue(move |mut this| this.as_mut().append_log(line));
+            };
+            let mut result = system::apply_lines(&mut SystemRunner, &tools, &plan, &mut on_line);
+            // Beim Aktualisieren danach die eigenen Flatpak-Apps (ohne Verwalterrechte)
+            if update {
+                if let Ok(text) = &mut result {
+                    match system::update_user_flatpaks(&mut SystemRunner, &mut on_line) {
+                        Some(Ok(more)) | Some(Err(more)) => {
+                            text.push(' ');
+                            text.push_str(&more);
+                        }
+                        None => {}
+                    }
+                }
+            }
             // danach den neuen Stand lesen, damit die Seite ihn gleich zeigt
             let state = system::read(&mut SystemRunner, &Places::system(), &tools);
             let _ = qt_thread.queue(move |mut this| {
@@ -156,11 +182,29 @@ impl qobject::SystemInfo {
                 let json = state.to_json();
                 this.as_mut().rust_mut().last = Some(state);
                 this.as_mut().set_state_json(QString::from(&json));
+                if update && ok {
+                    // die Liste der ausstehenden Aktualisierungen ist erledigt
+                    this.as_mut().set_updates_json(QString::from("[]"));
+                    this.as_mut().set_updates_message(QString::default());
+                    this.as_mut().set_checked(false);
+                }
                 this.as_mut().set_result_ok(ok);
                 this.as_mut().set_result_text(QString::from(&text));
                 this.as_mut().set_working(false);
             });
         });
+    }
+
+    /// Eine Zeile an die Ausgabe des laufenden Eingriffs hängen (höchstens die letzten 400).
+    fn append_log(mut self: Pin<&mut Self>, line: String) {
+        let lines = &mut self.as_mut().rust_mut().log_lines;
+        lines.push(line);
+        if lines.len() > 400 {
+            let extra = lines.len() - 400;
+            lines.drain(..extra);
+        }
+        let text = self.rust().log_lines.join("\n");
+        self.as_mut().set_log_text(QString::from(&text));
     }
 
     /// Die Meldung schließen.

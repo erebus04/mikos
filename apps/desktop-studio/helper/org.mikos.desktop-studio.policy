@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
-<!-- Desktop Studio, Seite „System“: zwei fest eingebaute Werkzeuge. Polkit wählt die Regel nach
+<!-- Desktop Studio, Seite „System“: drei fest eingebaute Werkzeuge. Polkit wählt die Regel nach
      dem Pfad des Programms (org.freedesktop.policykit.exec.path). -->
 <policyconfig>
   <vendor>MikOS</vendor>
@@ -21,13 +21,27 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/desktop-studio/snapshots-lesen</annotate>
   </action>
 
+  <!-- Nur lesen: die Einträge des Bootmenüs (Limine). Ohne Passwort für den angemeldeten Benutzer. -->
+  <action id="org.mikos.desktop-studio.bootmenue">
+    <description>Read the boot menu entries</description>
+    <description xml:lang="de">Einträge des Bootmenüs lesen</description>
+    <message>Desktop Studio wants to read the boot menu entries.</message>
+    <message xml:lang="de">Desktop Studio möchte die Einträge des Bootmenüs lesen.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/desktop-studio/bootmenue-lesen</annotate>
+  </action>
+
   <!-- Ändern: Pakete entfernen oder installieren, Zwischenspeicher aufräumen, Kernel, Treiber.
        Passwort eines Verwalters; für kurze Zeit gemerkt. -->
   <action id="org.mikos.desktop-studio.system">
-    <description>Change packages, kernels and drivers</description>
-    <description xml:lang="de">Pakete, Kernel und Treiber ändern</description>
-    <message>Desktop Studio wants to change the system (packages, kernel or drivers).</message>
-    <message xml:lang="de">Desktop Studio möchte das System ändern (Pakete, Kernel oder Treiber).</message>
+    <description>Change packages, kernels, drivers and the boot menu</description>
+    <description xml:lang="de">Pakete, Kernel, Treiber und Bootmenü ändern</description>
+    <message>Desktop Studio wants to change the system (packages, kernel, drivers or boot menu).</message>
+    <message xml:lang="de">Desktop Studio möchte das System ändern (Pakete, Kernel, Treiber oder Bootmenü).</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

@@ -20,6 +20,23 @@
 #   system-aendern vela-installieren              Vela (Paket mikos-vela) installieren
 #   system-aendern vela-entfernen                 Vela samt Abhängigkeiten, die sonst keiner braucht,
 #                                                 entfernen – nicht, solange eine Vela-Sitzung läuft
+#   system-aendern aktualisieren                  das ganze System aktualisieren (pacman -Syu), danach
+#                                                 die Flatpak-Apps des Systems (flatpak update)
+#   system-aendern standard-kernel standard|lts|bore|lqx
+#                                                 Kernel, den Limine ohne Wahl startet (fester Standard)
+#   system-aendern bootmenue-eintragen standard|lts|bore|lqx
+#                                                 installierten Kernel, der im Bootmenü fehlt, eintragen
+#
+# Bootmenü (Limine, seit 0.17): Die Einträge schreiben die Werkzeuge von limine-mkinitcpio-hook; dieses
+# Werkzeug nutzt sie, statt die Einträge selbst zu schreiben. Den Standard-Kernel legt es so fest,
+# wie CachyOS es vorsieht: BOOT_ORDER in /etc/default/limine nennt ihn zuerst (dann schreiben die
+# Werkzeuge ihn auch bei jedem Kernel-Update nach oben), „default_entry: 2“ (der erste Kernel unter
+# dem Eintrag des Systems) und „remember_last_entry: no“ in limine.conf. Danach trägt
+# limine-mkinitcpio den Kernel neu ein, und das Werkzeug prüft das Ergebnis; geht etwas schief,
+# stellt es BOOT_ORDER und die beiden Zeilen wieder her und lässt limine-update das Menü neu schreiben.
+# Ist eine Prüfsumme der limine.conf im Startprogramm eingetragen (ENABLE_ENROLL_LIMINE_CONFIG=yes),
+# ändert es nichts von Hand. limine.conf liegt auf der EFI-Partition, die kein Snapshot erfasst; eine
+# Kopie der Datei und von /etc/default/limine legt es vorher unter /var/lib/desktop-studio ab.
 #
 # Drucker (Seite „Drucker“, seit 0.15) richtet das Werkzeug nur ohne Treiber ein: CUPS fragt den
 # Drucker selbst nach seinen Fähigkeiten (Modell „everywhere“, IPP Everywhere/AirPrint). Die
@@ -158,6 +175,185 @@ liquorix_entfernen() {
 }
 
 # das Paket des laufenden Kernels; leer, wenn er nicht mehr installiert ist (nach einem Update)
+# --- Bootmenü (Limine) ------------------------------------------------------------------------
+readonly LIMINE_DEFAULT=/etc/default/limine
+
+limine_conf() {  # Pfad der limine.conf – wie die Limine-Werkzeuge: ESP_PATH, sonst die üblichen Orte
+  local esp="" d
+  if [[ -f $LIMINE_DEFAULT ]]; then
+    esp=$(sed -nE 's/^[[:space:]]*ESP_PATH="?([^"]*)"?[[:space:]]*$/\1/p' "$LIMINE_DEFAULT" | tail -n 1)
+  fi
+  for d in "$esp" /efi /boot /boot/efi /limine; do
+    if [[ -n $d && -f $d/limine.conf ]]; then
+      printf '%s\n' "$d/limine.conf"
+      return 0
+    fi
+  done
+  return 1
+}
+
+limine_setting() {  # <Name> – Wert aus /etc/default/limine (letzte Zeile gilt), ohne Anführungszeichen
+  [[ -f $LIMINE_DEFAULT ]] || return 0
+  sed -nE "s/^[[:space:]]*$1=\"?([^\"]*)\"?[[:space:]]*\$/\1/p" "$LIMINE_DEFAULT" | tail -n 1
+}
+
+# Name des Eintrags dieses Systems: TARGET_OS_NAME, sonst der erste Eintrag oben mit Kerneln darunter
+limine_os() {  # <limine.conf>
+  local name
+  name=$(limine_setting TARGET_OS_NAME)
+  if [[ -z $name ]]; then
+    name=$(menu_entries "$1" | head -n 1 | cut -f1)
+  fi
+  printf '%s\n' "$name"
+}
+
+# Kernel-Einträge unter den Einträgen oben: „<Eintrag oben><TAB><Kennung>“, in der Reihenfolge des
+# Menüs. Kennung aus „comment: kernel-id=“; Einträge tiefer (Snapshots) zählen nicht.
+menu_entries() {  # <limine.conf>
+  awk '
+    function level(s,   n) { n = 0; while (substr(s, n + 1, 1) == "/") n++; return n }
+    {
+      line = $0; sub(/^[ \t]+/, "", line)
+      if (line ~ /^\//) {
+        n = level(line); name = substr(line, n + 1); sub(/^\+/, "", name); sub(/[ \t]+$/, "", name)
+        if (n == 1) { top = name; sub_entry = 0 } else { sub_entry = (n == 2) }
+        next
+      }
+      if (sub_entry && line ~ /^comment: kernel-id=/) {
+        id = line; sub(/^comment: kernel-id=/, "", id); sub(/[ \t]+$/, "", id)
+        print top "\t" id
+        sub_entry = 0
+      }
+    }' "$1"
+}
+
+menu_kernels() {  # <limine.conf> – Kennungen der Kernel unter dem Eintrag dieses Systems
+  local os
+  os=$(limine_os "$1")
+  menu_entries "$1" | awk -F '\t' -v os="$os" '$1 == os { print $2 }'
+}
+
+menu_has() { menu_kernels "$1" | grep -qxF "$2"; }  # <limine.conf> <Kernel>
+
+# Der erste Eintrag oben ist der des Systems und aufgeklappt („/+Name“): Dann ist Eintrag 2 sein
+# erster Kernel – so zählt default_entry von CachyOS.
+menu_first_is_os() {  # <limine.conf>
+  local first os
+  first=$(grep -m 1 -E '^[[:space:]]*/[^/]' "$1" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+  os=$(limine_os "$1")
+  [[ -n $os && $first == "/+$os" ]]
+}
+
+limine_enrolled() {  # Prüfsumme der limine.conf im Startprogramm eingetragen?
+  [[ $(limine_setting ENABLE_ENROLL_LIMINE_CONFIG) == yes ]]
+}
+
+# Die Reihenfolge der Kernel (BOOT_ORDER) mit <Kernel> zuerst. Frühere Namen von Kerneln, die die
+# Seite kennt, fallen weg, ebenso Muster außer „*“, die den Kernel auch träfen („*lts“) – sie
+# holten ihn sonst wieder nach hinten (so verhält sich limine-entry-tool, siehe docs/STAND.md).
+boot_order_with_first() {  # <Kernel>
+  local k=$1 current p trimmed
+  current=$(limine_setting BOOT_ORDER)
+  if [[ -z $current && -f /etc/limine-entry-tool.conf ]]; then
+    current=$(sed -nE 's/^[[:space:]]*BOOT_ORDER="?([^"]*)"?[[:space:]]*$/\1/p' /etc/limine-entry-tool.conf | tail -n 1)
+  fi
+  [[ -n $current ]] || current="*, *fallback, Snapshots"
+  local out=("$k") parts
+  IFS=',' read -ra parts <<< "$current"
+  for p in "${parts[@]}"; do
+    trimmed=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<< "$p")
+    [[ -n $trimmed && $trimmed != "$k" ]] || continue
+    case $trimmed in
+      linux-cachyos | linux-cachyos-lts | linux-cachyos-bore | linux-lqx) continue ;;
+    esac
+    # shellcheck disable=SC2053  # Muster mit Absicht: trifft es den Kernel?
+    if [[ $trimmed != "*" && $k == $trimmed ]]; then
+      continue
+    fi
+    out+=("$trimmed")
+  done
+  local joined
+  joined=$(printf '%s, ' "${out[@]}")
+  printf '%s\n' "${joined%, }"
+}
+
+set_limine_setting() {  # <Name> <Wert> – in /etc/default/limine setzen (ersetzen oder anhängen)
+  if grep -qE "^[[:space:]]*$1=" "$LIMINE_DEFAULT"; then
+    sed -i -E "s|^[[:space:]]*$1=.*|$1=\"$2\"|" "$LIMINE_DEFAULT"
+  else
+    printf '%s="%s"\n' "$1" "$2" >> "$LIMINE_DEFAULT"
+  fi
+}
+
+set_global() {  # <limine.conf> <Name> <Wert> – Einstellung oben in limine.conf setzen
+  if grep -qE "^$2:" "$1"; then
+    sed -i -E "s|^$2:.*|$2: $3|" "$1"
+  else
+    sed -i "1i $2: $3" "$1"
+  fi
+}
+
+limine_ready() {  # prüft, ob sich das Bootmenü hier mit den Limine-Werkzeugen ändern lässt
+  command -v limine-mkinitcpio > /dev/null || fail "limine-mkinitcpio fehlt (Paket limine-mkinitcpio-hook) – das Bootmenü ändere ich nur mit den Limine-Werkzeugen."
+  [[ -f $LIMINE_DEFAULT ]] || fail "$LIMINE_DEFAULT fehlt – damit fehlen die Einstellungen der Limine-Werkzeuge (Kernel-Parameter); ich ändere nichts."
+  limine_enrolled && fail "Die Prüfsumme der limine.conf ist im Startprogramm eingetragen (ENABLE_ENROLL_LIMINE_CONFIG=yes) – das Bootmenü ändere ich dann nicht."
+  return 0
+}
+
+standard_kernel() {
+  local k conf os order old_order old_remember old_default
+  k=$(kernel_package "${1:-}")
+  installed "$k" || fail "$k ist nicht installiert."
+  limine_ready
+  conf=$(limine_conf) || fail "Keine limine.conf gefunden – ist Limine der Bootmanager?"
+  os=$(limine_os "$conf")
+  menu_first_is_os "$conf" || fail "Das Bootmenü ist anders aufgebaut als erwartet (oben steht nicht der aufgeklappte Eintrag „$os“) – ich ändere nichts."
+  menu_has "$conf" "$k" || fail "$k steht nicht im Bootmenü – erst „Ins Bootmenü“ eintragen."
+  old_order=$(limine_setting BOOT_ORDER)
+  old_remember=$(sed -nE 's/^remember_last_entry:[[:space:]]*//p' "$conf" | tail -n 1)
+  old_default=$(sed -nE 's/^default_entry:[[:space:]]*//p' "$conf" | tail -n 1)
+  order=$(boot_order_with_first "$k")
+
+  snapshot_before "dem Festlegen des Standard-Kernels" selbst
+  install -d -m 755 "$STATE_DIR"
+  cp "$LIMINE_DEFAULT" "$STATE_DIR/limine-default.vorher"
+  cp "$conf" "$STATE_DIR/limine.conf.vorher"
+  echo "Sicherung: $STATE_DIR/limine-default.vorher und $STATE_DIR/limine.conf.vorher"
+
+  echo "BOOT_ORDER: ${old_order:-(Vorgabe)} -> $order"
+  set_limine_setting BOOT_ORDER "$order"
+  set_global "$conf" default_entry 2
+  set_global "$conf" remember_last_entry no
+  sync -f "$conf"
+  echo "==> limine-mkinitcpio $k"
+  if limine-mkinitcpio "$k" && [[ $(menu_kernels "$conf" | head -n 1) == "$k" ]] && menu_first_is_os "$conf" \
+     && grep -qx 'default_entry: 2' "$conf" && grep -qx 'remember_last_entry: no' "$conf"; then
+    echo "Reihenfolge im Bootmenü: $(menu_kernels "$conf" | paste -sd' ')"
+    echo "Standard-Kernel: $k"
+    return 0
+  fi
+  # zurück: Einstellungen wie vorher, das Menü schreiben die Limine-Werkzeuge neu
+  echo "Das Ergebnis stimmt nicht – stelle den vorherigen Stand wieder her."
+  cp "$STATE_DIR/limine-default.vorher" "$LIMINE_DEFAULT"
+  if [[ -n $old_default ]]; then set_global "$conf" default_entry "$old_default"; fi
+  if [[ -n $old_remember ]]; then set_global "$conf" remember_last_entry "$old_remember"; fi
+  limine-update || echo "Hinweis: limine-update meldete einen Fehler – bitte „sudo limine-update“ im Terminal ausführen und die Meldung prüfen."
+  fail "Der Standard-Kernel ließ sich nicht festlegen; die Einstellungen sind wie vorher (Reihenfolge jetzt: $(menu_kernels "$conf" | paste -sd' '))."
+}
+
+bootmenue_eintragen() {
+  local k conf
+  k=$(kernel_package "${1:-}")
+  installed "$k" || fail "$k ist nicht installiert."
+  limine_ready
+  conf=$(limine_conf) || fail "Keine limine.conf gefunden – ist Limine der Bootmanager?"
+  menu_has "$conf" "$k" && fail "$k steht schon im Bootmenü."
+  echo "==> limine-mkinitcpio $k"
+  limine-mkinitcpio "$k" || fail "limine-mkinitcpio $k ist fehlgeschlagen (siehe Ausgabe)."
+  menu_has "$conf" "$k" || fail "$k steht danach nicht im Bootmenü (siehe Ausgabe)."
+  echo "Im Bootmenü: $(menu_kernels "$conf" | paste -sd' ')"
+}
+
 running_kernel() {
   local f
   f="/usr/lib/modules/$(uname -r)/pkgbase"
@@ -221,8 +417,19 @@ kernel_installieren() {
   # ohne Auffrischen der Paketlisten (-y): Das wäre eine halbe Aktualisierung. Sind die Listen
   # veraltet, schlägt das Laden fehl – dann erst das System aktualisieren.
   "${PACMAN[@]}" -S --needed "${packages[@]}"
-  pacman -Q limine-mkinitcpio-hook > /dev/null 2>&1 \
-    || echo "Hinweis: limine-mkinitcpio-hook fehlt – den Eintrag im Bootmenü legt dann niemand an."
+  if ! pacman -Q limine-mkinitcpio-hook > /dev/null 2>&1; then
+    echo "Hinweis: limine-mkinitcpio-hook fehlt – den Eintrag im Bootmenü legt dann niemand an."
+    return 0
+  fi
+  # Steht er im Bootmenü? (Das erledigt der pacman-Hook von limine-mkinitcpio-hook; sonst nachtragen.)
+  local conf
+  if conf=$(limine_conf) && ! menu_has "$conf" "$k"; then
+    if limine-mkinitcpio "$k" && menu_has "$conf" "$k"; then
+      echo "Hinweis: $k fehlte im Bootmenü und ist jetzt eingetragen."
+    else
+      echo "Hinweis: $k steht nicht im Bootmenü – auf der Seite System „Ins Bootmenü“ versuchen."
+    fi
+  fi
 }
 
 kernel_entfernen() {
@@ -250,6 +457,16 @@ kernel_entfernen() {
   # Liquorix: mit dem Kernel gehen Quelle und Schlüssel
   if [[ $k == linux-lqx ]] && liquorix_present; then
     liquorix_entfernen
+  fi
+  # War er der Standard-Kernel (vorne in BOOT_ORDER), fällt sein Name dort weg; es startet dann
+  # der Kernel, der jetzt oben steht.
+  local order conf
+  order=$(limine_setting BOOT_ORDER)
+  if [[ -n $order && $order == "$k,"* ]]; then
+    set_limine_setting BOOT_ORDER "$(sed -E 's/^[^,]*,[[:space:]]*//' <<< "$order")"
+    if conf=$(limine_conf); then
+      echo "Hinweis: $k war der Standard-Kernel; jetzt startet $(menu_kernels "$conf" | head -n 1) ohne Wahl."
+    fi
   fi
 }
 
@@ -377,6 +594,21 @@ vela_entfernen() {
   echo "Vela entfernt."
 }
 
+aktualisieren() {
+  # snap-pac legt den Snapshot vor der Aktualisierung an (sonst dieses Werkzeug selbst)
+  snapshot_before "der Aktualisierung"
+  echo "==> Systempakete (pacman -Syu)"
+  # --noconfirm beantwortet Rückfragen mit ihrer Vorgabe; bei einem Paketkonflikt ist das „nein“ –
+  # dann bricht pacman ab, ohne etwas zu ändern, und die Meldung steht in der Ausgabe.
+  "${PACMAN[@]}" -Syu
+  if command -v flatpak > /dev/null && [[ -n $(flatpak --system list --app --columns=application 2> /dev/null) ]]; then
+    echo "==> Flatpak-Apps (flatpak update)"
+    flatpak --system update --noninteractive \
+      || echo "Hinweis: Die Flatpak-Apps ließen sich nicht aktualisieren (siehe Ausgabe); die Systempakete sind aktuell."
+  fi
+  echo "Aktualisierung abgeschlossen."
+}
+
 (( $# > 0 )) || fail "Was soll ich tun? (siehe Kopf dieser Datei)"
 command=$1
 shift
@@ -396,6 +628,9 @@ case $command in
   drucker-entfernen) (( $# == 1 )) || fail "drucker-entfernen NAME"; drucker_entfernen "$1" ;;
   vela-installieren) (( $# == 0 )) || fail "vela-installieren nimmt keine Argumente."; vela_installieren ;;
   vela-entfernen) (( $# == 0 )) || fail "vela-entfernen nimmt keine Argumente."; vela_entfernen ;;
+  aktualisieren) (( $# == 0 )) || fail "aktualisieren nimmt keine Argumente."; aktualisieren ;;
+  standard-kernel) (( $# == 1 )) || fail "standard-kernel standard|lts|bore|lqx"; standard_kernel "$1" ;;
+  bootmenue-eintragen) (( $# == 1 )) || fail "bootmenue-eintragen standard|lts|bore|lqx"; bootmenue_eintragen "$1" ;;
   *) fail "Unbekannter Befehl: $command" ;;
 esac
 # Welche Snapshots dabei entstanden sind (snap-pac legt einen davor und einen danach an)

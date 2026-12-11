@@ -47,6 +47,43 @@ cat > "$root/usr/share/hwdata/pci.ids" <<'IDS'
 	2725  Wi-Fi 6E(802.11ax) AX210/AX1675* 2x2 [Typhoon Peak]
 C 00  Unclassified device
 IDS
+# Bootmenü (Limine) wie bei MikOS: Eintrag „MikOS“ mit beiden Kerneln, darunter die Snapshots; Limine
+# startet den zuletzt gewählten Eintrag (Vorgabe von CachyOS). Die Einstellungen der Limine-Werkzeuge.
+install -d "$root/boot" "$root/etc/default" "$root/usr/bin"
+cat > "$root/boot/limine.conf" <<'CONF'
+timeout: 5
+default_entry: 2
+remember_last_entry: yes
+wallpaper: boot():/mikos-splash.png
+
+comment: machine-id=0123456789abcdef0123456789abcdef
+/+MikOS
+  //linux-cachyos
+  comment: Kernel version: 6.18.1-2-cachyos
+  comment: kernel-id=linux-cachyos
+  protocol: linux
+  cmdline: quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=00000000-0000-0000-0000-000000000000
+
+  //linux-cachyos-lts
+  comment: Kernel version: 6.12.60-1-cachyos-lts
+  comment: kernel-id=linux-cachyos-lts
+  protocol: linux
+  cmdline: quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=00000000-0000-0000-0000-000000000000
+
+    //Snapshots
+    comment: 5 / 5 snapshots
+    ///15 | 2026-12-11 16:41:14
+    ////linux-cachyos
+    comment: kernel-id=linux-cachyos
+
+/EFI fallback
+comment: Default EFI loader
+comment: order-priority=10
+CONF
+printf '%s\n' 'ESP_PATH="/boot"' 'KERNEL_CMDLINE[default]+="quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=00000000-0000-0000-0000-000000000000"' \
+  'BOOT_ORDER="*, *lts, *fallback, Snapshots"' 'TARGET_OS_NAME="MikOS"' > "$root/etc/default/limine"
+: > "$root/usr/bin/limine-mkinitcpio"
+
 install -d "$root/var/lib/chwd/local/pci/graphic_drivers"
 printf '[amd]\ndesc = "Mesa open source driver for AMD"\npackages = "mesa lib32-mesa vulkan-radeon"\n' \
   > "$root/var/lib/chwd/local/pci/graphic_drivers/profiles.toml"
