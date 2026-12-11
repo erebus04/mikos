@@ -176,6 +176,10 @@ Anmeldung, 5 Snapshots eingestellt.
   bestätigt: Sitzung `vela.desktop` vorhanden, alle Programme finden ihre Bibliotheken und lassen
   sich laden, die Qt-Version passt, die deutsche Übersetzung ist in allen fünf Programmen
   eingebettet, Velas eigener Updater ist abgeschaltet.
+  Neu gebaut am 11.12. auf Mikes Wunsch: `mikos-vela 0.3.0.r20261211.0536.gdff64a5.qt6.12.1.m9`
+  (Fork-`main` = Original `dff64a5`, dazu `i18n-de` `843f8ee`, neu auf `main` aufgesetzt). Vela
+  führt die Version seit #373 in `packaging/versions.conf`; das Paket liest sie dort (Rückfall
+  `CMakeLists.txt`, dessen Kopie Vela nur noch für ältere Leser behält). Probe grün.
 - **Desktop Studio:** Bau auf GitHub (rund 6 Minuten), dabei die Tests der Logik und der Selbsttest
   der Oberfläche mit Qt 6.12 und Kirigami 6.32: jede Seite öffnen, ein Bild zuschneiden und über
   Attrappen der Plasma-Werkzeuge setzen. Der Zuschnitt ist gegen eine unabhängige Rechnung
