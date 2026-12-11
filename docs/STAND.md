@@ -105,7 +105,9 @@ Bei **Vela** genügt „Sync fork“ für `main` im Fork `erebus04/vela` (oder e
   seine Lizenztexte mit; die Theme-Forks beschreiben ihre Änderungen in `MIKOS.md`. `mikos-sddm`
   liefert die Hintergrundbilder des Originals nicht mit aus, weil ihre Weitergabe nicht geklärt
   ist. Kommt ein neues Paket oder übernommenes Material dazu, gehört es in LIZENZEN.md.
-- **fastfetch wie bei CachyOS, nur das Logo getauscht** (Wunsch von Mike). CachyOS hat keine eigene
+- **fastfetch wie bei CachyOS, nur das Logo getauscht** (Wunsch von Mike). Seit 11.12.2026 steht unter
+  den Gipfeln der Name MIKOS in Blockschrift (figlet „ANSI Shadow“, „MIK“ Eisblau, „OS“ MikOS-Blau);
+  Mike wählte das aus acht Vorschlägen in zwei Runden, die Gipfel stehen mittig darüber. CachyOS hat keine eigene
   fastfetch-Einstellung: Es gelten die Vorgaben von fastfetch, Farben (Titel grün, Schlüssel cyan)
   kommen aus dem eingebauten CachyOS-Logo. Die MikOS-Einstellung setzt deshalb nur das Gipfel-Logo
   und genau diese zwei Farben, dazu die Liste der Zeilen (Vorgabe von fastfetch – ohne sie zeigt

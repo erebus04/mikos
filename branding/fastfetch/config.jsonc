@@ -1,4 +1,7 @@
 // MikOS: Terminal-Begrüßung (fastfetch) wie bei CachyOS – nur das Logo ist getauscht.
+// Das Logo (logo.txt): die zwei Gipfel, darunter der Name MIKOS in Blockschrift (figlet-Schrift
+// „ANSI Shadow“) – „MIK“ in Eisblau wie die vordere Spitze, „OS“ im dunkleren MikOS-Blau wie die
+// hintere (Mike, 11.12.2026).
 //
 // CachyOS bringt keine eigene fastfetch-Einstellung mit: Dort gelten die Vorgaben von fastfetch
 // (Auswahl und Reihenfolge der Zeilen, Abstände), und Logo und Farben kommen aus dem in fastfetch
