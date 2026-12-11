@@ -53,12 +53,12 @@ optdepends=(
 provides=('vela')
 conflicts=('vela' 'vela-git')
 backup=('etc/pam.d/vela-lock' 'etc/xdg/xdg-desktop-portal-wlr/Vela')
-# Zusätzlich eingearbeitete Branches des Forks. Die volle Schreibweise sorgt dafür, dass der
-# Paketbau auch Änderungen an diesen Branches bemerkt. Ist ein Branch im Original angekommen
-# (und im Fork gelöscht), hier streichen.
-_merge=(
-    'git+https://github.com/erebus04/vela.git#branch=i18n-de'
-)
+# Zusätzlich eingearbeitete Branches des Forks, je Zeile in voller Schreibweise
+# (wie bei source mit „#branch=NAME“) – so bemerkt der Paketbau auch Änderungen an diesen Branches.
+# Ist ein Branch im Original angekommen (und im Fork gelöscht), hier streichen.
+# Derzeit keiner: Die deutsche Übersetzung (Branch i18n-de) ist seit dem 11.12.2026 im Original
+# (Pull Request #377, Commit 27a4f2f) und kommt mit main.
+_merge=()
 source=("$_name::git+https://github.com/erebus04/vela.git#branch=main"
         'mikos-vela-qt.hook'
         'mikos-vela-qt-hinweis')

@@ -3,7 +3,8 @@
 Vela ist eine eigenständige Desktop-Umgebung für Wayland (eigener Fenstermanager, eigene Leiste,
 Dateimanager, Einstellungen). Das Paket `mikos-vela` wird aus dem Fork
 <https://github.com/erebus04/vela> gebaut: Stand des Branches `main` (mit dem Original
-abgeglichen) plus die deutsche Übersetzung aus dem Branch `i18n-de`. Stand: 09.12.2026.
+abgeglichen). Die deutsche Übersetzung ist seit dem 11.12.2026 im Original (Pull Request #377) und
+kommt damit über `main`. Stand: 11.12.2026.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=vela-test.md)
 – einmal auf „Create“ klicken, danach lassen sich die Kästchen anklicken. Die Buchstaben A bis F
@@ -105,7 +106,8 @@ Eigene Einstellungen von Vela bleiben in `~/.config/vela` liegen und können gel
 ## Aktualisieren
 
 Vela kommt über die MikOS-Paketquelle, also mit `mikos-update` oder `sudo pacman -Syu` – wie
-alles andere. Neu gebaut wird, wenn sich im Fork `main` oder `i18n-de` geändert hat und in
+alles andere. Neu gebaut wird, wenn sich im Fork `main` (oder ein unter `_merge` eingetragener
+Branch) geändert hat und in
 `erebus04/mikos-repo` der Paketbau läuft: *Actions → Pakete bauen → Run workflow* (rund eine
 Viertelstunde). Von selbst – über den Zeitplan dort – geschieht das bisher nicht zuverlässig.
 
@@ -119,9 +121,10 @@ Zwei Dinge sind deshalb anders als beim Original:
   für jede neu gebaut werden. Die Paketquelle tut das von selbst; pacman weist nach dem Update
   darauf hin. Bis das neue Paket da ist: Plasma wählen, später noch einmal `sudo pacman -Syu`.
 
-Eine Änderung von dir kommt so ins Paket: in den Branch `i18n-de` des Forks pushen (oder `main`
-über „Sync fork“ auf den Stand des Originals bringen). Weitere eigene Branches lassen sich in
-`packages/mikos-vela/PKGBUILD` unter `_merge` eintragen.
+Ein neuer Stand des Originals kommt so ins Paket: `main` des Forks über „Sync fork“ abgleichen.
+Eigene Änderungen, die (noch) nicht im Original sind: in einem eigenen Branch des Forks pflegen und
+in `packages/mikos-vela/PKGBUILD` unter `_merge` eintragen; sobald das Original sie übernommen hat,
+dort wieder streichen und den Branch löschen.
 
 ## Wenn etwas nicht geht
 

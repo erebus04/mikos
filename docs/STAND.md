@@ -20,7 +20,7 @@ Vorinstalliert: OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer; seit 11.12. a
 | `erebus04/mikos` | Quelltext: Design, Werkzeuge, PKGBUILDs, ISO-Profil, Dokumentation |
 | `erebus04/mikos-repo` | Bauabläufe (GitHub Actions) und Ergebnisse: Pakete im Release `x86_64`, das ISO im Release `iso` |
 | `erebus04/Colloid-kde`, `Colloid-gtk-theme`, `Colloid-icon-theme`, `SilentSDDM` | Forks; die MikOS-Anpassungen liegen jeweils im Branch `mikos`, der Standard-Branch bleibt unberührt |
-| `erebus04/vela` | Fork der Desktop-Umgebung Vela. `main` wird mit dem Original abgeglichen; eigene Änderungen liegen in eigenen Branches (bisher `i18n-de`, die deutsche Übersetzung). Das Paket `mikos-vela` baut `main` plus diese Branches |
+| `erebus04/vela` | Fork der Desktop-Umgebung Vela. `main` wird mit dem Original abgeglichen; eigene Änderungen liegen in eigenen Branches (derzeit keine – die deutsche Übersetzung `i18n-de` ist seit 11.12.2026 im Original, #377). Das Paket `mikos-vela` baut `main` plus die Branches unter `_merge` |
 | `erebus04/Linux` | Desktop Studio in der ersten Fassung (Python + Kirigami) samt den Skripten und Layouts dazu. Abgelöst durch `apps/desktop-studio` in `mikos`; bleibt Vorlage, bis Wallpaper- und Layout-Seite übernommen sind |
 
 Alle Repos sind öffentlich.
@@ -42,8 +42,8 @@ Alle Repos sind öffentlich.
 Die Paketversion von `mikos-settings`, `mikos-desktop`, `mikos-boot` ist die Zahl der Commits
 in `mikos` (`r28` = 28. Commit).
 
-Bei **Vela** genügt ein Push in den Fork `erebus04/vela` (Branch `i18n-de`, oder `main` über
-„Sync fork“): Der Paketbau arbeitet die eigenen Branches in den Stand von `main` ein und baut
+Bei **Vela** genügt „Sync fork“ für `main` im Fork `erebus04/vela` (oder ein Push in einen unter
+`_merge` eingetragenen Branch): Der Paketbau arbeitet die eigenen Branches in den Stand von `main` ein und baut
 `mikos-vela` neu. Dasselbe passiert von selbst, wenn CachyOS eine neue Qt-Version ausliefert.
 
 ## Werkzeuge
@@ -181,6 +181,10 @@ Anmeldung, 5 Snapshots eingestellt.
   (Fork-`main` = Original `dff64a5`, dazu `i18n-de` `843f8ee`, neu auf `main` aufgesetzt). Vela
   führt die Version seit #373 in `packaging/versions.conf`; das Paket liest sie dort (Rückfall
   `CMakeLists.txt`, dessen Kopie Vela nur noch für ältere Leser behält). Probe grün.
+  **Übersetzung im Original (11.12.):** Mikes Pull Request #377 ist als ein Commit `27a4f2f`
+  übernommen, inhaltlich gleich `i18n-de` (Vergleich ohne Unterschied). Auf Mikes Wunsch: Fork-`main`
+  auf `27a4f2f` vorgespult (kein Überschreiben), `i18n-de` aus `_merge` gestrichen (m10). Mike löscht
+  `i18n-de` und `i18n-de-notes` (nur die Anleitung zum Testen und zum Pull Request).
 - **Desktop Studio:** Bau auf GitHub (rund 6 Minuten), dabei die Tests der Logik und der Selbsttest
   der Oberfläche mit Qt 6.12 und Kirigami 6.32: jede Seite öffnen, ein Bild zuschneiden und über
   Attrappen der Plasma-Werkzeuge setzen. Der Zuschnitt ist gegen eine unabhängige Rechnung
