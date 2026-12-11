@@ -20,7 +20,10 @@ Fassung 0.15:
   `_`); der erste wird Standarddrucker. Für Drucker mit Treiber öffnet die Seite die
   Druckereinstellungen von KDE (`kcmshell6 kcm_printer_manager`) – sie rät keinen Treiber.
   Testseite über `lp` ohne Verwalterrechte, Entfernen über `drucker-entfernen`, „Drucken
-  einrichten“ über `drucken-einrichten` (fehlende Pakete der festen Liste, Dienste ein).
+  einrichten“ über `drucken-einrichten` (fehlende Pakete der festen Liste, Dienste ein, nss-mdns in
+  `/etc/nsswitch.conf` – CUPS verbindet sich mit einem gefundenen Drucker über seinen Namen
+  `….local`; ohne das schlägt das Einrichten fehl). `ippfind` liefert das Schema als „=ipp“
+  (CUPS 2.4); der Platzhalter `{service_regtype}` existiert nicht.
   `desktop-studio --drucker` gibt den Stand als Text aus. Treiber aus dem AUR gibt es bewusst
   nicht (Mike, 11.12.).
 

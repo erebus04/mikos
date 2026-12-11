@@ -106,7 +106,8 @@ Erwartet:
 - OnlyOffice, Helium und FreeCAD stehen im Startmenü. Orca Slicer erscheint einige Minuten nach
   dem ersten Start; er wird im Hintergrund geladen.
 - Drucken ist eingerichtet (seit 11.12.): `systemctl is-enabled cups.socket avahi-daemon` (oder
-  `cups.service`) sagt „enabled“; in Desktop Studio, Seite Drucker, ist die Karte „Drucken“ ohne Rot.
+  `cups.service`) sagt „enabled“, `grep '^hosts:' /etc/nsswitch.conf` enthält `mdns_minimal`; in
+  Desktop Studio, Seite Drucker, ist die Karte „Drucken“ ohne Rot.
 
 Dann die Probe, auf die es am meisten ankommt – ob Updates und Snapshots mit dem umbenannten
 Eintrag zurechtkommen:

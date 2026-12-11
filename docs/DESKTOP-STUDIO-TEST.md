@@ -467,10 +467,11 @@ stimmen; ob etwas gelb ist, das in Ordnung ist (oder umgekehrt).
 ## H2. Drucker (neu in 0.15)
 
 Die Seite steht in der Seitenleiste unter „System“. Seit diesem Stand bringt MikOS das Drucken mit:
-`mikos-desktop` zieht `cups`, `cups-filters`, `ipp-usb`, `print-manager` und
+`mikos-desktop` zieht `cups`, `cups-filters`, `ipp-usb`, `nss-mdns`, `print-manager` und
 `system-config-printer` nach – Treiberpakete bewusst nicht. Auf deinem Notebook kommen sie mit dem
-nächsten Update; danach einmal `sudo mikos-apply` (schaltet Druckdienst und Druckersuche ein) –
-oder auf der Seite „Drucken einrichten“.
+nächsten Update; danach einmal `sudo mikos-apply` (schaltet Druckdienst und Druckersuche ein und
+trägt nss-mdns in `/etc/nsswitch.conf` ein, damit Drucker im Netz unter ihrem Namen erreichbar
+sind) – oder auf der Seite „Drucken einrichten“.
 
 ```bash
 sudo pacman -Syu
@@ -502,7 +503,10 @@ Drei Karten:
    Brother wählen, beidseitig und Farbe ausprobieren. **Entfernen** (mit Rückfrage): danach zeigt
    `lpstat -v` ihn nicht mehr, und „Einrichten“ ist wieder da.
 4. **Drucken** (Grundausstattung): Druckdienst „bereit, startet bei Bedarf“ (oder „läuft“),
-   Druckersuche „an“, ipp-usb „installiert“, Druckereinstellungen „da, mit Treiber-Empfehlung“.
+   Druckersuche „an“, Druckernamen im Netz „werden aufgelöst (nss-mdns)“, ipp-usb „installiert“,
+   Druckereinstellungen „da, mit Treiber-Empfehlung“. Gegenprobe für die Namen:
+   `grep '^hosts:' /etc/nsswitch.conf` (enthält `mdns_minimal [NOTFOUND=return]`) und
+   `getent hosts BRW….local` (der Name aus der Karte „Gefundene Drucker“).
    Fehlt etwas, steht oben gelb „Zum Drucken fehlt noch etwas“ mit „Drucken einrichten“. Probe:
    `sudo systemctl disable --now avahi-daemon.service`, „Neu suchen“: Druckersuche rot „aus“, im Netz
    wird nicht gesucht; „Drucken einrichten“ schaltet sie wieder ein.

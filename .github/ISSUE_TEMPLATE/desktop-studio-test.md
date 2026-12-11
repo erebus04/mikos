@@ -141,7 +141,8 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Rückfragen und Meldungen verständlich (sonst notiert, welche)
 
 ### H2. Drucker (neu in 0.15)
-- [ ] Nach `sudo pacman -Syu` und `sudo mikos-apply`: cups, ipp-usb, print-manager, system-config-printer installiert; Karte „Drucken“ ohne Rot
+- [ ] Nach `sudo pacman -Syu` und `sudo mikos-apply`: cups, ipp-usb, nss-mdns, print-manager, system-config-printer installiert; Karte „Drucken“ ohne Rot
+- [ ] `grep '^hosts:' /etc/nsswitch.conf` enthält `mdns_minimal [NOTFOUND=return]`; `getent hosts` mit dem Namen des Brother (….local) findet eine Adresse
 - [ ] Brother MFC-L8690CDW unter „Gefundene Drucker“: im Netz, „Geht ohne Treiber“
 - [ ] „Einrichten“: Rückfrage verständlich; danach „Eingerichtet als …“, `lpstat -v` zeigt ihn, er ist Standard
 - [ ] Testseite kommt aus dem Brother

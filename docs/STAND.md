@@ -410,9 +410,13 @@ Anmeldung, 5 Snapshots eingestellt.
      system-config-printer (die KDE nutzt) setzt ohne passenden Treiber trotzdem einen an die
      erste Stelle; brlaser, escpr/escpr2, splix, foo2zjs, Canon- und Brother-Treiber gibt es nur
      im AUR. Mikes Entscheidungen: (1) MikOS liefert das Drucken mit – `mikos-desktop` zieht
-     `cups`, `cups-filters`, `ipp-usb`, `print-manager`, `system-config-printer` nach, keine
-     Treiberpakete; `mikos-apply` schaltet `cups.socket` (oder lässt `cups.service`) und
-     `avahi-daemon` ein; (2) keine Treiber aus dem AUR; (3) sein Drucker: Brother MFC-L8690CDW im
+     `cups`, `cups-filters`, `ipp-usb`, `nss-mdns`, `print-manager`, `system-config-printer`
+     nach, keine Treiberpakete; `mikos-apply` schaltet `cups.socket` (oder lässt `cups.service`)
+     und `avahi-daemon` ein und trägt `mdns_minimal [NOTFOUND=return]` in die Zeile `hosts:` von
+     `/etc/nsswitch.conf` ein (vor resolve/files/dns, wie im Arch-Wiki) – ohne das erreicht CUPS
+     einen gefundenen Netzwerkdrucker nicht: Es löst die dnssd-Adresse in den Rechnernamen
+     (….local) auf und verbindet sich über ihn (echte Probe: „Temporary failure in name
+     resolution“). `ippfind` kennt nur `{service_scheme}` und setzt in CUPS 2.4 ein „=“ davor; (2) keine Treiber aus dem AUR; (3) sein Drucker: Brother MFC-L8690CDW im
      Netz (kann AirPrint). Desktop Studio bekommt die Seite **Drucker**: erst ohne Treiber, dann
      mit – Drucker mit AirPrint/IPP Everywhere richtet sie selbst ein (`lpadmin -m everywhere`,
      dnssd-Adresse mit UUID), für die übrigen geht es in die Druckereinstellungen von KDE; sie
