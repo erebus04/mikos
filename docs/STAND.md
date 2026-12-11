@@ -423,6 +423,14 @@ Anmeldung, 5 Snapshots eingestellt.
      mit – Drucker mit AirPrint/IPP Everywhere richtet sie selbst ein (`lpadmin -m everywhere`,
      dnssd-Adresse mit UUID), für die übrigen geht es in die Druckereinstellungen von KDE; sie
      rät keinen Treiber. Dazu Testseite, Entfernen, „Drucken einrichten“, `--drucker`.
+     Probe echt (Avahi, CUPS und `ippeveprinter`, der sich als Brother MFC-L8690CDW meldet): die
+     App findet ihn, `system-aendern drucker-einrichten` richtet ihn ohne Treiber ein und macht ihn
+     zum Standarddrucker, die Testseite des Benutzers kommt beim Drucker an (PDF im Spool),
+     `drucker-entfernen` nimmt ihn wieder weg; Werkzeug und `mikos-apply` tragen nss-mdns gleich
+     ein. Gefunden und behoben dabei: `{service_regtype}` gibt es in ippfind nicht; das Schema
+     kommt als „=ipp“; ohne nss-mdns keine Verbindung; nach einem Fehlschlag lässt CUPS eine halbe
+     Warteschlange stehen (das Werkzeug entfernt sie). Im Container lehnt `ippeveprinter` Anfragen
+     über ::1 ab („Bad Host“) – mit `mdns4_minimal` tritt das nicht auf.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
