@@ -387,7 +387,7 @@ pub fn plan(state: &State, kind: &str) -> Result<Plan, String> {
             let mut lines = vec![format!(
                 "{PACKAGE} {} aus der MikOS-Paketquelle{}",
                 state.available,
-                if state.installed_size.is_empty() { String::new() } else { format!(" (installiert {})", state.installed_size) }
+                if state.installed_size.is_empty() { String::new() } else { format!(" (Installationsgröße {})", state.installed_size) }
             )];
             let others: Vec<&Item> = state.to_install.iter().filter(|i| i.name != PACKAGE).collect();
             if !others.is_empty() {

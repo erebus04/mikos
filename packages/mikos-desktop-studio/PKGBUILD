@@ -450,7 +450,7 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
   # Die Vela-Seite: gelesen, Rückfragen, Vela installiert (pkexec ist eine Attrappe)
   grep -qxF 'Selbsttest Vela: installiert: nein, Paketquelle: 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1, Prozessor: ja, Grafik: ja, Kernel: ja, installierbar: ja (3 Pakete)' "$out" \
     && grep -qxF 'Selbsttest Vela-Rückfragen: vela-installieren: Vela installieren? | vela-entfernen: Vela ist nicht installiert.' "$out" \
-    && grep -qF 'Selbsttest Vela-Rückfrage: Vela installieren? / • mikos-vela 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1 aus der MikOS-Paketquelle (installiert 38,20 MiB) / • dazu 2 Pakete: wlroots0.20, xdg-desktop-portal-wlr / • Herunterzuladen: 10,9 MiB / ' "$out" \
+    && grep -qF 'Selbsttest Vela-Rückfrage: Vela installieren? / • mikos-vela 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1 aus der MikOS-Paketquelle (Installationsgröße 38,20 MiB) / • dazu 2 Pakete: wlroots0.20, xdg-desktop-portal-wlr / • Herunterzuladen: 10,9 MiB / ' "$out" \
     && grep -qxF 'Selbsttest Vela ändern: geklappt – Vela ist installiert. Zum Ausprobieren abmelden und im Anmeldebildschirm die Sitzung „Vela“ wählen.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern vela-installieren" "$calls" \
     || { cat "$out" "$calls"; echo "mikos-desktop-studio: Die Vela-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }

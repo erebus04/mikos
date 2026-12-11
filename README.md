@@ -19,7 +19,7 @@ Stand, Entscheidungen und offene Punkte des Projekts: [docs/STAND.md](docs/STAND
 | `packages/mikos-theme-gtk/` | Colloid-Nord als GTK-Theme (aus Fork `Colloid-gtk-theme`, Branch `mikos`) |
 | `packages/mikos-icons/` | Colloid-Icons und Mauszeiger (aus Fork `Colloid-icon-theme`, Branch `mikos`) |
 | `packages/mikos-sddm/` | Anmeldebildschirm SilentSDDM mit MikOS-Preset (aus Fork `SilentSDDM`, Branch `mikos`) |
-| `packages/mikos-vela/` | Vela, eine eigenständige Desktop-Umgebung, als zweite Sitzung neben Plasma (aus Fork `vela`, Stand `main` plus deutsche Übersetzung) – zum Testen, siehe [docs/VELA-TEST.md](docs/VELA-TEST.md) |
+| `packages/mikos-vela/` | Vela, eine eigenständige Desktop-Umgebung, als zweite Sitzung neben Plasma (aus Fork `vela`, Stand `main`; die deutsche Übersetzung ist seit #377 im Original) – zum Testen; installieren über Desktop Studio, Seite Vela, siehe [docs/VELA-TEST.md](docs/VELA-TEST.md) |
 | `packages/mikos-desktop-studio/` | Paket der App Desktop Studio |
 | `apps/desktop-studio/` | Desktop Studio: die App für das Aussehen des Desktops (Rust, Kirigami), siehe [apps/desktop-studio/README.md](apps/desktop-studio/README.md) |
 | `bin/` | Die Werkzeuge im Quelltext |

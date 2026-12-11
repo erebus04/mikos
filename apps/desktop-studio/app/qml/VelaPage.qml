@@ -73,6 +73,10 @@ Kirigami.ScrollablePage {
 
     // Für den Selbsttest: die Rückfrage zum Installieren öffnen.
     function selfTestAskInstall() {
+        // wie ein Klick auf den Knopf: nicht, solange er gesperrt ist
+        if (installed ? info.running === true : info.installable !== true) {
+            return false
+        }
         ask(installed ? "vela-entfernen" : "vela-installieren")
         return confirmDialog.opened || confirmDialog.visible
     }
@@ -319,7 +323,7 @@ Kirigami.ScrollablePage {
                     visible: !page.installed && (page.info.available ?? "").length > 0
                     color: Kirigami.Theme.disabledTextColor
                     text: "In der MikOS-Paketquelle: " + (page.info.available ?? "")
-                          + ((page.info.installedSize ?? "").length > 0 ? " (installiert " + page.info.installedSize + ")" : "")
+                          + ((page.info.installedSize ?? "").length > 0 ? " (Installationsgröße " + page.info.installedSize + ")" : "")
                 }
                 Line {
                     visible: !page.installed && page.info.installable === true && (page.info.toInstall ?? []).length > 0

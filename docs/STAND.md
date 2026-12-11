@@ -440,6 +440,21 @@ Anmeldung, 5 Snapshots eingestellt.
      als `mikos-desktop-studio 0.15.0.r73`, dazu `mikos-desktop r134` (Druckpakete) und
      `mikos-settings r134` (`mikos-apply`, Abschnitt Drucken). Zweig `drucker` ist in main;
      `probe-drucker` in mikos-repo war nur zum Prüfen. Beide kann Mike löschen.
+   - **0.16.0 Vela – 11.12.** Mike: „in die App einbauen, dass Vela installiert werden kann“.
+     Entscheidungen: eigene Seite **Vela** (nicht in der System-Seite); fehlt eine Voraussetzung,
+     ist „Installieren“ gesperrt. Die Seite prüft ohne Verwalterrechte Prozessor (x86-64-v3, Liste
+     aus `vela-cpu-check`), Grafik (`vulkaninfo --summary`: echte Grafikkarte mit Vulkan 1.4;
+     llvmpipe zählt nicht – `vulkan-tools` ist neue Abhängigkeit von `mikos-desktop-studio`) und
+     Kernel (ab 6.5); PipeWire/WirePlumber nur zur Auskunft. Was dazukäme bzw. ginge, zeigt sie
+     über `pacman -Sp`/`-Rsp`. `system-aendern vela-installieren`/`vela-entfernen`: nur
+     `mikos-vela`, keine Argumente, Snapshot davor, Entfernen mit `-Rs` und nicht, solange
+     `vela-compositor` läuft. „Abmelden …“ öffnet den Abmelden-Dialog von Plasma. Probe echt
+     (Container mit der MikOS-Paketquelle): installiert (211 Pakete im nackten Container),
+     Sitzung `vela.desktop` da, zweimal installieren abgelehnt, entfernt; was danach bleibt,
+     brauchen die Pakete, die die Probe mit `pacman -Sdd` installiert hat (plasma-workspace u. a.),
+     nichts verwaist. Im Container sperrt die Seite richtig (keine Grafikkarte). Den Stand aus
+     `/usr/share/doc/mikos-vela/STAND` zeigt sie nur außerhalb des Containers (das Arch-Abbild
+     lässt `usr/share/doc` weg).
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
