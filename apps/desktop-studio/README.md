@@ -6,6 +6,24 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.15:
+
+- **Seite Drucker** (`core/src/printers.rs`, `app/src/printers.rs`, `app/qml/PrinterPage.qml`).
+  Grundsatz (Mike, 11.12.): erst ohne Treiber, dann mit. Gelesen wird die Grundausstattung
+  (`pacman -Q`, `systemctl show` für `cups.socket`, `cups.service`, `avahi-daemon.service`), die
+  eingerichteten Drucker (`lpstat -v`, `lpstat -d`, `lpoptions -p`; vorübergehende Warteschlangen
+  von CUPS zählen nicht), die gefundenen im Netz (`ippfind` über Avahi, je Drucker eine Zeile nach
+  UUID; ohne Treiber heißt: `pdl` nennt `image/urf` oder `image/pwg-raster`, oder `URF` ist gesetzt)
+  und am USB-Kabel (`/sys/bus/usb/devices`, Schnittstellenklasse 07; Protokoll 04 = IPP über USB,
+  über ipp-usb). Drucker ohne Treiber richtet `system-aendern drucker-einrichten` ein
+  (`lpadmin -m everywhere`, nur `dnssd://…?uuid=…`-Adressen, Name aus Buchstaben, Ziffern, `-`,
+  `_`); der erste wird Standarddrucker. Für Drucker mit Treiber öffnet die Seite die
+  Druckereinstellungen von KDE (`kcmshell6 kcm_printer_manager`) – sie rät keinen Treiber.
+  Testseite über `lp` ohne Verwalterrechte, Entfernen über `drucker-entfernen`, „Drucken
+  einrichten“ über `drucken-einrichten` (fehlende Pakete der festen Liste, Dienste ein).
+  `desktop-studio --drucker` gibt den Stand als Text aus. Treiber aus dem AUR gibt es bewusst
+  nicht (Mike, 11.12.).
+
 Fassung 0.14:
 
 - **Weitere Kernel:** Neben LTS und Standard bietet die Seite BORE (`linux-cachyos-bore`) und

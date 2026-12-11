@@ -10,7 +10,8 @@ Zuletzt nachgeführt: 09.12.2026
 Eigene Distribution von Mike auf Basis von CachyOS: nur KDE Plasma, Limine als Bootmanager,
 Btrfs mit Snapper, die letzten 5 Snapshots im Bootmenü, eigenes Design (Colloid-Nord mit
 Eisblau `#6CB4EE`, Fensterdekoration Plastik, Gipfel-Logo), SDDM mit SilentSDDM.
-Vorinstalliert: OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer.
+Vorinstalliert: OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer; seit 11.12. auch das Drucken
+(CUPS, ipp-usb, Druckereinstellungen von KDE – ohne Treiberpakete).
 
 ## Repos
 
@@ -402,6 +403,20 @@ Anmeldung, 5 Snapshots eingestellt.
      neu geladen, ausgetragen: pacman.conf wie vorher, Schlüssel weg. (pacman setzt bei
      Paketlisten die Zeit des Servers – „find -newer“ taugt dafür nicht.) Veröffentlicht am 11.12.
      als `mikos-desktop-studio 0.14.0.r66`. Zweig `kernel-auswahl` ist in main.
+   - **0.15.0 Drucker – 11.12.** Mike: „Druckertreiber installieren, vor allem die richtigen, ist
+     immer ein Thema.“ Geprüft (Probe `probe-drucker` in mikos-repo): MikOS brachte fürs Drucken
+     nichts mit (die Druckgruppe des Installers ist nicht vorgewählt und bringt ~20 000 Treiber,
+     aber weder Druckereinstellungen von KDE noch ipp-usb); die Treiber-Empfehlung von
+     system-config-printer (die KDE nutzt) setzt ohne passenden Treiber trotzdem einen an die
+     erste Stelle; brlaser, escpr/escpr2, splix, foo2zjs, Canon- und Brother-Treiber gibt es nur
+     im AUR. Mikes Entscheidungen: (1) MikOS liefert das Drucken mit – `mikos-desktop` zieht
+     `cups`, `cups-filters`, `ipp-usb`, `print-manager`, `system-config-printer` nach, keine
+     Treiberpakete; `mikos-apply` schaltet `cups.socket` (oder lässt `cups.service`) und
+     `avahi-daemon` ein; (2) keine Treiber aus dem AUR; (3) sein Drucker: Brother MFC-L8690CDW im
+     Netz (kann AirPrint). Desktop Studio bekommt die Seite **Drucker**: erst ohne Treiber, dann
+     mit – Drucker mit AirPrint/IPP Everywhere richtet sie selbst ein (`lpadmin -m everywhere`,
+     dnssd-Adresse mit UUID), für die übrigen geht es in die Druckereinstellungen von KDE; sie
+     rät keinen Treiber. Dazu Testseite, Entfernen, „Drucken einrichten“, `--drucker`.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf

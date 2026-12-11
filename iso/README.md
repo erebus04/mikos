@@ -11,7 +11,7 @@ Installer. Installiert wird ein CachyOS-System mit den MikOS-Vorgaben:
 | Desktop | Auswahl aus 18 | nur KDE Plasma, Seite entfällt |
 | Design | CachyOS | MikOS (Pakete `mikos-desktop`, `mikos-boot`) |
 | Anmeldebildschirm | Plasma Login Manager | SDDM mit SilentSDDM |
-| Software | CachyOS-Auswahl | zusätzlich OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer |
+| Software | CachyOS-Auswahl | zusätzlich OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer; Drucken (CUPS, ipp-usb, Druckereinstellungen von KDE) |
 | Browser | Firefox vorgewählt | Helium; Firefox bleibt wählbar |
 | Name des Systems | CachyOS | MikOS (Systemkennung, Bootmenü, Info-Center, Terminal) |
 | Begrüßung | CachyOS Hello | im Live-System eine kurze Rückfrage, im installierten System keine |

@@ -62,7 +62,7 @@ sudo mikos-apply  # nur nötig, wenn sich Systemeinstellungen geändert haben
 
 ## Standardsoftware
 
-OnlyOffice, Helium, FreeCAD und Flatpak kommen als Pakete; Orca Slicer als Flatpak von Flathub.
+OnlyOffice, Helium, FreeCAD und Flatpak kommen als Pakete; Orca Slicer als Flatpak von Flathub. Zum Drucken bringt MikOS CUPS, ipp-usb und die Druckereinstellungen von KDE mit – ohne Treiberpakete; die meisten Drucker brauchen keinen (Desktop Studio, Seite Drucker).
 
 ## Startbild
 

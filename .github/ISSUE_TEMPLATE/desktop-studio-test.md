@@ -140,6 +140,17 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Treiber: kein Knopf, wenn alles da ist
 - [ ] Rückfragen und Meldungen verständlich (sonst notiert, welche)
 
+### H2. Drucker (neu in 0.15)
+- [ ] Nach `sudo pacman -Syu` und `sudo mikos-apply`: cups, ipp-usb, print-manager, system-config-printer installiert; Karte „Drucken“ ohne Rot
+- [ ] Brother MFC-L8690CDW unter „Gefundene Drucker“: im Netz, „Geht ohne Treiber“
+- [ ] „Einrichten“: Rückfrage verständlich; danach „Eingerichtet als …“, `lpstat -v` zeigt ihn, er ist Standard
+- [ ] Testseite kommt aus dem Brother
+- [ ] Aus einem Programm gedruckt: beidseitig und Farbe gehen
+- [ ] „Entfernen“: danach weg, „Einrichten“ wieder da
+- [ ] Druckersuche aus (`sudo systemctl disable --now avahi-daemon`): rot, gelber Hinweis; „Drucken einrichten“ schaltet sie wieder ein
+- [ ] „Druckereinstellungen“ öffnet die Druckerverwaltung von KDE
+- [ ] Dauer der Suche beim Öffnen der Seite: ____ Sekunden
+
 ### I. Nichts verbogen
 - [ ] `pacman -Qkk mikos-settings mikos-sddm` meldet keine veränderten Dateien
 - [ ] `mikos-look` meldet keine beiseitegelegten Dateien

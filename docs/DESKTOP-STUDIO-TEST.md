@@ -1,8 +1,8 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 11.12.2026, Fassung 0.14 – Übersicht, Wallpaper, Layout, Theme,
-Profile und System.
+Kirigami-Oberfläche. Stand: 11.12.2026, Fassung 0.15 – Übersicht, Wallpaper, Layout, Theme,
+Profile, System und Drucker.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
 – einmal auf „Create“ klicken, danach lassen sich die Kästchen anklicken.
@@ -14,7 +14,8 @@ zurücknehmen. Die Seite **Theme** wechselt das Aussehen als Ganzes und sichert 
 Seite **Profile** (neu in 0.7) stellt den ganzen Desktop auf einmal um. Die Seite **System** (neu in
 0.12) zeigt Kernel, Treiber, was sich aufräumen ließe und den Stand der Aktualisierungen; seit 0.13
 lässt sich dort auch aufräumen, ein Kernel installieren oder entfernen und ein Treiber einrichten –
-jeweils erst nach einer Rückfrage und mit dem Passwort eines Verwalters. Jede Seite, die etwas ändert, hat oben rechts „Rückgängig“. Alles geschieht als
+jeweils erst nach einer Rückfrage und mit dem Passwort eines Verwalters. Die Seite **Drucker** (neu in
+0.15) findet Drucker im Netz und am USB-Kabel und richtet die ein, die keinen Treiber brauchen. Jede Seite, die etwas ändert, hat oben rechts „Rückgängig“. Alles geschieht als
 deine eigene Einstellung, ohne Systemrechte und ohne Dateien von MikOS anzufassen.
 
 Der Test geht auf dem Notebook und genauso in der virtuellen Maschine (anders als Vela braucht
@@ -462,6 +463,54 @@ Snapshots davor und danach) oder rot, was nicht geklappt hat. Die Seite liest da
 
 Worauf zu achten ist: ob die Rückfragen verständlich sagen, was passiert; ob die Meldungen danach
 stimmen; ob etwas gelb ist, das in Ordnung ist (oder umgekehrt).
+
+## H2. Drucker (neu in 0.15)
+
+Die Seite steht in der Seitenleiste unter „System“. Seit diesem Stand bringt MikOS das Drucken mit:
+`mikos-desktop` zieht `cups`, `cups-filters`, `ipp-usb`, `print-manager` und
+`system-config-printer` nach – Treiberpakete bewusst nicht. Auf deinem Notebook kommen sie mit dem
+nächsten Update; danach einmal `sudo mikos-apply` (schaltet Druckdienst und Druckersuche ein) –
+oder auf der Seite „Drucken einrichten“.
+
+```bash
+sudo pacman -Syu
+sudo mikos-apply
+desktop-studio --drucker          # derselbe Stand als Text (sucht ein paar Sekunden im Netz)
+```
+
+Drei Karten:
+
+1. **Gefundene Drucker:** dein Brother MFC-L8690CDW erscheint mit „Im Netz · BRW….local“ und grün
+   „Geht ohne Treiber (AirPrint / IPP Everywhere)“, darunter „Einrichten“. Gegenprobe:
+   ```bash
+   ippfind -T 3 _ipp._tcp -x echo '{service_name}' '{txt_ty}' \;
+   ```
+   Ein Drucker, der einen Treiber braucht, steht mit „Braucht einen Treiber – in den
+   Druckereinstellungen einrichten“ und einem Knopf dorthin – nie mit einem geratenen Treiber.
+2. **Einrichten:** die Rückfrage nennt Name, Verbindung, „Ohne Treiber (IPP Everywhere)“ und – wenn
+   es noch keinen gibt – „Wird Standarddrucker“; kein Snapshot (keine Pakete). Der Drucker muss
+   eingeschaltet sein. Danach grün „… ist eingerichtet als „Brother_MFC-L8690CDW_series““, und bei
+   den gefundenen steht „Eingerichtet als …“. Gegenproben:
+   ```bash
+   lpstat -v                     # device for Brother_MFC-L8690CDW_series: dnssd://Brother%20MFC-L8690CDW%20series._ipp._tcp.local/?uuid=…
+   lpstat -d                     # Standarddrucker
+   lpoptions -p Brother_MFC-L8690CDW_series | tr ' ' '\n' | grep make-and-model   # … - IPP Everywhere
+   ```
+3. **Eingerichtete Drucker:** Name, „Standard“, „Ohne Treiber (IPP Everywhere)“ oder der Treiber,
+   Verbindung. **Testseite** (ohne Passwort): kommt aus dem Brother; grün „Testseite an … geschickt
+   (Auftrag …)“. Danach aus einem Programm drucken (Kate, Okular, Helium): im Druckdialog den
+   Brother wählen, beidseitig und Farbe ausprobieren. **Entfernen** (mit Rückfrage): danach zeigt
+   `lpstat -v` ihn nicht mehr, und „Einrichten“ ist wieder da.
+4. **Drucken** (Grundausstattung): Druckdienst „bereit, startet bei Bedarf“ (oder „läuft“),
+   Druckersuche „an“, ipp-usb „installiert“, Druckereinstellungen „da, mit Treiber-Empfehlung“.
+   Fehlt etwas, steht oben gelb „Zum Drucken fehlt noch etwas“ mit „Drucken einrichten“. Probe:
+   `sudo systemctl disable --now avahi-daemon.service`, „Neu suchen“: Druckersuche rot „aus“, im Netz
+   wird nicht gesucht; „Drucken einrichten“ schaltet sie wieder ein.
+5. **Druckereinstellungen** (oben rechts und auf der Karte): öffnen die Druckerverwaltung von KDE.
+
+Worauf zu achten ist: ob dein Brother gefunden wird und ohne Treiber druckt (auch beidseitig und in
+Farbe); wie lange „Suche nach Druckern im Netz …“ dauert; ob ein anderer Drucker (z. B. bei der
+Arbeit) falsch eingeordnet wird.
 
 ## I. Nichts verbogen
 
