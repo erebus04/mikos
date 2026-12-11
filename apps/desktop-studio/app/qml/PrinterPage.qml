@@ -235,7 +235,7 @@ Kirigami.ScrollablePage {
         spacing: Kirigami.Units.largeSpacing
 
         QQC2.Label {
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 9
             text: status.label
             wrapMode: Text.WordWrap
         }
@@ -515,7 +515,7 @@ Kirigami.ScrollablePage {
 
                 Status {
                     label: "Druckdienst (CUPS)"
-                    value: page.cupsText()[0] + (page.packageVersion("cups").length > 0 ? " · " + page.packageVersion("cups") : "")
+                    value: page.cupsText()[0]
                     good: page.cupsText()[1]
                 }
                 Status {
