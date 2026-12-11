@@ -3,7 +3,7 @@
 Kurzfassung für alle, die hier weiterarbeiten – Mensch oder KI. Diese Datei wird bei jeder
 größeren Änderung nachgeführt. Einzelheiten stehen in den verlinkten Dokumenten.
 
-Zuletzt nachgeführt: 09.12.2026
+Zuletzt nachgeführt: 11.12.2026
 
 ## Was MikOS ist
 
@@ -430,7 +430,10 @@ Anmeldung, 5 Snapshots eingestellt.
      ein. Gefunden und behoben dabei: `{service_regtype}` gibt es in ippfind nicht; das Schema
      kommt als „=ipp“; ohne nss-mdns keine Verbindung; nach einem Fehlschlag lässt CUPS eine halbe
      Warteschlange stehen (das Werkzeug entfernt sie). Im Container lehnt `ippeveprinter` Anfragen
-     über ::1 ab („Bad Host“) – mit `mdns4_minimal` tritt das nicht auf.
+     über ::1 ab („Bad Host“) – mit `mdns4_minimal` tritt das nicht auf. Veröffentlicht am 11.12.
+     als `mikos-desktop-studio 0.15.0.r73`, dazu `mikos-desktop r134` (Druckpakete) und
+     `mikos-settings r134` (`mikos-apply`, Abschnitt Drucken). Zweig `drucker` ist in main;
+     `probe-drucker` in mikos-repo war nur zum Prüfen. Beide kann Mike löschen.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
