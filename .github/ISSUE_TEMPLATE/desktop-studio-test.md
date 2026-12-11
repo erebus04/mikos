@@ -133,6 +133,10 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Verwaistes Paket (`sudo pacman -S --asdeps tree`): ohne Auswahl grau; ausgewählt entfernt, mit Snapshot-Nummern
 - [ ] Kernel: kein „Entfernen“ beim laufenden und beim letzten
 - [ ] (optional) LTS entfernen und wieder installieren; beide im Bootmenü (Limine)
+- [ ] „Weitere Kernel“: BORE und Liquorix mit Satz und „Installieren“ (nur, was fehlt)
+- [ ] BORE installieren: steht im Bootmenü, startet; die Seite zeigt ihn mit „läuft“
+- [ ] Liquorix: Rückfrage nennt Quelle und Schlüssel; danach `[liquorix]` am Ende von /etc/pacman.conf, Schlüssel mit uid Steven Barrett
+- [ ] Liquorix startet; Entfernen nimmt Quelle und Schlüssel wieder mit
 - [ ] Treiber: kein Knopf, wenn alles da ist
 - [ ] Rückfragen und Meldungen verständlich (sonst notiert, welche)
 

@@ -385,6 +385,14 @@ Anmeldung, 5 Snapshots eingestellt.
      Der Selbsttest fotografiert die Rückfrage über das Element des Dialogs (ein Bild von
      `root.overlay` oder dem ganzen Fenster liefert grabToImage nicht). Zweige `feinschliff` und
      `knoepfe` sind in main; Mike kann sie löschen.
+     Mike am 10.12. abends: „Sieht gut aus und funktioniert.“
+   - **0.14.0 weitere Kernel – 11.12.** Mike wollte „andere Kernel hinzufügen, lqx wäre gut“. Auf
+     Rückfrage entschieden: Liquorix-Quelle einbinden (statt linux-zen oder selbst bauen) und dazu
+     CachyOS BORE; Echtzeit, Server/Hardened und Arch-Kernel nicht. Damit gilt die frühere Regel
+     „nur Standard und LTS anbieten“ nicht mehr; angeboten werden LTS, Standard, BORE, Liquorix.
+     Liquorix-Quelle markiert am Ende von /etc/pacman.conf, Schlüssel nach festem Fingerabdruck
+     (C5ADB4F3…9AE4078033F8024D), nur ihre Paketliste geladen, mit dem Kernel wieder ausgetragen;
+     Abwägung in `docs/SICHERHEIT.md`. Bei NVIDIA mit Modul-Paketen kein lqx (kein fertiges Modul).
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
@@ -393,14 +401,15 @@ Anmeldung, 5 Snapshots eingestellt.
      ungenutzte Pakete aufräumen), hinter den Punkten oben. **Lesender Teil: 0.12 (eine Seite mit
      vier Karten statt drei Seiten – solange nichts zu bedienen ist, genügt eine).** Knöpfe: 0.13
      (weiter eine Seite; die Karten tragen ihre Knöpfe selbst). `pacman-contrib` kommt seit 0.13
-     als Abhängigkeit mit. Aufsetzen auf dem, was CachyOS
+     als Abhängigkeit mit. Weitere Kernel (BORE, Liquorix): 0.14. Aufsetzen auf dem, was CachyOS
      mitbringt (`chwd` ist im ISO vom 10.12. enthalten, der Kernel Manager im Live-System nicht –
      für das installierte System noch nachsehen). Drei Seiten: Treiber, Kernel (nur Standard und
      LTS anbieten), Aufräumen (verwaiste Pakete, Paket-Zwischenspeicher, Snapshots), dazu der
      Update-Stand. Zuerst nur lesend, dann die Knöpfe einzeln: Aufräumen, Reserve-Kernel,
      Treiber. Regeln für jeden Eingriff: erst zeigen, dann tun; Snapshot davor; nur fest
      eingebaute Befehle über die Passwortabfrage des Systems; der laufende und der letzte Kernel
-     lassen sich nicht entfernen; verwaiste Pakete nur nach Auswahl. Der Name „Desktop Studio“
+     lassen sich nicht entfernen; verwaiste Pakete nur nach Auswahl. (Seit 0.14 nicht mehr „nur
+     Standard und LTS“, sondern auch BORE und Liquorix – Mike, 10.12.) Der Name „Desktop Studio“
      wird dafür zu eng – entscheiden, wenn der Bereich steht.
    - **Bewusst nicht:** Themes aus dem KDE-Store laden (können Code ausführen), eigene Seiten
      für Schriften oder Effekte, Übersetzungen (erst, wenn andere die App nutzen sollen),

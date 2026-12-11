@@ -1,7 +1,7 @@
 # Desktop Studio testen
 
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
-Kirigami-Oberfläche. Stand: 10.12.2026, Fassung 0.13 – Übersicht, Wallpaper, Layout, Theme,
+Kirigami-Oberfläche. Stand: 11.12.2026, Fassung 0.14 – Übersicht, Wallpaper, Layout, Theme,
 Profile und System.
 
 **Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
@@ -386,7 +386,7 @@ der Karte und wird beim Anwenden übersprungen. Profile liegen unter
 `~/.local/share/desktop-studio/profiles`, der Stand vor dem letzten Wechsel im Unterordner
 `vor-dem-letzten-wechsel`.
 
-## H. System (neu in 0.12, Knöpfe seit 0.13)
+## H. System (neu in 0.12, Knöpfe seit 0.13, weitere Kernel seit 0.14)
 
 Die Seite steht in der Seitenleiste unter einem Strich, über „Info“. Vier Karten; jede lässt sich
 mit einem Befehl im Terminal gegenprüfen. Dieselben Angaben gibt `desktop-studio --system` aus.
@@ -435,11 +435,26 @@ Snapshots davor und danach) oder rot, was nicht geklappt hat. Die Seite liest da
    „Ausgewählte entfernen“ grau. Kästchen anhaken, entfernen: grün „Entfernt: tree. Snapshots dazu:
    …“; `pacman -Q tree` findet es nicht mehr; `sudo snapper list | tail -n 3` zeigt die Snapshots
    von snap-pac.
-9. **Kernel:** Beim laufenden steht kein „Entfernen“, beim letzten auch nicht. Wer mag, entfernt den
-   LTS-Kernel und installiert ihn mit „Reserve-Kernel installieren (LTS)“ wieder (rund 150 MB
-   Download; die Kopfdateien kommen mit, wenn welche installiert sind). Danach `pacman -Q | grep
-   linux-cachyos` und im Bootmenü (Limine) nachsehen, ob beide Kernel dort stehen. Ist das System nicht
-   aktuell, scheitert das Installieren mit einer Meldung – dann erst `sudo pacman -Syu`.
+9. **Kernel:** Beim laufenden steht kein „Entfernen“, beim letzten auch nicht. Darunter (neu in
+   0.14) „Weitere Kernel“: je eine Zeile mit Bezeichnung, Paket, einem Satz dazu und
+   „Installieren“ – für LTS, Standard, **BORE** (`linux-cachyos-bore`) und **Liquorix**
+   (`linux-lqx`), soweit sie noch fehlen. Die Kopfdateien kommen mit, wenn welche installiert sind.
+   Danach `pacman -Q | grep -E 'linux-(cachyos|lqx)'` und im Bootmenü (Limine) nachsehen, ob der
+   neue Kernel dort steht; einmal mit ihm starten, dann zeigt die Seite bei ihm „läuft“. Ist das
+   System nicht aktuell, scheitert das Installieren mit einer Meldung – dann erst `sudo pacman -Syu`.
+   **Liquorix** kommt aus einer eigenen Paketquelle. Die Rückfrage nennt deshalb zuerst zwei
+   Schritte: Paketquelle liquorix.net eintragen und ihrem Schlüssel vertrauen
+   (`C5AD B4F3 FEBB CE27 A3E5 4D7D 9AE4 0780 33F8 024D`, Steven Barrett). Gegenproben danach:
+   ```bash
+   tail -n 6 /etc/pacman.conf                                    # Abschnitt [liquorix] zwischen „>>> Liquorix“ und „<<< Liquorix“
+   sudo pacman-key --list-keys C5ADB4F3FEBBCE27A3E54D7D9AE4078033F8024D   # uid: Steven Barrett <steven@liquorix.net>
+   pacman -Si linux-lqx | grep -E '^(Repository|Version)'
+   ```
+   **Liquorix wieder entfernen:** „Entfernen“ beim Liquorix-Kernel (wenn er nicht läuft). Die
+   Rückfrage sagt, dass danach Quelle und Schlüssel ausgetragen werden; `tail /etc/pacman.conf`
+   zeigt dann keinen Abschnitt `[liquorix]` mehr, `sudo pacman-key --list-keys C5AD…` findet den
+   Schlüssel nicht. Steht die Quelle noch da, aber kein Liquorix-Kernel, bietet die Seite
+   „Austragen“ an.
 10. **Treiber:** Ein Knopf erscheint nur, wenn ein Profil oder ein Paket fehlt („Treiber einrichten
     (chwd)“ bzw. „Fehlende Pakete installieren“). Bei deinem Rechner ist alles da – dann gibt es
     keinen Knopf.

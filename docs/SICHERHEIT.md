@@ -1,6 +1,6 @@
 # Sicherheit von Desktop Studio
 
-Stand: 10.12.2026, Fassung 0.13. Durchgesehen wurden der ganze Quelltext der App
+Stand: 11.12.2026, Fassung 0.14. Durchgesehen wurden der ganze Quelltext der App
 (`apps/desktop-studio`), das Werkzeug für den Anmeldebildschirm (`packages/mikos-sddm`) und die
 Rust-Bausteine, die eingebaut werden. Diese Datei hält fest, wovor die App sich schützt, wo sie
 Systemrechte braucht und was bewusst offen bleibt. Bei jeder neuen Stelle mit Systemrechten oder
@@ -28,7 +28,7 @@ Werkzeug, das nur die Liste der Snapshots liest.
 | Wallpaper: Zusatzpaket | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar archlinux-wallpaper` | fester Paketname |
 | Theme/Profil: Fehlendes nachinstallieren | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar <Pakete>` | Pakete kommen aus einer festen Liste oder aus `pacman -Fqx` zu Dateinamen; jeder Name muss wie ein Paketname aussehen (Kleinbuchstaben, Ziffern, `@._+-`, nicht mit `-` oder `.` am Anfang) – Optionen lassen sich so nicht einschleusen |
 | System: Snapshots lesen (0.13) | `pkexec /usr/lib/desktop-studio/snapshots-lesen` | nimmt keine Argumente, führt nur `snapper --jsonout -c root list` aus. Polkit-Regel `org.mikos.desktop-studio.snapshots`: ohne Passwort, aber nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`, sonst `no`) – die Liste nennt Zeitpunkte und Paketbefehle, nichts Vertrauliches |
-| System: ändern (0.13) | `pkexec /usr/lib/desktop-studio/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.desktop-studio.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts` (fest auf linux-cachyos bzw. linux-cachyos-lts abgebildet), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Grafikpakete nur aus einer festen Liste; Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Pakete ohne `-y` (keine halbe Aktualisierung) |
+| System: ändern (0.13) | `pkexec /usr/lib/desktop-studio/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.desktop-studio.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts`/`bore`/`lqx` (fest auf linux-cachyos, -lts, -bore bzw. linux-lqx abgebildet; Liquorix siehe unten), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Grafikpakete nur aus einer festen Liste; Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Pakete ohne `-y` (keine halbe Aktualisierung) |
 | Anmeldebildschirm | `pkexec /usr/lib/mikos/sddm-hintergrund setzen BILD` bzw. `zuruecksetzen` | Pfad des Werkzeugs aus den Vorgaben von MikOS; die App nimmt es nur, wenn es ein absoluter Pfad zu einer Datei ist, die nur ihr Besitzer ändern darf. Die Polkit-Regel `org.mikos.sddm-hintergrund` gilt nur für genau dieses Programm (`auth_admin_keep`) |
 
 `pacman` wird nie über die Shell aufgerufen; alle Befehle laufen mit getrennten Argumenten
@@ -125,6 +125,28 @@ Aktualisierungen vor ([DEPENDABOT.md](DEPENDABOT.md)); beim Paketbau sind die Fa
 - **`LAYOUT_COMMAND` und `APPLY_COMMAND`** aus den Vorgaben werden ausgeführt. Die Vorgaben-Datei
   gehört root (`/usr/share/mikos/defaults.conf`); eine andere über `DESKTOP_STUDIO_DEFAULTS`
   betrifft nur den, der sie setzt.
+
+## Liquorix: eine fremde Paketquelle (0.14)
+
+Mike hat am 10.12. entschieden, den Liquorix-Kernel anzubieten, obwohl es ihn nur aus der eigenen
+Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
+
+- **Der Schlüssel gilt für alles.** pacman unterscheidet bei vertrauten Schlüsseln nicht nach
+  Quellen: Ein lokal signierter Schlüssel könnte Pakete jeder Quelle beglaubigen. Wer den Schlüssel
+  von Liquorix kontrolliert, hätte damit Zugang zum System – das steht so in der Rückfrage.
+- **Fester Fingerabdruck** `C5ADB4F3FEBBCE27A3E54D7D9AE4078033F8024D` (der Schlüssel, den
+  liquorix.net in seinem Installationsskript nennt, `9AE4078033F8024D`; abgeglichen mit
+  keys.openpgp.org und mit dem Namen, den die Probe vom Schlüsselserver bekommt). Geholt wird nach
+  dem vollen Fingerabdruck; signiert wird nur genau dieser Schlüssel.
+- **Ans Ende** von `/etc/pacman.conf`, nach allen anderen Quellen, mit `SigLevel = Required
+  DatabaseOptional`: Pakete müssen signiert sein; gleichnamige Pakete anderer Quellen gehen vor.
+- **Keine halbe Aktualisierung:** Beim Eintragen lädt das Werkzeug nur die Paketliste von
+  liquorix.net (eigene kurze pacman-Konfiguration), nicht alle Listen.
+- **Rückweg:** Mit dem Kernel trägt das Werkzeug Quelle und Schlüssel wieder aus – den Schlüssel
+  nur, wenn es ihn selbst geholt hat (`/var/lib/desktop-studio/liquorix-schluessel`). Eine von Hand
+  eingetragene Quelle fasst es nicht an.
+- Vor dem Eintragen legt das Werkzeug selbst einen Snapshot an (Quelle und Schlüssel sind keine
+  Paketvorgänge, snap-pac sähe sie nicht).
 
 ## Bewusste Entscheidungen der System-Seite (0.13)
 

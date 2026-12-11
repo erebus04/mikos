@@ -6,6 +6,17 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.14:
+
+- **Weitere Kernel:** Neben LTS und Standard bietet die Seite BORE (`linux-cachyos-bore`) und
+  Liquorix (`linux-lqx`) an (Tabelle `KERNELS` in `core/src/system.rs`, Abbildung `kernel_package`
+  in `helper/system-aendern`). Liquorix gibt es nur aus der Paketquelle seines Entwicklers:
+  `system-aendern` trägt sie markiert am Ende von `/etc/pacman.conf` ein, holt den Schlüssel nach
+  festem Fingerabdruck vom Schlüsselserver, signiert ihn lokal und lädt nur die Paketliste dieser
+  Quelle (eigene kurze pacman-Konfiguration, kein `-Sy` für alle). Mit dem Kernel gehen Quelle und
+  Schlüssel wieder (`liquorix-entfernen`). Bei NVIDIA mit Modul-Paketen statt DKMS gibt es zu
+  linux-lqx kein Modul – dann lehnen Plan und Werkzeug ab.
+
 Fassung 0.13:
 
 - **System mit Knöpfen.** Zwei Werkzeuge in `helper/`, installiert unter `/usr/lib/desktop-studio`
