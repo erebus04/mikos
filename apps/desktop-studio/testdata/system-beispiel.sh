@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Beispieldaten für die Seiten System und Drucker von Desktop Studio: ein nachgestelltes System
+# Beispieldaten für die Seiten System, Drucker und Vela von Desktop Studio: ein nachgestelltes System
 # unter ZIEL/root und Attrappen für pacman, snapper, checkupdates, systemctl (nur „show“), lpstat,
-# lpoptions, lp und ippfind unter ZIEL/stubs. Gebraucht im Paketbau (PKGBUILD, check) und in der
+# lpoptions, lp, ippfind und vulkaninfo unter ZIEL/stubs. Gebraucht im Paketbau (PKGBUILD, check) und in der
 # Probe (Bildschirmfotos mit Inhalt).
 #
 #   system-beispiel.sh ZIEL
 #
 # Danach: DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH desktop-studio --system
 #    bzw. DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH desktop-studio --drucker
-# Die Attrappe für pacman beantwortet nur -Q, -Qdtq und -Qi; alles andere geht an das echte pacman.
+# Die Attrappe für pacman beantwortet nur -Q, -Qdtq, -Qi, -Si mikos-vela, -Sp und -Rsp; alles andere
+# geht an das echte pacman.
 set -euo pipefail
 dest="${1:?Aufruf: system-beispiel.sh ZIEL}"
 root="$dest/root" stubs="$dest/stubs"
@@ -81,9 +82,17 @@ case "$1" in
         printf '%s\n' 'chwd 1.17.0-1' 'linux-cachyos 6.18.1-2' 'linux-cachyos-lts 6.12.60-1' 'mesa 1:25.3.2-1' \
           'vulkan-radeon 1:25.3.2-1' 'python-alt 3.1-2' 'qt5-alt 5.15.17-1' \
           'cups 2:2.4.21-1' 'cups-filters 2.0.1-3' 'ipp-usb 0.9.34-2' 'nss-mdns 0.15.1-3' 'print-manager 1:6.8.4-1' \
-          'system-config-printer 1.5.18-7'
+          'system-config-printer 1.5.18-7' 'pipewire 1:1.4.9-1' 'wireplumber 0.5.12-1'
         exit 0
       fi ;;
+  # Vela (Seite Vela): in der Paketquelle, noch nicht installiert; was dazukäme bzw. ginge
+  -Si) if [ "$2" = mikos-vela ]; then
+         printf 'Repository      : mikos\nName            : mikos-vela\nVersion         : 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1\nDownload Size   : 9.81 MiB\nInstalled Size  : 38.20 MiB\n'
+         exit 0
+       fi ;;
+  -Sp) printf '%s\n' 'mikos-vela 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1 10286694' 'wlroots0.20 0.20.1-1 1048576' \
+         'xdg-desktop-portal-wlr 0.8.1-1 52428'; exit 0 ;;
+  -Rsp) printf '%s\n' 'mikos-vela 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1' 'wlroots0.20 0.20.1-1'; exit 0 ;;
   -Qdtq) printf 'python-alt\nqt5-alt\n'; exit 0 ;;
   -Qi) printf 'Name            : python-alt\nVersion         : 3.1-2\nDescription     : Eine Bibliothek, die keiner mehr braucht\nInstalled Size  : 4.20 MiB\n\nName            : qt5-alt\nVersion         : 5.15.17-1\nDescription     : Überbleibsel einer älteren Anwendung\nInstalled Size  : 38.50 MiB\n\n'; exit 0 ;;
 esac
@@ -163,3 +172,19 @@ echo "HP DeskJet 2700 series [CN12AB34CD]${t}ipp${t}local.${t}localhost.${t}HP D
 echo "Kyocera FS-1020D${t}ipp${t}local.${t}KM2A4E21.local.${t}Kyocera FS-1020D${t}application/postscript,application/vnd.hp-pcl${t}${t}4509a320-00a0-008f-00b6-002507510eca${t}${t}"
 STUB
 chmod 755 "$stubs/systemctl" "$stubs/lpstat" "$stubs/lpoptions" "$stubs/lp" "$stubs/ippfind"
+
+# --- Vela ------------------------------------------------------------------------------------
+# Ein Prozessor mit x86-64-v3 (zwei Kerne) und die Grafikkarte von oben mit Vulkan 1.4; dazu
+# llvmpipe, das nicht zählt.
+flags='fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves'
+for n in 0 1; do
+  printf 'processor\t: %s\nvendor_id\t: AuthenticAMD\nmodel name\t: AMD Ryzen 7 5800X 8-Core Processor\nflags\t\t: %s\n\n' "$n" "$flags"
+done > "$root/proc/cpuinfo"
+cat > "$stubs/vulkaninfo" <<'STUB'
+#!/bin/sh
+printf '==========\nVULKANINFO\n==========\n\nVulkan Instance Version: 1.4.321\n\n\nDevices:\n========\n'
+printf 'GPU0:\n\tapiVersion         = 1.4.318\n\tdriverVersion      = 25.3.2\n\tvendorID           = 0x1002\n\tdeviceID           = 0x73bf\n'
+printf '\tdeviceType         = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU\n\tdeviceName         = AMD Radeon RX 6800 XT (RADV NAVI21)\n\tdriverName         = radv\n'
+printf 'GPU1:\n\tapiVersion         = 1.4.318\n\tdeviceType         = PHYSICAL_DEVICE_TYPE_CPU\n\tdeviceName         = llvmpipe (LLVM 21.1.6, 256 bits)\n\tdriverName         = llvmpipe\n'
+STUB
+chmod 755 "$stubs/vulkaninfo"

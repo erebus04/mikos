@@ -20,9 +20,10 @@ fn main() {
             "qml/SettingSketch.qml",
             "qml/SystemPage.qml",
             "qml/PrinterPage.qml",
+            "qml/VelaPage.qml",
         ]),
     )
-    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/printers.rs", "src/imaging.rs"])
+    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs"])
     // Bildverarbeitung mit Qt (lesen, zuschneiden, speichern)
     .include_dir("cpp")
     .cpp_files(["cpp/imaging.cpp", "cpp/imaging.h"])

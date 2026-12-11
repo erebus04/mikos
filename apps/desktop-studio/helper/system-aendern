@@ -17,6 +17,9 @@
 #                                                 Namensauflösung im Netz (nss-mdns in /etc/nsswitch.conf)
 #   system-aendern drucker-einrichten ADRESSE NAME  gefundenen Drucker ohne Treiber einrichten
 #   system-aendern drucker-entfernen NAME         eingerichteten Drucker entfernen
+#   system-aendern vela-installieren              Vela (Paket mikos-vela) installieren
+#   system-aendern vela-entfernen                 Vela samt Abhängigkeiten, die sonst keiner braucht,
+#                                                 entfernen – nicht, solange eine Vela-Sitzung läuft
 #
 # Drucker (Seite „Drucker“, seit 0.15) richtet das Werkzeug nur ohne Treiber ein: CUPS fragt den
 # Drucker selbst nach seinen Fähigkeiten (Modell „everywhere“, IPP Everywhere/AirPrint). Die
@@ -352,6 +355,28 @@ drucker_entfernen() {
   echo "Drucker $name entfernt."
 }
 
+# Vela (seit 0.16): nur das feste Paket aus der MikOS-Paketquelle. Ob der Rechner Vela tragen kann
+# (x86-64-v3, Vulkan 1.4), prüft die Seite vorher und sperrt sonst den Knopf.
+readonly VELA_PACKAGE=mikos-vela
+
+vela_installieren() {
+  installed "$VELA_PACKAGE" && fail "Vela ist schon installiert."
+  snapshot_before "dem Installieren von Vela"
+  "${PACMAN[@]}" -S --needed "$VELA_PACKAGE"
+  echo "Vela installiert."
+}
+
+vela_entfernen() {
+  installed "$VELA_PACKAGE" || fail "Vela ist nicht installiert."
+  if pgrep -x vela-compositor > /dev/null; then
+    fail "Vela läuft gerade – erst abmelden und in Plasma anmelden, dann entfernen."
+  fi
+  snapshot_before "dem Entfernen von Vela"
+  # -s: auch die Abhängigkeiten, die nur Vela gebraucht hat
+  "${PACMAN[@]}" -Rs "$VELA_PACKAGE"
+  echo "Vela entfernt."
+}
+
 (( $# > 0 )) || fail "Was soll ich tun? (siehe Kopf dieser Datei)"
 command=$1
 shift
@@ -369,6 +394,8 @@ case $command in
   drucken-einrichten) (( $# == 0 )) || fail "drucken-einrichten nimmt keine Argumente."; drucken_einrichten ;;
   drucker-einrichten) (( $# == 2 )) || fail "drucker-einrichten ADRESSE NAME"; drucker_einrichten "$1" "$2" ;;
   drucker-entfernen) (( $# == 1 )) || fail "drucker-entfernen NAME"; drucker_entfernen "$1" ;;
+  vela-installieren) (( $# == 0 )) || fail "vela-installieren nimmt keine Argumente."; vela_installieren ;;
+  vela-entfernen) (( $# == 0 )) || fail "vela-entfernen nimmt keine Argumente."; vela_entfernen ;;
   *) fail "Unbekannter Befehl: $command" ;;
 esac
 # Welche Snapshots dabei entstanden sind (snap-pac legt einen davor und einen danach an)

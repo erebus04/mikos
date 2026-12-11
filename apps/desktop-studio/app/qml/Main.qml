@@ -170,6 +170,13 @@ Kirigami.ApplicationWindow {
                 onTriggered: root.openPage(printerPage)
             },
             Kirigami.Action {
+                text: "Vela"
+                icon.name: "preferences-desktop-display"
+                checkable: true
+                QQC2.ActionGroup.group: pageGroup
+                onTriggered: root.openPage(velaPage)
+            },
+            Kirigami.Action {
                 text: "Info"
                 icon.name: "help-about"
                 checkable: true
@@ -211,6 +218,10 @@ Kirigami.ApplicationWindow {
     Component {
         id: printerPage
         PrinterPage {}
+    }
+    Component {
+        id: velaPage
+        VelaPage {}
     }
 
     Component {
@@ -257,8 +268,10 @@ Kirigami.ApplicationWindow {
         property int systemTicks: 0
         property int printerState: 0 // Drucker: 0 Einlesen, 1 Rückfrage, 2 Einrichten, 3 Testseite, 4 Foto, 6 erledigt
         property int printerTicks: 0
-        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, systemPage, printerPage, infoPage]
-        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "profile", "system", "drucker", "info"]
+        property int velaState: 0 // Vela: 0 Einlesen, 1 Rückfrage, 2 Installieren, 3 Foto, 6 erledigt
+        property int velaTicks: 0
+        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, systemPage, printerPage, velaPage, infoPage]
+        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "profile", "system", "drucker", "vela", "info"]
 
         function advance() {
             waiting = 0
@@ -580,6 +593,53 @@ Kirigami.ApplicationWindow {
                 })
                 return
             }
+            if (names[step - 1] === "vela" && current && current.backend && velaState < 6) {
+                // einlesen abwarten, die Rückfragen melden, die zum Installieren (bzw. Entfernen)
+                // öffnen, festhalten und bestätigen (pkexec ist eine Attrappe), dann die Seite festhalten
+                if (velaState === 0) {
+                    if ((current.backend.busy || !current.loaded) && ++velaTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Vela: " + (current.loaded ? current.selfTestSummary() : "nicht fertig geworden"))
+                    root.studio.report("Selbsttest Vela-Rückfragen: " + current.selfTestPlans())
+                    velaState = current.selfTestAskInstall() ? 1 : 3
+                    velaTicks = 0
+                    settle = 0
+                    return
+                }
+                if (velaState === 1) {
+                    if (root.studio.shotDir.length > 0 && ++settle < 3) {
+                        return
+                    }
+                    velaState = 2
+                    root.studio.report("Selbsttest Vela-Rückfrage: " + current.selfTestConfirmText())
+                    shoot(current.confirmView ?? root.pageStack, step + "-vela-rueckfrage", function () {
+                        current.confirmAsked()
+                        velaTicks = 0
+                    })
+                    return
+                }
+                if (velaState === 2) {
+                    if ((current.backend.working || current.backend.busy) && ++velaTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Vela ändern: " + (current.backend.working ? "nicht fertig geworden"
+                                       : (current.backend.resultOk ? "geklappt – " : "Fehler – ") + current.backend.resultText))
+                    velaState = 3
+                    settle = 0
+                    return
+                }
+                if (root.studio.shotDir.length > 0 && ++settle < 3) {
+                    return
+                }
+                velaState = 6
+                shoot(root.pageStack, step + "-vela", function () {
+                    if (current.flickable) {
+                        current.flickable.contentY = Math.max(0, current.flickable.contentHeight - current.flickable.height)
+                    }
+                })
+                return
+            }
             if (names[step - 1] === "info" && current && !reportDone) {
                 // den Bericht erzeugen und kopieren, wie es der Knopf der Seite tut
                 reportDone = true
@@ -755,7 +815,7 @@ Kirigami.ApplicationWindow {
                 return
             }
             shoot(root.pageStack, step + "-" + names[step - 1] + (names[step - 1] === "uebersicht" ? "-alle"
-                  : names[step - 1] === "wallpaper" || names[step - 1] === "system" || names[step - 1] === "drucker" ? "-ende" : ""), afterPage)
+                  : names[step - 1] === "wallpaper" || names[step - 1] === "system" || names[step - 1] === "drucker" || names[step - 1] === "vela" ? "-ende" : ""), afterPage)
         }
     }
 }
