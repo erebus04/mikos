@@ -505,7 +505,7 @@ Drei Karten:
 4. **Drucken** (Grundausstattung): Druckdienst „bereit, startet bei Bedarf“ (oder „läuft“),
    Druckersuche „an“, Druckernamen im Netz „werden aufgelöst (nss-mdns)“, ipp-usb „installiert“,
    Druckereinstellungen „da, mit Treiber-Empfehlung“. Gegenprobe für die Namen:
-   `grep '^hosts:' /etc/nsswitch.conf` (enthält `mdns_minimal [NOTFOUND=return]`) und
+   `grep '^hosts:' /etc/nsswitch.conf` (enthält `mdns4_minimal [NOTFOUND=return]`) und
    `getent hosts BRW….local` (der Name aus der Karte „Gefundene Drucker“).
    Fehlt etwas, steht oben gelb „Zum Drucken fehlt noch etwas“ mit „Drucken einrichten“. Probe:
    `sudo systemctl disable --now avahi-daemon.service`, „Neu suchen“: Druckersuche rot „aus“, im Netz

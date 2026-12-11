@@ -412,8 +412,10 @@ Anmeldung, 5 Snapshots eingestellt.
      im AUR. Mikes Entscheidungen: (1) MikOS liefert das Drucken mit – `mikos-desktop` zieht
      `cups`, `cups-filters`, `ipp-usb`, `nss-mdns`, `print-manager`, `system-config-printer`
      nach, keine Treiberpakete; `mikos-apply` schaltet `cups.socket` (oder lässt `cups.service`)
-     und `avahi-daemon` ein und trägt `mdns_minimal [NOTFOUND=return]` in die Zeile `hosts:` von
-     `/etc/nsswitch.conf` ein (vor resolve/files/dns, wie im Arch-Wiki) – ohne das erreicht CUPS
+     und `avahi-daemon` ein und trägt `mdns4_minimal [NOTFOUND=return]` in die Zeile `hosts:` von
+     `/etc/nsswitch.conf` ein (vor resolve/files/dns wie im Arch-Wiki, aber nur IPv4 wie Debian und
+     Ubuntu: mit `mdns_minimal` sprach CUPS in der Probe den eigenen Rechner über ::1 an, der
+     nachgestellte Drucker lehnte ab; mit `mdns4_minimal` lief alles durch) – ohne das erreicht CUPS
      einen gefundenen Netzwerkdrucker nicht: Es löst die dnssd-Adresse in den Rechnernamen
      (….local) auf und verbindet sich über ihn (echte Probe: „Temporary failure in name
      resolution“). `ippfind` kennt nur `{service_scheme}` und setzt in CUPS 2.4 ein „=“ davor; (2) keine Treiber aus dem AUR; (3) sein Drucker: Brother MFC-L8690CDW im

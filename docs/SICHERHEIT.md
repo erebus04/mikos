@@ -160,9 +160,9 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
 - **Testseite ohne Verwalterrechte:** `lp` darf jeder Benutzer; die App schickt nur die feste
   Testseite von CUPS an einen eingerichteten Drucker.
 - **/etc/nsswitch.conf:** Damit CUPS einen gefundenen Drucker unter seinem Namen (….local)
-  erreicht, trägt „Drucken einrichten“ (wie `mikos-apply`) `mdns_minimal [NOTFOUND=return]` in die
+  erreicht, trägt „Drucken einrichten“ (wie `mikos-apply`) `mdns4_minimal [NOTFOUND=return]` in die
   Zeile `hosts:` ein – nur, wenn dort noch kein mdns steht; mit eigenem Snapshot davor, über eine
-  Zwischendatei. `mdns_minimal` beantwortet nur Namen auf `.local` und lokale Adressen.
+  Zwischendatei. `mdns4_minimal` beantwortet nur Namen auf `.local` und lokale Adressen.
 - **Druckersuche heißt Avahi:** `avahi-daemon` kündigt im lokalen Netz auch den eigenen Rechner an
   (Name, Dienste wie die Druckerfreigabe, wenn sie jemand einschaltet). Das ist bei MikOS jetzt
   vorgegeben, weil sonst kein Netzwerkdrucker gefunden wird. Freigegeben wird nichts.

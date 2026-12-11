@@ -295,8 +295,9 @@ drucken_einrichten() {
   fi
 }
 
-# Trägt „mdns_minimal [NOTFOUND=return]“ in die Zeile hosts: ein – vor resolve, files oder dns,
-# wie im Arch-Wiki (Avahi, Hostname resolution).
+# Trägt „mdns4_minimal [NOTFOUND=return]“ in die Zeile hosts: ein – an der Stelle, die das
+# Arch-Wiki nennt (vor resolve, files oder dns), aber nur für IPv4 wie bei Debian und Ubuntu: Mit
+# IPv6 sprach CUPS in der Probe den eigenen Rechner über ::1 an statt über das Netz.
 nsswitch_mdns() {
   local tmp
   tmp=$(mktemp "$NSSWITCH.XXXXXX")
@@ -304,14 +305,14 @@ nsswitch_mdns() {
     /^[[:space:]]*hosts:/ && !done {
       out = "hosts:"; put = 0
       for (i = 2; i <= NF; i++) {
-        if (!put && ($i == "resolve" || $i == "files" || $i == "dns")) { out = out " mdns_minimal [NOTFOUND=return]"; put = 1 }
+        if (!put && ($i == "resolve" || $i == "files" || $i == "dns")) { out = out " mdns4_minimal [NOTFOUND=return]"; put = 1 }
         out = out " " $i
       }
-      if (!put) out = out " mdns_minimal [NOTFOUND=return]"
+      if (!put) out = out " mdns4_minimal [NOTFOUND=return]"
       print out; done = 1; next
     }
     { print }
-    END { if (!done) print "hosts: mymachines mdns_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files myhostname dns" }' "$NSSWITCH" > "$tmp"
+    END { if (!done) print "hosts: mymachines mdns4_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files myhostname dns" }' "$NSSWITCH" > "$tmp"
   chmod 644 "$tmp"
   mv "$tmp" "$NSSWITCH"
 }
@@ -327,8 +328,14 @@ drucker_einrichten() {  # <dnssd-Adresse> <Name>
   command -v lpadmin > /dev/null || fail "lpadmin fehlt (Paket cups)."
   ! queue_exists "$name" || fail "Einen Drucker „$name“ gibt es schon."
   # „everywhere“: CUPS fragt den Drucker selbst nach Papier, Farbe und Duplex – ohne Treiber.
-  # Ist der Drucker aus oder kann er das nicht, bricht lpadmin mit einer Meldung ab.
-  lpadmin -p "$name" -E -v "$uri" -m everywhere
+  # Ist der Drucker aus oder kann er das nicht, bricht lpadmin mit einer Meldung ab. CUPS lässt die
+  # halb angelegte Warteschlange dann noch eine Weile stehen; sie geht gleich wieder, damit ein
+  # zweiter Versuch nicht an „gibt es schon“ scheitert.
+  local out
+  if ! out=$(lpadmin -p "$name" -E -v "$uri" -m everywhere 2>&1); then
+    lpadmin -x "$name" > /dev/null 2>&1 || true
+    fail "Der Drucker ließ sich nicht einrichten (${out#lpadmin: }) – ist er eingeschaltet und im selben Netz?"
+  fi
   echo "Drucker $name eingerichtet."
   if ! lpstat -d 2> /dev/null | grep -q '^system default destination:'; then
     lpadmin -d "$name"

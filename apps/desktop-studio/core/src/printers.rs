@@ -32,7 +32,7 @@ pub const BASE: [(&str, &str); 6] = [
 /// Was in der Zeile `hosts:` von /etc/nsswitch.conf stehen muss, damit Namen wie
 /// `BRW105BAD2B1A3C.local` aufgelöst werden (über Avahi). Ohne das erreicht CUPS einen Drucker im
 /// Netz nicht, obwohl die Suche ihn findet: Es löst die gefundene Adresse in diesen Namen auf.
-pub const MDNS_HOSTS: &str = "mdns_minimal [NOTFOUND=return]";
+pub const MDNS_HOSTS: &str = "mdns4_minimal [NOTFOUND=return]";
 
 /// Die Testseite von CUPS.
 pub const TESTPAGE: &str = "/usr/share/cups/data/testprint";
@@ -1122,7 +1122,7 @@ mod tests {
         s3.base.fix = true;
         assert!(plan(&s3, "drucker-einrichten", &[s.found[0].id.clone()]).unwrap_err().contains("nss-mdns"));
         let p = plan(&s3, "drucken-einrichten", &[]).unwrap();
-        assert_eq!(p.lines, vec!["Druckernamen im Netz (….local) auflösen: „mdns_minimal [NOTFOUND=return]“ in die Zeile „hosts:“ von /etc/nsswitch.conf eintragen"]);
+        assert_eq!(p.lines, vec!["Druckernamen im Netz (….local) auflösen: „mdns4_minimal [NOTFOUND=return]“ in die Zeile „hosts:“ von /etc/nsswitch.conf eintragen"]);
         assert!(p.note.contains("Snapshot an"));
 
         // eingerichtet: dieselbe UUID in der Adresse

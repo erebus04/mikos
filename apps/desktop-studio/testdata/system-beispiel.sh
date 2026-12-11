@@ -106,7 +106,7 @@ chmod 755 "$stubs/pacman" "$stubs/snapper" "$stubs/checkupdates"
 # eingerichtet), derselbe HP und ein älterer Kyocera, der nur PostScript kann (braucht Treiber).
 # Am USB-Kabel: der HP (IPP über USB) und ein Samsung ohne IPP (braucht Treiber).
 install -d "$root/usr/share/cups/data"
-printf 'passwd: files systemd\nhosts: mymachines mdns_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files myhostname dns\n' \
+printf 'passwd: files systemd\nhosts: mymachines mdns4_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files myhostname dns\n' \
   > "$root/etc/nsswitch.conf"
 printf '%%!PS testprint\n' > "$root/usr/share/cups/data/testprint"
 usb() { # gerät datei=wert …
