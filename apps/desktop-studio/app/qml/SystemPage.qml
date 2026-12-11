@@ -111,7 +111,8 @@ Kirigami.ScrollablePage {
 
     // Für den Selbsttest: einen anderen Kernel als Standard wählen und die Rückfrage öffnen.
     function selfTestAskStandard() {
-        const choice = bootChoices.find(c => !c.current)
+        // am liebsten LTS (der übliche Reserve-Kernel), sonst der erste, der es noch nicht ist
+        const choice = bootChoices.find(c => !c.current && c.kind === "lts") ?? bootChoices.find(c => !c.current)
         if (!can.change || !boot.settable || !choice) {
             return false
         }

@@ -6,6 +6,23 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.17:
+
+- **Updates installieren** (Seite System, Karte Aktualisierungen): Nach der Suche „Jetzt
+  aktualisieren“ – `system-aendern aktualisieren` (`pacman -Syu`, danach `flatpak --system update`),
+  dann die Flatpak-Apps des Benutzers ohne Verwalterrechte (`system::update_user_flatpaks`). Die
+  Ausgabe kommt zeilenweise in die Oberfläche (`Runner::run_lines`, Standard- und Fehlerausgabe in
+  einer Leitung; gelesen in einem eigenen Faden, damit ein offen gehaltener Nachkomme das Ende
+  nicht aufhält). Dafür braucht der Bau Rust ab 1.87 (`std::io::pipe`).
+- **Bootmenü und Standard-Kernel** (Karte Kernel): Gelesen wird limine.conf – direkt oder über
+  `bootmenue-lesen` (pkexec ohne Passwort). Je Kernel „Standard“ bzw. „fehlt im Bootmenü“ mit „Ins
+  Bootmenü“ (`system-aendern bootmenue-eintragen`, ruft `limine-mkinitcpio <kernel>`). „Standard-Kernel“
+  (`system-aendern standard-kernel`): BOOT_ORDER in /etc/default/limine nennt den Kernel zuerst
+  (Muster, die ihn auch träfen, etwa `*lts`, fallen weg – sonst setzt limine-entry-tool ihn nach
+  hinten, geprüft in der Probe), `default_entry: 2`, `remember_last_entry: no`, dann
+  `limine-mkinitcpio <kernel>` (etwa 10 s; ordnet ihn nach BOOT_ORDER ein) und Prüfung; sonst
+  Rückweg über `limine-update`. Mike, 11.12.: fester Kernel statt „zuletzt gewählter“.
+
 Fassung 0.16:
 
 - **Seite Vela** (`core/src/vela.rs`, `app/src/vela.rs`, `app/qml/VelaPage.qml`). Installiert und
