@@ -347,7 +347,7 @@ fn check_sound(installed: &BTreeMap<String, String>) -> Check {
     } else if missing.is_empty() {
         Check { ok: true, known: true, detail: "PipeWire und WirePlumber sind da".into() }
     } else {
-        Check { ok: false, known: true, detail: format!("{} {} – kommt mit Vela", missing.join(" und "), if missing.len() == 1 { "fehlt" } else { "fehlen" }) }
+        Check { ok: false, known: true, detail: format!("{} – {}", missing.join(" und "), if missing.len() == 1 { "fehlt, kommt mit Vela" } else { "fehlen, kommen mit Vela" }) }
     }
 }
 

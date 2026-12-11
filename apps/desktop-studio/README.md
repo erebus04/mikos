@@ -6,6 +6,21 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.16:
+
+- **Seite Vela** (`core/src/vela.rs`, `app/src/vela.rs`, `app/qml/VelaPage.qml`). Installiert und
+  entfernt die zweite Desktop-Umgebung Vela (Paket `mikos-vela` aus der MikOS-Paketquelle) über
+  `system-aendern vela-installieren` bzw. `vela-entfernen` – fester Paketname, keine Argumente,
+  Snapshot davor; Entfernen mit `pacman -Rs` (auch die Abhängigkeiten, die nur Vela braucht), nicht
+  solange `vela-compositor` läuft. Vorher prüft die Seite die Voraussetzungen aus Velas README und
+  sperrt das Installieren, solange eine fehlt (Mike, 11.12.): Prozessor x86-64-v3 (die Liste von
+  `vela-cpu-check`, gelesen aus `/proc/cpuinfo`), eine echte Grafikkarte mit Vulkan 1.4
+  (`vulkaninfo --summary`, Paket `vulkan-tools` neu als Abhängigkeit; llvmpipe zählt nicht),
+  Kernel ab 6.5. PipeWire und WirePlumber nur zur Auskunft (kommen mit Vela). Was dazukäme bzw.
+  ginge: `pacman -Sp` bzw. `pacman -Rsp` mit `--print-format`, ohne Verwalterrechte. „Abmelden …“
+  öffnet den Abmelden-Dialog von Plasma (`org.kde.LogoutPrompt`). `desktop-studio --vela` gibt
+  den Stand als Text aus.
+
 Fassung 0.15:
 
 - **Seite Drucker** (`core/src/printers.rs`, `app/src/printers.rs`, `app/qml/PrinterPage.qml`).

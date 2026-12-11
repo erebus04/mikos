@@ -18,7 +18,7 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 ### B. Starten
 - [ ] „Desktop Studio“ steht im Startmenü und öffnet sich
 - [ ] Das Fenster sieht aus wie die übrigen KDE-Programme (Farben, Stil, Symbole)
-- [ ] Seitenleiste mit Übersicht, Wallpaper, Layout, Theme, Profile – jeweils mit Symbol
+- [ ] Seitenleiste mit Übersicht, Wallpaper, Layout, Theme, Profile, System, Drucker, Vela – jeweils mit Symbol
 - [ ] „Info“ unten in der Seitenleiste zeigt die Fassung der App und die Lizenz
 - [ ] „Bericht kopieren“ auf der Info-Seite: Der eingefügte Text beginnt mit „Desktop Studio“ und der Fassung, nennt die Sitzung „KDE“ und die Leisten
 - [ ] In der Plasma-Sitzung steht kein gelber Hinweis über den Seiten
@@ -151,6 +151,16 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Druckersuche aus (`sudo systemctl disable --now avahi-daemon`): rot, gelber Hinweis; „Drucken einrichten“ schaltet sie wieder ein
 - [ ] „Druckereinstellungen“ öffnet die Druckerverwaltung von KDE
 - [ ] Dauer der Suche beim Öffnen der Seite: ____ Sekunden
+
+### H3. Vela (neu in 0.16)
+- [ ] Voraussetzungen: Prozessor, Grafik (Name der Grafikkarte, Vulkan 1.4) und Kernel grün
+- [ ] Karte „Vela“: „Nicht installiert“, Fassung in der Paketquelle, was dazukäme
+- [ ] „Vela installieren“: Rückfrage verständlich; danach grün, `pacman -Q mikos-vela` findet es, Snapshot ist da
+- [ ] „Abmelden …“ öffnet den Abmelden-Dialog; im Anmeldebildschirm gibt es die Sitzung „Vela“
+- [ ] Vela startet; zurück zu Plasma geht
+- [ ] In Vela angemeldet: „läuft gerade“, „Vela entfernen“ gesperrt
+- [ ] „Vela entfernen“ (in Plasma): danach „Nicht installiert“, keine Sitzung „Vela“ mehr, `pacman -Qdtq` ohne neue Waisen
+- [ ] Dauer des Installierens: ____ Minuten
 
 ### I. Nichts verbogen
 - [ ] `pacman -Qkk mikos-settings mikos-sddm` meldet keine veränderten Dateien

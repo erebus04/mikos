@@ -40,7 +40,7 @@ Im Startmenü „Desktop Studio“ suchen und öffnen, oder im Terminal:
 desktop-studio
 ```
 Erwartet: ein Fenster im Aussehen der übrigen KDE-Programme (Farben und Stil von MikOS), links
-eine Seitenleiste mit Übersicht, Wallpaper, Layout, Theme und Profile, darunter abgesetzt „Info“. Die
+eine Seitenleiste mit Übersicht, Wallpaper, Layout, Theme, Profile, System, Drucker und Vela, darunter abgesetzt „Info“. Die
 Info-Seite nennt die Fassung der App (dieselbe wie `desktop-studio --version`), die Lizenz und
 die Fassung der MikOS-Vorgaben.
 
@@ -516,12 +516,55 @@ Worauf zu achten ist: ob dein Brother gefunden wird und ohne Treiber druckt (auc
 Farbe); wie lange „Suche nach Druckern im Netz …“ dauert; ob ein anderer Drucker (z. B. bei der
 Arbeit) falsch eingeordnet wird.
 
+## H3. Vela (neu in 0.16)
+
+Die Seite steht in der Seitenleiste unter „Drucker“. Sie installiert Vela als zweite Sitzung neben
+Plasma; Plasma bleibt, wie es ist. Vela ist Beta.
+
+```bash
+desktop-studio --vela             # derselbe Stand als Text
+```
+
+1. **Voraussetzungen:** Prozessor, Grafik und Kernel grün mit Häkchen. Auf deinem Notebook steht bei
+   Grafik der Name der Grafikkarte und „(Vulkan 1.4)“. Gegenproben:
+   ```bash
+   vulkaninfo --summary | grep -E 'apiVersion|deviceName|deviceType'
+   uname -r
+   ```
+   Fehlt eine Voraussetzung, steht sie rot, und „Vela installieren“ ist ausgegraut, mit dem Grund
+   darunter. Ton (PipeWire und WirePlumber) ist nur eine Auskunft.
+2. **Installieren:** Die Karte „Vela“ zeigt „Nicht installiert“, die Fassung in der
+   MikOS-Paketquelle und wie viel dazukäme. Die Rückfrage nennt das Paket, die zusätzlichen Pakete,
+   was herunterzuladen ist, dass Plasma bleibt, und dass vorher ein Snapshot entsteht. Nach dem
+   Passwort dauert es ein paar Minuten; danach grün „Vela ist installiert. Zum Ausprobieren
+   abmelden …“. Gegenproben:
+   ```bash
+   pacman -Q mikos-vela
+   cat /usr/share/doc/mikos-vela/STAND
+   ls /usr/share/wayland-sessions/          # plasma.desktop und vela.desktop
+   snapper -c root list | tail -n 3         # Snapshot „vor dem Installieren von Vela“ (bzw. von snap-pac)
+   ```
+3. **Ausprobieren:** „Abmelden …“ öffnet den Abmelden-Dialog von Plasma. Im Anmeldebildschirm unten
+   links die Sitzung „Vela“ wählen und anmelden. Zurück: abmelden, Sitzung „Plasma“ wählen. Dabei
+   prüfen: ob Vela startet, auf beiden Bildschirmen des Ultrawide richtig aussieht, Ton geht und die
+   deutschen Texte da sind ([VELA-TEST.md](VELA-TEST.md)).
+4. **In Vela angemeldet** (Desktop Studio in Vela öffnen, oben gelber Hinweis, dass es keine
+   Plasma-Sitzung ist): Die Karte zeigt „läuft gerade“ und „Du bist gerade in Vela angemeldet“;
+   „Vela entfernen“ ist gesperrt.
+5. **Entfernen** (wieder in Plasma): Die Rückfrage nennt die Pakete, die gehen, und dass
+   `~/.config/vela` bleibt. Danach steht „Nicht installiert“, und `pacman -Q mikos-vela` findet
+   nichts mehr. Im Anmeldebildschirm gibt es keine Sitzung „Vela“ mehr.
+
+Worauf zu achten ist: ob die Voraussetzungen auf deinem Notebook stimmen (vor allem die Grafik);
+wie lange das Installieren dauert; ob nach dem Entfernen etwas von Vela übrig bleibt
+(`pacman -Qdtq` zeigt keine Waisen, die vorher nicht da waren).
+
 ## I. Nichts verbogen
 
 Die Übersicht ändert nichts; Wallpaper-, Layout-, Theme- und Profil-Seite ändern nur deine eigenen
 Einstellungen und legen Zuschnitte, Sicherungen, Themes, Layouts und Profile in deinem
 Benutzerordner ab. Systemrechte braucht die App nur zum Nachinstallieren von Paketen, für den
-Hintergrund des Anmeldebildschirms und für die Knöpfe der System-Seite – jeweils mit
+Hintergrund des Anmeldebildschirms und für die Knöpfe der Seiten System, Drucker und Vela – jeweils mit
 Passwortabfrage ([SICHERHEIT.md](SICHERHEIT.md)).
 Gegenproben nach dem Test:
 ```bash

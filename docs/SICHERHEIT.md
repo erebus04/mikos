@@ -1,6 +1,6 @@
 # Sicherheit von Desktop Studio
 
-Stand: 11.12.2026, Fassung 0.15. Durchgesehen wurden der ganze Quelltext der App
+Stand: 11.12.2026, Fassung 0.16. Durchgesehen wurden der ganze Quelltext der App
 (`apps/desktop-studio`), das Werkzeug für den Anmeldebildschirm (`packages/mikos-sddm`) und die
 Rust-Bausteine, die eingebaut werden. Diese Datei hält fest, wovor die App sich schützt, wo sie
 Systemrechte braucht und was bewusst offen bleibt. Bei jeder neuen Stelle mit Systemrechten oder
@@ -28,7 +28,7 @@ Werkzeug, das nur die Liste der Snapshots liest.
 | Wallpaper: Zusatzpaket | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar archlinux-wallpaper` | fester Paketname |
 | Theme/Profil: Fehlendes nachinstallieren | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar <Pakete>` | Pakete kommen aus einer festen Liste oder aus `pacman -Fqx` zu Dateinamen; jeder Name muss wie ein Paketname aussehen (Kleinbuchstaben, Ziffern, `@._+-`, nicht mit `-` oder `.` am Anfang) – Optionen lassen sich so nicht einschleusen |
 | System: Snapshots lesen (0.13) | `pkexec /usr/lib/desktop-studio/snapshots-lesen` | nimmt keine Argumente, führt nur `snapper --jsonout -c root list` aus. Polkit-Regel `org.mikos.desktop-studio.snapshots`: ohne Passwort, aber nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`, sonst `no`) – die Liste nennt Zeitpunkte und Paketbefehle, nichts Vertrauliches |
-| System: ändern (0.13) | `pkexec /usr/lib/desktop-studio/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.desktop-studio.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts`/`bore`/`lqx` (fest auf linux-cachyos, -lts, -bore bzw. linux-lqx abgebildet; Liquorix siehe unten), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Grafikpakete nur aus einer festen Liste; Druckpakete nur aus einer festen Liste (0.15); Drucker einrichten nur mit `dnssd://…._ipp(s)._tcp.local/?uuid=<UUID>` (wie die Suche im Netz sie liefert) und `lpadmin -m everywhere` (ohne Treiber), Druckernamen nur aus Buchstaben, Ziffern, `-` und `_`, nicht mit `-` am Anfang, kein Überschreiben eines vorhandenen Druckers; Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Pakete ohne `-y` (keine halbe Aktualisierung) |
+| System: ändern (0.13) | `pkexec /usr/lib/desktop-studio/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.desktop-studio.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts`/`bore`/`lqx` (fest auf linux-cachyos, -lts, -bore bzw. linux-lqx abgebildet; Liquorix siehe unten), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Grafikpakete nur aus einer festen Liste; Druckpakete nur aus einer festen Liste (0.15); Drucker einrichten nur mit `dnssd://…._ipp(s)._tcp.local/?uuid=<UUID>` (wie die Suche im Netz sie liefert) und `lpadmin -m everywhere` (ohne Treiber), Druckernamen nur aus Buchstaben, Ziffern, `-` und `_`, nicht mit `-` am Anfang, kein Überschreiben eines vorhandenen Druckers; Vela nur das feste Paket `mikos-vela`, ohne Argumente, Entfernen nicht, solange `vela-compositor` läuft (0.16); Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Pakete ohne `-y` (keine halbe Aktualisierung) |
 | Anmeldebildschirm | `pkexec /usr/lib/mikos/sddm-hintergrund setzen BILD` bzw. `zuruecksetzen` | Pfad des Werkzeugs aus den Vorgaben von MikOS; die App nimmt es nur, wenn es ein absoluter Pfad zu einer Datei ist, die nur ihr Besitzer ändern darf. Die Polkit-Regel `org.mikos.sddm-hintergrund` gilt nur für genau dieses Programm (`auth_admin_keep`) |
 
 `pacman` wird nie über die Shell aufgerufen; alle Befehle laufen mit getrennten Argumenten
@@ -166,6 +166,23 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
 - **Druckersuche heißt Avahi:** `avahi-daemon` kündigt im lokalen Netz auch den eigenen Rechner an
   (Name, Dienste wie die Druckerfreigabe, wenn sie jemand einschaltet). Das ist bei MikOS jetzt
   vorgegeben, weil sonst kein Netzwerkdrucker gefunden wird. Freigegeben wird nichts.
+
+## Vela (0.16)
+
+- **Ein Paket, fest benannt.** `vela-installieren` und `vela-entfernen` nehmen keine Argumente; das
+  Werkzeug installiert nur `mikos-vela` aus den eingetragenen Paketquellen (`pacman -S --needed`,
+  ohne `-y`) und entfernt es mit `pacman -Rs` – genau die Pakete, die die Rückfrage nennt
+  (`pacman -Rsp`). Snapshot davor wie bei allen Paketvorgängen.
+- **Voraussetzungen prüft die Seite, nicht das Werkzeug.** Prozessor, Grafik und Kernel liest die
+  App ohne Verwalterrechte (`/proc/cpuinfo`, `vulkaninfo`, `/proc/sys/kernel/osrelease`) und sperrt
+  den Knopf. Wer das Werkzeug von Hand mit Passwort aufruft, kann Vela auch ohne sie installieren –
+  das schadet nichts außer einer Sitzung, die nicht startet; Plasma bleibt unberührt.
+- **Nicht im Betrieb entfernen:** Läuft `vela-compositor` (irgendein Benutzer ist in Vela
+  angemeldet), lehnt das Werkzeug das Entfernen ab.
+- **Vela ist fremder Code in Beta**, gebaut aus dem Fork `erebus04/vela` (Stand des Originals plus
+  eigener Branches, siehe `packages/mikos-vela`). Velas eigener Update-Dienst ist abgeschaltet;
+  Updates kommen nur über die MikOS-Paketquelle. Die Einstellungen in `~/.config/vela` bleiben beim
+  Entfernen (gehören dem Benutzer).
 
 ## Bewusste Entscheidungen der System-Seite (0.13)
 
