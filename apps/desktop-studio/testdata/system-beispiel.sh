@@ -151,12 +151,12 @@ echo "request id is $2-7 (1 file(s))"
 STUB
 cat > "$stubs/ippfind" <<'STUB'
 #!/bin/sh
-# Felder wie bei „ippfind … --exec printf …“: Name, Diensttyp, Domäne, Rechner, ty, pdl, URF, UUID,
+# Felder wie bei „ippfind … --exec printf …“: Name, Schema (ipp/ipps), Domäne, Rechner, ty, pdl, URF, UUID,
 # usb_HWID, usb_SER (Tabulator dazwischen)
 t=$(printf '\t')
-echo "Brother MFC-L8690CDW series${t}_ipp._tcp${t}local.${t}BRW105BAD2B1A3C.local.${t}Brother MFC-L8690CDW series${t}application/octet-stream,image/urf,image/pwg-raster,application/pdf,image/jpeg${t}W8,SRGB24,CP1,IS1-4,MT1-3-4-5-8,OB10,PQ4,RS300-600,V1.4,DM1${t}e3248000-80ce-11db-8000-30055c773bcf${t}${t}"
-echo "Brother MFC-L8690CDW series${t}_ipps._tcp${t}local.${t}BRW105BAD2B1A3C.local.${t}Brother MFC-L8690CDW series${t}application/octet-stream,image/urf,image/pwg-raster,application/pdf,image/jpeg${t}W8,SRGB24,CP1,IS1-4,MT1-3-4-5-8,OB10,PQ4,RS300-600,V1.4,DM1${t}e3248000-80ce-11db-8000-30055c773bcf${t}${t}"
-echo "HP DeskJet 2700 series [CN12AB34CD]${t}_ipp._tcp${t}local.${t}localhost.${t}HP DeskJet 2700 series${t}application/pdf,image/urf,image/pwg-raster,image/jpeg${t}V1.4,W8,SRGB24,RS300-600,DM1${t}5b0a5c4e-1d2f-4a51-9e2a-0c3d4e5f6a7b${t}03f0:3d53${t}CN12AB34CD"
-echo "Kyocera FS-1020D${t}_ipp._tcp${t}local.${t}KM2A4E21.local.${t}Kyocera FS-1020D${t}application/postscript,application/vnd.hp-pcl${t}${t}4509a320-00a0-008f-00b6-002507510eca${t}${t}"
+echo "Brother MFC-L8690CDW series${t}ipp${t}local.${t}BRW105BAD2B1A3C.local.${t}Brother MFC-L8690CDW series${t}application/octet-stream,image/urf,image/pwg-raster,application/pdf,image/jpeg${t}W8,SRGB24,CP1,IS1-4,MT1-3-4-5-8,OB10,PQ4,RS300-600,V1.4,DM1${t}e3248000-80ce-11db-8000-30055c773bcf${t}${t}"
+echo "Brother MFC-L8690CDW series${t}ipps${t}local.${t}BRW105BAD2B1A3C.local.${t}Brother MFC-L8690CDW series${t}application/octet-stream,image/urf,image/pwg-raster,application/pdf,image/jpeg${t}W8,SRGB24,CP1,IS1-4,MT1-3-4-5-8,OB10,PQ4,RS300-600,V1.4,DM1${t}e3248000-80ce-11db-8000-30055c773bcf${t}${t}"
+echo "HP DeskJet 2700 series [CN12AB34CD]${t}ipp${t}local.${t}localhost.${t}HP DeskJet 2700 series${t}application/pdf,image/urf,image/pwg-raster,image/jpeg${t}V1.4,W8,SRGB24,RS300-600,DM1${t}5b0a5c4e-1d2f-4a51-9e2a-0c3d4e5f6a7b${t}03f0:3d53${t}CN12AB34CD"
+echo "Kyocera FS-1020D${t}ipp${t}local.${t}KM2A4E21.local.${t}Kyocera FS-1020D${t}application/postscript,application/vnd.hp-pcl${t}${t}4509a320-00a0-008f-00b6-002507510eca${t}${t}"
 STUB
 chmod 755 "$stubs/systemctl" "$stubs/lpstat" "$stubs/lpoptions" "$stubs/lp" "$stubs/ippfind"

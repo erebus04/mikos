@@ -442,7 +442,7 @@ fn search_network(runner: &mut dyn Runner, notes: &mut Vec<String>) -> Vec<Found
         .iter()
         .map(|s| (*s).to_string())
         .collect();
-    for key in ["{service_name}", "{service_regtype}", "{service_domain}", "{service_hostname}", "{txt_ty}", "{txt_pdl}", "{txt_urf}", "{txt_uuid}", "{txt_usb_hwid}", "{txt_usb_ser}"] {
+    for key in ["{service_name}", "{service_scheme}", "{service_domain}", "{service_hostname}", "{txt_ty}", "{txt_pdl}", "{txt_urf}", "{txt_uuid}", "{txt_usb_hwid}", "{txt_usb_ser}"] {
         args.push(key.to_string());
     }
     args.push(";".to_string());
@@ -470,10 +470,11 @@ fn parse_found(text: &str) -> Vec<Found> {
             continue;
         }
         let at = |i: usize| f.get(i).copied().unwrap_or("");
-        let (name, regtype, domain, hostname, ty, pdl, urf, uuid, hwid, serial) = (at(0), at(1), at(2), at(3), at(4), at(5), at(6), at(7), at(8), at(9));
-        let scheme = match regtype.trim_end_matches('.') {
-            "_ipp._tcp" => "_ipp",
-            "_ipps._tcp" => "_ipps",
+        // Diensttyp: ippfind kennt nur das Schema (`{service_scheme}`: ipp, ipps), nicht `_ipp._tcp`
+        let (name, scheme, domain, hostname, ty, pdl, urf, uuid, hwid, serial) = (at(0), at(1), at(2), at(3), at(4), at(5), at(6), at(7), at(8), at(9));
+        let scheme = match scheme.trim() {
+            "ipp" => "_ipp",
+            "ipps" => "_ipps",
             _ => continue,
         };
         let uuid = uuid.trim().trim_start_matches("urn:uuid:").to_lowercase();
@@ -893,7 +894,7 @@ mod tests {
                          Id=cups.service\nLoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\n\n\
                          Id=avahi-daemon.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n";
     const ALL: &str = "cups 2:2.4.21-1\ncups-filters 2.0.1-3\nipp-usb 0.9.34-2\nprint-manager 1:6.8.4-1\nsystem-config-printer 1.5.18-7\n";
-    const BROTHER: &str = "Brother MFC-L8690CDW series\t_ipp._tcp\tlocal.\tBRW105BAD2B1A3C.local.\tBrother MFC-L8690CDW series\t\
+    const BROTHER: &str = "Brother MFC-L8690CDW series\tipp\tlocal.\tBRW105BAD2B1A3C.local.\tBrother MFC-L8690CDW series\t\
                            application/octet-stream,image/urf,image/pwg-raster,application/pdf\tW8,SRGB24,CP1,IS1-4,MT1-3-4-5-8,OB10,PQ4,RS300-600,V1.4,DM1\t\
                            e3248000-80ce-11db-8000-30055c773bcf\t\t";
 
@@ -954,10 +955,10 @@ mod tests {
 
     #[test]
     fn gefundene_drucker() {
-        let ipps = BROTHER.replacen("_ipp._tcp", "_ipps._tcp", 1);
-        let usb = "HP DeskJet 2700 series [9A1B2C]\t_ipp._tcp\tlocal.\tlocalhost.\tHP DeskJet 2700 series\timage/urf,application/pdf\t\t\
+        let ipps = BROTHER.replacen("\tipp\t", "\tipps\t", 1);
+        let usb = "HP DeskJet 2700 series [9A1B2C]\tipp\tlocal.\tlocalhost.\tHP DeskJet 2700 series\timage/urf,application/pdf\t\t\
                    5b0a5c4e-1d2f-4a51-9e2a-0c3d4e5f6a7b\t03f0:3d53\tCN12AB34CD";
-        let old = "Laser im Flur\t_ipp._tcp\tlocal.\tlaser.local.\tKyocera FS-1020\tapplication/postscript\t\t\t\t";
+        let old = "Laser im Flur\tipp\tlocal.\tlaser.local.\tKyocera FS-1020\tapplication/postscript\t\t\t\t";
         // (die letzte Zeile ohne die leeren Felder am Ende – so kommt sie aus dem Runner)
         let list = parse_found(&format!("{ipps}\n{BROTHER}\n{usb}\nkaputt\n{}", old.trim_end()));
         assert_eq!(list.len(), 3);
@@ -1017,7 +1018,7 @@ mod tests {
         assert!(!found[0].driverless && found[0].hint.contains("Treiber"));
         assert!(found[1].driverless && found[1].hint.contains("nicht gefunden"));
         // über ipp-usb schon im Netz gefunden: nicht doppelt
-        let mut found = parse_found("HP DeskJet 2700 series [CN12]\t_ipp._tcp\tlocal.\tlocalhost.\tHP DeskJet 2700 series\timage/urf\t\t5b0a5c4e-1d2f-4a51-9e2a-0c3d4e5f6a7b\t03f0:3d53\tCN12AB34CD");
+        let mut found = parse_found("HP DeskJet 2700 series [CN12]\tipp\tlocal.\tlocalhost.\tHP DeskJet 2700 series\timage/urf\t\t5b0a5c4e-1d2f-4a51-9e2a-0c3d4e5f6a7b\t03f0:3d53\tCN12AB34CD");
         add_usb(&places, &installed, &mut found);
         assert_eq!(found.len(), 2);
         assert_eq!(found.iter().filter(|f| f.model.contains("DeskJet")).count(), 1);
@@ -1053,7 +1054,8 @@ mod tests {
         assert!(q.default && !q.driverless && q.state == "angehalten" && q.host == "192.168.1.20");
         assert_eq!(s.found.len(), 1);
         assert_eq!(s.found[0].suggested, "Brother_MFC-L8690CDW_series");
-        assert!(r.calls.iter().any(|c| c.starts_with("ippfind -T 2 _ipp._tcp _ipps._tcp --exec /usr/bin/printf") && c.ends_with("{txt_usb_ser} ;")));
+        assert!(r.calls.iter().any(|c| c.starts_with("ippfind -T 2 _ipp._tcp _ipps._tcp --exec /usr/bin/printf")
+            && c.contains("{service_name} {service_scheme} {service_domain}") && c.ends_with("{txt_usb_ser} ;")));
         let text = s.text();
         assert!(text.contains("Druckdienst:     CUPS 2:2.4.21-1 – bereit (startet bei Bedarf)"), "{text}");
         assert!(text.contains("Eingerichtet:    Flur (Standard) – Treiber: Generic PCL 6/PCL XL Printer Foomatic/pxlcolor – Netzwerk (192.168.1.20) – angehalten"), "{text}");
