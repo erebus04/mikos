@@ -355,6 +355,12 @@ Kirigami.ScrollablePage {
                 onTextChanged: {
                     if (page.backend.working) {
                         cursorPosition = length
+                        Qt.callLater(() => {
+                            const f = logView.contentItem
+                            if (f && f.contentHeight > f.height) {
+                                f.contentY = f.contentHeight - f.height
+                            }
+                        })
                     }
                 }
             }
@@ -575,7 +581,7 @@ Kirigami.ScrollablePage {
                         model: page.bootChoices
                         textRole: "text"
                         currentIndex: page.bootChoiceIndex
-                        displayText: currentIndex < 0 ? "– zuletzt gewählter Eintrag –" : currentText
+                        displayText: currentIndex < 0 ? "zuletzt gewählter Eintrag" : currentText
 
                         // nach jedem Einlesen wieder den tatsächlichen Stand zeigen
                         Connections {

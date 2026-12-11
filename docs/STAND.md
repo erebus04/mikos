@@ -455,6 +455,31 @@ Anmeldung, 5 Snapshots eingestellt.
      nichts verwaist. Im Container sperrt die Seite richtig (keine Grafikkarte). Den Stand aus
      `/usr/share/doc/mikos-vela/STAND` zeigt sie nur außerhalb des Containers (das Arch-Abbild
      lässt `usr/share/doc` weg).
+   - **0.17.0 Updates und Bootmenü – 11.12.** Mike: „zu der Update-Prüfung noch einen
+     Installations-Button“, „wenn ein Kernel installiert wird, soll er auch in Limine auswählbar
+     sein“, „eine Einstellung, welcher als Standard gebootet wird“. Entscheidungen: der Knopf
+     aktualisiert Systempakete **und** Flatpak-Apps; **fester Kernel** statt „zuletzt gewählter“.
+     Stand bei Mike (Fotos 11.12.): limine 12.11.3, limine-mkinitcpio-hook 1.41.0, alle drei Kernel
+     im Bootmenü (das Eintragen klappt also), `default_entry: 2`, `remember_last_entry: yes`,
+     /etc/default/limine mit `BOOT_ORDER="*, *lts, *fallback, Snapshots"` und
+     `TARGET_OS_NAME="MikOS"`, keine eingetragene Prüfsumme. Umsetzung: „Jetzt aktualisieren“
+     (`system-aendern aktualisieren`: `pacman -Syu`, `flatpak --system update`; die eigenen
+     Flatpak-Apps ohne Verwalterrechte; Ausgabe laufend in der App, `stdbuf -oL`). Kernel-Karte
+     liest limine.conf (direkt oder `bootmenue-lesen`, Polkit ohne Passwort): je Kernel „Standard“
+     bzw. „fehlt im Bootmenü“ mit „Ins Bootmenü“; „Standard-Kernel“ festlegen
+     (`system-aendern standard-kernel`). Geklärt in Proben mit echter FAT32-Partition (Ablauf
+     „Probe“ kann jetzt mit Sonderrechten laufen): limine-entry-tool prüft, ob die ESP eine
+     eingehängte FAT32-Partition ist; `limine-update` (alle Kernel, ~15 s) und
+     `limine-mkinitcpio <kernel>` (~8 s) ordnen nach BOOT_ORDER; ein genannter Kernel kommt nach
+     vorn, aber ein späteres Muster, das ihn auch trifft (`*lts`), holt ihn wieder nach hinten –
+     deshalb fällt es weg; „*“ tut das nicht. Die Werkzeuge lassen die Einstellungen oben in
+     limine.conf stehen (auch `remember_last_entry: no`) und legen selbst limine.conf.old an.
+     Einträge tragen BLAKE2-Prüfsummen der Dateien – eine alte limine.conf zurückzukopieren wäre
+     nach einem Neubau falsch; der Rückweg setzt deshalb BOOT_ORDER und die beiden Zeilen zurück
+     und lässt `limine-update` neu schreiben. Probe echt: LTS als Standard und zurück, BORE dazu
+     (Standard bleibt vorn), fehlenden Kernel eintragen, Fehlschlag von limine-mkinitcpio → alles
+     wie vorher, Prüfsumme eingetragen → abgelehnt; `pacman -Syu` über das Werkzeug hebt ein
+     Probe-Paket von Fassung 1 auf 2.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf

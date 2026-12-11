@@ -1,6 +1,6 @@
 # Sicherheit von Desktop Studio
 
-Stand: 11.12.2026, Fassung 0.16. Durchgesehen wurden der ganze Quelltext der App
+Stand: 11.12.2026, Fassung 0.17. Durchgesehen wurden der ganze Quelltext der App
 (`apps/desktop-studio`), das Werkzeug für den Anmeldebildschirm (`packages/mikos-sddm`) und die
 Rust-Bausteine, die eingebaut werden. Diese Datei hält fest, wovor die App sich schützt, wo sie
 Systemrechte braucht und was bewusst offen bleibt. Bei jeder neuen Stelle mit Systemrechten oder
@@ -28,7 +28,8 @@ Werkzeug, das nur die Liste der Snapshots liest.
 | Wallpaper: Zusatzpaket | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar archlinux-wallpaper` | fester Paketname |
 | Theme/Profil: Fehlendes nachinstallieren | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar <Pakete>` | Pakete kommen aus einer festen Liste oder aus `pacman -Fqx` zu Dateinamen; jeder Name muss wie ein Paketname aussehen (Kleinbuchstaben, Ziffern, `@._+-`, nicht mit `-` oder `.` am Anfang) – Optionen lassen sich so nicht einschleusen |
 | System: Snapshots lesen (0.13) | `pkexec /usr/lib/desktop-studio/snapshots-lesen` | nimmt keine Argumente, führt nur `snapper --jsonout -c root list` aus. Polkit-Regel `org.mikos.desktop-studio.snapshots`: ohne Passwort, aber nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`, sonst `no`) – die Liste nennt Zeitpunkte und Paketbefehle, nichts Vertrauliches |
-| System: ändern (0.13) | `pkexec /usr/lib/desktop-studio/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.desktop-studio.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts`/`bore`/`lqx` (fest auf linux-cachyos, -lts, -bore bzw. linux-lqx abgebildet; Liquorix siehe unten), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Grafikpakete nur aus einer festen Liste; Druckpakete nur aus einer festen Liste (0.15); Drucker einrichten nur mit `dnssd://…._ipp(s)._tcp.local/?uuid=<UUID>` (wie die Suche im Netz sie liefert) und `lpadmin -m everywhere` (ohne Treiber), Druckernamen nur aus Buchstaben, Ziffern, `-` und `_`, nicht mit `-` am Anfang, kein Überschreiben eines vorhandenen Druckers; Vela nur das feste Paket `mikos-vela`, ohne Argumente, Entfernen nicht, solange `vela-compositor` läuft (0.16); Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Pakete ohne `-y` (keine halbe Aktualisierung) |
+| System: Bootmenü lesen (0.17) | `pkexec /usr/lib/desktop-studio/bootmenue-lesen` | nur, wenn der Benutzer limine.conf nicht selbst lesen darf (EFI-Partition meist nur für root). Nimmt keine Argumente; gibt nur die Einstellungen oben (`timeout`, `default_entry`, `remember_last_entry`), die Namen der Einträge der ersten beiden Ebenen und die Kennungen der Kernel aus – keine Kernel-Parameter, keine Pfade. Polkit-Regel `org.mikos.desktop-studio.bootmenue`: ohne Passwort, nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`) |
+| System: ändern (0.13) | `pkexec /usr/lib/desktop-studio/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.desktop-studio.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts`/`bore`/`lqx` (fest auf linux-cachyos, -lts, -bore bzw. linux-lqx abgebildet; Liquorix siehe unten), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Grafikpakete nur aus einer festen Liste; Druckpakete nur aus einer festen Liste (0.15); Drucker einrichten nur mit `dnssd://…._ipp(s)._tcp.local/?uuid=<UUID>` (wie die Suche im Netz sie liefert) und `lpadmin -m everywhere` (ohne Treiber), Druckernamen nur aus Buchstaben, Ziffern, `-` und `_`, nicht mit `-` am Anfang, kein Überschreiben eines vorhandenen Druckers; Vela nur das feste Paket `mikos-vela`, ohne Argumente, Entfernen nicht, solange `vela-compositor` läuft (0.16); Aktualisieren nur `pacman -Syu` und `flatpak --system update`, ohne Argumente (0.17); Bootmenü nur für die vier bekannten Kernel, nur mit den Limine-Werkzeugen, nicht bei eingetragener Prüfsumme der limine.conf (0.17); Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Pakete ohne `-y` (keine halbe Aktualisierung) |
 | Anmeldebildschirm | `pkexec /usr/lib/mikos/sddm-hintergrund setzen BILD` bzw. `zuruecksetzen` | Pfad des Werkzeugs aus den Vorgaben von MikOS; die App nimmt es nur, wenn es ein absoluter Pfad zu einer Datei ist, die nur ihr Besitzer ändern darf. Die Polkit-Regel `org.mikos.sddm-hintergrund` gilt nur für genau dieses Programm (`auth_admin_keep`) |
 
 `pacman` wird nie über die Shell aufgerufen; alle Befehle laufen mit getrennten Argumenten
@@ -183,6 +184,31 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   eigener Branches, siehe `packages/mikos-vela`). Velas eigener Update-Dienst ist abgeschaltet;
   Updates kommen nur über die MikOS-Paketquelle. Die Einstellungen in `~/.config/vela` bleiben beim
   Entfernen (gehören dem Benutzer).
+
+## Aktualisieren und Bootmenü (0.17)
+
+- **Aktualisieren** ist dasselbe wie `sudo pacman -Syu`, mit `--noconfirm`: Rückfragen von pacman
+  werden mit ihrer Vorgabe beantwortet. Bei einem Paketkonflikt ist die Vorgabe „nein“ – pacman
+  bricht dann ab, ohne etwas zu ändern. Ersetzungen (`replaces`) nimmt es an, wie es die
+  Paketquellen vorsehen. Die Flatpak-Apps des Systems aktualisiert das Werkzeug danach, die des
+  Benutzers die App selbst, ohne Verwalterrechte. Die Liste in der Rückfrage stammt aus der Suche;
+  was in der Zwischenzeit dazukommt, wird mit aktualisiert (das sagt die Rückfrage).
+- **Das Bootmenü schreibt nicht die App.** Einträge legen die Limine-Werkzeuge an
+  (`limine-mkinitcpio`, `limine-update`); das Werkzeug ändert von Hand nur zwei Einstellungen oben
+  in limine.conf (`default_entry: 2`, `remember_last_entry: no`) und eine Zeile in
+  /etc/default/limine (`BOOT_ORDER`). Kernel-Parameter (`KERNEL_CMDLINE`) fasst es nicht an.
+- **Die EFI-Partition erfasst kein Snapshot.** Deshalb vorher eine Kopie von limine.conf und
+  /etc/default/limine unter /var/lib/desktop-studio (und ein Snapshot für /etc). Nach dem Eintragen
+  prüft das Werkzeug, ob der gewählte Kernel oben steht und die Einstellungen stimmen; sonst stellt
+  es BOOT_ORDER und die beiden Zeilen wieder her und lässt `limine-update` das Menü neu schreiben.
+  Eine alte limine.conf kopiert es bewusst nicht zurück: Sie enthält Prüfsummen (BLAKE2) der
+  Kernel und Initramfs-Dateien, die nach dem Neubau nicht mehr passen.
+- **Prüfsumme der limine.conf im Startprogramm** (`ENABLE_ENROLL_LIMINE_CONFIG=yes`, Secure Boot):
+  Dann startet Limine nach einer Änderung von Hand nicht mehr, wenn die Prüfsumme nicht neu
+  eingetragen wird. Das Werkzeug ändert das Bootmenü in diesem Fall gar nicht.
+- **Aufbau des Menüs:** `default_entry: 2` zählt nur dann den ersten Kernel, wenn oben der
+  aufgeklappte Eintrag des Systems steht (`/+MikOS`) – so legt CachyOS das Menü an. Ist es anders
+  (etwa ein Windows-Eintrag oben), ändert das Werkzeug nichts.
 
 ## Bewusste Entscheidungen der System-Seite (0.13)
 

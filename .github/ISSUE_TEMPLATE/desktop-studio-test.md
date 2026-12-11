@@ -139,6 +139,12 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Liquorix startet; Entfernen nimmt Quelle und Schlüssel wieder mit
 - [ ] Treiber: kein Knopf, wenn alles da ist
 - [ ] Rückfragen und Meldungen verständlich (sonst notiert, welche)
+- [ ] (0.17) „Jetzt aktualisieren“: Rückfrage mit Paketen und Flatpak; Ausgabe läuft mit; danach grün, Liste leer, `checkupdates` leer
+- [ ] (0.17) Kernel-Karte: „Ohne Wahl startet der zuletzt gewählte Eintrag – nach 5 Sekunden“; kein Kernel „fehlt im Bootmenü“
+- [ ] (0.17) Standard-Kernel LTS festlegen: Rückfrage verständlich; `BOOT_ORDER` beginnt mit linux-cachyos-lts, `remember_last_entry: no`
+- [ ] (0.17) Neustart ohne Tastendruck: LTS startet (`uname -r`); einmal anderen gewählt – nächster Neustart wieder LTS
+- [ ] (0.17) Zurück auf linux-cachyos gestellt; startet ohne Wahl
+- [ ] (0.17, optional) `sudo limine-entry-tool --remove linux-cachyos-lts`: „fehlt im Bootmenü“, „Ins Bootmenü“ trägt ihn wieder ein
 
 ### H2. Drucker (neu in 0.15)
 - [ ] Nach `sudo pacman -Syu` und `sudo mikos-apply`: cups, ipp-usb, nss-mdns, print-manager, system-config-printer installiert; Karte „Drucken“ ohne Rot

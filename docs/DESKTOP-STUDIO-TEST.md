@@ -387,7 +387,7 @@ der Karte und wird beim Anwenden übersprungen. Profile liegen unter
 `~/.local/share/desktop-studio/profiles`, der Stand vor dem letzten Wechsel im Unterordner
 `vor-dem-letzten-wechsel`.
 
-## H. System (neu in 0.12, Knöpfe seit 0.13, weitere Kernel seit 0.14)
+## H. System (neu in 0.12, Knöpfe seit 0.13, weitere Kernel seit 0.14, Updates und Bootmenü seit 0.17)
 
 Die Seite steht in der Seitenleiste unter einem Strich, über „Info“. Vier Karten; jede lässt sich
 mit einem Befehl im Terminal gegenprüfen. Dieselben Angaben gibt `desktop-studio --system` aus.
@@ -461,8 +461,56 @@ Snapshots davor und danach) oder rot, was nicht geklappt hat. Die Seite liest da
     keinen Knopf.
 11. **Neu einlesen** (oben rechts) und das Zurückkommen ins Fenster lesen den Stand neu.
 
+**Updates installieren (neu in 0.17).**
+
+12. „Nach Updates suchen“, dann **„Jetzt aktualisieren“** (erscheint nur, wenn etwas aussteht). Die
+    Rückfrage nennt die Zahl der Pakete und die ersten Namen, „danach die Flatpak-Apps“ und den
+    Snapshot; ist ein Kernel dabei, steht „danach neu starten“ dabei. Nach dem Passwort zeigt die
+    Seite unter „Läuft: …“ laufend, was pacman schreibt (`(3/12) upgrading …`), danach Flatpak.
+    Am Ende grün „Das System ist aktualisiert.“ mit den Snapshot-Nummern; die Liste der
+    ausstehenden Updates ist weg, „Zuletzt vollständig aktualisiert“ zeigt heute. „Ausgabe zeigen“
+    in der grünen Meldung holt die Ausgabe wieder hervor. Gegenproben:
+    ```bash
+    checkupdates                                  # nichts mehr
+    flatpak remote-ls --updates                   # nichts mehr
+    sudo snapper list | tail -n 3                 # „pre“ und „post“ von snap-pac
+    ```
+    War ein Kernel dabei, erscheint oben gelb „Neustart nötig“.
+
+**Bootmenü und Standard-Kernel (neu in 0.17).** Die Karte „Kernel“ liest das Bootmenü von Limine
+(`/boot/limine.conf`, ohne Passwort über das Werkzeug `bootmenue-lesen`).
+
+13. **Anzeige:** Unter den Kerneln steht „Bootmenü: Ohne Wahl startet der zuletzt gewählte Eintrag –
+    nach 5 Sekunden.“ (so ist es bei dir bisher eingestellt). Fehlt ein installierter Kernel im
+    Bootmenü, steht bei ihm rot „fehlt im Bootmenü“ und ein Knopf „Ins Bootmenü“. Gegenprobe:
+    ```bash
+    sudo grep -nE '^(timeout|default_entry|remember_last_entry):|^ *//[^/]' /boot/limine.conf
+    desktop-studio --system | grep -A3 '^Bootmenü'
+    ```
+14. **Standard-Kernel festlegen:** in der Auswahl „Standard-Kernel“ z. B. `linux-cachyos-lts`
+    wählen, „Festlegen“. Die Rückfrage nennt: was ohne Wahl startet, was bisher galt, die neue
+    Reihenfolge im Bootmenü und dass vorher ein Snapshot und eine Kopie der limine.conf entstehen.
+    Danach grün „linux-cachyos-lts startet jetzt ohne Wahl.“, beim Kernel der Hinweis „Standard“.
+    Gegenproben:
+    ```bash
+    grep BOOT_ORDER /etc/default/limine           # BOOT_ORDER="linux-cachyos-lts, *, *fallback, Snapshots"
+    sudo grep -E '^(default_entry|remember_last_entry):' /boot/limine.conf   # 2 und no
+    sudo limine-entry-tool --tree                  # MikOS: linux-cachyos-lts zuerst
+    ls /var/lib/desktop-studio/                   # limine-default.vorher, limine.conf.vorher
+    ```
+    **Neu starten:** Im Bootmenü steht LTS oben und ist markiert; ohne Tastendruck startet nach
+    5 Sekunden LTS (`uname -r` endet auf `-lts`). Einmal im Bootmenü `linux-cachyos` wählen: startet
+    diesmal, beim nächsten Neustart ohne Wahl wieder LTS. Danach in der App zurück auf
+    `linux-cachyos` stellen.
+15. **Neuer Kernel bei festem Standard:** z. B. BORE installieren – der Standard bleibt oben, BORE
+    steht darunter zur Wahl.
+16. **Fehlender Eintrag** (nur zum Testen): `sudo limine-entry-tool --remove linux-cachyos-lts`,
+    „Neu einlesen“ – bei LTS „fehlt im Bootmenü“ und „Ins Bootmenü“; eintragen, danach steht er
+    wieder da.
+
 Worauf zu achten ist: ob die Rückfragen verständlich sagen, was passiert; ob die Meldungen danach
-stimmen; ob etwas gelb ist, das in Ordnung ist (oder umgekehrt).
+stimmen; ob etwas gelb ist, das in Ordnung ist (oder umgekehrt); beim Bootmenü, ob nach dem
+Neustart wirklich der gewählte Kernel startet.
 
 ## H2. Drucker (neu in 0.15)
 

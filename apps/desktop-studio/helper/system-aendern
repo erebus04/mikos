@@ -600,10 +600,11 @@ aktualisieren() {
   echo "==> Systempakete (pacman -Syu)"
   # --noconfirm beantwortet Rückfragen mit ihrer Vorgabe; bei einem Paketkonflikt ist das „nein“ –
   # dann bricht pacman ab, ohne etwas zu ändern, und die Meldung steht in der Ausgabe.
-  "${PACMAN[@]}" -Syu
+  # stdbuf: zeilenweise ausgeben, auch wenn die Ausgabe in eine Leitung geht (die App zeigt sie laufend)
+  stdbuf -oL -eL "${PACMAN[@]}" -Syu
   if command -v flatpak > /dev/null && [[ -n $(flatpak --system list --app --columns=application 2> /dev/null) ]]; then
     echo "==> Flatpak-Apps (flatpak update)"
-    flatpak --system update --noninteractive \
+    stdbuf -oL -eL flatpak --system update --noninteractive \
       || echo "Hinweis: Die Flatpak-Apps ließen sich nicht aktualisieren (siehe Ausgabe); die Systempakete sind aktuell."
   fi
   echo "Aktualisierung abgeschlossen."
