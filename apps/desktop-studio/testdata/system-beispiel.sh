@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Beispieldaten für die System-Seite von Desktop Studio: ein nachgestelltes System unter ZIEL/root
-# und Attrappen für pacman, snapper und checkupdates unter ZIEL/stubs. Gebraucht im Paketbau
-# (PKGBUILD, check) und in der Probe (Bildschirmfotos mit Inhalt).
+# Beispieldaten für die Seiten System und Drucker von Desktop Studio: ein nachgestelltes System
+# unter ZIEL/root und Attrappen für pacman, snapper, checkupdates, systemctl (nur „show“), lpstat,
+# lpoptions, lp und ippfind unter ZIEL/stubs. Gebraucht im Paketbau (PKGBUILD, check) und in der
+# Probe (Bildschirmfotos mit Inhalt).
 #
 #   system-beispiel.sh ZIEL
 #
 # Danach: DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH desktop-studio --system
+#    bzw. DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH desktop-studio --drucker
 # Die Attrappe für pacman beantwortet nur -Q, -Qdtq und -Qi; alles andere geht an das echte pacman.
 set -euo pipefail
 dest="${1:?Aufruf: system-beispiel.sh ZIEL}"
@@ -77,7 +79,8 @@ cat > "$stubs/pacman" <<'STUB'
 case "$1" in
   -Q) if [ $# -eq 1 ]; then
         printf '%s\n' 'chwd 1.17.0-1' 'linux-cachyos 6.18.1-2' 'linux-cachyos-lts 6.12.60-1' 'mesa 1:25.3.2-1' \
-          'vulkan-radeon 1:25.3.2-1' 'python-alt 3.1-2' 'qt5-alt 5.15.17-1'
+          'vulkan-radeon 1:25.3.2-1' 'python-alt 3.1-2' 'qt5-alt 5.15.17-1' \
+          'cups 2:2.4.21-1' 'cups-filters 2.0.1-3' 'ipp-usb 0.9.34-2' 'print-manager 1:6.8.4-1' 'system-config-printer 1.5.18-7'
         exit 0
       fi ;;
   -Qdtq) printf 'python-alt\nqt5-alt\n'; exit 0 ;;
@@ -95,3 +98,65 @@ cat > "$stubs/checkupdates" <<'STUB'
 printf '%s\n' 'firefox 146.0-1 -> 146.0.1-1' 'linux-cachyos 6.18.1-2 -> 6.18.2-1' 'mesa 1:25.3.2-1 -> 1:25.3.3-1'
 STUB
 chmod 755 "$stubs/pacman" "$stubs/snapper" "$stubs/checkupdates"
+
+# --- Drucker ---------------------------------------------------------------------------------
+# Eingerichtet: ein Laser im Netz mit Treiber (Standard) und ein HP am USB-Kabel ohne Treiber
+# (über ipp-usb). Gefunden: der Brother von Mike im Netz (geht ohne Treiber, noch nicht
+# eingerichtet), derselbe HP und ein älterer Kyocera, der nur PostScript kann (braucht Treiber).
+# Am USB-Kabel: der HP (IPP über USB) und ein Samsung ohne IPP (braucht Treiber).
+install -d "$root/usr/share/cups/data"
+printf '%%!PS testprint\n' > "$root/usr/share/cups/data/testprint"
+usb() { # gerät datei=wert …
+  local d="$root/sys/bus/usb/devices/$1" kv
+  shift
+  install -d "$d"
+  for kv in "$@"; do echo "${kv#*=}" > "$d/${kv%%=*}"; done
+}
+usb 1-2 idVendor=04e8 idProduct=330f "manufacturer=Samsung Electronics Co., Ltd." "product=ML-2160 Series" serial=Z7TBB8KD
+usb 1-2:1.0 bInterfaceClass=07 bInterfaceSubClass=01 bInterfaceProtocol=02
+usb 1-3 idVendor=03f0 idProduct=3d53 manufacturer=HP "product=DeskJet 2700 series" serial=CN12AB34CD
+usb 1-3:1.0 bInterfaceClass=07 bInterfaceSubClass=01 bInterfaceProtocol=02
+usb 1-3:1.1 bInterfaceClass=07 bInterfaceSubClass=01 bInterfaceProtocol=04
+usb 1-4 idVendor=046d idProduct=c52b "product=USB Receiver"
+usb 1-4:1.0 bInterfaceClass=03
+
+cat > "$stubs/systemctl" <<'STUB'
+#!/bin/sh
+# nur „systemctl show“ für die Drucker-Seite: Druckdienst bereit (startet bei Bedarf), Druckersuche an
+[ "$1" = show ] || exit 0
+printf 'Id=cups.socket\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n\n'
+printf 'Id=cups.service\nLoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\n\n'
+printf 'Id=avahi-daemon.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n'
+STUB
+cat > "$stubs/lpstat" <<'STUB'
+#!/bin/sh
+case "$1" in
+  -d) echo "system default destination: Buero_Laser" ;;
+  -v) echo "device for Buero_Laser: socket://192.168.178.30:9100"
+      echo "device for HP_DeskJet_2700: dnssd://HP%20DeskJet%202700%20series%20%5BCN12AB34CD%5D._ipp._tcp.local/?uuid=5b0a5c4e-1d2f-4a51-9e2a-0c3d4e5f6a7b" ;;
+esac
+STUB
+cat > "$stubs/lpoptions" <<'STUB'
+#!/bin/sh
+case "$2" in
+  Buero_Laser) echo "copies=1 device-uri=socket://192.168.178.30:9100 printer-info=Buero_Laser printer-is-accepting-jobs=true printer-is-temporary=false printer-make-and-model='Generic PCL 6/PCL XL Printer Foomatic/pxlcolor' printer-state=3 printer-state-reasons=none" ;;
+  HP_DeskJet_2700) echo "copies=1 device-uri=dnssd://HP%20DeskJet%202700%20series%20%5BCN12AB34CD%5D._ipp._tcp.local/?uuid=5b0a5c4e-1d2f-4a51-9e2a-0c3d4e5f6a7b printer-info='HP DeskJet 2700 series' printer-is-accepting-jobs=true printer-is-temporary=false printer-make-and-model='HP DeskJet 2700 series - IPP Everywhere' printer-state=3 printer-state-reasons=none" ;;
+  *) echo "lpoptions: The printer or class does not exist." >&2; exit 1 ;;
+esac
+STUB
+cat > "$stubs/lp" <<'STUB'
+#!/bin/sh
+# lp -d NAME DATEI
+echo "request id is $2-7 (1 file(s))"
+STUB
+cat > "$stubs/ippfind" <<'STUB'
+#!/bin/sh
+# Felder wie bei „ippfind … --exec printf …“: Name, Diensttyp, Domäne, Rechner, ty, pdl, URF, UUID,
+# usb_HWID, usb_SER (Tabulator dazwischen)
+t=$(printf '\t')
+echo "Brother MFC-L8690CDW series${t}_ipp._tcp${t}local.${t}BRW105BAD2B1A3C.local.${t}Brother MFC-L8690CDW series${t}application/octet-stream,image/urf,image/pwg-raster,application/pdf,image/jpeg${t}W8,SRGB24,CP1,IS1-4,MT1-3-4-5-8,OB10,PQ4,RS300-600,V1.4,DM1${t}e3248000-80ce-11db-8000-30055c773bcf${t}${t}"
+echo "Brother MFC-L8690CDW series${t}_ipps._tcp${t}local.${t}BRW105BAD2B1A3C.local.${t}Brother MFC-L8690CDW series${t}application/octet-stream,image/urf,image/pwg-raster,application/pdf,image/jpeg${t}W8,SRGB24,CP1,IS1-4,MT1-3-4-5-8,OB10,PQ4,RS300-600,V1.4,DM1${t}e3248000-80ce-11db-8000-30055c773bcf${t}${t}"
+echo "HP DeskJet 2700 series [CN12AB34CD]${t}_ipp._tcp${t}local.${t}localhost.${t}HP DeskJet 2700 series${t}application/pdf,image/urf,image/pwg-raster,image/jpeg${t}V1.4,W8,SRGB24,RS300-600,DM1${t}5b0a5c4e-1d2f-4a51-9e2a-0c3d4e5f6a7b${t}03f0:3d53${t}CN12AB34CD"
+echo "Kyocera FS-1020D${t}_ipp._tcp${t}local.${t}KM2A4E21.local.${t}Kyocera FS-1020D${t}application/postscript,application/vnd.hp-pcl${t}${t}4509a320-00a0-008f-00b6-002507510eca${t}${t}"
+STUB
+chmod 755 "$stubs/systemctl" "$stubs/lpstat" "$stubs/lpoptions" "$stubs/lp" "$stubs/ippfind"

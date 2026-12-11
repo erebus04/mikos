@@ -13,6 +13,15 @@
 #   system-aendern liquorix-entfernen             … und wieder austragen (nur, wenn linux-lqx fehlt)
 #   system-aendern treiber                        Treiberprofile einrichten lassen (chwd -a)
 #   system-aendern treiber-pakete PAKET…          fehlende Grafikpakete (nur aus einer festen Liste)
+#   system-aendern drucken-einrichten             Druckpakete (feste Liste) und Dienste (CUPS, Avahi)
+#   system-aendern drucker-einrichten ADRESSE NAME  gefundenen Drucker ohne Treiber einrichten
+#   system-aendern drucker-entfernen NAME         eingerichteten Drucker entfernen
+#
+# Drucker (Seite „Drucker“, seit 0.15) richtet das Werkzeug nur ohne Treiber ein: CUPS fragt den
+# Drucker selbst nach seinen Fähigkeiten (Modell „everywhere“, IPP Everywhere/AirPrint). Die
+# Adresse muss eine dnssd-Adresse mit UUID sein, wie die Suche im Netz sie liefert; Namen nur aus
+# Buchstaben, Ziffern, - und _. Drucker einrichten oder entfernen ändert keine Pakete – dafür
+# entsteht kein Snapshot.
 #
 # Vor jedem Paketvorgang entsteht ein Snapshot: Bei MikOS legt ihn snap-pac an (Abhängigkeit von
 # mikos-boot). Fehlt snap-pac, legt dieses Werkzeug selbst einen an – ohne Snapshot ändert es
@@ -39,6 +48,9 @@ valid_name() { [[ $1 =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]]; }
 readonly GPU_PACKAGES=" mesa vulkan-radeon vulkan-intel nvidia-utils vulkan-virtio spice-vdagent qemu-guest-agent virtualbox-guest-utils open-vm-tools vulkan-swrast "
 
 PACMAN=(pacman --noconfirm --noprogressbar)
+
+# die Grundausstattung zum Drucken (desktop_studio_core::printers::BASE; gehört zu mikos-desktop)
+readonly PRINT_PACKAGES=(cups cups-filters ipp-usb print-manager system-config-printer)
 
 readonly CONF=/etc/pacman.conf
 # Steven Barrett <steven@liquorix.net>, wie ihn liquorix.net/install-liquorix.sh nennt (9AE4078033F8024D)
@@ -252,6 +264,56 @@ treiber_pakete() {
   "${PACMAN[@]}" -S --needed "$@"
 }
 
+drucken_einrichten() {
+  local missing=() p
+  for p in "${PRINT_PACKAGES[@]}"; do
+    installed "$p" || missing+=("$p")
+  done
+  if (( ${#missing[@]} )); then
+    snapshot_before "dem Installieren der Druckpakete"
+    "${PACMAN[@]}" -S --needed "${missing[@]}"
+  fi
+  # Läuft CUPS schon ab dem Start (cups.service, so schaltet es der Installer von CachyOS ein),
+  # bleibt das so; sonst startet es bei Bedarf (cups.socket) – wie mikos-apply es einrichtet.
+  if systemctl is-enabled --quiet cups.service 2> /dev/null; then
+    systemctl start cups.service
+  else
+    systemctl enable --now cups.socket
+  fi
+  echo "Druckdienst eingeschaltet."
+  systemctl enable --now avahi-daemon.service
+  echo "Druckersuche im Netz eingeschaltet."
+}
+
+valid_queue() { [[ $1 =~ ^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$ ]]; }  # nicht mit - beginnend: keine Option
+queue_exists() { lpstat -v "$1" > /dev/null 2>&1; }
+
+drucker_einrichten() {  # <dnssd-Adresse> <Name>
+  local uri=$1 name=$2
+  [[ $uri =~ ^dnssd://[A-Za-z0-9%._~-]+\._ipps?\._tcp\.local/\?uuid=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] \
+    || fail "Unerwartete Adresse: $uri"
+  valid_queue "$name" || fail "Ungültiger Name: $name"
+  command -v lpadmin > /dev/null || fail "lpadmin fehlt (Paket cups)."
+  ! queue_exists "$name" || fail "Einen Drucker „$name“ gibt es schon."
+  # „everywhere“: CUPS fragt den Drucker selbst nach Papier, Farbe und Duplex – ohne Treiber.
+  # Ist der Drucker aus oder kann er das nicht, bricht lpadmin mit einer Meldung ab.
+  lpadmin -p "$name" -E -v "$uri" -m everywhere
+  echo "Drucker $name eingerichtet."
+  if ! lpstat -d 2> /dev/null | grep -q '^system default destination:'; then
+    lpadmin -d "$name"
+    echo "Hinweis: „$name“ ist jetzt der Standarddrucker."
+  fi
+}
+
+drucker_entfernen() {
+  local name=$1
+  valid_queue "$name" || fail "Ungültiger Name: $name"
+  command -v lpadmin > /dev/null || fail "lpadmin fehlt (Paket cups)."
+  queue_exists "$name" || fail "Einen Drucker „$name“ gibt es nicht."
+  lpadmin -x "$name"
+  echo "Drucker $name entfernt."
+}
+
 (( $# > 0 )) || fail "Was soll ich tun? (siehe Kopf dieser Datei)"
 command=$1
 shift
@@ -266,6 +328,9 @@ case $command in
   liquorix-entfernen) (( $# == 0 )) || fail "liquorix-entfernen nimmt keine Argumente."; liquorix_entfernen ;;
   treiber) (( $# == 0 )) || fail "treiber nimmt keine Argumente."; treiber ;;
   treiber-pakete) treiber_pakete "$@" ;;
+  drucken-einrichten) (( $# == 0 )) || fail "drucken-einrichten nimmt keine Argumente."; drucken_einrichten ;;
+  drucker-einrichten) (( $# == 2 )) || fail "drucker-einrichten ADRESSE NAME"; drucker_einrichten "$1" "$2" ;;
+  drucker-entfernen) (( $# == 1 )) || fail "drucker-entfernen NAME"; drucker_entfernen "$1" ;;
   *) fail "Unbekannter Befehl: $command" ;;
 esac
 # Welche Snapshots dabei entstanden sind (snap-pac legt einen davor und einen danach an)

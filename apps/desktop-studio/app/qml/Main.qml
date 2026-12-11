@@ -163,6 +163,13 @@ Kirigami.ApplicationWindow {
                 onTriggered: root.openPage(systemPage)
             },
             Kirigami.Action {
+                text: "Drucker"
+                icon.name: "printer"
+                checkable: true
+                QQC2.ActionGroup.group: pageGroup
+                onTriggered: root.openPage(printerPage)
+            },
+            Kirigami.Action {
                 text: "Info"
                 icon.name: "help-about"
                 checkable: true
@@ -200,6 +207,10 @@ Kirigami.ApplicationWindow {
     Component {
         id: systemPage
         SystemPage {}
+    }
+    Component {
+        id: printerPage
+        PrinterPage {}
     }
 
     Component {
@@ -244,8 +255,10 @@ Kirigami.ApplicationWindow {
         property int profileTicks: 0
         property int systemState: 0  // System: 0 Einlesen, 1 Updates, 2 Rückfrage, 3 Ändern, 4 Foto, 6 erledigt
         property int systemTicks: 0
-        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, systemPage, infoPage]
-        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "profile", "system", "info"]
+        property int printerState: 0 // Drucker: 0 Einlesen, 1 Rückfrage, 2 Einrichten, 3 Testseite, 4 Foto, 6 erledigt
+        property int printerTicks: 0
+        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, systemPage, printerPage, infoPage]
+        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "profile", "system", "drucker", "info"]
 
         function advance() {
             waiting = 0
@@ -508,6 +521,65 @@ Kirigami.ApplicationWindow {
                 })
                 return
             }
+            if (names[step - 1] === "drucker" && current && current.backend && printerState < 6) {
+                // einlesen abwarten (die Attrappe von ippfind antwortet sofort), die möglichen
+                // Rückfragen melden, einen Drucker ohne Treiber zum Einrichten vorschlagen, die
+                // Rückfrage festhalten und bestätigen (pkexec ist eine Attrappe), eine Testseite
+                // schicken; danach den Anfang der Seite festhalten und ans Ende blättern
+                if (printerState === 0) {
+                    if ((current.backend.busy || !current.loaded) && ++printerTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Drucker: " + (current.loaded ? current.selfTestSummary() : "nicht fertig geworden"))
+                    root.studio.report("Selbsttest Drucker-Rückfragen: " + current.selfTestPlans())
+                    printerState = current.selfTestAskSetup() ? 1 : current.selfTestTestPage() ? 3 : 4
+                    printerTicks = 0
+                    settle = 0
+                    return
+                }
+                if (printerState === 1) {
+                    if (root.studio.shotDir.length > 0 && ++settle < 3) {
+                        return
+                    }
+                    printerState = 2
+                    root.studio.report("Selbsttest Drucker-Rückfrage: " + current.selfTestConfirmText())
+                    shoot(current.confirmView ?? root.pageStack, step + "-drucker-rueckfrage", function () {
+                        current.confirmAsked()
+                        printerTicks = 0
+                    })
+                    return
+                }
+                if (printerState === 2) {
+                    if ((current.backend.working || current.backend.busy) && ++printerTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Drucker einrichten: " + (current.backend.working ? "nicht fertig geworden"
+                                       : (current.backend.resultOk ? "geklappt – " : "Fehler – ") + current.backend.resultText))
+                    printerState = current.selfTestTestPage() ? 3 : 4
+                    printerTicks = 0
+                    return
+                }
+                if (printerState === 3) {
+                    if (current.backend.working && ++printerTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Testseite: " + (current.backend.working ? "nicht fertig geworden"
+                                       : (current.backend.resultOk ? "geklappt – " : "Fehler – ") + current.backend.resultText))
+                    printerState = 4
+                    settle = 0
+                    return
+                }
+                if (root.studio.shotDir.length > 0 && ++settle < 3) {
+                    return
+                }
+                printerState = 6
+                shoot(root.pageStack, step + "-drucker", function () {
+                    if (current.flickable) {
+                        current.flickable.contentY = Math.max(0, current.flickable.contentHeight - current.flickable.height)
+                    }
+                })
+                return
+            }
             if (names[step - 1] === "info" && current && !reportDone) {
                 // den Bericht erzeugen und kopieren, wie es der Knopf der Seite tut
                 reportDone = true
@@ -683,7 +755,7 @@ Kirigami.ApplicationWindow {
                 return
             }
             shoot(root.pageStack, step + "-" + names[step - 1] + (names[step - 1] === "uebersicht" ? "-alle"
-                  : names[step - 1] === "wallpaper" || names[step - 1] === "system" ? "-ende" : ""), afterPage)
+                  : names[step - 1] === "wallpaper" || names[step - 1] === "system" || names[step - 1] === "drucker" ? "-ende" : ""), afterPage)
         }
     }
 }

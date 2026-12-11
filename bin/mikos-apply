@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wendet die MikOS-Systemeinstellungen an. Mehrfach ausführbar.
 #   sudo mikos-apply          Plymouth, früher Grafikstart, Snapshots im Bootmenü, Design-Standard, Info-Center,
-#                             Systemkennung MikOS samt Eintrag im Bootmenü, Flatpak-Apps
+#                             Systemkennung MikOS samt Eintrag im Bootmenü, Drucken, Flatpak-Apps
 #   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (SilentSDDM) umstellen
 # Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
 set -uo pipefail
@@ -221,6 +221,40 @@ CONF
   fi
 else
   ok "nicht angefordert – umstellen mit: sudo mikos-apply --sddm"
+fi
+
+# ---------------------------------------------------------------------------
+step "Drucken (Druckdienst und Druckersuche im Netz)"
+# Die Pakete zieht mikos-desktop nach. Der Druckdienst startet bei Bedarf (cups.socket) – es sei
+# denn, er läuft schon ab dem Start (cups.service, so schaltet ihn der Installer von CachyOS ein).
+# Ohne avahi-daemon findet niemand Drucker im Netz; Drucker am USB-Kabel ohne Treiber bindet ipp-usb
+# beim Einstecken selbst ein (udev).
+if [[ ! -f /usr/lib/systemd/system/cups.socket ]]; then
+  ok "CUPS ist nicht installiert – übersprungen (kommt mit mikos-desktop)"
+else
+  units=()
+  if systemctl is-enabled --quiet cups.service 2> /dev/null; then
+    ok "Druckdienst läuft ab dem Start (cups.service)"
+    units+=(cups.service)
+  elif systemctl enable cups.socket > /dev/null 2>&1; then
+    ok "Druckdienst eingeschaltet (cups.socket, startet bei Bedarf)"
+    units+=(cups.socket)
+  else
+    warn "Der Druckdienst (cups.socket) ließ sich nicht einschalten"
+  fi
+  if [[ ! -f /usr/lib/systemd/system/avahi-daemon.service ]]; then
+    warn "avahi fehlt – Drucker im Netz werden nicht gefunden"
+  elif systemctl enable avahi-daemon.service > /dev/null 2>&1; then
+    ok "Druckersuche im Netz eingeschaltet (avahi-daemon)"
+    units+=(avahi-daemon.service)
+  else
+    warn "Die Druckersuche im Netz (avahi-daemon) ließ sich nicht einschalten"
+  fi
+  if ((IN_CHROOT)); then
+    ok "Dienste vorgemerkt – sie laufen ab dem ersten Start"
+  elif ((${#units[@]})) && ! systemctl start "${units[@]}" > /dev/null 2>&1; then
+    warn "Druckdienst oder Druckersuche ließen sich nicht starten (${units[*]})"
+  fi
 fi
 
 # ---------------------------------------------------------------------------

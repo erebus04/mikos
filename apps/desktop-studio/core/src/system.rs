@@ -42,7 +42,7 @@ impl Places {
         Self { root: root.to_path_buf() }
     }
 
-    fn at(&self, absolute: &str) -> PathBuf {
+    pub(crate) fn at(&self, absolute: &str) -> PathBuf {
         self.root.join(absolute.trim_start_matches('/'))
     }
 }
@@ -401,7 +401,7 @@ fn offers(state: &mut State) {
 }
 
 /// `pacman -Q`: Paketname → Fassung.
-fn parse_installed(text: &str) -> BTreeMap<String, String> {
+pub(crate) fn parse_installed(text: &str) -> BTreeMap<String, String> {
     text.lines()
         .filter_map(|l| l.split_once(' '))
         .filter(|(name, _)| valid_package(name))
@@ -409,11 +409,11 @@ fn parse_installed(text: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
-fn first_line(text: &str) -> String {
+pub(crate) fn first_line(text: &str) -> String {
     text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("ohne Meldung").chars().take(200).collect()
 }
 
-fn read_trimmed(path: &Path) -> String {
+pub(crate) fn read_trimmed(path: &Path) -> String {
     std::fs::read_to_string(path).map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
@@ -1051,7 +1051,7 @@ pub struct Plan {
     pub args: Vec<String>,
 }
 
-const SNAPSHOT_NOTE: &str = "Vorher entsteht ein Snapshot (snap-pac); über das Bootmenü lässt sich zu ihm zurückkehren.";
+pub(crate) const SNAPSHOT_NOTE: &str = "Vorher entsteht ein Snapshot (snap-pac); über das Bootmenü lässt sich zu ihm zurückkehren.";
 
 /// Die Pakete, die beim Installieren eines Kernels dazukommen – dieselbe Regel wie im Werkzeug
 /// (`helper/system-aendern`): Kopfdateien, wenn schon welche da sind oder ein DKMS-Modul sie braucht;

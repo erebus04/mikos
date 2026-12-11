@@ -13,6 +13,10 @@ depends=(
   'mikos-theme-kde' 'mikos-theme-gtk' 'mikos-icons' 'mikos-sddm' 'kvantum'
   # Anwendungen
   'onlyoffice-bin' 'helium-browser-bin' 'freecad' 'flatpak'
+  # Drucken: Druckdienst, Drucker ohne Treiber im Netz und am USB-Kabel (ipp-usb), die
+  # Druckereinstellungen von KDE samt Treiber-Empfehlung. Treiberpakete bewusst nicht – die meisten
+  # Drucker brauchen keinen; Desktop Studio (Seite Drucker) zeigt, wenn doch.
+  'cups' 'cups-filters' 'ipp-usb' 'print-manager' 'system-config-printer'
   # Desktop Studio: Wallpaper, Layout und Theme einstellen
   'mikos-desktop-studio'
 )

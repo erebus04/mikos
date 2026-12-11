@@ -109,7 +109,9 @@ if [ "\$6" = evaluateScript ]; then
   echo 's ""'
 fi
 STUB
-  printf '#!/bin/sh\necho "systemctl $*" >> "%s"\n' "$calls" > "$srcdir/stubs/systemctl"
+  # „systemctl show“ (nur lesend, Seite Drucker) beantwortet die Attrappe aus testdata/system-beispiel.sh
+  printf '#!/bin/sh\nif [ "$1" = show ]; then exec "%s" "$@"; fi\necho "systemctl $*" >> "%s"\n' \
+    "$srcdir/system-beispiel/stubs/systemctl" "$calls" > "$srcdir/stubs/systemctl"
   # System-Seite: die Suche nach Aktualisierungen findet zwei (ohne Netz)
   printf '#!/bin/sh\necho "checkupdates $*" >> "%s"\nprintf "mesa 1:25.3.2-1 -> 1:25.3.3-1\\nfirefox 146.0-1 -> 146.0.1-1\\n"\n' "$calls" > "$srcdir/stubs/checkupdates"
   chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl" "$srcdir/stubs/checkupdates"
@@ -203,6 +205,12 @@ JSON
   if bash "$_app/helper/system-aendern" quatsch 2> /dev/null || bash "$_app/helper/snapshots-lesen" egal 2> /dev/null; then
     echo "mikos-desktop-studio: Die Werkzeuge nehmen unbekannte Befehle an." >&2; return 1
   fi
+  # Drucker: nur dnssd-Adressen mit UUID, keine Namen, die wie Optionen aussehen
+  if bash "$_app/helper/system-aendern" drucker-einrichten ipp://192.168.1.2/ipp/print Drucker 2> /dev/null \
+     || bash "$_app/helper/system-aendern" drucker-einrichten 'dnssd://X._ipp._tcp.local/?uuid=e3248000-80ce-11db-8000-30055c773bcf' -x 2> /dev/null \
+     || bash "$_app/helper/system-aendern" drucker-entfernen -x 2> /dev/null; then
+    echo "mikos-desktop-studio: Das Werkzeug nimmt Drucker-Angaben an, die es ablehnen soll." >&2; return 1
+  fi
   # System (nur lesend): einmal mit nachgestellten Daten und Attrappen für pacman, snapper und
   # checkupdates (testdata/system-beispiel.sh), einmal mit dem, was die Bauumgebung hergibt
   local sysdemo="$srcdir/system-beispiel"
@@ -220,6 +228,20 @@ JSON
     || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der System-Seite sieht nicht aus wie erwartet." >&2; return 1; }
   "$app" --system > "$srcdir/system-bau.txt" 2>&1 \
     || { cat "$srcdir/system-bau.txt"; echo "mikos-desktop-studio: desktop-studio --system schlägt in der Bauumgebung fehl." >&2; return 1; }
+  # Drucker (nur lesend): mit denselben Beispieldaten, und mit dem, was die Bauumgebung hergibt
+  printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --drucker)
+  grep -qxF 'Druckdienst:     CUPS 2:2.4.21-1 – bereit (startet bei Bedarf)' <<< "$printed" \
+    && grep -qxF 'Druckersuche:    an (Avahi)' <<< "$printed" \
+    && grep -qxF 'Eingerichtet:    Buero_Laser (Standard) – Treiber: Generic PCL 6/PCL XL Printer Foomatic/pxlcolor – Netzwerk (192.168.178.30) – bereit' <<< "$printed" \
+    && grep -qxF 'Eingerichtet:    HP_DeskJet_2700 – ohne Treiber – USB – bereit' <<< "$printed" \
+    && grep -qxF 'Gefunden:        Brother MFC-L8690CDW series – Netzwerk (BRW105BAD2B1A3C.local) – geht ohne Treiber – einzurichten als Brother_MFC-L8690CDW_series' <<< "$printed" \
+    && grep -qxF 'Gefunden:        HP DeskJet 2700 series – USB – eingerichtet als HP_DeskJet_2700' <<< "$printed" \
+    && grep -qxF 'Gefunden:        Kyocera FS-1020D – Netzwerk (KM2A4E21.local) – Braucht einen Treiber – in den Druckereinstellungen einrichten.' <<< "$printed" \
+    && grep -qxF 'Gefunden:        Samsung Electronics Co., Ltd. ML-2160 Series – USB – Braucht einen Treiber – in den Druckereinstellungen einrichten.' <<< "$printed" \
+    && ! grep -q '^Hinweis' <<< "$printed" \
+    || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der Drucker-Seite sieht nicht aus wie erwartet." >&2; return 1; }
+  timeout 60 "$app" --drucker > "$srcdir/drucker-bau.txt" 2>&1 \
+    || { cat "$srcdir/drucker-bau.txt"; echo "mikos-desktop-studio: desktop-studio --drucker schlägt in der Bauumgebung fehl." >&2; return 1; }
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
        XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$sysdemo/stubs:$PATH" XDG_DATA_DIRS="$share:/usr/local/share:/usr/share" \
        DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" \
@@ -235,7 +257,7 @@ JSON
     echo "mikos-desktop-studio: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
     return 1
   fi
-  grep -q 'Selbsttest: 7 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
+  grep -q 'Selbsttest: 8 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
   # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.
@@ -394,11 +416,21 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     && grep -qF 'Selbsttest Updates: 2 Aktualisierungen stehen aus.' "$out" \
     && grep -qxF 'checkupdates ' "$calls" \
     || { cat "$out"; echo "mikos-desktop-studio: Die System-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
+  # Die Drucker-Seite: gelesen, Rückfragen, den Brother ohne Treiber eingerichtet (pkexec ist eine
+  # Attrappe), eine Testseite an den Standarddrucker geschickt
+  local brother='dnssd://Brother%20MFC-L8690CDW%20series._ipp._tcp.local/?uuid=e3248000-80ce-11db-8000-30055c773bcf'
+  grep -qxF 'Selbsttest Drucker: Druckdienst bereit, Suche an, einzurichten: nein, eingerichtet: Buero_Laser (Standard) mit Treiber, HP_DeskJet_2700 ohne Treiber, gefunden: Brother MFC-L8690CDW series [Netzwerk, ohne Treiber], HP DeskJet 2700 series [USB, eingerichtet], Kyocera FS-1020D [Netzwerk, Treiber nötig], Samsung Electronics Co., Ltd. ML-2160 Series [USB, Treiber nötig]' "$out" \
+    && grep -qxF 'Selbsttest Drucker-Rückfragen: drucken-einrichten: Drucken ist schon eingerichtet. | drucker-einrichten Brother MFC-L8690CDW series: Brother MFC-L8690CDW series einrichten? | drucker-einrichten HP DeskJet 2700 series: HP DeskJet 2700 series ist schon eingerichtet als „HP_DeskJet_2700“. | drucker-einrichten Kyocera FS-1020D: Kyocera FS-1020D: Braucht einen Treiber – in den Druckereinstellungen einrichten. | drucker-einrichten Samsung Electronics Co., Ltd. ML-2160 Series: Samsung Electronics Co., Ltd. ML-2160 Series: Braucht einen Treiber – in den Druckereinstellungen einrichten. | drucker-entfernen Buero_Laser: Drucker „Buero_Laser“ entfernen? | drucker-entfernen HP_DeskJet_2700: Drucker „HP_DeskJet_2700“ entfernen?' "$out" \
+    && grep -qF 'Selbsttest Drucker-Rückfrage: Brother MFC-L8690CDW series einrichten? / • Name: Brother_MFC-L8690CDW_series / • Verbindung: Netzwerk (BRW105BAD2B1A3C.local) / ' "$out" \
+    && grep -qxF 'Selbsttest Drucker einrichten: geklappt – Brother MFC-L8690CDW series ist eingerichtet als „Brother_MFC-L8690CDW_series“.' "$out" \
+    && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern drucker-einrichten $brother Brother_MFC-L8690CDW_series" "$calls" \
+    && grep -qxF 'Selbsttest Testseite: geklappt – Testseite an „Buero_Laser“ geschickt (Auftrag Buero_Laser-7).' "$out" \
+    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Die Drucker-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
   # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 1 für das
   # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 1 für das Nachinstallieren,
   # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates,
-  # 1 für das Entfernen eines verwaisten Pakets
-  [[ $(wc -l < "$calls") == 61 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 61)." >&2; return 1; }
+  # 1 für das Entfernen eines verwaisten Pakets, 1 für das Einrichten eines Druckers
+  [[ $(wc -l < "$calls") == 62 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 62)." >&2; return 1; }
 }
 
 package() {

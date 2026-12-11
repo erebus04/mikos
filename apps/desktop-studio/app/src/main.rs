@@ -3,12 +3,14 @@
 //! `desktop-studio`             öffnet die Oberfläche
 //! `desktop-studio --print`     gibt die Übersicht als Text aus (ohne Oberfläche)
 //! `desktop-studio --system`    gibt den Stand des Systems aus (Kernel, Treiber, Aufräumen, Updates)
+//! `desktop-studio --drucker`   gibt den Stand der Drucker aus (Druckdienst, eingerichtet, gefunden)
 //! `desktop-studio --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
 
 mod backend;
 mod imaging;
 mod layouts;
+mod printers;
 mod profiles;
 mod system;
 mod themes;
@@ -29,6 +31,8 @@ Aufruf: desktop-studio [Option]
   --print         Übersicht als Text ausgeben
   --report        Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht)
   --system        Kernel, Grafik und Treiber, Aufräumen, Stand der Aktualisierungen ausgeben (nur lesend)
+  --drucker       Druckdienst, eingerichtete und gefundene Drucker ausgeben (nur lesend, sucht
+                  ein paar Sekunden im Netz)
   --crop BILD BxH [LAGE]
                   Bild für einen Bildschirm der Größe BxH zuschneiden (z. B. 5120x1440) und im
                   eigenen Wallpaper-Ordner ablegen, ohne es zu setzen. LAGE verschiebt den
@@ -94,6 +98,14 @@ fn main() {
         let tools = desktop_studio_core::system::Tools::find(defaults.as_ref());
         let state = desktop_studio_core::system::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system(), &tools);
         println!("{}", state.text(now));
+        return;
+    }
+
+    if has("--drucker") {
+        let defaults = desktop_studio_core::defaults::Defaults::load(&Env::from_system().defaults_file);
+        let tools = desktop_studio_core::system::Tools::find(defaults.as_ref());
+        let state = desktop_studio_core::printers::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system(), &tools);
+        println!("{}", state.text());
         return;
     }
 

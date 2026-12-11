@@ -16,6 +16,7 @@ pub mod login;
 pub mod overview;
 pub mod own_layout;
 pub mod packages;
+pub mod printers;
 pub mod profile;
 pub mod report;
 pub mod run;
