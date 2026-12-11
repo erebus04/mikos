@@ -393,6 +393,11 @@ Anmeldung, 5 Snapshots eingestellt.
      Liquorix-Quelle markiert am Ende von /etc/pacman.conf, Schlüssel nach festem Fingerabdruck
      (C5ADB4F3…9AE4078033F8024D), nur ihre Paketliste geladen, mit dem Kernel wieder ausgetragen;
      Abwägung in `docs/SICHERHEIT.md`. Bei NVIDIA mit Modul-Paketen kein lqx (kein fertiges Modul).
+     Probe echt als root: Schlüssel geholt (uid „Steven Barrett <steven@liquorix.net>“ – dritte
+     Bestätigung des Fingerabdrucks), linux-lqx 7.3.8.lqx1-1 in der Paketliste, nur liquorix.db
+     neu geladen, ausgetragen: pacman.conf wie vorher, Schlüssel weg. (pacman setzt bei
+     Paketlisten die Zeit des Servers – „find -newer“ taugt dafür nicht.) Veröffentlicht am 11.12.
+     als `mikos-desktop-studio 0.14.0.r66`. Zweig `kernel-auswahl` ist in main.
    - **Danach einzeln:** (5) Fenstergröße merken, (6) die neun Einstellungen als Kacheln,
      (12) Wallpaper je Bildschirm, eigener Sperrbildschirm, Diashow,
      (13) Hintergrund des Anmeldebildschirms, (14) fehlende Theme-Bestandteile per Knopf
