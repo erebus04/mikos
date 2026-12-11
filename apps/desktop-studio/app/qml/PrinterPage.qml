@@ -17,7 +17,7 @@ Kirigami.ScrollablePage {
     readonly property PrinterInfo backend: PrinterInfo {}
     readonly property var info: JSON.parse(backend.stateJson.length > 0 ? backend.stateJson : "{}")
     readonly property bool loaded: backend.stateJson.length > 0
-    readonly property var base: info.base ?? ({ packages: [], missing: [], cups: "", cupsBoot: false, avahi: "", avahiBoot: false, fix: false })
+    readonly property var base: info.base ?? ({ packages: [], missing: [], cups: "", cupsBoot: false, avahi: "", avahiBoot: false, mdns: false, fix: false })
     readonly property var queues: info.queues ?? []
     readonly property var found: info.found ?? []
     readonly property var can: info.can ?? ({ change: false, settings: false, testpage: false })
@@ -522,6 +522,13 @@ Kirigami.ScrollablePage {
                     label: "Druckersuche im Netz"
                     value: page.avahiText()[0]
                     good: page.avahiText()[1]
+                }
+                Status {
+                    label: "Druckernamen im Netz"
+                    value: page.base.mdns ? "werden aufgelöst (nss-mdns)"
+                         : page.packageVersion("nss-mdns").length === 0 ? "nss-mdns fehlt – Drucker im Netz lassen sich nicht ansprechen"
+                         : "nss-mdns nicht eingetragen – Drucker im Netz lassen sich nicht ansprechen"
+                    good: page.base.mdns
                 }
                 Status {
                     label: "USB ohne Treiber (ipp-usb)"

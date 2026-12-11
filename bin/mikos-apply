@@ -255,6 +255,29 @@ else
   elif ((${#units[@]})) && ! systemctl start "${units[@]}" > /dev/null 2>&1; then
     warn "Druckdienst oder Druckersuche ließen sich nicht starten (${units[*]})"
   fi
+  # Namen wie BRW….local auflösen (nss-mdns): CUPS erreicht einen im Netz gefundenen Drucker über
+  # diesen Namen. Eingetragen wie im Arch-Wiki, vor resolve, files oder dns. Dieselbe Änderung macht
+  # Desktop Studio („Drucken einrichten“, helper/system-aendern).
+  if ! pacman -Q nss-mdns > /dev/null 2>&1; then
+    warn "nss-mdns fehlt – Drucker im Netz lassen sich nicht ansprechen (kommt mit mikos-desktop)"
+  elif grep -qE '^[[:space:]]*hosts:.*[[:space:]]mdns' /etc/nsswitch.conf; then
+    ok "Druckernamen im Netz (.local) werden aufgelöst"
+  else
+    awk '
+      /^[[:space:]]*hosts:/ && !done {
+        out = "hosts:"; put = 0
+        for (i = 2; i <= NF; i++) {
+          if (!put && ($i == "resolve" || $i == "files" || $i == "dns")) { out = out " mdns_minimal [NOTFOUND=return]"; put = 1 }
+          out = out " " $i
+        }
+        if (!put) out = out " mdns_minimal [NOTFOUND=return]"
+        print out; done = 1; next
+      }
+      { print }' /etc/nsswitch.conf > /etc/nsswitch.conf.mikos-neu \
+      && chmod 644 /etc/nsswitch.conf.mikos-neu && mv /etc/nsswitch.conf.mikos-neu /etc/nsswitch.conf \
+      && ok "Druckernamen im Netz (.local): nss-mdns in /etc/nsswitch.conf eingetragen" \
+      || warn "nss-mdns ließ sich nicht in /etc/nsswitch.conf eintragen"
+  fi
 fi
 
 # ---------------------------------------------------------------------------

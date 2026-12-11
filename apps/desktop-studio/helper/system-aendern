@@ -13,7 +13,8 @@
 #   system-aendern liquorix-entfernen             … und wieder austragen (nur, wenn linux-lqx fehlt)
 #   system-aendern treiber                        Treiberprofile einrichten lassen (chwd -a)
 #   system-aendern treiber-pakete PAKET…          fehlende Grafikpakete (nur aus einer festen Liste)
-#   system-aendern drucken-einrichten             Druckpakete (feste Liste) und Dienste (CUPS, Avahi)
+#   system-aendern drucken-einrichten             Druckpakete (feste Liste), Dienste (CUPS, Avahi) und
+#                                                 Namensauflösung im Netz (nss-mdns in /etc/nsswitch.conf)
 #   system-aendern drucker-einrichten ADRESSE NAME  gefundenen Drucker ohne Treiber einrichten
 #   system-aendern drucker-entfernen NAME         eingerichteten Drucker entfernen
 #
@@ -50,7 +51,8 @@ readonly GPU_PACKAGES=" mesa vulkan-radeon vulkan-intel nvidia-utils vulkan-virt
 PACMAN=(pacman --noconfirm --noprogressbar)
 
 # die Grundausstattung zum Drucken (desktop_studio_core::printers::BASE; gehört zu mikos-desktop)
-readonly PRINT_PACKAGES=(cups cups-filters ipp-usb print-manager system-config-printer)
+readonly PRINT_PACKAGES=(cups cups-filters ipp-usb nss-mdns print-manager system-config-printer)
+readonly NSSWITCH=/etc/nsswitch.conf
 
 readonly CONF=/etc/pacman.conf
 # Steven Barrett <steven@liquorix.net>, wie ihn liquorix.net/install-liquorix.sh nennt (9AE4078033F8024D)
@@ -283,6 +285,35 @@ drucken_einrichten() {
   echo "Druckdienst eingeschaltet."
   systemctl enable --now avahi-daemon.service
   echo "Druckersuche im Netz eingeschaltet."
+  # Namen wie BRW….local auflösen: CUPS erreicht einen gefundenen Drucker über diesen Namen.
+  # Dieselbe Änderung macht mikos-apply (Abschnitt „Drucken“).
+  if ! grep -qE '^[[:space:]]*hosts:.*[[:space:]]mdns' "$NSSWITCH"; then
+    # Keine Paketänderung: Snapshot selbst – es sei denn, snap-pac hat gerade einen angelegt
+    (( ${#missing[@]} )) || snapshot_before "dem Eintragen von mdns in $NSSWITCH" selbst
+    nsswitch_mdns
+    echo "Druckernamen im Netz (.local) werden aufgelöst (nss-mdns in $NSSWITCH)."
+  fi
+}
+
+# Trägt „mdns_minimal [NOTFOUND=return]“ in die Zeile hosts: ein – vor resolve, files oder dns,
+# wie im Arch-Wiki (Avahi, Hostname resolution).
+nsswitch_mdns() {
+  local tmp
+  tmp=$(mktemp "$NSSWITCH.XXXXXX")
+  awk '
+    /^[[:space:]]*hosts:/ && !done {
+      out = "hosts:"; put = 0
+      for (i = 2; i <= NF; i++) {
+        if (!put && ($i == "resolve" || $i == "files" || $i == "dns")) { out = out " mdns_minimal [NOTFOUND=return]"; put = 1 }
+        out = out " " $i
+      }
+      if (!put) out = out " mdns_minimal [NOTFOUND=return]"
+      print out; done = 1; next
+    }
+    { print }
+    END { if (!done) print "hosts: mymachines mdns_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files myhostname dns" }' "$NSSWITCH" > "$tmp"
+  chmod 644 "$tmp"
+  mv "$tmp" "$NSSWITCH"
 }
 
 valid_queue() { [[ $1 =~ ^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$ ]]; }  # nicht mit - beginnend: keine Option

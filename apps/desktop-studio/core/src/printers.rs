@@ -20,13 +20,19 @@ use crate::system::{first_line, parse_installed, read_trimmed, Package, Places, 
 
 /// Die Grundausstattung zum Drucken (gehört zu mikos-desktop): Paket und wofür es da ist.
 /// Dieselbe Liste steht im Werkzeug (`helper/system-aendern`, PRINT_PACKAGES).
-pub const BASE: [(&str, &str); 5] = [
+pub const BASE: [(&str, &str); 6] = [
     ("cups", "Druckdienst"),
     ("cups-filters", "bereitet Druckaufträge für den Drucker auf"),
     ("ipp-usb", "Drucker am USB-Kabel ohne Treiber"),
+    ("nss-mdns", "findet Drucker im Netz unter ihrem Namen (….local)"),
     ("print-manager", "Druckereinstellungen von KDE"),
     ("system-config-printer", "Treiber-Empfehlung in den Druckereinstellungen"),
 ];
+
+/// Was in der Zeile `hosts:` von /etc/nsswitch.conf stehen muss, damit Namen wie
+/// `BRW105BAD2B1A3C.local` aufgelöst werden (über Avahi). Ohne das erreicht CUPS einen Drucker im
+/// Netz nicht, obwohl die Suche ihn findet: Es löst die gefundene Adresse in diesen Namen auf.
+pub const MDNS_HOSTS: &str = "mdns_minimal [NOTFOUND=return]";
 
 /// Die Testseite von CUPS.
 pub const TESTPAGE: &str = "/usr/share/cups/data/testprint";
@@ -52,6 +58,8 @@ pub struct Base {
     pub avahi: String,
     /// startet sie nach einem Neustart von selbst?
     pub avahi_boot: bool,
+    /// Lassen sich Namen im Netz (….local) auflösen? (nss-mdns in /etc/nsswitch.conf)
+    pub mdns: bool,
     /// Gibt es etwas einzurichten (Paket fehlt, Dienst aus)?
     pub fix: bool,
 }
@@ -158,7 +166,7 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
             BTreeMap::new()
         }
     };
-    let base = read_base(runner, &installed, &mut notes);
+    let base = read_base(runner, places, &installed, &mut notes);
     let cups = installed.contains_key("cups");
     let mut state = State {
         can: Abilities {
@@ -228,7 +236,15 @@ fn parse_units(text: &str) -> BTreeMap<String, Unit> {
     units
 }
 
-fn read_base(runner: &mut dyn Runner, installed: &BTreeMap<String, String>, notes: &mut Vec<String>) -> Base {
+/// Steht nss-mdns in der Zeile `hosts:` von /etc/nsswitch.conf?
+fn nsswitch_mdns(text: &str) -> bool {
+    text.lines()
+        .map(|l| l.split('#').next().unwrap_or("").trim())
+        .find(|l| l.starts_with("hosts:"))
+        .is_some_and(|l| l.split_whitespace().any(|w| w.starts_with("mdns")))
+}
+
+fn read_base(runner: &mut dyn Runner, places: &Places, installed: &BTreeMap<String, String>, notes: &mut Vec<String>) -> Base {
     let packages: Vec<Package> = BASE
         .iter()
         .map(|(name, _)| Package { name: (*name).to_string(), version: installed.get(*name).cloned().unwrap_or_default() })
@@ -250,7 +266,9 @@ fn read_base(runner: &mut dyn Runner, installed: &BTreeMap<String, String>, note
             None
         }
     };
-    let mut base = Base { packages, missing, ..Base::default() };
+    let mdns = (installed.is_empty() || installed.contains_key("nss-mdns"))
+        && nsswitch_mdns(&std::fs::read_to_string(places.at("/etc/nsswitch.conf")).unwrap_or_default());
+    let mut base = Base { packages, missing, mdns, ..Base::default() };
     let cups_installed = installed.is_empty() || installed.contains_key("cups");
     match units {
         None => {
@@ -284,6 +302,7 @@ fn read_base(runner: &mut dyn Runner, installed: &BTreeMap<String, String>, note
     }
     let known = base.cups != "unbekannt";
     base.fix = !base.missing.is_empty()
+        || !base.mdns
         || (known && (matches!(base.cups.as_str(), "aus" | "fehlt") || !base.cups_boot || base.avahi != "an" || !base.avahi_boot));
     base
 }
@@ -472,7 +491,8 @@ fn parse_found(text: &str) -> Vec<Found> {
         let at = |i: usize| f.get(i).copied().unwrap_or("");
         // Diensttyp: ippfind kennt nur das Schema (`{service_scheme}`: ipp, ipps), nicht `_ipp._tcp`
         let (name, scheme, domain, hostname, ty, pdl, urf, uuid, hwid, serial) = (at(0), at(1), at(2), at(3), at(4), at(5), at(6), at(7), at(8), at(9));
-        let scheme = match scheme.trim() {
+        // (CUPS 2.4 setzt dabei ein „=“ davor: „=ipp“)
+        let scheme = match scheme.trim().trim_start_matches('=') {
             "ipp" => "_ipp",
             "ipps" => "_ipps",
             _ => continue,
@@ -694,10 +714,15 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
             if b.avahi != "an" || !b.avahi_boot {
                 lines.push("Druckersuche im Netz einschalten (avahi-daemon)".into());
             }
-            let note = if b.missing.is_empty() {
-                "Ändert keine Pakete, deshalb kein Snapshot.".to_string()
-            } else {
+            if !b.mdns {
+                lines.push(format!("Druckernamen im Netz (….local) auflösen: „{MDNS_HOSTS}“ in die Zeile „hosts:“ von /etc/nsswitch.conf eintragen"));
+            }
+            let note = if !b.missing.is_empty() {
                 format!("{SNAPSHOT_NOTE} Die Pakete gehören zu MikOS (mikos-desktop); sie fehlen nur, wenn sie entfernt wurden.")
+            } else if !b.mdns {
+                "Vor dem Ändern von /etc/nsswitch.conf legt Desktop Studio einen Snapshot an; über das Bootmenü lässt sich zu ihm zurückkehren.".to_string()
+            } else {
+                "Ändert keine Pakete, deshalb kein Snapshot.".to_string()
             };
             Ok(Plan {
                 title: "Drucken einrichten?".into(),
@@ -718,6 +743,9 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
             }
             if matches!(b.cups.as_str(), "aus" | "fehlt") {
                 return Err("Der Druckdienst ist aus – erst „Drucken einrichten“.".into());
+            }
+            if f.connection == "Netzwerk" && !b.mdns {
+                return Err("Druckernamen im Netz lassen sich noch nicht auflösen (nss-mdns) – erst „Drucken einrichten“.".into());
             }
             if !valid_queue_name(&f.suggested) {
                 return Err(format!("Kein gültiger Name für die Warteschlange: {}", f.suggested));
@@ -818,6 +846,10 @@ impl State {
             }
         ));
         let have = |name: &str| if version(name).is_empty() { format!("{name} fehlt") } else { format!("{name} {}", version(name)) };
+        out.push(format!(
+            "Druckernamen:    {}",
+            if b.mdns { "werden aufgelöst (nss-mdns)".to_string() } else if version("nss-mdns").is_empty() { "nss-mdns fehlt".to_string() } else { "nss-mdns nicht in /etc/nsswitch.conf eingetragen".to_string() }
+        ));
         out.push(format!("USB ohne Treiber: {}", have("ipp-usb")));
         out.push(format!("Einstellungen:   {}, {}", have("print-manager"), have("system-config-printer")));
         if b.fix {
@@ -893,8 +925,9 @@ mod tests {
     const UNITS: &str = "Id=cups.socket\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n\n\
                          Id=cups.service\nLoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\n\n\
                          Id=avahi-daemon.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n";
-    const ALL: &str = "cups 2:2.4.21-1\ncups-filters 2.0.1-3\nipp-usb 0.9.34-2\nprint-manager 1:6.8.4-1\nsystem-config-printer 1.5.18-7\n";
-    const BROTHER: &str = "Brother MFC-L8690CDW series\tipp\tlocal.\tBRW105BAD2B1A3C.local.\tBrother MFC-L8690CDW series\t\
+    const ALL: &str = "cups 2:2.4.21-1\ncups-filters 2.0.1-3\nipp-usb 0.9.34-2\nnss-mdns 0.15.1-3\nprint-manager 1:6.8.4-1\nsystem-config-printer 1.5.18-7\n";
+    const NSSWITCH: &str = "passwd: files systemd\nhosts: mymachines mdns_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files myhostname dns\n";
+    const BROTHER: &str = "Brother MFC-L8690CDW series\t=ipp\tlocal.\tBRW105BAD2B1A3C.local.\tBrother MFC-L8690CDW series\t\
                            application/octet-stream,image/urf,image/pwg-raster,application/pdf\tW8,SRGB24,CP1,IS1-4,MT1-3-4-5-8,OB10,PQ4,RS300-600,V1.4,DM1\t\
                            e3248000-80ce-11db-8000-30055c773bcf\t\t";
 
@@ -902,9 +935,11 @@ mod tests {
         Tools { read: None, change: Some(PathBuf::from("/usr/lib/desktop-studio/system-aendern")) }
     }
 
+    /// Ein Ordner als Wurzel, mit /etc/nsswitch.conf (mit mdns).
     fn empty_root(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("ds-drucker-{}-{name}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::create_dir_all(dir.join("etc"));
+        let _ = std::fs::write(dir.join("etc/nsswitch.conf"), NSSWITCH);
         dir
     }
 
@@ -914,19 +949,28 @@ mod tests {
         assert!(units["cups.socket"].active() && units["cups.socket"].enabled());
         assert!(!units["cups.service"].active());
         let mut notes = Vec::new();
+        let places = Places::under(&empty_root("dienste"));
         let mut r = Fake::default().answer("systemctl show", 0, UNITS);
-        let b = read_base(&mut r, &parse_installed(ALL), &mut notes);
+        let b = read_base(&mut r, &places, &parse_installed(ALL), &mut notes);
+        assert!(b.mdns);
         assert_eq!((b.cups.as_str(), b.cups_boot, b.avahi.as_str(), b.avahi_boot, b.fix), ("bereit", true, "an", true, false));
         // ein Paket fehlt, die Druckersuche ist aus
         let mut r = Fake::default().answer("systemctl show", 0, &UNITS.replace("ActiveState=active\nUnitFileState=enabled\n", "ActiveState=inactive\nUnitFileState=disabled\n"));
-        let b = read_base(&mut r, &parse_installed(&ALL.replace("ipp-usb 0.9.34-2\n", "")), &mut notes);
+        let b = read_base(&mut r, &places, &parse_installed(&ALL.replace("ipp-usb 0.9.34-2\n", "")), &mut notes);
         assert_eq!(b.missing, vec!["ipp-usb"]);
         assert_eq!((b.cups.as_str(), b.avahi.as_str(), b.fix), ("aus", "aus", true));
         // systemctl geht nicht (Container): unbekannt, nichts einzurichten
         let mut r = Fake::default().answer("systemctl show", 1, "System has not been booted with systemd as init system (PID 1).");
-        let b = read_base(&mut r, &parse_installed(ALL), &mut notes);
+        let b = read_base(&mut r, &places, &parse_installed(ALL), &mut notes);
         assert_eq!((b.cups.as_str(), b.fix), ("unbekannt", false));
         assert!(notes.last().unwrap().contains("booted with systemd"));
+        // nss-mdns nicht eingetragen: einzurichten
+        let root = empty_root("ohne-mdns");
+        std::fs::write(root.join("etc/nsswitch.conf"), "hosts: mymachines resolve [!UNAVAIL=return] files myhostname dns\n# hosts: mdns\n").unwrap();
+        let mut r = Fake::default().answer("systemctl show", 0, UNITS);
+        let b = read_base(&mut r, &Places::under(&root), &parse_installed(ALL), &mut notes);
+        assert!(!b.mdns && b.fix);
+        assert!(nsswitch_mdns("hosts: files mdns4_minimal [NOTFOUND=return] dns") && !nsswitch_mdns("hosts: files dns # mdns"));
     }
 
     #[test]
@@ -955,7 +999,7 @@ mod tests {
 
     #[test]
     fn gefundene_drucker() {
-        let ipps = BROTHER.replacen("\tipp\t", "\tipps\t", 1);
+        let ipps = BROTHER.replacen("\t=ipp\t", "\t=ipps\t", 1);
         let usb = "HP DeskJet 2700 series [9A1B2C]\tipp\tlocal.\tlocalhost.\tHP DeskJet 2700 series\timage/urf,application/pdf\t\t\
                    5b0a5c4e-1d2f-4a51-9e2a-0c3d4e5f6a7b\t03f0:3d53\tCN12AB34CD";
         let old = "Laser im Flur\tipp\tlocal.\tlaser.local.\tKyocera FS-1020\tapplication/postscript\t\t\t\t";
@@ -1072,6 +1116,14 @@ mod tests {
         assert!(plan(&s, "drucker-entfernen", &["Tmp".into()]).is_err());
         assert!(plan(&s, "drucker-einrichten", &["gibt-es-nicht".into()]).is_err());
         assert!(plan(&s, "quatsch", &[]).is_err());
+        // ohne Namensauflösung im Netz: erst „Drucken einrichten“, das nsswitch.conf ändert (mit Snapshot)
+        let mut s3 = s.clone();
+        s3.base.mdns = false;
+        s3.base.fix = true;
+        assert!(plan(&s3, "drucker-einrichten", &[s.found[0].id.clone()]).unwrap_err().contains("nss-mdns"));
+        let p = plan(&s3, "drucken-einrichten", &[]).unwrap();
+        assert_eq!(p.lines, vec!["Druckernamen im Netz (….local) auflösen: „mdns_minimal [NOTFOUND=return]“ in die Zeile „hosts:“ von /etc/nsswitch.conf eintragen"]);
+        assert!(p.note.contains("Snapshot an"));
 
         // eingerichtet: dieselbe UUID in der Adresse
         let mut r = runner()

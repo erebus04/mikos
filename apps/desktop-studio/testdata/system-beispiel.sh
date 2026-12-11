@@ -80,7 +80,8 @@ case "$1" in
   -Q) if [ $# -eq 1 ]; then
         printf '%s\n' 'chwd 1.17.0-1' 'linux-cachyos 6.18.1-2' 'linux-cachyos-lts 6.12.60-1' 'mesa 1:25.3.2-1' \
           'vulkan-radeon 1:25.3.2-1' 'python-alt 3.1-2' 'qt5-alt 5.15.17-1' \
-          'cups 2:2.4.21-1' 'cups-filters 2.0.1-3' 'ipp-usb 0.9.34-2' 'print-manager 1:6.8.4-1' 'system-config-printer 1.5.18-7'
+          'cups 2:2.4.21-1' 'cups-filters 2.0.1-3' 'ipp-usb 0.9.34-2' 'nss-mdns 0.15.1-3' 'print-manager 1:6.8.4-1' \
+          'system-config-printer 1.5.18-7'
         exit 0
       fi ;;
   -Qdtq) printf 'python-alt\nqt5-alt\n'; exit 0 ;;
@@ -105,6 +106,8 @@ chmod 755 "$stubs/pacman" "$stubs/snapper" "$stubs/checkupdates"
 # eingerichtet), derselbe HP und ein älterer Kyocera, der nur PostScript kann (braucht Treiber).
 # Am USB-Kabel: der HP (IPP über USB) und ein Samsung ohne IPP (braucht Treiber).
 install -d "$root/usr/share/cups/data"
+printf 'passwd: files systemd\nhosts: mymachines mdns_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files myhostname dns\n' \
+  > "$root/etc/nsswitch.conf"
 printf '%%!PS testprint\n' > "$root/usr/share/cups/data/testprint"
 usb() { # gerät datei=wert …
   local d="$root/sys/bus/usb/devices/$1" kv

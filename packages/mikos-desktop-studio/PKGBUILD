@@ -232,6 +232,7 @@ JSON
   printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --drucker)
   grep -qxF 'Druckdienst:     CUPS 2:2.4.21-1 – bereit (startet bei Bedarf)' <<< "$printed" \
     && grep -qxF 'Druckersuche:    an (Avahi)' <<< "$printed" \
+    && grep -qxF 'Druckernamen:    werden aufgelöst (nss-mdns)' <<< "$printed" \
     && grep -qxF 'Eingerichtet:    Buero_Laser (Standard) – Treiber: Generic PCL 6/PCL XL Printer Foomatic/pxlcolor – Netzwerk (192.168.178.30) – bereit' <<< "$printed" \
     && grep -qxF 'Eingerichtet:    HP_DeskJet_2700 – ohne Treiber – USB – bereit' <<< "$printed" \
     && grep -qxF 'Gefunden:        Brother MFC-L8690CDW series – Netzwerk (BRW105BAD2B1A3C.local) – geht ohne Treiber – einzurichten als Brother_MFC-L8690CDW_series' <<< "$printed" \
