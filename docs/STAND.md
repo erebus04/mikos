@@ -100,6 +100,17 @@ die CachyOS-Fassung (Mikes Notebook).
   (`scripts/build-iso.sh` in mikos-repo): Live-System, Installation auf eine leere NVMe-Platte
   mit UEFI-Eintrag, Neustart von der Platte. Ergebnis 12.12.: Installation 9 Minuten, Neustart
   über den UEFI-Eintrag (`EFI/limine/limine_x64.efi`), SilentSDDM erscheint.
+- **Notebook-Test 12.12.:** Installation vom ISO lief; alle neun Hardware-Regeln eingerichtet.
+  Desktop Studio fror auf der Seite System ein: Endlosschleife beim Anordnen – ein Flow meldet
+  als Wunschbreite, was er gerade belegt, die Karte (Kirigami.AbstractCard) übernahm das, das
+  Raster gab ihr die Breite (738 ↔ 488 Pixel, Layout-Protokoll in Issue 1 von mikos-repo). Seit
+  0.18.2 feste Wunschbreite der Karten und `Layout.preferredWidth: 0` an jedem Flow. Lehre: Der
+  Selbsttest mit Beispieldaten zeigte es nicht (drei statt fünf Paket-Felder); Notebook-Daten:
+  `testdata/system-notebook.sh`. Fehlersuche: `DESKTOP_STUDIO_DEBUG=1`, `hilfe/layout.sh`.
+  Seit 0.18.1 wartet die App auf das Ende eines Befehls, nicht auf das Ende seiner Leitung.
+  Offen daraus: „Bootmenü: linux, linux-lts, linux“ (Snapshot-Eintrag mitgezählt?),
+  `wireless-regdb` in die Hardware-Regeln (Meldung „Firmware fehlt: regulatory.db“), Abstürze
+  (Rückgabe 139) am Ende mancher Selbsttest-Läufe bei Skalierung über 1.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch
