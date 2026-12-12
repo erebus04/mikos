@@ -297,6 +297,14 @@ grep -q '^NAME="MikOS"' "$TARGET/etc/os-release" && note "Systemkennung: MikOS" 
 
 cp "$LOG" "$TARGET/var/log/mikos-installieren.log" 2> /dev/null || true
 sync
-umount -R "$TARGET"
+# Was in der Installationsumgebung noch läuft (gpg-agent von pacman-key u. ä.), hält /mnt fest
+release_target() {
+  local p
+  for p in /proc/[0-9]*; do
+    [[ $(readlink "$p/root" 2> /dev/null) == "$TARGET" ]] && kill "${p#/proc/}" 2> /dev/null
+  done
+  sleep 2
+}
+umount -R "$TARGET" 2> /dev/null || { release_target; umount -R "$TARGET"; } || umount -R -l "$TARGET"
 step "Fertig"
 note "MikOS ist auf $target_dev installiert. Medium entfernen und neu starten: reboot"

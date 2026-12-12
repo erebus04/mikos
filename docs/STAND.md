@@ -70,10 +70,18 @@ die CachyOS-Fassung (Mikes Notebook).
   (`BOOT_ORDER="*, *fallback, Snapshots"`). `/etc/default/limine` (ESP_PATH, Kernel-Zeile,
   BOOT_ORDER, TARGET_OS_NAME) hatte bei CachyOS der Installer angelegt – das muss jetzt der
   MikOS-Installer tun, sonst kann Desktop Studio keinen Standard-Kernel festlegen.
-- **Noch offen:** ISO mit archiso und dem Installer archinstall mit MikOS-Vorgabe (Limine, Btrfs,
-  Snapper, Plasma, MikOS-Pakete) statt Calamares; Test in einer VM; danach Mikes Notebook neu
-  installieren (`/home` sichern) statt im laufenden System umzustellen. Das ISO wird nur auf
-  Mikes ausdrücklichen Wunsch gebaut.
+- **ISO und Installer (12.12., auf Mikes Wunsch gebaut):** Profil `releng` von archiso mit
+  geprüften Änderungen (`iso/lib/prepare-profile.sh`: Name, Bootmenü „MikOS“ statt „Arch Linux“,
+  Startbild, deutsche Tastatur, Begrüßung); Release `iso-arch`. Statt archinstall ein eigener
+  Installer `mikos-installieren` (Konsole): archinstall richtet Limine selbst ein (eigener Ordner
+  `EFI/arch-limine`, eigene Einträge „Arch Linux …“) und passt nicht zu den Limine-Werkzeugen, die
+  MikOS nutzt (`$ESP_PATH/limine.conf`, Einträge je Kernel, Snapshots). Der Installer macht es wie
+  CachyOS: EFI 2 GiB unter /boot, Btrfs-Subvolumes, `/etc/default/limine` vor dem ersten Kernel,
+  `limine-install --fallback`, Kernel-Hooks; danach `installer-setup`. Geprüft wird er auf GitHub
+  (*Installation prüfen*): Installation auf ein Platten-Abbild, Start in QEMU mit UEFI, Anmeldung,
+  SDDM, Journal. Test in VMware: Firmware-Typ UEFI. Checkliste: Issue-Vorlage „ISO-Test (Arch)“.
+- **Noch offen:** Test des ISO in VMware (Mike); danach Mikes Notebook neu installieren
+  (`/home` sichern) statt im laufenden System umzustellen.
 
 ## Repos
 

@@ -183,12 +183,35 @@ fi
 
 # ---------------------------------------------------------------------------
 step "Plymouth-Theme"
+# Ist plymouth in den HOOKS, die mkinitcpio tatsächlich verwendet (mkinitcpio.conf und Drop-ins)?
+PLY_HOOK_CONF=/etc/mkinitcpio.conf.d/20-mikos-plymouth.conf
+hooks_have_plymouth() {
+  bash -c 'set +u; . /etc/mkinitcpio.conf; for f in /etc/mkinitcpio.conf.d/*.conf; do [[ -f $f ]] && . "$f"; done
+           for h in "${HOOKS[@]}"; do [[ $h == plymouth ]] && exit 0; done; exit 1' 2> /dev/null
+}
 if have plymouth-set-default-theme && [[ -d /usr/share/plymouth/themes/mikos ]]; then
+  # Arch trägt plymouth nicht von selbst in die Initramfs ein (CachyOS tat es): direkt nach dem
+  # Hook systemd (bzw. udev), wie es das Arch-Wiki vorsieht – als Drop-in, mkinitcpio.conf bleibt.
+  if [[ -f /etc/mkinitcpio.conf ]] && ! hooks_have_plymouth; then
+    install -d /etc/mkinitcpio.conf.d
+    cat > "$PLY_HOOK_CONF" <<'CONF'
+# Erzeugt von mikos-apply: Startbild (Plymouth) in der Initramfs, direkt nach systemd bzw. udev
+_mikos_hooks=()
+for _h in "${HOOKS[@]}"; do
+  _mikos_hooks+=("$_h")
+  [[ $_h == systemd || $_h == udev ]] && _mikos_hooks+=(plymouth)
+done
+HOOKS=("${_mikos_hooks[@]}")
+unset _h _mikos_hooks
+CONF
+    if hooks_have_plymouth; then ok "plymouth in die mkinitcpio-HOOKS eingetragen ($PLY_HOOK_CONF)"
+    else warn "plymouth ließ sich nicht in die mkinitcpio-HOOKS eintragen (weder systemd noch udev in HOOKS?)"; fi
+  fi
   # Theme, Plymouth-Einstellungen und Treiberliste liegen als Kopie im Initramfs. Ändert sich
   # eines davon, muss das Initramfs neu gebaut werden – auch wenn das Theme schon "mikos" heißt.
   stamp=/var/lib/mikos/plymouth.stamp
   [[ "$(plymouth-set-default-theme 2>/dev/null)" == "mikos" ]] || plymouth-set-default-theme mikos || warn "Theme konnte nicht gesetzt werden"
-  now="$( { find /usr/share/plymouth/themes/mikos -type f -exec sha256sum {} + 2>/dev/null | sort; sha256sum "$KMS_CONF" "$PLY_CONF" 2>/dev/null; } | sha256sum | cut -d' ' -f1)"
+  now="$( { find /usr/share/plymouth/themes/mikos -type f -exec sha256sum {} + 2>/dev/null | sort; sha256sum "$KMS_CONF" "$PLY_CONF" "$PLY_HOOK_CONF" 2>/dev/null; } | sha256sum | cut -d' ' -f1)"
   if [[ "$(cat "$stamp" 2>/dev/null)" == "$now" ]]; then
     ok "aktiv und im Initramfs aktuell"
   else
@@ -206,7 +229,7 @@ if have plymouth-set-default-theme && [[ -d /usr/share/plymouth/themes/mikos ]];
     fi
     if ((built)); then install -d /var/lib/mikos && printf '%s\n' "$now" > "$stamp"; fi
   fi
-  if [[ -f /etc/mkinitcpio.conf ]] && ! grep -rqsE '^HOOKS=.*plymouth' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d; then
+  if [[ -f /etc/mkinitcpio.conf ]] && ! hooks_have_plymouth; then
     warn "In den mkinitcpio-HOOKS fehlt 'plymouth' – der Startbildschirm erscheint so nicht"
   fi
   ((IN_CHROOT)) || grep -qw splash /proc/cmdline || warn "Kernel-Parameter 'splash' fehlt – der Startbildschirm erscheint so nicht"
