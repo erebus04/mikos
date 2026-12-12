@@ -88,8 +88,22 @@ die CachyOS-Fassung (Mikes Notebook).
   /mnt ließ sich wegen gpg-agent nicht aushängen. Hinweis aus dem Container: limine-install meldet
   dort „Limine EFI install failed“ (kein UEFI-Eintrag möglich); auf echter Hardware legt es den
   Eintrag „Limine“ an, dazu immer den Standardpfad EFI/BOOT/BOOTX64.EFI.
-- **Noch offen:** Test des ISO in VMware (Mike); danach Mikes Notebook neu installieren
-  (`/home` sichern) statt im laufenden System umzustellen.
+- **Live-System mit Oberfläche (12.12., Mikes Wunsch):** Das ISO startet über SDDM ohne Anmeldung
+  in Plasma (Benutzer `liveuser`, kein Passwort, sudo ohne Passwort), deutsch, NetworkManager statt
+  systemd-networkd/iwd (WLAN über das Symbol in der Leiste), MikOS-Hintergrundbild. Ein Fenster
+  (`mikos-live-willkommen`, Autostart und Symbol „MikOS installieren“) prüft das Netz, fragt und
+  startet denselben Installer über sudo. Zusätzliche Pakete: `iso/live-pakete.txt` (bewusst
+  schlank, ISO 1,8 GB – Grenze bei GitHub 2 GiB je Datei). Schlichtes Plasma, nicht das
+  MikOS-Design. Energieverwaltung des Live-Benutzers ohne Abdunkeln/Bereitschaft, dazu
+  `systemd-inhibit` während der Installation (sonst wäre ein Notebook im Akkubetrieb mittendrin
+  eingeschlafen). Der ISO-Bau probt jetzt die ganze Kette in QEMU über die Tastatur
+  (`scripts/build-iso.sh` in mikos-repo): Live-System, Installation auf eine leere NVMe-Platte
+  mit UEFI-Eintrag, Neustart von der Platte. Ergebnis 12.12.: Installation 9 Minuten, Neustart
+  über den UEFI-Eintrag (`EFI/limine/limine_x64.efi`), SilentSDDM erscheint.
+- **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
+  vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
+  Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch
+  unter X11.
 
 ## Repos
 
