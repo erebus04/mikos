@@ -1,0 +1,50 @@
+---
+name: ISO-Test (Arch)
+about: Protokoll eines Tests des MikOS-ISO auf Arch-Basis (Zweig arch) – Checkliste zum Abhaken
+title: "ISO-Test (Arch) vom TT.MM.JJJJ"
+---
+
+Anleitung: [iso/README.md im Zweig arch](https://github.com/erebus04/mikos/blob/arch/iso/README.md), Abschnitt „Testen in VMware“
+
+**ISO:** mikos-JJJJ.MM.TT-x86_64.iso (Release `iso-arch`)
+**Getestet in:** VMware
+
+Nach „Create“ lassen sich die Kästchen anklicken. Stimmt etwas nicht: Kästchen leer lassen und
+darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommentieren.
+
+### A. ISO und virtuelle Maschine
+- [ ] ISO geladen; Prüfsumme stimmt mit der Seite des Release überein
+- [ ] VM mit **UEFI** (Secure Boot aus), 4 GB Arbeitsspeicher, 2 Kerne, 40 GB Platte
+
+### B. Live-System
+- [ ] Bootmenü des Mediums: „MikOS installieren (Live-System)“, nirgends „Arch Linux“
+- [ ] Start bis zur Konsole; Begrüßung von MikOS mit den Hinweisen (mikos-installieren, iwctl)
+- [ ] Frage „MikOS jetzt installieren?“ erscheint
+- [ ] Tastatur ist deutsch (z, y, ä, ö, ü, ß an der richtigen Stelle)
+
+### C. Installation
+- [ ] Platte wird angeboten (Nummer, Größe)
+- [ ] Rechnername, Benutzer, Name und Passwort (zweimal) verständlich abgefragt
+- [ ] Ohne **JA** bricht es ab, ohne etwas zu ändern
+- [ ] Läuft ohne weitere Fragen durch bis „Fertig“ (Dauer notieren: ___ Minuten)
+- [ ] Unter „Prüfen“: „Bootmenü: … Einträge unter MikOS“, „Anmeldebildschirm: SDDM“, „Systemkennung: MikOS“
+
+### D. Erster Start
+- [ ] Limine-Menü mit dem Eintrag „MikOS“ (aufgeklappt: linux, linux-lts) und Gipfel-Hintergrund
+- [ ] Gipfel-Startbild (Plymouth)
+- [ ] Anmeldebildschirm SilentSDDM; Anmelden mit Benutzer und Passwort geht
+- [ ] Desktop im MikOS-Design: dunkle Leiste, Gipfel-Startknopf, Plastik-Fensterrahmen
+- [ ] Netz geht (Browser Helium öffnet eine Seite)
+- [ ] Ton geht (Lautstärke ändern gibt einen Klang)
+- [ ] Ein Terminal (Konsole) öffnet fish und begrüßt mit dem MikOS-Logo
+- [ ] `sudo pacman -Syu` geht mit dem eigenen Passwort
+
+### E. MikOS
+- [ ] Desktop Studio startet; Seite System: Kernel linux (läuft) und linux-lts (LTS), Bootmenü gelesen
+- [ ] Seite System, Karte „Hardware und Treiber“: in der VM „VMware: Gastwerkzeuge“ eingerichtet; nichts rot
+- [ ] OnlyOffice, Helium und FreeCAD im Startmenü; Orca Slicer einige Minuten nach dem ersten Start
+- [ ] `mikos-info` zeigt Systemkennung MikOS und „Snapshots im Bootmenü 5“
+- [ ] Nach einem Update (`sudo pacman -Syu`) und Neustart: im Limine-Menü Snapshot-Einträge
+
+### F. Auffälligkeiten
+(alles, was komisch aussieht oder hakt – mit Foto, wenn möglich)
