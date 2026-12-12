@@ -45,7 +45,8 @@ n=0
 while IFS= read -r -d '' f; do
   rel="${f#"$out"/}"
   if grep -q 'Arch Linux' "$f"; then
-    sed -i -e 's/Arch Linux install medium/MikOS installieren (Live-System)/g' -e 's/Arch Linux/MikOS/g' "$f"
+    sed -i -e 's/Arch Linux install medium/MikOS installieren (Live-System)/g' -e 's/Arch Linux/MikOS/g' \
+      -e 's/ with speech/ mit Sprachausgabe/g' "$f"
     n=$((n + 1))
   fi
   ! grep -q 'Arch Linux' "$f" || die "$rel: noch 'Arch Linux' im Bootmenü."
