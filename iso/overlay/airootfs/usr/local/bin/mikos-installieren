@@ -15,6 +15,8 @@
 #   mikos-installieren --ohne-uefi      Limine nur auf den Standardpfad der EFI-Partition legen,
 #                                       ohne Eintrag im UEFI (Test in einem Container)
 #   mikos-installieren --konsole TTY    zusätzlich Ausgabe auf dieser Konsole (Test: ttyS0)
+#   mikos-installieren --alle-treiber   Initramfs mit allen Treibern statt nur denen dieses Rechners
+#                                       (Test: installiert im Container, gestartet in QEMU)
 #
 # Protokoll: /var/log/mikos-installieren.log (im Live-System und danach im installierten System).
 set -Eeuo pipefail
@@ -40,13 +42,14 @@ DESKTOP_PACKAGES=(
   mikos-desktop mikos-boot
 )
 
-ANSWERS=""; NO_UEFI=0; CONSOLE=""
+ANSWERS=""; NO_UEFI=0; CONSOLE=""; ALL_DRIVERS=0
 while (($#)); do
   case "$1" in
     --antworten) ANSWERS="${2:?}"; shift ;;
     --ohne-uefi) NO_UEFI=1 ;;
     --konsole) CONSOLE="${2:?}"; shift ;;
-    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --alle-treiber) ALL_DRIVERS=1 ;;
+    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 1 ;;
   esac
   shift
@@ -234,6 +237,13 @@ TARGET_OS_NAME="MikOS"
 ENABLE_LIMINE_FALLBACK=yes
 EOF
 note "Limine: ESP /boot, Eintrag MikOS, Kernel-Zeile: $cmdline"
+
+if ((ALL_DRIVERS)); then
+  install -d "$TARGET/etc/mkinitcpio.conf.d"
+  printf '%s\n' '# MikOS-Installationstest: alle Treiber in der Initramfs (installiert auf anderer Hardware)' \
+    'HOOKS=(${HOOKS[@]/autodetect/})' > "$TARGET/etc/mkinitcpio.conf.d/90-mikos-alle-treiber.conf"
+  note "Initramfs mit allen Treibern (--alle-treiber)"
+fi
 
 # Snapper für @ (snap-pac legt danach vor und nach jedem Paketvorgang Snapshots an)
 in_target snapper --no-dbus -c root create-config /
