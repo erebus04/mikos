@@ -43,8 +43,7 @@ fi
 
 # ---------------------------------------------------------------------------
 step "Name und Logo im Info-Center"
-# Die Systemkennung (os-release) bleibt die von CachyOS: Limine, die Snapshot-Einträge und die
-# CachyOS-Werkzeuge verlassen sich darauf. Das Info-Center hat für Name und Logo eine eigene Datei.
+# Das Info-Center hat für Name und Logo eine eigene Datei (die Systemkennung folgt unten).
 if have kwriteconfig6 && [[ -f /usr/share/icons/hicolor/scalable/apps/mikos-logo.svg ]]; then
   kwriteconfig6 --file /etc/xdg/kcm-about-distrorc --group General --key Name MikOS \
     && kwriteconfig6 --file /etc/xdg/kcm-about-distrorc --group General --key LogoPath /usr/share/icons/hicolor/scalable/apps/mikos-logo.svg \
@@ -57,7 +56,7 @@ fi
 
 # ---------------------------------------------------------------------------
 step "Systemkennung und Bootmenü"
-# MikOS statt CachyOS als Name des Systems (os-release, Terminal-Begrüßung) und des Eintrags im
+# MikOS statt Arch Linux als Name des Systems (os-release, Terminal-Begrüßung) und des Eintrags im
 # Limine-Menü. Die Systemkennung hält ein pacman-Hook über Updates hinweg; das Bootmenü wird nur
 # hier angefasst. Vor der ersten Änderung entsteht eine Sicherung limine.conf.vor-mikos.
 if [[ -x /usr/lib/mikos/branding ]]; then

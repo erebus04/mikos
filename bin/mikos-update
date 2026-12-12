@@ -8,7 +8,7 @@
 set -euo pipefail
 
 # Paketquelle. Der Wert aus den MikOS-Vorgaben gilt, sobald mikos-settings installiert ist.
-PACKAGE_REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64"
+PACKAGE_REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64-arch"
 # shellcheck disable=SC1091
 [[ -r /usr/share/mikos/defaults.conf ]] && . /usr/share/mikos/defaults.conf
 CONF=/etc/pacman.conf
@@ -23,19 +23,18 @@ case "${1:-}" in
   *) die "Unbekannte Option: $1 (siehe --help)" ;;
 esac
 [[ $EUID -ne 0 ]] || die "Bitte ohne sudo starten."
-command -v pacman >/dev/null || die "pacman nicht gefunden – MikOS setzt CachyOS voraus."
+command -v pacman >/dev/null || die "pacman nicht gefunden – MikOS setzt Arch Linux voraus."
 
 # ---------------------------------------------------------------------------------------------
 step "Voraussetzungen prüfen"
-missing=()
-for p in onlyoffice-bin helium-browser-bin; do
-  pacman -Si "$p" >/dev/null 2>&1 || missing+=("$p")
-done
-if ((${#missing[@]})); then
-  die "Diese Pakete fehlen in den eingerichteten Paketquellen: ${missing[*]}
-       Sie kommen aus den CachyOS-Repos. Läuft hier wirklich CachyOS (cat /etc/os-release)?"
+# MikOS baut auf reinem Arch Linux auf. Auf einem CachyOS-System gilt die Paketquelle …/x86_64 –
+# die Pakete hier passen nicht zu dessen Kernel- und Treiberpaketen.
+if grep -q '^\[cachyos' "$CONF"; then
+  die "In $CONF sind Paketquellen von CachyOS eingetragen. Diese Fassung von MikOS ist für reines
+       Arch Linux; für CachyOS gilt die Paketquelle …/releases/download/x86_64."
 fi
-echo "    CachyOS-Paketquellen vorhanden"
+grep -q '^\[extra\]' "$CONF" || die "In $CONF fehlt die Paketquelle [extra] von Arch Linux."
+echo "    Arch-Linux-Paketquellen vorhanden"
 
 # ---------------------------------------------------------------------------------------------
 step "MikOS-Paketquelle"
