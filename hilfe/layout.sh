@@ -3,12 +3,12 @@
 # Desktop Studio 25 Sekunden lang mit dem Layout-Protokoll von Qt und zeigt, welche Größen sich
 # in der Schleife abwechseln. Ändert nichts am System.
 #
-#   curl -sL raw.githubusercontent.com/erebus04/mikos/arch/hilfe/layout.sh | bash
+#   curl -sL https://raw.githubusercontent.com/erebus04/mikos/arch/hilfe/layout.sh | bash
 set -u
 log="$HOME/layout.log"
 pkill -x desktop-studio 2> /dev/null && sleep 1
 echo ">>> Desktop Studio startet. Bitte JETZT auf „System“ klicken – nach 25 Sekunden endet es von selbst."
-QT_LOGGING_RULES='qt.quick.layouts.debug=true' DESKTOP_STUDIO_DEBUG=1 timeout -k 1 25 desktop-studio 2>&1 | tail -n 6000 > "$log"
+QT_LOGGING_RULES='qt.quick.layouts.debug=true' DESKTOP_STUDIO_DEBUG=1 timeout -k 1 25 desktop-studio < /dev/null 2>&1 | tail -n 6000 > "$log"
 clear
 echo "== Umgebung =="
 echo "Sitzung: ${XDG_SESSION_TYPE:-?} · Stil: $(kreadconfig6 --group KDE --key widgetStyle 2> /dev/null) · Schrift: $(kreadconfig6 --group General --key font 2> /dev/null | cut -d, -f1-2)"
