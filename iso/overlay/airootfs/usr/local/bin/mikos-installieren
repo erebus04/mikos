@@ -202,7 +202,19 @@ grep -q '^\[mikos\]' "$TARGET/etc/pacman.conf" \
   || printf '\n# MikOS-Pakete (https://github.com/erebus04/mikos-repo)\n[mikos]\nSigLevel = Optional TrustAll\nServer = %s\n' "$REPO_URL" >> "$TARGET/etc/pacman.conf"
 
 step "Einstellungen"
-genfstab -U "$TARGET" >> "$TARGET/etc/fstab"
+# fstab mit UUIDs. Ohne udev (Installationstest im Container) nennt genfstab Gerätenamen – dann
+# selbst übersetzen. Auslagerung der Installationsumgebung gehört nicht hinein (MikOS nutzt zram).
+while IFS= read -r line; do
+  if [[ $line =~ ^(/dev/[^[:space:]]+)([[:space:]].*)$ ]]; then
+    uuid=$(blkid -s UUID -o value "${BASH_REMATCH[1]}" 2> /dev/null || true)
+    [[ -n $uuid ]] && line="UUID=$uuid${BASH_REMATCH[2]}"
+  fi
+  [[ $line =~ ^[^#].*[[:space:]]swap[[:space:]] ]] && continue
+  printf '%s\n' "$line"
+done < <(genfstab -U "$TARGET") >> "$TARGET/etc/fstab"
+grep -qE "^UUID=${root_uuid}[[:space:]]+/[[:space:]]" "$TARGET/etc/fstab" || die "/etc/fstab nennt die Wurzel nicht über ihre UUID."
+! grep -qE '^/dev/' "$TARGET/etc/fstab" || die "/etc/fstab nennt Geräte statt UUIDs."
+note "fstab: $(grep -cE '^UUID=' "$TARGET/etc/fstab") Einträge über UUID"
 sed -i -E 's/^#(de_DE\.UTF-8 UTF-8|en_US\.UTF-8 UTF-8)/\1/' "$TARGET/etc/locale.gen"
 in_target locale-gen > /dev/null
 echo "LANG=de_DE.UTF-8" > "$TARGET/etc/locale.conf"
