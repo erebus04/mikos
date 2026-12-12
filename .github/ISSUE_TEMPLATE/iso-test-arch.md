@@ -4,30 +4,35 @@ about: Protokoll eines Tests des MikOS-ISO auf Arch-Basis (Zweig arch) – Check
 title: "ISO-Test (Arch) vom TT.MM.JJJJ"
 ---
 
-Anleitung: [iso/README.md im Zweig arch](https://github.com/erebus04/mikos/blob/arch/iso/README.md), Abschnitt „Testen in VMware“
+Anleitung: [iso/README.md im Zweig arch](https://github.com/erebus04/mikos/blob/arch/iso/README.md), Abschnitt „Testen auf einem echten Rechner“ oder „Testen in VMware“
 
 **ISO:** mikos-JJJJ.MM.TT-x86_64.iso (Release `iso-arch`)
-**Getestet in:** VMware
+**Getestet auf:** Notebook / VMware
 
 Nach „Create“ lassen sich die Kästchen anklicken. Stimmt etwas nicht: Kästchen leer lassen und
 darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommentieren.
 
-### A. ISO und virtuelle Maschine
+### A. Vorbereitung
 - [ ] ISO geladen; Prüfsumme stimmt mit der Seite des Release überein
-- [ ] VM mit **UEFI** (Secure Boot aus), 4 GB Arbeitsspeicher, 2 Kerne, 40 GB Platte
+- [ ] Notebook: alles gesichert, was bleiben soll (die Platte wird gelöscht); Secure Boot aus; ISO auf dem USB-Stick
+- [ ] VM: **UEFI** (Secure Boot aus), 4 GB Arbeitsspeicher, 2 Kerne, 40 GB Platte
 
 ### B. Live-System
 - [ ] Bootmenü des Mediums: „MikOS installieren (Live-System)“, nirgends „Arch Linux“
-- [ ] Start bis zur Konsole; Begrüßung von MikOS mit den Hinweisen (mikos-installieren, iwctl)
-- [ ] Frage „MikOS jetzt installieren?“ erscheint
-- [ ] Tastatur ist deutsch (z, y, ä, ö, ü, ß an der richtigen Stelle)
+- [ ] Start ohne Anmeldung bis zur grafischen Oberfläche (Plasma, MikOS-Hintergrundbild), alles auf Deutsch
+- [ ] Fenster mit der Begrüßung öffnet sich; Symbol „MikOS installieren“ liegt auf dem Desktop
+- [ ] Maus/Touchpad und Tastatur gehen; Tastatur ist deutsch (z, y, ä, ö, ü, ß an der richtigen Stelle)
+- [ ] WLAN: Netze erscheinen unter dem Netzwerk-Symbol unten rechts, Verbinden geht (ohne Frage nach einer „Brieftasche“)
+- [ ] Das Fenster meldet danach „Netz und MikOS-Paketquelle sind erreichbar“ und fragt „MikOS jetzt installieren?“
 
 ### C. Installation
 - [ ] Platte wird angeboten (Nummer, Größe)
 - [ ] Rechnername, Benutzer, Name und Passwort (zweimal) verständlich abgefragt
 - [ ] Ohne **JA** bricht es ab, ohne etwas zu ändern
 - [ ] Läuft ohne weitere Fragen durch bis „Fertig“ (Dauer notieren: ___ Minuten)
+- [ ] Der Bildschirm wird währenddessen nicht gesperrt
 - [ ] Unter „Prüfen“: „Bootmenü: … Einträge unter MikOS“, „Anmeldebildschirm: SDDM“, „Systemkennung: MikOS“
+- [ ] Frage „Jetzt neu starten?“ – Neustart geht
 
 ### D. Erster Start
 - [ ] Limine-Menü mit dem Eintrag „MikOS“ (aufgeklappt: linux, linux-lts) und Gipfel-Hintergrund
@@ -41,7 +46,10 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 
 ### E. MikOS
 - [ ] Desktop Studio startet; Seite System: Kernel linux (läuft) und linux-lts (LTS), Bootmenü gelesen
-- [ ] Seite System, Karte „Hardware und Treiber“: in der VM „VMware: Gastwerkzeuge“ eingerichtet; nichts rot
+- [ ] Seite System, Karte „Hardware und Treiber“: nichts rot (in der VM: „VMware: Gastwerkzeuge“ eingerichtet)
+- [ ] Notebook: WLAN und Bluetooth gehen; Ton aus den Lautsprechern; Helligkeitstasten; Zuklappen und Aufwachen
+- [ ] Notebook: Fingerabdruck in den Systemeinstellungen (Benutzer) angelernt; `sudo -k; sudo true` nimmt den Finger an
+- [ ] Notebook: Mobilfunk-Modem wird angeboten (unsicher – wenn nicht, bitte `mmcli -L` dazuschreiben)
 - [ ] OnlyOffice, Helium und FreeCAD im Startmenü; Orca Slicer einige Minuten nach dem ersten Start
 - [ ] `mikos-info` zeigt Systemkennung MikOS und „Snapshots im Bootmenü 5“
 - [ ] Nach einem Update (`sudo pacman -Syu`) und Neustart: im Limine-Menü Snapshot-Einträge

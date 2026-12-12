@@ -8,6 +8,7 @@ im Zweig `main`.)
 | Bereich | MikOS |
 |---|---|
 | Start | nur UEFI (in VMware: Firmware-Typ UEFI einstellen) |
+| Live-System | KDE Plasma, Anmeldung ohne Passwort als `liveuser`; WLAN über das Netzwerk-Symbol; Fenster mit Begrüßung und Symbol „MikOS installieren“ |
 | Platte | ganze Platte: EFI-Partition 2 GiB unter `/boot`, Rest Btrfs |
 | Btrfs | Subvolumes `@`, `@home`, `@root`, `@srv`, `@cache`, `@tmp`, `@log` wie bei CachyOS; Snapper für `@` |
 | Bootmanager | Limine mit `limine-mkinitcpio-hook` und `limine-snapper-sync`: Eintrag „MikOS“ mit den Kerneln und den letzten 5 Snapshots |
@@ -37,19 +38,34 @@ git clone --branch arch https://github.com/erebus04/mikos.git ~/MikOS-arch
 ~/MikOS-arch/iso/build.sh                  # ISO bauen, Ergebnis in ~/MikOS-arch/iso/out/
 ```
 
+## Testen auf einem echten Rechner (Notebook)
+
+**Die Installation löscht die gewählte Platte vollständig** – auch ein Windows oder ein anderes
+Linux darauf. Vorher sichern, was bleiben soll (`/home`, Dokumente, Schlüssel, Lesezeichen).
+
+1. ISO auf einen USB-Stick schreiben (siehe unten) und im BIOS **Secure Boot ausschalten**.
+2. Vom Stick starten (bei HP: Esc oder F9 beim Einschalten). Im Bootmenü „MikOS installieren
+   (Live-System)“.
+3. Es startet ohne Anmeldung die grafische Oberfläche (Benutzer `liveuser`, kein Passwort). Ein
+   Fenster begrüßt und prüft das Netz. Ohne Netzwerkkabel: **WLAN über das Netzwerk-Symbol unten
+   rechts** verbinden, danach im Fenster die Eingabetaste drücken.
+4. Auf „MikOS jetzt installieren?“ mit `j` antworten (oder später das Symbol „MikOS installieren“
+   auf dem Desktop). Der Installer fragt nach der Platte (Nummer), dem Rechnernamen, dem
+   Benutzernamen, dem vollen Namen und dem Passwort; zum Löschen der Platte muss man **JA**
+   eingeben. Danach läuft alles ohne weitere Fragen, je nach Leitung 15 bis 40 Minuten (es werden
+   rund 3 GB geladen).
+5. Am Ende fragt das Fenster nach dem Neustart: Stick abziehen, Eingabetaste.
+
+Startet die Oberfläche nicht: Mit Strg+Alt+F2 auf eine Konsole wechseln, als `root` ohne Passwort
+anmelden, WLAN mit `nmtui` verbinden und `mikos-installieren` starten.
+
 ## Testen in VMware
 
-1. Neue virtuelle Maschine: ISO als CD-Laufwerk, Gastsystem „Linux, 64-Bit“, mindestens
-   **4 GB** Arbeitsspeicher, **2 Prozessorkerne**, **40 GB** Platte.
-2. **Firmware auf UEFI stellen** (Einstellungen der VM → Optionen → Erweitert → Firmware-Typ UEFI;
-   Secure Boot aus). Ohne UEFI bricht der Installer mit einem Hinweis ab.
-3. Starten. Im Bootmenü „MikOS installieren (Live-System)“. Nach dem Start meldet sich root auf
-   der ersten Konsole an; es erscheint die Begrüßung und die Frage „MikOS jetzt installieren?“.
-4. `j` – der Installer fragt nach der Platte (Nummer), dem Rechnernamen, dem Benutzernamen, dem
-   vollen Namen und dem Passwort; zum Löschen der Platte muss man **JA** eingeben. Danach läuft
-   alles ohne weitere Fragen, je nach Leitung 15 bis 40 Minuten (es werden rund 3 GB geladen).
-5. Am Ende „Fertig“: `reboot`, das ISO vorher aus dem CD-Laufwerk nehmen (oder im Bootmenü
-   der VM die Platte wählen).
+Neue virtuelle Maschine: ISO als CD-Laufwerk, Gastsystem „Linux, 64-Bit“, mindestens **4 GB**
+Arbeitsspeicher, **2 Prozessorkerne**, **40 GB** Platte. **Firmware auf UEFI stellen**
+(Einstellungen der VM → Optionen → Erweitert → Firmware-Typ UEFI; Secure Boot aus) – ohne UEFI
+bricht der Installer mit einem Hinweis ab. Danach wie oben ab Schritt 2; vor dem Neustart das ISO
+aus dem CD-Laufwerk nehmen.
 
 Die Checkliste zum Abhaken ist die Issue-Vorlage „ISO-Test (Arch)“.
 

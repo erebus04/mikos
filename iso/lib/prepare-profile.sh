@@ -97,6 +97,9 @@ done
 ln -s /usr/lib/systemd/system/NetworkManager.service "$units/multi-user.target.wants/NetworkManager.service"
 ln -s /usr/lib/systemd/system/NetworkManager-dispatcher.service "$units/dbus-org.freedesktop.nm-dispatcher.service"
 ln -s /usr/lib/systemd/system/sddm.service "$units/display-manager.service"
+# Uhrzeit des Live-Systems: deutsche Zeit statt UTC
+[[ -L $etc/localtime ]] || die "etc/localtime fehlt im releng-Profil."
+ln -sfn /usr/share/zoneinfo/Europe/Berlin "$etc/localtime"
 # Hintergrundbild von MikOS
 install -d "$out/airootfs/usr/share/wallpapers"
 cp -r "$mikos/branding/wallpaper/MikOS" "$out/airootfs/usr/share/wallpapers/MikOS"
