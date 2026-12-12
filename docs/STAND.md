@@ -46,6 +46,14 @@ die CachyOS-Fassung (Mikes Notebook).
   (`/usr/lib/systemd/zram-generator.conf`, halber Arbeitsspeicher, zstd; sysctl nach dem Arch-Wiki).
 - **Desktop Studio 0.18:** Kernel und NVIDIA-Module von Arch (`nvidia-open`, `nvidia-open-lts`;
   Liquorix mit NVIDIA nur über DKMS), Treiber ohne chwd.
+- **Geprüft (12.12., Paketbau und Probe der Paketquelle in reinen Arch-Containern):** alle
+  MikOS-Pakete und die vier AUR-Pakete bauen und installieren sich; Desktop Studio 0.18 besteht
+  Tests und Selbsttest; Vela installiert sich (Qt 6.12.1, ohne AVX-512); die Systemkennung
+  heißt nach einem Update von `filesystem` weiter MikOS (`ID_LIKE=arch`).
+- **Gefunden:** Auf Arch bringen die Limine-Werkzeuge nur `/etc/limine-entry-tool.conf` mit
+  (`BOOT_ORDER="*, *fallback, Snapshots"`). `/etc/default/limine` (ESP_PATH, Kernel-Zeile,
+  BOOT_ORDER, TARGET_OS_NAME) hatte bei CachyOS der Installer angelegt – das muss jetzt der
+  MikOS-Installer tun, sonst kann Desktop Studio keinen Standard-Kernel festlegen.
 - **Noch offen:** ISO mit archiso und dem Installer archinstall mit MikOS-Vorgabe (Limine, Btrfs,
   Snapper, Plasma, MikOS-Pakete) statt Calamares; Test in einer VM; danach Mikes Notebook neu
   installieren (`/home` sichern) statt im laufenden System umzustellen. Das ISO wird nur auf
