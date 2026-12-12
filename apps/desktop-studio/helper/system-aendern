@@ -7,11 +7,10 @@
 #   system-aendern verwaiste PAKET…               ausgewählte verwaiste Pakete entfernen (pacman -R)
 #   system-aendern zwischenspeicher               Paket-Zwischenspeicher aufräumen (paccache -rk3, -ruk0)
 #   system-aendern aufraeumen-timer an|aus        paccache.timer ein- oder ausschalten
-#   system-aendern kernel-installieren standard|lts|bore|lqx
-#   system-aendern kernel-entfernen standard|lts|bore|lqx   nie den laufenden, nie den letzten
+#   system-aendern kernel-installieren standard|lts|lqx
+#   system-aendern kernel-entfernen standard|lts|lqx   nie den laufenden, nie den letzten
 #   system-aendern liquorix-einbinden             Paketquelle liquorix.net samt Schlüssel eintragen
 #   system-aendern liquorix-entfernen             … und wieder austragen (nur, wenn linux-lqx fehlt)
-#   system-aendern treiber                        Treiberprofile einrichten lassen (chwd -a)
 #   system-aendern treiber-pakete PAKET…          fehlende Grafikpakete (nur aus einer festen Liste)
 #   system-aendern drucken-einrichten             Druckpakete (feste Liste), Dienste (CUPS, Avahi) und
 #                                                 Namensauflösung im Netz (nss-mdns in /etc/nsswitch.conf)
@@ -22,9 +21,9 @@
 #                                                 entfernen – nicht, solange eine Vela-Sitzung läuft
 #   system-aendern aktualisieren                  das ganze System aktualisieren (pacman -Syu), danach
 #                                                 die Flatpak-Apps des Systems (flatpak update)
-#   system-aendern standard-kernel standard|lts|bore|lqx
+#   system-aendern standard-kernel standard|lts|lqx
 #                                                 Kernel, den Limine ohne Wahl startet (fester Standard)
-#   system-aendern bootmenue-eintragen standard|lts|bore|lqx
+#   system-aendern bootmenue-eintragen standard|lts|lqx
 #                                                 installierten Kernel, der im Bootmenü fehlt, eintragen
 #
 # Bootmenü (Limine, seit 0.17): Die Einträge schreiben die Werkzeuge von limine-mkinitcpio-hook; dieses
@@ -111,13 +110,21 @@ snapshot_before() {  # <Beschreibung> [selbst]  – „selbst“: auch mit snap-
 
 installed() { pacman -Q "$1" > /dev/null 2>&1; }
 
-kernel_package() {  # standard|lts|bore|lqx → Paketname
+kernel_package() {  # standard|lts|lqx → Paketname (die Kernel von Arch Linux und Liquorix)
   case ${1:-} in
-    standard) echo linux-cachyos ;;
-    lts) echo linux-cachyos-lts ;;
-    bore) echo linux-cachyos-bore ;;
+    standard) echo linux ;;
+    lts) echo linux-lts ;;
     lqx) echo linux-lqx ;;
-    *) fail "Nur „standard“, „lts“, „bore“ oder „lqx“." ;;
+    *) fail "Nur „standard“, „lts“ oder „lqx“." ;;
+  esac
+}
+
+# Das fertige NVIDIA-Modul zu einem Kernel (Arch: je Kernel ein Paket); für andere Kernel keins –
+# dort geht NVIDIA nur über DKMS (nvidia-open-dkms schließt die fertigen Module aus).
+nvidia_module() {  # <Kernel-Paket>
+  case $1 in
+    linux) echo nvidia-open ;;
+    linux-lts) echo nvidia-open-lts ;;
   esac
 }
 
@@ -264,7 +271,7 @@ boot_order_with_first() {  # <Kernel>
     trimmed=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<< "$p")
     [[ -n $trimmed && $trimmed != "$k" ]] || continue
     case $trimmed in
-      linux-cachyos | linux-cachyos-lts | linux-cachyos-bore | linux-lqx) continue ;;
+      linux | linux-lts | linux-lqx) continue ;;
     esac
     # shellcheck disable=SC2053  # Muster mit Absicht: trifft es den Kernel?
     if [[ $trimmed != "*" && $k == $trimmed ]]; then
@@ -393,20 +400,16 @@ kernel_installieren() {
   list=$(pacman -Qq)
   local packages=("$k")
   # Kopfdateien, wenn sie schon zu einem Kernel da sind oder ein DKMS-Modul sie braucht
-  if grep -qE '^(linux-cachyos(-lts|-bore)?|linux-lqx)-headers$|-dkms$' <<< "$list"; then
+  if grep -qE '^(linux|linux-lts|linux-lqx)-headers$|-dkms$' <<< "$list"; then
     packages+=("$k-headers")
   fi
   # NVIDIA: das Modul zum neuen Kernel, in derselben Art wie beim vorhandenen. Für linux-lqx gibt
   # es kein fertiges Modul – dort geht NVIDIA nur über DKMS.
-  local nvidia=""
-  if grep -qE '^linux-cachyos(-lts|-bore)?-nvidia-open$' <<< "$list"; then
-    nvidia=-nvidia-open
-  elif grep -qE '^linux-cachyos(-lts|-bore)?-nvidia$' <<< "$list"; then
-    nvidia=-nvidia
-  fi
-  if [[ -n $nvidia ]]; then
-    [[ $k != linux-lqx ]] || fail "Für linux-lqx gibt es kein fertiges NVIDIA-Modul (nur über DKMS) – deshalb nicht installiert."
-    packages+=("$k$nvidia")
+  if grep -qxE 'nvidia-open|nvidia-open-lts' <<< "$list"; then
+    local module
+    module=$(nvidia_module "$k")
+    [[ -n $module ]] || fail "Für $k gibt es kein fertiges NVIDIA-Modul (nur über DKMS, nvidia-open-dkms) – deshalb nicht installiert."
+    packages+=("$module")
   fi
   if [[ $k == linux-lqx ]] && ! liquorix_present; then
     # Quelle und Schlüssel sind keine Paketvorgänge: Snapshot hier selbst, davor
@@ -446,7 +449,7 @@ kernel_entfernen() {
   done
   (( others > 0 )) || fail "$k ist der letzte Kernel und bleibt."
   local packages=("$k") p
-  for p in "$k-headers" "$k-nvidia-open" "$k-nvidia"; do
+  for p in "$k-headers" $(nvidia_module "$k"); do
     if installed "$p"; then
       packages+=("$p")
     fi
@@ -468,12 +471,6 @@ kernel_entfernen() {
       echo "Hinweis: $k war der Standard-Kernel; jetzt startet $(menu_kernels "$conf" | head -n 1) ohne Wahl."
     fi
   fi
-}
-
-treiber() {
-  command -v chwd > /dev/null || fail "chwd fehlt."
-  snapshot_before "dem Einrichten der Treiber"
-  chwd --autoconfigure
 }
 
 treiber_pakete() {
@@ -618,11 +615,10 @@ case $command in
   verwaiste) verwaiste "$@" ;;
   zwischenspeicher) (( $# == 0 )) || fail "zwischenspeicher nimmt keine Argumente."; zwischenspeicher ;;
   aufraeumen-timer) (( $# == 1 )) || fail "aufraeumen-timer an|aus"; aufraeumen_timer "$1" ;;
-  kernel-installieren) (( $# == 1 )) || fail "kernel-installieren standard|lts|bore|lqx"; kernel_installieren "$1" ;;
-  kernel-entfernen) (( $# == 1 )) || fail "kernel-entfernen standard|lts|bore|lqx"; kernel_entfernen "$1" ;;
+  kernel-installieren) (( $# == 1 )) || fail "kernel-installieren standard|lts|lqx"; kernel_installieren "$1" ;;
+  kernel-entfernen) (( $# == 1 )) || fail "kernel-entfernen standard|lts|lqx"; kernel_entfernen "$1" ;;
   liquorix-einbinden) (( $# == 0 )) || fail "liquorix-einbinden nimmt keine Argumente."; liquorix_einbinden ;;
   liquorix-entfernen) (( $# == 0 )) || fail "liquorix-entfernen nimmt keine Argumente."; liquorix_entfernen ;;
-  treiber) (( $# == 0 )) || fail "treiber nimmt keine Argumente."; treiber ;;
   treiber-pakete) treiber_pakete "$@" ;;
   drucken-einrichten) (( $# == 0 )) || fail "drucken-einrichten nimmt keine Argumente."; drucken_einrichten ;;
   drucker-einrichten) (( $# == 2 )) || fail "drucker-einrichten ADRESSE NAME"; drucker_einrichten "$1" "$2" ;;
@@ -630,8 +626,8 @@ case $command in
   vela-installieren) (( $# == 0 )) || fail "vela-installieren nimmt keine Argumente."; vela_installieren ;;
   vela-entfernen) (( $# == 0 )) || fail "vela-entfernen nimmt keine Argumente."; vela_entfernen ;;
   aktualisieren) (( $# == 0 )) || fail "aktualisieren nimmt keine Argumente."; aktualisieren ;;
-  standard-kernel) (( $# == 1 )) || fail "standard-kernel standard|lts|bore|lqx"; standard_kernel "$1" ;;
-  bootmenue-eintragen) (( $# == 1 )) || fail "bootmenue-eintragen standard|lts|bore|lqx"; bootmenue_eintragen "$1" ;;
+  standard-kernel) (( $# == 1 )) || fail "standard-kernel standard|lts|lqx"; standard_kernel "$1" ;;
+  bootmenue-eintragen) (( $# == 1 )) || fail "bootmenue-eintragen standard|lts|lqx"; bootmenue_eintragen "$1" ;;
   *) fail "Unbekannter Befehl: $command" ;;
 esac
 # Welche Snapshots dabei entstanden sind (snap-pac legt einen davor und einen danach an)

@@ -404,10 +404,10 @@ mit einem Befehl im Terminal gegenprüfen. Dieselben Angaben gibt `desktop-studi
    „LTS“ bei einem mit Langzeitpflege. Nach einem Kernel-Update ohne Neustart erscheint oben gelb
    „Neustart nötig“.
 3. **Grafik und Treiber:** jede Grafikkarte mit Namen, „Treiber im Kernel: …“ und den wichtigsten
-   Paketen (grün mit Fassung, rot „fehlt“), dazu das Treiberprofil von CachyOS (chwd). Gegenproben:
+   Paketen (grün mit Fassung, rot „fehlt“). Auf Arch (Zweig `arch`, 0.18) gibt es kein chwd: Die
+   Seite nennt die Pakete aus den Paketquellen von Arch, die zur Karte gehören. Gegenprobe:
    ```bash
    lspci -k | grep -A 3 -E 'VGA|3D|Display'    # Name und "Kernel driver in use"
-   chwd --list-installed                       # eingerichtete Profile
    ```
 4. **Aufräumen:** verwaiste Pakete (Gegenprobe `pacman -Qdtq`), der Paket-Zwischenspeicher und was
    sich frei machen ließe (Gegenprobe: `paccache -dk3` und `paccache -duk0`, nur Anzeige),
@@ -438,9 +438,11 @@ Snapshots davor und danach) oder rot, was nicht geklappt hat. Die Seite liest da
    von snap-pac.
 9. **Kernel:** Beim laufenden steht kein „Entfernen“, beim letzten auch nicht. Darunter (neu in
    0.14) „Weitere Kernel“: je eine Zeile mit Bezeichnung, Paket, einem Satz dazu und
-   „Installieren“ – für LTS, Standard, **BORE** (`linux-cachyos-bore`) und **Liquorix**
-   (`linux-lqx`), soweit sie noch fehlen. Die Kopfdateien kommen mit, wenn welche installiert sind.
-   Danach `pacman -Q | grep -E 'linux-(cachyos|lqx)'` und im Bootmenü (Limine) nachsehen, ob der
+   „Installieren“ – für LTS (`linux-lts`), Standard (`linux`) und **Liquorix** (`linux-lqx`),
+   soweit sie noch fehlen (Arch, 0.18; BORE gab es nur bei CachyOS). Die Kopfdateien kommen mit,
+   wenn welche installiert sind; bei NVIDIA das Modul (`nvidia-open` bzw. `nvidia-open-lts`) – für
+   Liquorix gibt es keins, dort lehnt die Rückfrage ab, solange der Treiber nicht über DKMS läuft.
+   Danach `pacman -Q | grep -E '^linux'` und im Bootmenü (Limine) nachsehen, ob der
    neue Kernel dort steht; einmal mit ihm starten, dann zeigt die Seite bei ihm „läuft“. Ist das
    System nicht aktuell, scheitert das Installieren mit einer Meldung – dann erst `sudo pacman -Syu`.
    **Liquorix** kommt aus einer eigenen Paketquelle. Die Rückfrage nennt deshalb zuerst zwei
@@ -456,9 +458,8 @@ Snapshots davor und danach) oder rot, was nicht geklappt hat. Die Seite liest da
    zeigt dann keinen Abschnitt `[liquorix]` mehr, `sudo pacman-key --list-keys C5AD…` findet den
    Schlüssel nicht. Steht die Quelle noch da, aber kein Liquorix-Kernel, bietet die Seite
    „Austragen“ an.
-10. **Treiber:** Ein Knopf erscheint nur, wenn ein Profil oder ein Paket fehlt („Treiber einrichten
-    (chwd)“ bzw. „Fehlende Pakete installieren“). Bei deinem Rechner ist alles da – dann gibt es
-    keinen Knopf.
+10. **Treiber:** Ein Knopf erscheint nur, wenn ein Grafikpaket fehlt („Fehlende Pakete
+    installieren“). Bei deinem Rechner ist alles da – dann gibt es keinen Knopf.
 11. **Neu einlesen** (oben rechts) und das Zurückkommen ins Fenster lesen den Stand neu.
 
 **Updates installieren (neu in 0.17).**
@@ -487,24 +488,24 @@ Snapshots davor und danach) oder rot, was nicht geklappt hat. Die Seite liest da
     sudo grep -nE '^(timeout|default_entry|remember_last_entry):|^ *//[^/]' /boot/limine.conf
     desktop-studio --system | grep -A3 '^Bootmenü'
     ```
-14. **Standard-Kernel festlegen:** in der Auswahl „Standard-Kernel“ z. B. `linux-cachyos-lts`
+14. **Standard-Kernel festlegen:** in der Auswahl „Standard-Kernel“ z. B. `linux-lts`
     wählen, „Festlegen“. Die Rückfrage nennt: was ohne Wahl startet, was bisher galt, die neue
     Reihenfolge im Bootmenü und dass vorher ein Snapshot und eine Kopie der limine.conf entstehen.
-    Danach grün „linux-cachyos-lts startet jetzt ohne Wahl.“, beim Kernel der Hinweis „Standard“.
+    Danach grün „linux-lts startet jetzt ohne Wahl.“, beim Kernel der Hinweis „Standard“.
     Gegenproben:
     ```bash
-    grep BOOT_ORDER /etc/default/limine           # BOOT_ORDER="linux-cachyos-lts, *, *fallback, Snapshots"
+    grep BOOT_ORDER /etc/default/limine           # BOOT_ORDER="linux-lts, *, *fallback, Snapshots"
     sudo grep -E '^(default_entry|remember_last_entry):' /boot/limine.conf   # 2 und no
-    sudo limine-entry-tool --tree                  # MikOS: linux-cachyos-lts zuerst
+    sudo limine-entry-tool --tree                  # MikOS: linux-lts zuerst
     ls /var/lib/desktop-studio/                   # limine-default.vorher, limine.conf.vorher
     ```
     **Neu starten:** Im Bootmenü steht LTS oben und ist markiert; ohne Tastendruck startet nach
-    5 Sekunden LTS (`uname -r` endet auf `-lts`). Einmal im Bootmenü `linux-cachyos` wählen: startet
+    5 Sekunden LTS (`uname -r` endet auf `-lts`). Einmal im Bootmenü `linux` wählen: startet
     diesmal, beim nächsten Neustart ohne Wahl wieder LTS. Danach in der App zurück auf
-    `linux-cachyos` stellen.
-15. **Neuer Kernel bei festem Standard:** z. B. BORE installieren – der Standard bleibt oben, BORE
-    steht darunter zur Wahl.
-16. **Fehlender Eintrag** (nur zum Testen): `sudo limine-entry-tool --remove linux-cachyos-lts`,
+    `linux` stellen.
+15. **Neuer Kernel bei festem Standard:** z. B. Liquorix installieren – der Standard bleibt oben,
+    Liquorix steht darunter zur Wahl.
+16. **Fehlender Eintrag** (nur zum Testen): `sudo limine-entry-tool --remove linux-lts`,
     „Neu einlesen“ – bei LTS „fehlt im Bootmenü“ und „Ins Bootmenü“; eintragen, danach steht er
     wieder da.
 

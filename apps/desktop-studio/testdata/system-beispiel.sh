@@ -17,8 +17,8 @@ rm -rf "$root" "$stubs"
 install -d "$root/proc/sys/kernel" "$root/usr/share/hwdata" "$root/etc" "$root/var/log" "$root/var/cache/pacman/pkg" "$stubs"
 
 # Kernel: der laufende und ein LTS-Kernel als Reserve
-echo "6.18.1-2-cachyos" > "$root/proc/sys/kernel/osrelease"
-for k in "6.18.1-2-cachyos linux-cachyos" "6.12.60-1-cachyos-lts linux-cachyos-lts"; do
+echo "6.18.1-arch1-2" > "$root/proc/sys/kernel/osrelease"
+for k in "6.18.1-arch1-2 linux" "6.12.60-1-lts linux-lts"; do
   read -r release base <<< "$k"
   install -d "$root/usr/lib/modules/$release"
   echo "$base" > "$root/usr/lib/modules/$release/pkgbase"
@@ -48,7 +48,7 @@ cat > "$root/usr/share/hwdata/pci.ids" <<'IDS'
 C 00  Unclassified device
 IDS
 # Bootmenü (Limine) wie bei MikOS: Eintrag „MikOS“ mit beiden Kerneln, darunter die Snapshots; Limine
-# startet den zuletzt gewählten Eintrag (Vorgabe von CachyOS). Die Einstellungen der Limine-Werkzeuge.
+# startet den zuletzt gewählten Eintrag. Die Einstellungen der Limine-Werkzeuge.
 install -d "$root/boot" "$root/etc/default" "$root/usr/bin"
 cat > "$root/boot/limine.conf" <<'CONF'
 timeout: 5
@@ -58,23 +58,23 @@ wallpaper: boot():/mikos-splash.png
 
 comment: machine-id=0123456789abcdef0123456789abcdef
 /+MikOS
-  //linux-cachyos
-  comment: Kernel version: 6.18.1-2-cachyos
-  comment: kernel-id=linux-cachyos
+  //linux
+  comment: Kernel version: 6.18.1-arch1-2
+  comment: kernel-id=linux
   protocol: linux
   cmdline: quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=00000000-0000-0000-0000-000000000000
 
-  //linux-cachyos-lts
-  comment: Kernel version: 6.12.60-1-cachyos-lts
-  comment: kernel-id=linux-cachyos-lts
+  //linux-lts
+  comment: Kernel version: 6.12.60-1-lts
+  comment: kernel-id=linux-lts
   protocol: linux
   cmdline: quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=00000000-0000-0000-0000-000000000000
 
     //Snapshots
     comment: 5 / 5 snapshots
     ///15 | 2026-12-11 16:41:14
-    ////linux-cachyos
-    comment: kernel-id=linux-cachyos
+    ////linux
+    comment: kernel-id=linux
 
 /EFI fallback
 comment: Default EFI loader
@@ -84,17 +84,13 @@ printf '%s\n' 'ESP_PATH="/boot"' 'KERNEL_CMDLINE[default]+="quiet nowatchdog spl
   'BOOT_ORDER="*, *lts, *fallback, Snapshots"' 'TARGET_OS_NAME="MikOS"' > "$root/etc/default/limine"
 : > "$root/usr/bin/limine-mkinitcpio"
 
-install -d "$root/var/lib/chwd/local/pci/graphic_drivers"
-printf '[amd]\ndesc = "Mesa open source driver for AMD"\npackages = "mesa lib32-mesa vulkan-radeon"\n' \
-  > "$root/var/lib/chwd/local/pci/graphic_drivers/profiles.toml"
-
 # Paket-Zwischenspeicher: vier Fassungen von mesa (eine überzählig), ein Paket, das nicht mehr
 # installiert ist. Die Dateien sind „leer“ (sparse), haben aber eine Größe.
 printf '[options]\nCacheDir = /var/cache/pacman/pkg/\n' > "$root/etc/pacman.conf"
 # paccache (pacman-contrib) ist da: Die Seite bietet das Aufräumen an
 install -D /dev/null "$root/usr/bin/paccache"
 for f in "mesa-1:25.3.2-1 31M" "mesa-1:25.3.1-1 31M" "mesa-1:25.3.0-1 30M" "mesa-1:25.2.9-1 30M" \
-         "linux-cachyos-6.18.1-2 150M" "linux-cachyos-6.18.0-1 149M" "alte-app-2.0-1 12M"; do
+         "linux-6.18.1.arch1-2 150M" "linux-6.18.0.arch1-1 149M" "alte-app-2.0-1 12M"; do
   read -r file size <<< "$f"
   truncate -s "$size" "$root/var/cache/pacman/pkg/$file-x86_64.pkg.tar.zst"
 done
@@ -105,7 +101,7 @@ then=$(date -d '2 days ago' +%Y-%m-%dT%H:%M:%S%z)
   echo "[$then] [PACMAN] Running 'pacman -Syu'"
   echo "[$then] [PACMAN] synchronizing package lists"
   echo "[$then] [PACMAN] starting full system upgrade"
-  for p in "linux-cachyos (6.18.0-1 -> 6.18.1-2)" "mesa (1:25.3.1-1 -> 1:25.3.2-1)" "plasma-workspace (6.5.3-1 -> 6.5.4-1)"; do
+  for p in "linux (6.18.0.arch1-1 -> 6.18.1.arch1-2)" "mesa (1:25.3.1-1 -> 1:25.3.2-1)" "plasma-workspace (6.5.3-1 -> 6.5.4-1)"; do
     echo "[$then] [ALPM] upgraded $p"
   done
   echo "[$then] [ALPM] transaction completed"
@@ -116,7 +112,7 @@ cat > "$stubs/pacman" <<'STUB'
 #!/bin/sh
 case "$1" in
   -Q) if [ $# -eq 1 ]; then
-        printf '%s\n' 'chwd 1.17.0-1' 'linux-cachyos 6.18.1-2' 'linux-cachyos-lts 6.12.60-1' 'mesa 1:25.3.2-1' \
+        printf '%s\n' 'linux 6.18.1.arch1-2' 'linux-lts 6.12.60-1' 'mesa 1:25.3.2-1' \
           'vulkan-radeon 1:25.3.2-1' 'python-alt 3.1-2' 'qt5-alt 5.15.17-1' \
           'cups 2:2.4.21-1' 'cups-filters 2.0.1-3' 'ipp-usb 0.9.34-2' 'nss-mdns 0.15.1-3' 'print-manager 1:6.8.4-1' \
           'system-config-printer 1.5.18-7' 'pipewire 1:1.4.9-1' 'wireplumber 0.5.12-1'
@@ -142,7 +138,7 @@ echo '{"root":[{"number":0,"date":"","description":"current"},{"number":41,"date
 STUB
 cat > "$stubs/checkupdates" <<'STUB'
 #!/bin/sh
-printf '%s\n' 'firefox 146.0-1 -> 146.0.1-1' 'linux-cachyos 6.18.1-2 -> 6.18.2-1' 'mesa 1:25.3.2-1 -> 1:25.3.3-1'
+printf '%s\n' 'firefox 146.0-1 -> 146.0.1-1' 'linux 6.18.1.arch1-2 -> 6.18.2.arch1-1' 'mesa 1:25.3.2-1 -> 1:25.3.3-1'
 STUB
 chmod 755 "$stubs/pacman" "$stubs/snapper" "$stubs/checkupdates"
 

@@ -6,6 +6,19 @@ Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundge
 
 ## Stand
 
+Fassung 0.18 (Zweig `arch`, MikOS auf reinem Arch Linux):
+
+- **Kernel von Arch:** Die Seite System bietet `linux` (Standard), `linux-lts` (Reserve) und
+  Liquorix (`linux-lqx`, aus dessen Paketquelle) an; BORE und die CachyOS-Kernel entfallen
+  (`KERNELS` in `core/src/system.rs`, `kernel_package` in `helper/system-aendern`).
+- **NVIDIA:** Die fertigen Module heißen bei Arch `nvidia-open` (zu `linux`) und `nvidia-open-lts`
+  (zu `linux-lts`), nicht `<kernel>-nvidia-open` (`nvidia_module`). Für andere Kernel gibt es keins;
+  `nvidia-open-dkms` schließt die fertigen Module aus. Liquorix mit fertigen Modulen lehnen Plan
+  und Werkzeug deshalb ab.
+- **Treiber ohne chwd:** Arch hat keine Treiberprofile. Je Grafikkarte nennt die Seite die
+  passenden Pakete aus den Paketquellen von Arch (`gpu_profile`); fehlt eins, gibt es „Fehlende
+  Pakete installieren“. Der Befehl `treiber` (`chwd -a`) ist entfernt.
+
 Fassung 0.17:
 
 - **Updates installieren** (Seite System, Karte Aktualisierungen): Nach der Suche „Jetzt
@@ -61,8 +74,8 @@ Fassung 0.15:
 
 Fassung 0.14:
 
-- **Weitere Kernel:** Neben LTS und Standard bietet die Seite BORE (`linux-cachyos-bore`) und
-  Liquorix (`linux-lqx`) an (Tabelle `KERNELS` in `core/src/system.rs`, Abbildung `kernel_package`
+- **Weitere Kernel:** Neben LTS und Standard bietet die Seite BORE (`linux-cachyos-bore`, bis 0.17)
+  und Liquorix (`linux-lqx`) an (Tabelle `KERNELS` in `core/src/system.rs`, Abbildung `kernel_package`
   in `helper/system-aendern`). Liquorix gibt es nur aus der Paketquelle seines Entwicklers:
   `system-aendern` trägt sie markiert am Ende von `/etc/pacman.conf` ein, holt den Schlüssel nach
   festem Fingerabdruck vom Schlüsselserver, signiert ihn lokal und lädt nur die Paketliste dieser

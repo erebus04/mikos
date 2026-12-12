@@ -51,9 +51,9 @@ build() {
 }
 
 check() {
-  # Das Paket ist für alle Rechner der Stufe x86-64-v3 gedacht. Übersetzt makepkg nicht eigens
-  # für den eigenen Rechner (-march=native, target-cpu=native – so stellt es CachyOS für den
-  # Hausgebrauch ein), dürfen im Programm keine AVX-512-Befehle stehen.
+  # Das Paket ist für alle x86-64-Rechner gedacht (Arch baut für x86-64 ohne Stufe). Übersetzt
+  # makepkg nicht eigens für den eigenen Rechner (-march=native, target-cpu=native), dürfen im
+  # Programm keine AVX-512-Befehle stehen.
   if [[ " $CFLAGS $CXXFLAGS $RUSTFLAGS " != *native* ]] && command -v objdump > /dev/null; then
     if objdump -d "$srcdir/target/release/desktop-studio" | grep -q '%zmm'; then
       echo "mikos-desktop-studio: Das Programm enthält AVX-512-Befehle, obwohl nicht für den eigenen Rechner gebaut wird." >&2
@@ -231,15 +231,15 @@ JSON
   local sysdemo="$srcdir/system-beispiel"
   bash "$_app/testdata/system-beispiel.sh" "$sysdemo"
   printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --system)
-  grep -qxF 'Kernel:          linux-cachyos 6.18.1-2 (läuft) · linux-cachyos-lts 6.12.60-1 (LTS)' <<< "$printed" \
+  grep -qxF 'Kernel:          linux 6.18.1.arch1-2 (läuft) · linux-lts 6.12.60-1 (LTS)' <<< "$printed" \
     && grep -qxF 'Neustart nötig:  nein' <<< "$printed" \
     && grep -qxF 'Grafik:          AMD Navi 21 [Radeon RX 6800/6800 XT / 6900 XT] (1002:73bf) · Treiber amdgpu' <<< "$printed" \
-    && grep -qxF '  Profil (chwd): amd – eingerichtet' <<< "$printed" \
+    && grep -qxF '  Treiber:       amd – Pakete vollständig' <<< "$printed" \
     && grep -qF 'Ohne Treiber:    Netzwerk – Realtek Semiconductor Co., Ltd. RTL8125 2.5GbE Controller' <<< "$printed" \
     && grep -qxF 'Verwaist:        2 Pakete, 42,7 MiB (python-alt, qt5-alt)' <<< "$printed" \
     && grep -qF 'ältere Fassungen 30,0 MiB (1), nicht mehr installiert 12,0 MiB (1)' <<< "$printed" \
     && grep -qF 'Snapshots:       4 (ältester ' <<< "$printed" \
-    && grep -qxF 'Bootmenü:        MikOS (/boot/limine.conf): linux-cachyos, linux-cachyos-lts' <<< "$printed" \
+    && grep -qxF 'Bootmenü:        MikOS (/boot/limine.conf): linux, linux-lts' <<< "$printed" \
     && grep -qxF '  ohne Wahl:     der zuletzt gewählte Eintrag (nach 5 s)' <<< "$printed" \
     && grep -qF '(3 Pakete, vor 2 Tagen)' <<< "$printed" \
     || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der System-Seite sieht nicht aus wie erwartet." >&2; return 1; }
@@ -266,7 +266,7 @@ JSON
     && grep -qxF 'Paketquelle:     mikos-vela 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1' <<< "$printed" \
     && grep -qxF 'Prozessor:       ja – AMD Ryzen 7 5800X 8-Core Processor: kann x86-64-v3' <<< "$printed" \
     && grep -qxF 'Grafik:          ja – AMD Radeon RX 6800 XT (RADV NAVI21) (Vulkan 1.4)' <<< "$printed" \
-    && grep -qxF 'Kernel:          ja – Linux 6.18.1-2-cachyos' <<< "$printed" \
+    && grep -qxF 'Kernel:          ja – Linux 6.18.1-arch1-2' <<< "$printed" \
     && grep -qxF 'Ton:             PipeWire und WirePlumber sind da' <<< "$printed" \
     && grep -qxF 'Installierbar:   ja' <<< "$printed" \
     && grep -qxF 'Käme dazu:       3 Pakete, 10,9 MiB herunterzuladen' <<< "$printed" \
@@ -442,16 +442,16 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Aktualisierungen fand die zwei der Attrappe
   grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
-    && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-cachyos-lts ist schon installiert. | kernel-installieren bore: BORE-Kernel installieren? | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-cachyos-lts entfernen? | kernel-entfernen standard: linux-cachyos läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | treiber: Die Treiberprofile sind schon eingerichtet. | treiber-pakete: Es fehlen keine Grafikpakete. | standard-kernel lts: linux-cachyos-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-cachyos-lts steht schon im Bootmenü. | aktualisieren mesa: System aktualisieren?' "$out" \
+    && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-lts ist schon installiert. | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-lts entfernen? | kernel-entfernen standard: linux läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | treiber-pakete: Es fehlen keine Grafikpakete. | standard-kernel lts: linux-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-lts steht schon im Bootmenü. | aktualisieren mesa: System aktualisieren?' "$out" \
     && grep -qxF 'Selbsttest Ändern: geklappt – Entfernt: python-alt.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern verwaiste python-alt" "$calls" \
     && grep -qF 'Selbsttest Updates: 2 Aktualisierungen stehen aus.' "$out" \
     && grep -qxF 'checkupdates ' "$calls" \
     || { cat "$out"; echo "mikos-desktop-studio: Die System-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Bootmenü: gelesen; LTS als Standard-Kernel festgelegt (pkexec ist eine Attrappe)
-  grep -qxF 'Selbsttest Bootmenü: MikOS: linux-cachyos, linux-cachyos-lts; ohne Wahl: zuletzt gewählter; festlegbar: ja' "$out" \
-    && grep -qF 'Selbsttest Standard-Rückfrage: linux-cachyos-lts als Standard-Kernel? / • Limine startet ohne Wahl nach 5 Sekunden: linux-cachyos-lts / • bisher: der zuletzt gewählte Eintrag – das Bootmenü merkt sich die Wahl danach nicht mehr / • Reihenfolge im Bootmenü danach: linux-cachyos-lts, linux-cachyos / ' "$out" \
-    && grep -qxF 'Selbsttest Standard-Kernel: geklappt – linux-cachyos-lts startet jetzt ohne Wahl.' "$out" \
+  grep -qxF 'Selbsttest Bootmenü: MikOS: linux, linux-lts; ohne Wahl: zuletzt gewählter; festlegbar: ja' "$out" \
+    && grep -qF 'Selbsttest Standard-Rückfrage: linux-lts als Standard-Kernel? / • Limine startet ohne Wahl nach 5 Sekunden: linux-lts / • bisher: der zuletzt gewählte Eintrag – das Bootmenü merkt sich die Wahl danach nicht mehr / • Reihenfolge im Bootmenü danach: linux-lts, linux / ' "$out" \
+    && grep -qxF 'Selbsttest Standard-Kernel: geklappt – linux-lts startet jetzt ohne Wahl.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern standard-kernel lts" "$calls" \
     || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Bootmenü im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Die Drucker-Seite: gelesen, Rückfragen, den Brother ohne Treiber eingerichtet (pkexec ist eine

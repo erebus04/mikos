@@ -25,8 +25,7 @@ Kirigami.ScrollablePage {
                                                         .map(k => ({ text: k.name + (k.bootDefault ? " (jetzt Standard)" : ""),
                                                                      kind: k.kind, current: k.bootDefault }))
     readonly property int bootChoiceIndex: bootChoices.findIndex(c => c.current)
-    readonly property var drivers: info.drivers ?? ({ chwd: "", profiles: [], gpus: [], unbound: [], nvidiaMissing: [],
-                                                     fix: "", fixPackages: [], nvidiaFix: [] })
+    readonly property var drivers: info.drivers ?? ({ gpus: [], unbound: [], nvidiaMissing: [], fix: "", fixPackages: [], nvidiaFix: [] })
     readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false })
     // Knöpfe, die etwas ändern: nur mit Werkzeug, nicht während etwas läuft
     readonly property bool changeable: can.change && !backend.working && !backend.busy
@@ -93,9 +92,9 @@ Kirigami.ScrollablePage {
     // Überschrift oder warum es keine gibt.
     function selfTestPlans() {
         const kinds = [["zwischenspeicher", []], ["timer", [cleanup.cache && cleanup.cache.timer ? "aus" : "an"]],
-                       ["kernel-installieren", ["lts"]], ["kernel-installieren", ["bore"]], ["kernel-installieren", ["lqx"]],
+                       ["kernel-installieren", ["lts"]], ["kernel-installieren", ["lqx"]],
                        ["kernel-entfernen", ["lts"]], ["kernel-entfernen", ["standard"]], ["liquorix-entfernen", []],
-                       ["treiber", []], ["treiber-pakete", []],
+                       ["treiber-pakete", []],
                        ["standard-kernel", ["lts"]], ["bootmenue-eintragen", ["lts"]], ["aktualisieren", pending.map(p => p.name)]]
         return kinds.map(k => {
             const plan = JSON.parse(backend.planFor(k[0], JSON.stringify(k[1])))
@@ -611,7 +610,7 @@ Kirigami.ScrollablePage {
                 Line {
                     visible: page.kernels.installed.length > 0 && !page.kernels.lts
                     color: Kirigami.Theme.neutralTextColor
-                    text: "Kein Reserve-Kernel installiert. Ein zweiter Kernel mit Langzeitpflege (bei CachyOS linux-cachyos-lts) "
+                    text: "Kein Reserve-Kernel installiert. Ein zweiter Kernel mit Langzeitpflege (linux-lts) "
                           + "steht im Bootmenü zur Wahl, falls nach einem Update der neue Kernel nicht startet."
                 }
                 // Weitere Kernel: je eine Zeile mit Bezeichnung, einem Satz dazu und dem Knopf
@@ -730,13 +729,6 @@ Kirigami.ScrollablePage {
                                 }
                             }
                         }
-                        Line {
-                            color: Kirigami.Theme.disabledTextColor
-                            text: page.drivers.chwd.length === 0
-                                ? "Passendes Treiberprofil von CachyOS: „" + gpu.modelData.profile + "“ (chwd ist nicht installiert)"
-                                : "Treiberprofil von CachyOS (chwd): „" + gpu.modelData.profile + "“ – "
-                                  + (gpu.modelData.profileInstalled ? "eingerichtet" : "nicht eingerichtet")
-                        }
                     }
                 }
                 Kirigami.InlineMessage {
@@ -745,6 +737,10 @@ Kirigami.ScrollablePage {
                     type: Kirigami.MessageType.Warning
                     text: "Zum NVIDIA-Treiber fehlt das Kernel-Modul für: " + page.drivers.nvidiaMissing.join(", ")
                           + ". Mit diesem Kernel startet die grafische Oberfläche dann ohne NVIDIA-Treiber."
+                          + (page.drivers.nvidiaMissing.length > page.drivers.nvidiaFix.length
+                             ? " Für Kernel außer linux und linux-lts gibt es kein fertiges Modul; dort ginge NVIDIA nur über DKMS "
+                               + "(nvidia-open-dkms statt nvidia-open und nvidia-open-lts)."
+                             : "")
                     actions: page.can.change && page.drivers.nvidiaFix.length > 0 ? [nvidiaAction] : []
 
                     Kirigami.Action {
@@ -760,9 +756,8 @@ Kirigami.ScrollablePage {
                     visible: page.can.change && page.drivers.fix.length > 0
                     enabled: page.changeable
                     icon.name: "list-add"
-                    text: page.drivers.fix === "chwd" ? "Treiber einrichten (chwd)"
-                        : "Fehlende Pakete installieren (" + page.drivers.fixPackages.join(", ") + ")"
-                    onClicked: page.ask(page.drivers.fix === "chwd" ? "treiber" : "treiber-pakete", [])
+                    text: "Fehlende Pakete installieren (" + page.drivers.fixPackages.join(", ") + ")"
+                    onClicked: page.ask("treiber-pakete", [])
                 }
                 Repeater {
                     model: page.drivers.unbound
@@ -775,13 +770,6 @@ Kirigami.ScrollablePage {
                         type: Kirigami.MessageType.Warning
                         text: "Ohne Treiber: " + modelData.kind + " – " + modelData.name + " (" + modelData.ids + ")"
                     }
-                }
-                Line {
-                    color: Kirigami.Theme.disabledTextColor
-                    text: page.drivers.chwd.length === 0 ? ""
-                        : page.drivers.profiles.length === 0 ? "chwd " + page.drivers.chwd + ": noch kein Profil eingerichtet."
-                        : "chwd " + page.drivers.chwd + ", eingerichtet: " + page.drivers.profiles.map(p => p.name).join(", ")
-                    visible: text.length > 0
                 }
             }
 
