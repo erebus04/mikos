@@ -29,29 +29,82 @@ pub trait Runner {
     }
 }
 
+/// Schreibt eine Zeile zur Fehlersuche auf die Fehlerausgabe, wenn die Umgebungsvariable
+/// `DESKTOP_STUDIO_DEBUG` gesetzt ist (`DESKTOP_STUDIO_DEBUG=1 desktop-studio` in der Konsole).
+pub fn trace(message: &str) {
+    if std::env::var_os("DESKTOP_STUDIO_DEBUG").is_some() {
+        eprintln!("[desktop-studio] {message}");
+    }
+}
+
 /// Führt die Befehle wirklich aus, ohne Eingabe (stdin geschlossen).
 #[derive(Debug, Default)]
 pub struct SystemRunner;
 
 impl Runner for SystemRunner {
     fn run(&mut self, program: &str, args: &[String]) -> Result<Output, String> {
-        let out = Command::new(program)
+        use std::io::Read;
+        use std::sync::{Arc, Mutex};
+        let started = std::time::Instant::now();
+        trace(&format!("Start: {program} {}", args.join(" ")));
+        let mut child = Command::new(program)
             .args(args)
             .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .env("TERM", "dumb")
-            .output()
+            .spawn()
             .map_err(|e| match e.kind() {
                 std::io::ErrorKind::NotFound => format!("„{program}“ ist nicht installiert"),
                 _ => format!("„{program}“ ließ sich nicht starten: {e}"),
             })?;
-        let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
-        text.push_str(&String::from_utf8_lossy(&out.stderr));
-        Ok(Output { code: out.status.code().unwrap_or(-1), text: strip_ansi(text.trim_end()) })
+        // Gelesen wird in eigenen Fäden, gewartet wird auf das Programm selbst – nicht auf das Ende
+        // der Leitungen: Startet das Programm nebenbei einen Dienst, der die Leitung erbt und offen
+        // hält (gpg-agent u. ä.), käme das Ende sonst nie, und die Seite bliebe beim Laden stehen.
+        fn collect(stream: Option<Box<dyn Read + Send>>) -> (Arc<Mutex<Vec<u8>>>, std::sync::mpsc::Receiver<()>) {
+            let data = Arc::new(Mutex::new(Vec::<u8>::new()));
+            let (tx, rx) = std::sync::mpsc::channel::<()>();
+            if let Some(mut stream) = stream {
+                let data = Arc::clone(&data);
+                std::thread::spawn(move || {
+                    let mut buf = [0u8; 8192];
+                    loop {
+                        match stream.read(&mut buf) {
+                            Ok(0) => break,
+                            Ok(n) => data.lock().unwrap_or_else(std::sync::PoisonError::into_inner).extend_from_slice(&buf[..n]),
+                            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                            Err(_) => break,
+                        }
+                    }
+                    let _ = tx.send(());
+                });
+            }
+            (data, rx)
+        }
+        let (out, out_done) = collect(child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
+        let (err, err_done) = collect(child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
+        let status = child.wait().map_err(|e| format!("„{program}“: {e}"))?;
+        // was noch unterwegs ist: zusammen höchstens zwei Sekunden
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        let left = || until.saturating_duration_since(std::time::Instant::now());
+        let out_complete = out_done.recv_timeout(left()).is_ok();
+        let err_complete = err_done.recv_timeout(left()).is_ok();
+        let take = |data: &Arc<Mutex<Vec<u8>>>| String::from_utf8_lossy(&data.lock().unwrap_or_else(std::sync::PoisonError::into_inner)).into_owned();
+        let mut text = take(&out);
+        text.push_str(&take(&err));
+        let code = status.code().unwrap_or(-1);
+        trace(&format!(
+            "Ende:  {program} (Rückgabe {code}, {} ms{})",
+            started.elapsed().as_millis(),
+            if out_complete && err_complete { "" } else { "; die Ausgabe-Leitung blieb offen – ein Nachkomme hält sie" }
+        ));
+        Ok(Output { code, text: strip_ansi(text.trim_end()) })
     }
 
     fn run_lines(&mut self, program: &str, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<Output, String> {
         use std::io::Read;
         // Standard- und Fehlerausgabe in dieselbe Leitung, damit die Reihenfolge stimmt
+        trace(&format!("Start: {program} {}", args.join(" ")));
         let (mut reader, writer) = std::io::pipe().map_err(|e| format!("„{program}“ ließ sich nicht starten: {e}"))?;
         let writer2 = writer.try_clone().map_err(|e| format!("„{program}“ ließ sich nicht starten: {e}"))?;
         let mut child = {
@@ -118,6 +171,7 @@ impl Runner for SystemRunner {
                 }
             }
         };
+        trace(&format!("Ende:  {program} (Rückgabe {})", status.code().unwrap_or(-1)));
         Ok(Output { code: status.code().unwrap_or(-1), text: all.trim_end().to_string() })
     }
 }
@@ -199,6 +253,18 @@ mod tests {
         assert_eq!(out.text, "eins\nzwei\ndrei\n vier\nfünf");
         let err = r.run_lines("desktop-studio-gibt-es-nicht", &[], &mut |_| {}).unwrap_err();
         assert!(err.contains("nicht installiert"), "{err}");
+    }
+
+    /// Ein Programm, das nebenbei etwas startet, was die Ausgabe-Leitung offen hält (wie gpg-agent):
+    /// Das Warten endet trotzdem kurz nach dem Programm selbst.
+    #[test]
+    fn nachkomme_haelt_die_leitung_offen() {
+        let mut r = SystemRunner;
+        let started = std::time::Instant::now();
+        let out = r.run("sh", &["-c".into(), "echo da; sleep 30 & exit 0".into()]).unwrap();
+        assert_eq!(out.code, 0);
+        assert_eq!(out.text, "da");
+        assert!(started.elapsed() < std::time::Duration::from_secs(10), "hing {} s", started.elapsed().as_secs());
     }
 
     #[test]
