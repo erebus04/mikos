@@ -20,6 +20,8 @@
 #
 # Protokoll: /var/log/mikos-installieren.log (im Live-System und danach im installierten System).
 set -Eeuo pipefail
+# Ausgaben der Werkzeuge immer in derselben Sprache (das Live-System selbst ist deutsch)
+export LC_ALL=C.UTF-8
 
 REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64-arch"
 TARGET=/mnt
@@ -61,7 +63,7 @@ note() { printf '    %s\n' "$*"; }
 die()  { printf '\n%sFEHLER: %s%s\n' "$red$bold" "$*" "$off" >&2; exit 1; }
 in_target() { arch-chroot "$TARGET" "$@"; }
 
-[[ $EUID -eq 0 ]] || die "Bitte als root starten (im Live-System von MikOS ist man das)."
+[[ $EUID -eq 0 ]] || die "Bitte als root starten: sudo mikos-installieren"
 install -d "$(dirname "$LOG")"
 exec > >(tee -a "$LOG") 2>&1
 echo "== mikos-installieren, $(date '+%d.%m.%Y %H:%M') =="
@@ -95,7 +97,7 @@ else
 fi
 timedatectl set-ntp true 2> /dev/null || true
 curl -fsS --retry 3 --max-time 30 -o /dev/null "$REPO_URL/mikos.db" \
-  || die "Keine Verbindung zur MikOS-Paketquelle ($REPO_URL). Ist das Netz da? (WLAN: iwctl)"
+  || die "Keine Verbindung zur MikOS-Paketquelle ($REPO_URL). Ist das Netz da? (WLAN: Netzwerk-Symbol in der Leiste, auf der Konsole nmtui)"
 note "Netz und MikOS-Paketquelle erreichbar"
 # Der Schlüsselbund von pacman wird beim Start des Live-Systems eingerichtet
 if systemctl list-units --all pacman-init.service 2> /dev/null | grep -q pacman-init; then
@@ -319,4 +321,4 @@ release_target() {
 }
 umount -R "$TARGET" 2> /dev/null || { release_target; umount -R "$TARGET"; } || umount -R -l "$TARGET"
 step "Fertig"
-note "MikOS ist auf $target_dev installiert. Medium entfernen und neu starten: reboot"
+note "MikOS ist auf $target_dev installiert. Medium entfernen und neu starten (auf der Konsole: reboot)."

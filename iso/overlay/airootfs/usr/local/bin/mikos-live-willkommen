@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# MikOS Live: Begrüßung in der grafischen Oberfläche. Läuft als Benutzer liveuser in einem
+# Konsole-Fenster (Autostart und Symbol „MikOS installieren“ auf dem Desktop).
+#
+#   mikos-live-willkommen                 Begrüßung, Netz prüfen, fragen, ob installiert werden soll
+#   mikos-live-willkommen --installieren  ohne die Frage gleich zum Installer
+#   mikos-live-willkommen --hintergrund   nur das Hintergrundbild von MikOS setzen (Autostart)
+set -u
+
+REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64-arch"
+WALLPAPER=/usr/share/wallpapers/MikOS/contents/images/3840x2160.png
+bold=$'\e[1m'; blue=$'\e[38;2;108;180;238m'; off=$'\e[0m'
+
+if [[ ${1:-} == --hintergrund ]]; then
+  # Die Arbeitsfläche braucht nach der Anmeldung einen Moment, bis sie Befehle annimmt
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 3
+    plasma-apply-wallpaperimage "$WALLPAPER" > /dev/null 2>&1 && exit 0
+  done
+  exit 0
+fi
+
+# Am Ende bleibt das Fenster mit einer Eingabezeile offen
+finish() { echo; exec bash; }
+
+net_ok() { curl -fsS --max-time 10 -o /dev/null "$REPO_URL/mikos.db" 2> /dev/null; }
+
+printf '\n%s  MikOS – Live-System%s (auf Basis von Arch Linux)\n\n' "$blue$bold" "$off"
+cat <<'TEXT'
+  Von hier aus wird MikOS installiert: Die Installation fragt nach Platte,
+  Rechnername, Benutzer und Passwort und läuft dann allein durch (15 bis 40 Minuten,
+  es werden rund 3 GB aus dem Netz geladen).
+
+  Die Installation löscht die gewählte Platte vollständig.
+
+TEXT
+
+until net_ok; do
+  printf '%s  Kein Netz.%s Netzwerkkabel einstecken oder WLAN verbinden: Netzwerk-Symbol unten\n' "$bold" "$off"
+  printf '  rechts in der Leiste. Danach hier die Eingabetaste drücken (a = abbrechen): '
+  read -r answer || finish
+  [[ $answer == [aA]* ]] && finish
+done
+printf '  Netz und MikOS-Paketquelle sind erreichbar.\n\n'
+
+if [[ ${1:-} != --installieren ]]; then
+  printf '%sMikOS jetzt installieren?%s [j/N] ' "$bold" "$off"
+  read -r answer || finish
+  if [[ $answer != [jJ]* ]]; then
+    printf 'Später über das Symbol „MikOS installieren“ auf dem Desktop.\n'
+    finish
+  fi
+fi
+
+if sudo /usr/local/bin/mikos-installieren; then
+  printf '\n%sJetzt neu starten?%s Vorher das Installationsmedium (USB-Stick) abziehen. [J/n] ' "$bold" "$off"
+  read -r answer || finish
+  [[ $answer == [nN]* ]] || systemctl reboot
+fi
+finish

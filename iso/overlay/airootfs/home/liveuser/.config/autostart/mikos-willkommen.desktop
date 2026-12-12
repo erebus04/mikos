@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=MikOS Live – Begrüßung
+Exec=konsole --separate -e /usr/local/bin/mikos-live-willkommen
+Terminal=false
+X-KDE-autostart-phase=2

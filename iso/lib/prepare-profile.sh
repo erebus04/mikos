@@ -7,7 +7,7 @@
 # Geändert wird nur an wenigen, geprüften Stellen: Name und Kennung des Mediums, die Titel im
 # Bootmenü (MikOS statt Arch Linux – die Marke Arch Linux darf nicht der Name einer Ableitung
 # sein), das Startbild von syslinux, die Begrüßung und Tastatur im Live-System, der Installer
-# (/usr/local/bin/mikos-installieren). Passt eine Stelle nicht mehr (archiso hat sich geändert),
+# (/usr/local/bin/mikos-installieren), die grafische Oberfläche (Plasma, Benutzer liveuser). Passt eine Stelle nicht mehr (archiso hat sich geändert),
 # bricht es mit einer Meldung ab, statt ein halb umgestelltes ISO zu bauen.
 set -euo pipefail
 
@@ -35,8 +35,21 @@ change profiledef.sh 's/^iso_label=.*/iso_label="MIKOS_$(date --date="@${SOURCE_
 change profiledef.sh 's|^iso_publisher=.*|iso_publisher="MikOS <https://github.com/erebus04/mikos>"|' "iso_publisher"
 change profiledef.sh 's|^iso_application=.*|iso_application="MikOS Live- und Installationsmedium"|' "iso_application"
 grep -q '^file_permissions=(' "$out/profiledef.sh" || die "profiledef.sh: file_permissions fehlt."
-sed -i -E '/^file_permissions=\(/a\  ["/usr/local/bin/mikos-installieren"]="0:0:755"' "$out/profiledef.sh"
-grep -q 'mikos-installieren"\]="0:0:755"' "$out/profiledef.sh" || die "profiledef.sh: Rechte für den Installer nicht eingetragen."
+# Ein Pfad mit / am Ende gilt samt Inhalt (das Heimverzeichnis des Live-Benutzers; die
+# Ausführbarkeit braucht das Symbol auf dem Desktop, sonst startet Plasma es nicht)
+perms=(
+  '["/usr/local/bin/mikos-installieren"]="0:0:755"'
+  '["/usr/local/bin/mikos-live-willkommen"]="0:0:755"'
+  '["/etc/gshadow"]="0:0:400"'
+  '["/etc/sudoers.d"]="0:0:750"'
+  '["/etc/sudoers.d/liveuser"]="0:0:440"'
+  '["/home/liveuser/"]="1000:1000:755"'
+)
+for line in "${perms[@]}"; do
+  sed -i -E "/^file_permissions=\\(/a\\  $line" "$out/profiledef.sh"
+  grep -qF -- "$line" "$out/profiledef.sh" || die "profiledef.sh: Rechte nicht eingetragen: $line"
+done
+bash -n "$out/profiledef.sh" || die "profiledef.sh ist nach der Änderung fehlerhaft."
 note "Medium: mikos-<Datum>-x86_64.iso, Kennung MIKOS_<JahrMonat>"
 
 # --- Bootmenü des Mediums -------------------------------------------------------------------
@@ -66,9 +79,49 @@ chmod 755 "$out/airootfs/usr/local/bin/mikos-installieren"
 printf '\n# MikOS\n[[ -f ~/.mikos-frage.sh ]] && source ~/.mikos-frage.sh\n' >> "$out/airootfs/root/.zlogin"
 note "Live-System: Begrüßung, deutsche Tastatur, Rechnername mikos-live, Frage nach der Installation"
 
-# --- Pakete des Live-Systems ------------------------------------------------------------------
-# Was der Installer braucht, bringt releng schon mit; geprüft wird es trotzdem.
-for p in arch-install-scripts btrfs-progs dosfstools gptfdisk efibootmgr curl; do
-  grep -qx "$p" "$out/packages.x86_64" || [[ $p == curl ]] || die "packages.x86_64: $p fehlt – der Installer braucht es."
+# --- Grafische Oberfläche -----------------------------------------------------------------------
+# Plasma, Anmeldung ohne Passwort als liveuser (SDDM), Netz über NetworkManager (WLAN über das
+# Symbol in der Leiste) statt systemd-networkd und iwd wie im Arch-ISO.
+etc="$out/airootfs/etc"; units="$etc/systemd/system"
+# Benutzer liveuser (Gruppen: overlay/airootfs/etc/group und gshadow)
+grep -q '^root:' "$etc/passwd" && grep -q '^root:' "$etc/shadow" || die "passwd/shadow des releng-Profils sehen anders aus."
+printf 'liveuser:x:1000:1000:MikOS Live:/home/liveuser:/usr/bin/bash\n' >> "$etc/passwd"
+printf 'liveuser::14871::::::\n' >> "$etc/shadow"
+# Dienste: so, wie "systemctl enable/disable" die Verweise setzen würde
+for l in multi-user.target.wants/iwd.service multi-user.target.wants/systemd-networkd.service \
+         sockets.target.wants/systemd-networkd.socket dbus-org.freedesktop.network1.service \
+         network-online.target.wants/systemd-networkd-wait-online.service; do
+  [[ -L $units/$l ]] || die "Dienst-Verweis $l fehlt im releng-Profil – hat sich archiso geändert?"
+  rm -f "$units/$l"
 done
-note "Pakete: releng (Installer-Werkzeuge vorhanden)"
+ln -s /usr/lib/systemd/system/NetworkManager.service "$units/multi-user.target.wants/NetworkManager.service"
+ln -s /usr/lib/systemd/system/NetworkManager-dispatcher.service "$units/dbus-org.freedesktop.nm-dispatcher.service"
+ln -s /usr/lib/systemd/system/sddm.service "$units/display-manager.service"
+# Hintergrundbild von MikOS
+install -d "$out/airootfs/usr/share/wallpapers"
+cp -r "$mikos/branding/wallpaper/MikOS" "$out/airootfs/usr/share/wallpapers/MikOS"
+[[ -f $out/airootfs/usr/share/wallpapers/MikOS/contents/images/3840x2160.png ]] || die "Hintergrundbild fehlt (branding/wallpaper/MikOS)."
+for f in home/liveuser/Desktop/mikos-installieren.desktop home/liveuser/.config/autostart/mikos-willkommen.desktop \
+         etc/sddm.conf.d/10-mikos-live.conf etc/sudoers.d/liveuser etc/group etc/gshadow etc/locale.gen \
+         etc/pacman.d/hooks/40-mikos-locale-gen.hook usr/local/bin/mikos-live-willkommen; do
+  [[ -f $out/airootfs/$f ]] || die "Im Profil fehlt $f."
+done
+grep -q 'remove from airootfs' "$etc/pacman.d/hooks/40-mikos-locale-gen.hook" || die "Der Hook für die Sprachumgebung würde im Live-System bleiben."
+bash -n "$out/airootfs/usr/local/bin/mikos-live-willkommen" || die "mikos-live-willkommen hat Syntaxfehler."
+note "Oberfläche: Plasma, Anmeldung als liveuser, NetworkManager, deutsch, Symbol „MikOS installieren“"
+
+# --- Pakete des Live-Systems ------------------------------------------------------------------
+# Was der Installer braucht, bringt releng schon mit; geprüft wird es trotzdem. Dazu kommen die
+# Pakete der Oberfläche aus iso/live-pakete.txt.
+for p in arch-install-scripts btrfs-progs dosfstools gptfdisk efibootmgr sudo; do
+  grep -qx "$p" "$out/packages.x86_64" || die "packages.x86_64: $p fehlt – der Installer braucht es."
+done
+added=0
+while IFS= read -r p; do
+  p="${p%%#*}"; p="${p//[[:space:]]/}"
+  [[ -n $p ]] || continue
+  [[ $p =~ ^[a-z0-9][a-z0-9+._-]*$ ]] || die "live-pakete.txt: ungültiger Paketname '$p'."
+  grep -qx "$p" "$out/packages.x86_64" || { printf '%s\n' "$p" >> "$out/packages.x86_64"; added=$((added + 1)); }
+done < "$mikos/iso/live-pakete.txt"
+(( added > 0 )) || die "live-pakete.txt hat keine Pakete ergänzt."
+note "Pakete: releng und $added für die Oberfläche (iso/live-pakete.txt)"

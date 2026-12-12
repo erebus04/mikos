@@ -1,0 +1,2 @@
+# MikOS Live: der Benutzer des Live-Systems darf alles (es gibt hier nichts zu schützen)
+liveuser ALL=(ALL) NOPASSWD: ALL

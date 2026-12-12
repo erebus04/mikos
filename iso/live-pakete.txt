@@ -1,0 +1,15 @@
+# Zusätzliche Pakete des Live-Systems (zu denen des Profils releng von archiso): eine schlanke
+# Plasma-Oberfläche, aus der heraus installiert wird. Bewusst wenig – das ISO soll unter 2 GiB
+# bleiben (Grenze je Datei bei GitHub). Eine Zeile je Paket, # leitet Kommentare ein.
+plasma-desktop
+plasma-nm
+kscreen
+breeze
+sddm
+xorg-server
+konsole
+dolphin
+kate
+networkmanager
+mesa
+noto-fonts

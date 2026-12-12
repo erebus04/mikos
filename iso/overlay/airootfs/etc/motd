@@ -1,8 +1,9 @@
 
   MikOS – Live- und Installationsmedium (auf Basis von Arch Linux)
 
-  Installieren:       mikos-installieren
-  WLAN verbinden:     iwctl   (dann: station wlan0 connect <Netzname>)
+  Grafische Oberfläche: startet von selbst (Benutzer liveuser, ohne Passwort)
+  Installieren:       sudo mikos-installieren
+  WLAN verbinden:     nmtui
   Netz prüfen:        ping -c 3 github.com
   Tastatur:           deutsch (loadkeys us für US)
 

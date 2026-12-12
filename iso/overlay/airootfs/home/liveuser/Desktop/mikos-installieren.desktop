@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=MikOS installieren
+Comment=MikOS auf diesem Rechner einrichten (löscht die gewählte Platte)
+Icon=system-software-install
+Exec=konsole --separate -e /usr/local/bin/mikos-live-willkommen --installieren
+Terminal=false
