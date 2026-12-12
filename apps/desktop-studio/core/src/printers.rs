@@ -939,7 +939,12 @@ mod tests {
     fn empty_root(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("ds-drucker-{}-{name}", std::process::id()));
         let _ = std::fs::create_dir_all(dir.join("etc"));
-        let _ = std::fs::write(dir.join("etc/nsswitch.conf"), NSSWITCH);
+        // Mehrere Tests teilen sich einen Ordner und laufen gleichzeitig. Die Datei wird deshalb unter
+        // anderem Namen geschrieben und dann umbenannt: So liest kein Test eine eben geleerte Datei
+        // (12.12.2026: ein Bau scheiterte daran, weil gerade ein anderer Test sie neu schrieb).
+        let tmp = dir.join(format!("etc/nsswitch.conf.{:?}", std::thread::current().id()));
+        let _ = std::fs::write(&tmp, NSSWITCH);
+        let _ = std::fs::rename(&tmp, dir.join("etc/nsswitch.conf"));
         dir
     }
 
