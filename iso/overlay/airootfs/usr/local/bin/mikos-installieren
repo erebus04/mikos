@@ -319,6 +319,9 @@ release_target() {
   done
   sleep 2
 }
-umount -R "$TARGET" 2> /dev/null || { release_target; umount -R "$TARGET"; } || umount -R -l "$TARGET"
+# Hält danach noch etwas fest (in der grafischen Oberfläche z. B. die Geräteüberwachung), wird
+# ausgehängt, sobald es loslässt; geschrieben ist dann schon alles (sync).
+umount -R "$TARGET" 2> /dev/null || { release_target; umount -R "$TARGET" 2> /dev/null; } || { sync; umount -R -l "$TARGET"; }
+sync
 step "Fertig"
 note "MikOS ist auf $target_dev installiert. Medium entfernen und neu starten (auf der Konsole: reboot)."

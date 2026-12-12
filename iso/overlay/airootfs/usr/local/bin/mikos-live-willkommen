@@ -52,7 +52,9 @@ if [[ ${1:-} != --installieren ]]; then
   fi
 fi
 
-if sudo /usr/local/bin/mikos-installieren; then
+# Während der Installation weder Bildschirm aus noch Bereitschaft (Notebook im Akkubetrieb)
+if sudo systemd-inhibit --what=idle:sleep:handle-lid-switch --who="MikOS" --why="Installation läuft" \
+     /usr/local/bin/mikos-installieren; then
   printf '\n%sJetzt neu starten?%s Vorher das Installationsmedium (USB-Stick) abziehen. [J/n] ' "$bold" "$off"
   read -r answer || finish
   [[ $answer == [nN]* ]] || systemctl reboot

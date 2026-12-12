@@ -104,7 +104,7 @@ ln -sfn /usr/share/zoneinfo/Europe/Berlin "$etc/localtime"
 install -d "$out/airootfs/usr/share/wallpapers"
 cp -r "$mikos/branding/wallpaper/MikOS" "$out/airootfs/usr/share/wallpapers/MikOS"
 [[ -f $out/airootfs/usr/share/wallpapers/MikOS/contents/images/3840x2160.png ]] || die "Hintergrundbild fehlt (branding/wallpaper/MikOS)."
-for f in home/liveuser/Desktop/mikos-installieren.desktop home/liveuser/.config/autostart/mikos-willkommen.desktop \
+for f in home/liveuser/.config/powerdevilrc home/liveuser/Desktop/mikos-installieren.desktop home/liveuser/.config/autostart/mikos-willkommen.desktop \
          etc/sddm.conf.d/10-mikos-live.conf etc/sudoers.d/liveuser etc/group etc/gshadow etc/locale.gen \
          etc/pacman.d/hooks/40-mikos-locale-gen.hook usr/local/bin/mikos-live-willkommen; do
   [[ -f $out/airootfs/$f ]] || die "Im Profil fehlt $f."
