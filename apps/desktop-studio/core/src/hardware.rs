@@ -64,7 +64,7 @@ pub struct Rule {
 }
 
 /// Die festen Aktionen, die das Werkzeug kennt.
-pub const ACTIONS: [&str; 2] = ["nvidia-kms", "broadcom-wl"];
+pub const ACTIONS: [&str; 3] = ["nvidia-kms", "broadcom-wl", "fprint-sudo"];
 
 fn hex16(s: &str) -> Result<u16, String> {
     u16::from_str_radix(s.trim(), 16).map_err(|_| format!("keine Hexzahl: {s}"))
@@ -433,12 +433,24 @@ impl Hardware {
     }
 }
 
-/// Die Datei, die eine Aktion anlegt – daran sieht man, ob sie erledigt ist.
+/// Die Datei, die eine Aktion anlegt bzw. ändert.
 pub fn action_file(action: &str) -> &'static str {
     match action {
         "nvidia-kms" => "/etc/mkinitcpio.conf.d/10-mikos-nvidia.conf",
         "broadcom-wl" => "/etc/modprobe.d/10-mikos-broadcom-wl.conf",
+        "fprint-sudo" => "/etc/pam.d/sudo",
         _ => "",
+    }
+}
+
+/// Ist die Aktion erledigt? Die Dateien von nvidia-kms und broadcom-wl gibt es dann; bei
+/// fprint-sudo steht pam_fprintd in /etc/pam.d/sudo (von Desktop Studio oder von Hand eingetragen).
+pub fn action_done(places: &Places, action: &str) -> bool {
+    let path = places.at(action_file(action));
+    match action {
+        "fprint-sudo" => std::fs::read_to_string(path)
+            .is_ok_and(|t| t.lines().any(|l| !l.trim_start().starts_with('#') && l.contains("pam_fprintd.so"))),
+        _ => path.is_file(),
     }
 }
 
@@ -447,6 +459,7 @@ pub fn action_text(action: &str) -> &'static str {
     match action {
         "nvidia-kms" => "Initramfs ohne den freien Treiber nouveau (/etc/mkinitcpio.conf.d/10-mikos-nvidia.conf)",
         "broadcom-wl" => "die freien Broadcom-Treiber sperren (/etc/modprobe.d/10-mikos-broadcom-wl.conf)",
+        "fprint-sudo" => "sudo nimmt auch den Fingerabdruck an (pam_fprintd in /etc/pam.d/sudo)",
         _ => "",
     }
 }
@@ -539,7 +552,7 @@ pub fn read(runner: &mut dyn Runner, places: &Places, rules: Option<&[Rule]>, in
         } else {
             Vec::new()
         };
-        let action = if !rule.action.is_empty() && !places.at(action_file(&rule.action)).is_file() { rule.action.clone() } else { String::new() };
+        let action = if !rule.action.is_empty() && !action_done(places, &rule.action) { rule.action.clone() } else { String::new() };
         // Ein Dienst zählt als fehlend nur, wenn systemd ihn als ausgeschaltet meldet (ohne systemd: unbekannt).
         let ok = packages.iter().all(|p| !p.version.is_empty())
             && services.iter().all(|s| service_ok(&s.state))
@@ -705,6 +718,13 @@ mod tests {
             ("thunderbolt", true),
         ]);
         assert_eq!(hw.missing(), ["microcode-intel", "ton-sof", "mobilfunk", "fingerabdruck", "sensoren"]);
+        let fp = hw.items.iter().find(|i| i.id == "fingerabdruck").unwrap();
+        assert_eq!(fp.missing, ["fprintd installieren", "sudo nimmt auch den Fingerabdruck an (pam_fprintd in /etc/pam.d/sudo)"]);
+        // eingetragen (auch von Hand, mit anderen Zeilen davor): erledigt; nur als Kommentar: nicht
+        write(&root, "etc/pam.d/sudo", "#%PAM-1.0\n#auth sufficient pam_fprintd.so\nauth include system-auth\n");
+        assert!(!action_done(&Places::under(&root), "fprint-sudo"));
+        write(&root, "etc/pam.d/sudo", "#%PAM-1.0\nauth\t\tsufficient\tpam_fprintd.so\nauth include system-auth\n");
+        assert!(action_done(&Places::under(&root), "fprint-sudo"));
         let modem = hw.items.iter().find(|i| i.id == "mobilfunk").unwrap();
         assert_eq!(modem.services, [Service { name: "ModemManager.service".into(), state: "disabled".into(), active: false }]);
         assert_eq!(hw.wifi, [Radio { name: "wlan0".into(), driver: "iwlwifi".into() }]);

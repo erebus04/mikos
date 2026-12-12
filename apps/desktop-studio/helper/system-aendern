@@ -513,6 +513,19 @@ aktion_ausfuehren() {  # <Aktion>
         blacklist\ b43 blacklist\ b43legacy blacklist\ ssb blacklist\ bcm43xx blacklist\ brcm80211 \
         blacklist\ brcmfmac blacklist\ brcmsmac blacklist\ bcma > /etc/modprobe.d/10-mikos-broadcom-wl.conf
       echo "Freie Broadcom-Treiber gesperrt: /etc/modprobe.d/10-mikos-broadcom-wl.conf" ;;
+    fprint-sudo)
+      # sudo nimmt auch den Fingerabdruck an: pam_fprintd vor den übrigen auth-Zeilen (wie chwd unter
+      # CachyOS). Ohne eingerichteten Finger fragt sudo wie bisher nach dem Passwort.
+      local pam=/etc/pam.d/sudo
+      [[ -f $pam ]] || fail "$pam fehlt (ist sudo installiert?)."
+      if grep -qE '^[[:space:]]*[^#[:space:]].*pam_fprintd\.so' "$pam"; then
+        echo "sudo nimmt den Fingerabdruck schon an ($pam)."
+      else
+        cp -p "$pam" "$STATE_DIR/pam-sudo.vorher" 2> /dev/null || { install -d "$STATE_DIR"; cp -p "$pam" "$STATE_DIR/pam-sudo.vorher"; }
+        sed -i '0,/^[[:space:]]*auth[[:space:]]/s//auth      sufficient  pam_fprintd.so  # MikOS (Desktop Studio): Fingerabdruck\n&/' "$pam"
+        grep -q 'pam_fprintd\.so' "$pam" || fail "pam_fprintd ließ sich nicht in $pam eintragen."
+        echo "sudo nimmt jetzt auch den Fingerabdruck an ($pam; vorher: $STATE_DIR/pam-sudo.vorher)."
+      fi ;;
     *) fail "Unbekannte Aktion: $1" ;;
   esac
 }
@@ -524,7 +537,7 @@ hardware_einrichten() {
   mode=$(stat -c '%a' "$RULES")
   # nur für root schreibbar (im Paketbau gehört sie dem Bau-Benutzer, der das Werkzeug auch ausführt)
   [[ $owner == "$EUID" && $(( 8#$mode & 8#022 )) == 0 ]] || fail "Die Hardware-Regeln ($RULES) sind nicht geschützt – nichts geändert."
-  local id p alt want packages=() services=() actions=() k kernels=()
+  local id p alt want packages=() services=() actions=() later=() k kernels=()
   for f in /usr/lib/modules/*/pkgbase; do
     [[ -f $f ]] && kernels+=("$(tr -d '[:space:]' < "$f")")
   done
@@ -552,17 +565,23 @@ hardware_einrichten() {
       [[ $p =~ ^[A-Za-z0-9@._-]+\.service$ ]] || fail "Ungültiger Dienst in der Regel $id: $p"
       services+=("$p")
     done
-    [[ -z $RULE_ACTION ]] || actions+=("$RULE_ACTION")
+    case $RULE_ACTION in
+      "") ;;
+      fprint-sudo) later+=("$RULE_ACTION") ;;
+      *) actions+=("$RULE_ACTION") ;;
+    esac
   done
-  # Die Aktionen zuerst: Ein neues Kernel-Modul (DKMS) baut die Initramfs dann schon richtig.
-  if (( ${#actions[@]} )); then
+  # Initramfs und Sperren zuerst: Ein neues Kernel-Modul (DKMS) baut die Initramfs dann schon
+  # richtig. Den Fingerabdruck für sudo erst, wenn pam_fprintd installiert ist.
+  if (( ${#actions[@]} + ${#later[@]} )); then
     snapshot_before "dem Einrichten der Hardware" selbst
-    for a in "${actions[@]}"; do aktion_ausfuehren "$a"; done
   fi
+  for a in "${actions[@]}"; do aktion_ausfuehren "$a"; done
   if (( ${#packages[@]} )); then
     snapshot_before "dem Installieren von Hardware-Paketen"
     "${PACMAN[@]}" -S --needed "${packages[@]}"
   fi
+  for a in "${later[@]}"; do aktion_ausfuehren "$a"; done
   for p in "${services[@]}"; do
     systemctl enable "$p"
     # im laufenden System gleich starten (in der Installationsumgebung gibt es kein laufendes systemd)

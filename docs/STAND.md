@@ -54,8 +54,8 @@ die CachyOS-Fassung (Mikes Notebook).
   `mikos-apply` richtet bei der Installation ein, was fehlt (`desktop-studio --hardware-fehlt`).
   Entscheidungen: NVIDIA ab Turing über `nvidia-open-dkms` (so geht auch Liquorix), ältere Karten
   mit nouveau; keine 32-Bit-Pakete (multilib bleibt aus; Steam bei Bedarf als Flatpak);
-  Fingerabdruck nur fprintd, sudo bleibt beim Passwort (chwd hatte pam_fprintd für sudo
-  eingetragen).
+  Fingerabdruck: fprintd, und sudo nimmt ihn an (pam_fprintd in /etc/pam.d/sudo wie bei chwd;
+  Mike, 12.12.).
 - **Mikes Notebook** (HP, Subsystem 8720; `lspci -k` vom 12.12.): Intel Tiger Lake mit Iris Xe
   (i915), Wi-Fi 6 AX201 (iwlwifi, Bluetooth am USB), Audio mit Sound Open Firmware
   (sof-audio-pci-intel-tgl → `sof-firmware`), LTE-Modem Intel XMM7360 (iosm), Sensor-Hub

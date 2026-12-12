@@ -18,7 +18,8 @@
 #   dienste      systemd-Dienste, die eingeschaltet sein sollen
 #   kopfdateien  ja: dazu die Kopfdateien aller installierten Kernel (für DKMS-Module)
 #   aktion       feste Aktion des Werkzeugs: nvidia-kms (Initramfs ohne nouveau),
-#                broadcom-wl (andere Broadcom-Treiber sperren)
+#                broadcom-wl (andere Broadcom-Treiber sperren), fprint-sudo (sudo nimmt
+#                auch den Fingerabdruck an)
 #   hinweis      ein Satz für die Rückfrage
 # Eine Zeile, die mit "\" endet, geht in der nächsten weiter.
 #
@@ -155,8 +156,9 @@ regel mobilfunk
   hinweis      Ob ein Modem damit Verbindungen aufbaut, hängt vom Modell ab.
 
 # Fingerabdruck-Leser, die libfprint kann (Liste aus chwd von CachyOS, GPL-3.0; Quelle dort:
-# fprint.freedesktop.org/supported-devices.html). Anmelden mit dem Finger richtet man danach in den
-# Systemeinstellungen ein (Benutzer); sudo bleibt beim Passwort.
+# fprint.freedesktop.org/supported-devices.html). Den Finger richtet man danach in den
+# Systemeinstellungen ein (Benutzer). sudo nimmt dann auch den Fingerabdruck an (Mike, 12.12.;
+# wie chwd unter CachyOS) – ohne eingerichteten Finger fragt es wie bisher nach dem Passwort.
 regel fingerabdruck
   bereich      Fingerabdruck
   name         Fingerabdruck-Leser (fprintd)
@@ -188,6 +190,8 @@ regel fingerabdruck
                       2808:077a,079a,1579,9e48,a27a,a57a,a78a,a959,a99a,d979 \
                       298d:1010
   pakete       fprintd
+  aktion       fprint-sudo
+  hinweis      Den Finger danach in den Systemeinstellungen unter Benutzer einrichten; sudo nimmt ihn dann auch an.
 
 regel sensoren
   bereich      Sensoren

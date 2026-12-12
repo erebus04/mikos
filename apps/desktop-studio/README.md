@@ -24,8 +24,9 @@ Fassung 0.18 (Zweig `arch`, MikOS auf reinem Arch Linux):
   „eingerichtet“ oder „fehlt: …“, „Einrichten“ (`system-aendern hardware-einrichten`), dazu
   Firmware, die der Kernel nicht laden konnte (`journalctl -k -b`). `desktop-studio
   --hardware-fehlt` nennt die Regeln, bei denen etwas fehlt; `mikos-apply` richtet sie damit bei
-  der Installation ein. Ersetzt `treiber` (`chwd -a`) und `treiber-pakete`. Fingerabdruck: nur
-  fprintd; sudo bleibt beim Passwort (chwd hatte pam_fprintd für sudo eingetragen).
+  der Installation ein. Ersetzt `treiber` (`chwd -a`) und `treiber-pakete`. Fingerabdruck: fprintd, und
+  sudo nimmt ihn an (Aktion `fprint-sudo`: pam_fprintd vor den übrigen auth-Zeilen in
+  /etc/pam.d/sudo, wie chwd unter CachyOS; Mike, 12.12.).
 
 Fassung 0.17:
 
