@@ -79,7 +79,15 @@ die CachyOS-Fassung (Mikes Notebook).
   CachyOS: EFI 2 GiB unter /boot, Btrfs-Subvolumes, `/etc/default/limine` vor dem ersten Kernel,
   `limine-install --fallback`, Kernel-Hooks; danach `installer-setup`. Geprüft wird er auf GitHub
   (*Installation prüfen*): Installation auf ein Platten-Abbild, Start in QEMU mit UEFI, Anmeldung,
-  SDDM, Journal. Test in VMware: Firmware-Typ UEFI. Checkliste: Issue-Vorlage „ISO-Test (Arch)“.
+  SDDM, Journal. Test in VMware: Firmware-Typ UEFI. Checkliste: Issue-Vorlage „ISO-Test (Arch)“
+  (liegt auch im Hauptzweig, weil GitHub Vorlagen nur dort liest).
+  Ergebnis 12.12. (*Installation prüfen*, KVM): Installation in 4 Minuten, Limine mit
+  Gipfel-Hintergrund, Anmeldung nach 15 Sekunden, SilentSDDM auf Deutsch, Eintrag „MikOS“ mit
+  linux und linux-lts, ein Snapshot im Bootmenü, `ID_LIKE=arch`, im Journal nur zwei harmlose
+  Meldungen. Unterwegs behoben: fstab ohne udev mit Gerätenamen, Plymouth fehlte in den HOOKS,
+  /mnt ließ sich wegen gpg-agent nicht aushängen. Hinweis aus dem Container: limine-install meldet
+  dort „Limine EFI install failed“ (kein UEFI-Eintrag möglich); auf echter Hardware legt es den
+  Eintrag „Limine“ an, dazu immer den Standardpfad EFI/BOOT/BOOTX64.EFI.
 - **Noch offen:** Test des ISO in VMware (Mike); danach Mikes Notebook neu installieren
   (`/home` sichern) statt im laufenden System umzustellen.
 
