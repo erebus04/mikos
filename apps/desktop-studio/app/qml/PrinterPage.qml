@@ -184,6 +184,8 @@ Kirigami.ScrollablePage {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.alignment: Qt.AlignTop
+        // feste Wunschbreite: siehe SystemPage (Karte und Flow schaukeln sich sonst auf)
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 20
 
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
@@ -402,6 +404,7 @@ Kirigami.ScrollablePage {
                         }
                         Flow {
                             Layout.fillWidth: true
+                            Layout.preferredWidth: 0
                             spacing: Kirigami.Units.smallSpacing
                             visible: entry.modelData.queue.length === 0 && (entry.ready ? page.can.change : !entry.modelData.driverless && page.can.settings)
 
@@ -485,6 +488,7 @@ Kirigami.ScrollablePage {
                         }
                         Flow {
                             Layout.fillWidth: true
+                            Layout.preferredWidth: 0
                             spacing: Kirigami.Units.smallSpacing
 
                             QQC2.Button {
@@ -544,6 +548,7 @@ Kirigami.ScrollablePage {
                 }
                 Flow {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     spacing: Kirigami.Units.smallSpacing
 

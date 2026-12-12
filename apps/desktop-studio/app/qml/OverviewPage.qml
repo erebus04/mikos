@@ -353,6 +353,7 @@ Kirigami.ScrollablePage {
                     }
                     Flow {
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 0
                         Layout.topMargin: Kirigami.Units.smallSpacing
                         visible: page.desk.compared > 0
                         spacing: Kirigami.Units.smallSpacing
@@ -384,6 +385,7 @@ Kirigami.ScrollablePage {
                     }
                     Flow {
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 0
                         Layout.topMargin: Kirigami.Units.largeSpacing
                         spacing: Kirigami.Units.smallSpacing
 

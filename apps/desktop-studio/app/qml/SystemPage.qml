@@ -239,6 +239,11 @@ Kirigami.ScrollablePage {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.alignment: Qt.AlignTop
+        // Feste Wunschbreite: Die Breite der Karte darf nicht von ihrem Inhalt abhängen. Ein Flow
+        // meldet als Wunschbreite, was er bei seiner jetzigen Breite belegt – hinge die Karte
+        // daran, schaukelten sich beide auf (breit → eine Zeile → breiter Wunsch → …), und die
+        // Seite fror beim Anordnen ein (Mikes Notebook, 12.12.2026: fünf Paket-Felder).
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 20
 
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
@@ -255,6 +260,7 @@ Kirigami.ScrollablePage {
                 }
                 Kirigami.Heading {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                     level: 3
                     text: section.heading
                     wrapMode: Text.WordWrap
@@ -264,6 +270,8 @@ Kirigami.ScrollablePage {
                 id: body
 
                 Layout.fillWidth: true
+                // siehe oben: Der Inhalt bekommt die Breite der Karte, er bestimmt sie nicht
+                Layout.preferredWidth: 0
                 spacing: Kirigami.Units.smallSpacing
             }
             // Ist die Karte höher als ihr Inhalt (die Nachbarin in derselben Zeile ist länger),
@@ -718,6 +726,7 @@ Kirigami.ScrollablePage {
                         }
                         Flow {
                             Layout.fillWidth: true
+                            Layout.preferredWidth: 0
                             spacing: Kirigami.Units.smallSpacing
 
                             Repeater {
@@ -931,6 +940,7 @@ Kirigami.ScrollablePage {
                 }
                 Flow {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                     visible: page.can.change && !!page.cleanup.cache
                     spacing: Kirigami.Units.smallSpacing
 

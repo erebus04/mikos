@@ -233,6 +233,7 @@ Kirigami.ScrollablePage {
                 }
                 Flow {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                     spacing: Kirigami.Units.smallSpacing
 
                     Repeater {

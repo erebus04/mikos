@@ -350,6 +350,7 @@ Kirigami.ScrollablePage {
                 }
                 Flow {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     spacing: Kirigami.Units.smallSpacing
 
