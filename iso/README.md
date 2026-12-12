@@ -51,7 +51,7 @@ git clone --branch arch https://github.com/erebus04/mikos.git ~/MikOS-arch
 5. Am Ende „Fertig“: `reboot`, das ISO vorher aus dem CD-Laufwerk nehmen (oder im Bootmenü
    der VM die Platte wählen).
 
-Die Checkliste zum Abhaken ist die Issue-Vorlage „ISO-Test“.
+Die Checkliste zum Abhaken ist die Issue-Vorlage „ISO-Test (Arch)“.
 
 Wenn etwas nicht stimmt:
 
