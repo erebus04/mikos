@@ -15,9 +15,17 @@ Fassung 0.18 (Zweig `arch`, MikOS auf reinem Arch Linux):
   (zu `linux-lts`), nicht `<kernel>-nvidia-open` (`nvidia_module`). Für andere Kernel gibt es keins;
   `nvidia-open-dkms` schließt die fertigen Module aus. Liquorix mit fertigen Modulen lehnen Plan
   und Werkzeug deshalb ab.
-- **Treiber ohne chwd:** Arch hat keine Treiberprofile. Je Grafikkarte nennt die Seite die
-  passenden Pakete aus den Paketquellen von Arch (`gpu_profile`); fehlt eins, gibt es „Fehlende
-  Pakete installieren“. Der Befehl `treiber` (`chwd -a`) ist entfernt.
+- **Hardware-Regeln statt chwd** (`core/src/hardware.rs`, `helper/hardware-regeln`): Die
+  Treiber stecken im Kernel; was darüber hinaus gebraucht wird (Firmware, Microcode, Vulkan und
+  Videobeschleunigung, NVIDIA über DKMS, Ton-Firmware, Bluetooth, Broadcom-WLAN, Mobilfunk,
+  Fingerabdruck, Sensoren, Thunderbolt, Gastwerkzeuge in VMs), steht als feste Regeln in einer
+  Datei, die App und Werkzeug beide lesen. Erkannt wird über PCI- und USB-Geräte, geladene Module,
+  Prozessor und Gehäuseart. Die Karte heißt „Hardware und Treiber“: WLAN und Bluetooth, je Regel
+  „eingerichtet“ oder „fehlt: …“, „Einrichten“ (`system-aendern hardware-einrichten`), dazu
+  Firmware, die der Kernel nicht laden konnte (`journalctl -k -b`). `desktop-studio
+  --hardware-fehlt` nennt die Regeln, bei denen etwas fehlt; `mikos-apply` richtet sie damit bei
+  der Installation ein. Ersetzt `treiber` (`chwd -a`) und `treiber-pakete`. Fingerabdruck: nur
+  fprintd; sudo bleibt beim Passwort (chwd hatte pam_fprintd für sudo eingetragen).
 
 Fassung 0.17:
 

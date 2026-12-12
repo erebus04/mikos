@@ -135,8 +135,8 @@ pub struct Gpu {
     pub driver: String,
     /// die Karte, mit der der Rechner startet
     pub primary: bool,
-    /// die Art des Treibers, nach der sich die Pakete richten: `amd`, `intel`, `nvidia`, `nouveau`,
-    /// `qemu`, `virtualbox`, `vmware` oder `fallback`
+    /// die Hardware-Regel, nach der sich die Pakete richten (`grafik-intel`, `grafik-nvidia`,
+    /// `vm-vmware` …; leer, wenn keine passt)
     pub profile: String,
     /// Sind alle Pakete dafür installiert?
     pub profile_installed: bool,
@@ -166,12 +166,9 @@ pub struct Drivers {
     pub gpus: Vec<Gpu>,
     /// Netzwerk-, Grafik-, WLAN- und Audiogeräte ohne Treiber
     pub unbound: Vec<Device>,
-    /// Kernel, zu denen das NVIDIA-Modul fehlt
+    /// Kernel, zu denen das NVIDIA-Modul fehlt (nur, wenn das System die fertigen Module je Kernel
+    /// nutzt; mit DKMS gibt es das nicht)
     pub nvidia_missing: Vec<String>,
-    /// Was sich beheben ließe: `pakete` (Grafikpakete fehlen) oder leer
-    pub fix: String,
-    /// die fehlenden Pakete bei `pakete`
-    pub fix_packages: Vec<String>,
     /// Kernel (`standard`/`lts`), zu denen sich das NVIDIA-Modul nachinstallieren ließe (für
     /// Liquorix gibt es keins – dort geht NVIDIA nur über DKMS)
     pub nvidia_fix: Vec<String>,
@@ -291,6 +288,8 @@ pub struct State {
     pub boot: Boot,
     /// Grafik und Treiber
     pub drivers: Drivers,
+    /// Hardware: was für die Geräte zusätzlich gebraucht wird (Regeln, seit 0.18)
+    pub hardware: crate::hardware::Hardware,
     /// Aufräumen
     pub cleanup: Cleanup,
     /// Aktualisierungen
@@ -326,6 +325,8 @@ pub struct Tools {
     pub change: Option<PathBuf>,
     /// `bootmenue-lesen`
     pub boot: Option<PathBuf>,
+    /// die Hardware-Regeln neben den Werkzeugen (`hardware-regeln`, seit 0.18)
+    pub rules: Option<PathBuf>,
 }
 
 /// Wo die Werkzeuge liegen.
@@ -336,7 +337,7 @@ impl Tools {
     pub fn find(defaults: Option<&Defaults>) -> Self {
         let dir = PathBuf::from(defaults.and_then(|d| d.get("SYSTEM_TOOL_DIR")).unwrap_or(TOOL_DIR));
         let at = |name: &str| Some(dir.join(name)).filter(|p| trusted_tool(p));
-        Self { read: at("snapshots-lesen"), change: at("system-aendern"), boot: at("bootmenue-lesen") }
+        Self { read: at("snapshots-lesen"), change: at("system-aendern"), boot: at("bootmenue-lesen"), rules: at(crate::hardware::RULES_FILE) }
     }
 }
 
@@ -371,7 +372,17 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     let conf = std::fs::read_to_string(places.at("/etc/pacman.conf")).unwrap_or_default();
     kernels.liquorix_source = conf.lines().any(|l| l.trim() == "[liquorix]");
     kernels.liquorix_ours = conf.lines().any(|l| l.starts_with(LIQUORIX_MARK));
-    let drivers = read_drivers(places, &installed, &kernels);
+    let rules = match tools.rules.as_ref().map(|p| std::fs::read_to_string(p).map_err(|e| e.to_string()).and_then(|t| crate::hardware::parse_rules(&t))) {
+        Some(Ok(rules)) => Some(rules),
+        Some(Err(e)) => {
+            notes.push(format!("Die Hardware-Regeln ließen sich nicht lesen: {e}"));
+            None
+        }
+        None => None,
+    };
+    let drivers = read_drivers(places, &installed, &kernels, rules.as_deref().unwrap_or_default());
+    let kernel_names: Vec<String> = kernels.installed.iter().map(|k| k.package.clone()).collect();
+    let hardware = crate::hardware::read(runner, places, rules.as_deref(), &installed, &kernel_names);
     let orphans = read_orphans(runner, &mut notes);
     let cleanup = Cleanup {
         orphans_bytes: orphans.iter().map(|o| o.size).sum(),
@@ -386,7 +397,7 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
         flatpak: places.at("/usr/bin/flatpak").is_file(),
     };
     let boot = read_boot(runner, places, tools);
-    let mut state = State { kernels, boot, drivers, cleanup, updates, notes, can, installed };
+    let mut state = State { kernels, boot, drivers, hardware, cleanup, updates, notes, can, installed };
     offers(&mut state);
     state
 }
@@ -576,11 +587,6 @@ fn offers(state: &mut State) {
     }
     k.liquorix_leftover = k.liquorix_ours && !installed.is_empty() && !installed.contains_key("linux-lqx");
     let d = &mut state.drivers;
-    let missing: BTreeSet<String> = d.gpus.iter().flat_map(|g| g.packages.iter()).filter(|p| p.version.is_empty()).map(|p| p.name.clone()).collect();
-    if !missing.is_empty() {
-        d.fix = "pakete".to_string();
-        d.fix_packages = missing.into_iter().collect();
-    }
     d.nvidia_fix = d
         .nvidia_missing
         .iter()
@@ -778,21 +784,7 @@ fn vendor_name(id: u16, from_ids: Option<&String>) -> String {
     from_ids.cloned().unwrap_or_else(|| format!("{id:04x}"))
 }
 
-/// Die Art des Treibers einer Grafikkarte und die wichtigsten Pakete dafür (aus den Paketquellen von Arch).
-fn gpu_profile(vendor: u16, driver: &str, installed: &BTreeMap<String, String>) -> (&'static str, &'static [&'static str]) {
-    match vendor {
-        0x1002 => ("amd", &["mesa", "vulkan-radeon"]),
-        0x8086 => ("intel", &["mesa", "vulkan-intel"]),
-        0x10de if driver == "nvidia" || (driver != "nouveau" && installed.contains_key("nvidia-utils")) => ("nvidia", &["nvidia-utils"]),
-        0x10de => ("nouveau", &["mesa"]),
-        0x80ee => ("virtualbox", &["virtualbox-guest-utils"]),
-        0x15ad => ("vmware", &["open-vm-tools"]),
-        0x1af4 | 0x1b36 | 0x1013 | 0x1234 => ("qemu", &["vulkan-virtio", "spice-vdagent", "qemu-guest-agent"]),
-        _ => ("fallback", &["mesa", "vulkan-swrast"]),
-    }
-}
-
-fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: &Kernels) -> Drivers {
+fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: &Kernels, rules: &[crate::hardware::Rule]) -> Drivers {
     let devices = read_pci(places);
     let gpu = |d: &PciDevice| d.class >> 16 == 0x03;
     let checked = |d: &PciDevice| matches!(d.class >> 16, 0x02 | 0x03 | 0x0d) || d.class >> 8 == 0x0403;
@@ -808,8 +800,20 @@ fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: 
     for d in &devices {
         if gpu(d) {
             let (vendor, name, ids) = label(d);
-            let (profile, packages) = gpu_profile(d.vendor, &d.driver, installed);
-            let profile_installed = packages.iter().all(|p| installed.contains_key(*p));
+            // die erste Regel (Grafik oder virtuelle Maschine), die zu dieser Karte passt
+            let rule = rules.iter().find(|r| r.matches_pci(d.vendor, d.device, d.class, &d.driver));
+            let packages: Vec<Package> = rule
+                .map(|r| {
+                    r.packages
+                        .iter()
+                        .map(|alts| {
+                            let have = alts.iter().find(|a| installed.contains_key(*a)).unwrap_or(&alts[0]);
+                            Package { name: have.clone(), version: installed.get(have).cloned().unwrap_or_default() }
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let profile_installed = packages.iter().all(|p| !p.version.is_empty());
             gpus.push(Gpu {
                 slot: d.slot.clone(),
                 vendor,
@@ -817,12 +821,9 @@ fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: 
                 ids,
                 driver: d.driver.clone(),
                 primary: d.primary,
-                profile: profile.to_string(),
+                profile: rule.map(|r| r.id.clone()).unwrap_or_default(),
                 profile_installed,
-                packages: packages
-                    .iter()
-                    .map(|p| Package { name: (*p).to_string(), version: installed.get(*p).cloned().unwrap_or_default() })
-                    .collect(),
+                packages,
             });
         }
         if checked(d) && d.driver.is_empty() {
@@ -836,10 +837,12 @@ fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: 
             unbound.push(Device { slot: d.slot.clone(), kind: kind.to_string(), name: format!("{vendor} {name}"), ids });
         }
     }
-    // NVIDIA: Zu jedem Kernel gehört ein passendes Modul (je Kernel ein Paket, sonst DKMS für alle).
-    let nvidia = gpus.iter().any(|g| g.profile == "nvidia");
+    // NVIDIA: Zu jedem Kernel gehört ein passendes Modul – mit DKMS für alle, sonst je Kernel ein
+    // Paket. Ist noch gar keins da, übernimmt das die Hardware-Regel (DKMS).
+    let nvidia = gpus.iter().any(|g| g.profile == "grafik-nvidia");
     let dkms = installed.keys().any(|p| p.contains("nvidia") && p.ends_with("-dkms"));
-    let nvidia_missing = if nvidia && !dkms {
+    let modules = KERNELS.iter().any(|(_, k, _, _)| nvidia_module(k).is_some_and(|m| installed.contains_key(m)));
+    let nvidia_missing = if nvidia && !dkms && modules {
         kernels
             .installed
             .iter()
@@ -1423,18 +1426,49 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 args: vec!["liquorix-entfernen".into()],
             })
         }
-        "treiber-pakete" => {
-            if state.drivers.fix != "pakete" || state.drivers.fix_packages.is_empty() {
-                return Err("Es fehlen keine Grafikpakete.".into());
+        "hardware-einrichten" => {
+            let hw = &state.hardware;
+            if !hw.rules {
+                return Err("Die Hardware-Regeln fehlen (/usr/lib/desktop-studio/hardware-regeln) – mikos-desktop-studio neu installieren.".into());
             }
-            let packages = &state.drivers.fix_packages;
+            // ohne Auswahl: alles, was fehlt
+            let wanted: Vec<&crate::hardware::Item> = if items.is_empty() {
+                hw.items.iter().filter(|i| !i.ok).collect()
+            } else {
+                let mut out = Vec::new();
+                for id in items {
+                    let item = hw.items.iter().find(|i| i.id == *id).ok_or_else(|| format!("„{id}“ trifft auf diesen Rechner nicht zu."))?;
+                    if item.ok {
+                        return Err(format!("{} ist schon eingerichtet.", item.name));
+                    }
+                    out.push(item);
+                }
+                out
+            };
+            if wanted.is_empty() {
+                return Err("Für die Hardware fehlt nichts.".into());
+            }
+            let mut lines = Vec::new();
+            let mut hints = Vec::new();
+            for item in &wanted {
+                let parts = item.todo();
+                lines.push(format!("{} – {}: {}", item.area, item.name, parts.join("; ")));
+                if !item.hint.is_empty() {
+                    hints.push(item.hint.clone());
+                }
+            }
+            hints.dedup();
             Ok(Plan {
-                title: "Fehlende Grafikpakete installieren?".into(),
-                lines: packages.iter().map(|p| format!("{p} (aus den Paketquellen)")).collect(),
-                note: format!("Sie gehören zum Treiber der Grafikkarte. {SNAPSHOT_NOTE}"),
-                confirm: "Installieren".into(),
-                done: format!("Installiert: {}.", packages.join(", ")),
-                args: std::iter::once("treiber-pakete".to_string()).chain(packages.iter().cloned()).collect(),
+                title: if wanted.len() == 1 { format!("{} einrichten?", wanted[0].name) } else { format!("Hardware einrichten ({} Punkte)?", wanted.len()) },
+                lines,
+                note: format!(
+                    "Die Pakete kommen aus den Paketquellen von Arch Linux. {}{SNAPSHOT_NOTE} Ist das System nicht aktuell, lädt pacman die \
+                     Pakete nicht – dann erst aktualisieren (sudo pacman -Syu) und noch einmal versuchen.",
+                    hints.iter().map(|h| format!("{h} ")).collect::<String>()
+                ),
+                confirm: "Einrichten".into(),
+                done: format!("Eingerichtet: {}.", wanted.iter().map(|i| i.name.as_str()).collect::<Vec<_>>().join(", ")),
+                args: std::iter::once("hardware-einrichten".to_string()).chain(wanted.iter().map(|i| i.id.clone())).collect(),
             })
         }
         "standard-kernel" => {
@@ -1793,13 +1827,39 @@ impl State {
             let packages: Vec<String> =
                 g.packages.iter().map(|p| if p.version.is_empty() { format!("{} fehlt", p.name) } else { format!("{} {}", p.name, p.version) }).collect();
             out.push(format!("  Pakete:        {}", packages.join(", ")));
-            out.push(format!("  Treiber:       {} – {}", g.profile, if g.profile_installed { "Pakete vollständig" } else { "Pakete fehlen" }));
+            if !g.profile.is_empty() {
+                out.push(format!("  Regel:         {} – {}", g.profile, if g.profile_installed { "Pakete vollständig" } else { "Pakete fehlen" }));
+            }
         }
         if !d.nvidia_missing.is_empty() {
             out.push(format!("NVIDIA-Modul fehlt für: {}", d.nvidia_missing.join(", ")));
         }
         for u in &d.unbound {
             out.push(format!("Ohne Treiber:    {} – {} ({}, {})", u.kind, u.name, u.ids, u.slot));
+        }
+        let h = &self.hardware;
+        if !h.rules {
+            out.push("Hardware:        keine Regeln (hardware-regeln fehlt)".to_string());
+        }
+        for i in &h.items {
+            out.push(format!(
+                "Hardware:        {} – {}: {}",
+                i.area,
+                i.name,
+                if i.ok { "eingerichtet".to_string() } else { format!("fehlt ({})", i.todo().join("; ")) }
+            ));
+        }
+        let radios = |list: &[crate::hardware::Radio]| {
+            list.iter().map(|r| if r.driver.is_empty() { r.name.clone() } else { format!("{} ({})", r.name, r.driver) }).collect::<Vec<_>>().join(", ")
+        };
+        out.push(format!("WLAN:            {}", if h.wifi.is_empty() { "keins gefunden".to_string() } else { radios(&h.wifi) }));
+        out.push(format!("Bluetooth:       {}", if h.bluetooth.is_empty() { "keins gefunden".to_string() } else { radios(&h.bluetooth) }));
+        if !h.journal {
+            out.push("Firmware:        Kernel-Protokoll nicht lesbar".to_string());
+        } else if h.firmware_missing.is_empty() {
+            out.push("Firmware:        alles geladen".to_string());
+        } else {
+            out.push(format!("Firmware fehlt:  {}", h.firmware_missing.join(", ")));
         }
         let c = &self.cleanup;
         out.push(format!(
@@ -1999,7 +2059,7 @@ mod tests {
             .answer("snapper", 1, "No permissions.");
         // pacman -Q und pacman -Qdtq beginnen gleich: das längere zuerst prüfen
         runner.answers.sort_by_key(|(start, _)| std::cmp::Reverse(start.len()));
-        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        let state = read(&mut runner, &Places::under(&root), &with_rules(&root));
 
         let k = &state.kernels;
         assert_eq!(k.running, "6.18.1-arch1-2");
@@ -2013,7 +2073,13 @@ mod tests {
         let g = &d.gpus[0];
         assert_eq!((g.vendor.as_str(), g.name.as_str(), g.ids.as_str(), g.driver.as_str()), ("AMD", "Navi 21 [Radeon RX 6800/6800 XT / 6900 XT]", "1002:73bf", "amdgpu"));
         assert!(g.primary && !g.profile_installed, "vulkan-radeon fehlt");
-        assert_eq!(g.packages, [Package { name: "mesa".into(), version: "25.10.0-1".into() }, Package { name: "vulkan-radeon".into(), version: String::new() }]);
+        assert_eq!(g.profile, "grafik-amd");
+        assert_eq!(g.packages, [
+            Package { name: "mesa".into(), version: "25.10.0-1".into() },
+            Package { name: "vulkan-radeon".into(), version: String::new() },
+            Package { name: "gst-plugin-va".into(), version: String::new() },
+        ]);
+        assert_eq!(state.hardware.missing(), ["firmware", "grafik-amd"], "linux-firmware fehlt hier auch");
         assert_eq!(d.unbound.len(), 1, "nur das WLAN-Gerät, nicht die Brücke");
         assert_eq!((d.unbound[0].kind.as_str(), d.unbound[0].name.as_str()), ("Netzwerk", "Intel Wi-Fi 6E(802.11ax) AX210/AX1675* 2x2 [Typhoon Peak]"));
         assert!(d.nvidia_missing.is_empty());
@@ -2033,7 +2099,9 @@ mod tests {
 
         let text = state.text(1_796_843_731 + 3 * 86_400);
         assert!(text.contains("Kernel:          linux 6.18.1-2 (läuft) · linux-lts 6.12.60-1 (LTS)"), "{text}");
-        assert!(text.contains("  Pakete:        mesa 25.10.0-1, vulkan-radeon fehlt"), "{text}");
+        assert!(text.contains("  Pakete:        mesa 25.10.0-1, vulkan-radeon fehlt, gst-plugin-va fehlt"), "{text}");
+        assert!(text.contains("Hardware:        Grafik – AMD-Grafik: Vulkan und Videobeschleunigung: fehlt (vulkan-radeon, gst-plugin-va installieren)"), "{text}");
+        assert!(text.contains("WLAN:            keins gefunden") && text.contains("Firmware:        Kernel-Protokoll nicht lesbar"), "{text}");
         assert!(text.contains("Verwaist:        2 Pakete, 2,0 MiB (alt-lib, noch-eins)"), "{text}");
         assert!(text.contains("Letzte Aktualisierung: 09.12.2026, 20:15 Uhr (1 Pakete, vor 3 Tagen)"), "{text}");
         assert!(text.contains("Snapshots:       nur mit Verwalterrechten lesbar"), "{text}");
@@ -2052,12 +2120,13 @@ mod tests {
             .answer("pacman -Qdtq", 1, "")
             .answer("pacman -Q", 0, "linux 6.18.1-2\nlinux-lts 6.12.60-1\nnvidia-open 6.18.1-2\nnvidia-utils 580.1-1\n")
             .answer("snapper", 0, r#"{"root":[{"number":0,"date":"","description":"current"},{"number":12,"date":"2026-12-09 20:15:30","description":"pacman"},{"number":3,"date":"2026-12-01 09:00:00","description":"pacman"}]}"#);
-        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        let state = read(&mut runner, &Places::under(&root), &with_rules(&root));
         assert!(state.kernels.reboot, "der laufende Kernel ist nicht mehr installiert");
         assert!(state.kernels.installed.iter().all(|k| !k.running));
         let g = &state.drivers.gpus[0];
-        assert_eq!((g.vendor.as_str(), g.name.as_str(), g.profile.as_str()), ("NVIDIA", "Gerät 2684", "nvidia"));
-        assert!(g.profile_installed, "nvidia-utils ist da");
+        assert_eq!((g.vendor.as_str(), g.name.as_str(), g.profile.as_str()), ("NVIDIA", "Gerät 2684", "grafik-nvidia"));
+        assert!(!g.profile_installed, "nvidia-settings, libva-nvidia-driver und egl-wayland fehlen");
+        assert_eq!(g.packages[0], Package { name: "nvidia-open".into(), version: "6.18.1-2".into() }, "fertiges Modul statt DKMS genügt");
         assert_eq!(state.drivers.nvidia_missing, ["linux-lts"], "dem LTS-Kernel fehlt das Modul (nvidia-open-lts)");
         assert_eq!(state.drivers.nvidia_fix, ["lts"]);
         assert!(state.cleanup.orphans.is_empty() && state.notes.is_empty(), "{:?}", state.notes);
@@ -2072,17 +2141,27 @@ mod tests {
     }
 
     /// Ein Werkzeug zum Testen: ausführbare Datei, nur für den Besitzer schreibbar.
+    /// Nur die Hardware-Regeln (die Datei aus helper/) – für Tests, die nichts ändern.
+    fn with_rules(root: &Path) -> Tools {
+        let path = root.join("werkzeuge/hardware-regeln");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, include_str!("../../helper/hardware-regeln")).unwrap();
+        Tools { rules: Some(path), ..Tools::default() }
+    }
+
     fn tool_dir(root: &Path) -> Tools {
         use std::os::unix::fs::PermissionsExt;
         let dir = root.join("werkzeuge");
         fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(crate::hardware::RULES_FILE), include_str!("../../helper/hardware-regeln")).unwrap();
+        fs::set_permissions(dir.join(crate::hardware::RULES_FILE), fs::Permissions::from_mode(0o644)).unwrap();
         for name in ["snapshots-lesen", "system-aendern", "bootmenue-lesen"] {
             fs::write(dir.join(name), "#!/bin/sh\n").unwrap();
             fs::set_permissions(dir.join(name), fs::Permissions::from_mode(0o755)).unwrap();
         }
         let defaults = Defaults::parse(&format!("SYSTEM_TOOL_DIR=\"{}\"\n", dir.display()));
         let tools = Tools::find(Some(&defaults));
-        assert!(tools.read.is_some() && tools.change.is_some());
+        assert!(tools.read.is_some() && tools.change.is_some() && tools.rules.is_some());
         // für andere schreibbar: wird nicht genommen
         fs::set_permissions(dir.join("system-aendern"), fs::Permissions::from_mode(0o777)).unwrap();
         assert!(Tools::find(Some(&defaults)).change.is_none());
@@ -2217,7 +2296,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         let mut runner = Scripted::default().answer("snapper", 1, "Keine Berechtigungen.");
         assert_eq!(read_snapshots(&mut runner, &Tools::default()).state, "denied");
         // das Werkzeug verweigert (etwa in einer entfernten Sitzung): ebenso
-        let tools = Tools { read: Some(PathBuf::from("/x/snapshots-lesen")), change: None, boot: None };
+        let tools = Tools { read: Some(PathBuf::from("/x/snapshots-lesen")), change: None, boot: None, rules: None };
         let mut runner = Scripted::default().answer("snapper", 1, "No permissions.").answer("pkexec", 127, "Not authorized");
         assert_eq!(read_snapshots(&mut runner, &tools).state, "denied");
         let _ = fs::remove_dir_all(&root);
@@ -2233,8 +2312,8 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         assert!(!k.liquorix_source && !k.liquorix_leftover);
         assert_eq!(k.installed.iter().map(|x| (x.kind.as_str(), x.running, x.removable)).collect::<Vec<_>>(),
                    [("standard", true, false), ("lts", false, true)], "nie der laufende");
-        // vulkan-radeon fehlt: Pakete nachinstallieren
-        assert_eq!((state.drivers.fix.as_str(), state.drivers.fix_packages.as_slice()), ("pakete", &["vulkan-radeon".to_string()][..]));
+        // vulkan-radeon fehlt: die Hardware-Regel bietet Einrichten an
+        assert_eq!(state.hardware.missing(), ["firmware", "grafik-amd"]);
         let json = state.to_json();
         assert!(json.contains("\"can\":{\"change\":true,\"paccache\":true,\"flatpak\":false}") && !json.contains("installed\":{"), "{json}");
         let _ = fs::remove_dir_all(&root);
@@ -2245,10 +2324,11 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         write(&root, "usr/lib/modules/6.18.1-arch1-2/pkgbase", "linux\n");
         pci(&root, "0000:03:00.0", "0x030000", "0x8086", "0x9a49", Some("i915"), true);
         let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux 6.18.1-2\n");
-        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        let state = read(&mut runner, &Places::under(&root), &with_rules(&root));
         assert_eq!(state.kernels.offer.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>(), ["lts", "lqx"]);
         assert!(!state.kernels.installed[0].removable, "der letzte bleibt");
-        assert_eq!((state.drivers.fix.as_str(), state.drivers.fix_packages.as_slice()), ("pakete", &["mesa".to_string(), "vulkan-intel".to_string()][..]));
+        assert_eq!(state.drivers.gpus[0].profile, "grafik-intel");
+        assert!(state.hardware.missing().contains(&"grafik-intel".to_string()));
         assert!(!state.can.change);
         assert!(plan(&state, "kernel-installieren", &["lts".into()]).unwrap_err().contains("Werkzeug"), "ohne Werkzeug kein Plan");
         let mut with_tool = state.clone();
@@ -2264,7 +2344,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         write(&root, "usr/lib/modules/6.18.1-arch1-2/pkgbase", "linux\n");
         write(&root, "usr/lib/modules/6.12.60-1-lts/pkgbase", "linux-lts\n");
         let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux 6.18.1-2\nlinux-lts 6.12.60-1\n");
-        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        let state = read(&mut runner, &Places::under(&root), &with_rules(&root));
         assert!(state.kernels.reboot && state.kernels.installed.iter().all(|k| !k.removable));
         let _ = fs::remove_dir_all(&root);
     }
@@ -2301,8 +2381,18 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         let dkms: BTreeMap<String, String> = [("nvidia-open-dkms", "1")].iter().map(|(a, b)| ((*a).to_string(), (*b).to_string())).collect();
         assert_eq!(kernel_packages("linux-lqx", &dkms).unwrap(), ["linux-lqx", "linux-lqx-headers"]);
         // Grafik: die fehlenden Pakete
-        let p = plan(&state, "treiber-pakete", &[]).unwrap();
-        assert_eq!(p.args, ["treiber-pakete", "vulkan-radeon"]);
+        let p = plan(&state, "hardware-einrichten", &[]).unwrap();
+        assert_eq!(p.args, ["hardware-einrichten", "firmware", "grafik-amd"]);
+        assert_eq!(p.title, "Hardware einrichten (2 Punkte)?");
+        assert_eq!(p.lines, [
+            "Firmware – Firmware für Grafik, WLAN, Bluetooth und Ton: linux-firmware installieren",
+            "Grafik – AMD-Grafik: Vulkan und Videobeschleunigung: vulkan-radeon, gst-plugin-va installieren",
+        ]);
+        assert!(p.note.contains("Paketquellen von Arch") && p.note.contains("Snapshot"));
+        let p = plan(&state, "hardware-einrichten", &["grafik-amd".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("AMD-Grafik: Vulkan und Videobeschleunigung einrichten?", &["hardware-einrichten".to_string(), "grafik-amd".to_string()][..]));
+        assert_eq!(plan(&state, "hardware-einrichten", &["grafik-nvidia".into()]).unwrap_err(), "„grafik-nvidia“ trifft auf diesen Rechner nicht zu.");
+        assert!(plan(&state, "treiber-pakete", &[]).is_err(), "abgelöst durch hardware-einrichten");
         assert!(plan(&state, "treiber", &[]).is_err(), "Treiberprofile (chwd) gibt es auf Arch nicht");
         assert!(plan(&state, "quatsch", &[]).is_err());
         // Aktualisieren: nur nach einer Suche; Liste gekürzt; Kernel dabei → Neustart
@@ -2437,7 +2527,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         let root = tmp("leer");
         write(&root, "proc/sys/kernel/osrelease", "6.8.0-1017-azure\n");
         let mut runner = Scripted::default();
-        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        let state = read(&mut runner, &Places::under(&root), &with_rules(&root));
         assert!(!state.kernels.reboot, "ohne installierte Kernel kein Neustart-Hinweis");
         assert_eq!(state.cleanup.snapshots.state, "missing");
         assert_eq!(state.notes.len(), 2, "{:?}", state.notes);

@@ -46,6 +46,22 @@ die CachyOS-Fassung (Mikes Notebook).
   (`/usr/lib/systemd/zram-generator.conf`, halber Arbeitsspeicher, zstd; sysctl nach dem Arch-Wiki).
 - **Desktop Studio 0.18:** Kernel und NVIDIA-Module von Arch (`nvidia-open`, `nvidia-open-lts`;
   Liquorix mit NVIDIA nur über DKMS), Treiber ohne chwd.
+- **Hardware-Regeln statt chwd** (Mike, 12.12.: „das machen wir so“): Die Treiber für WLAN,
+  Bluetooth, Grafik, Ton usw. stecken im Kernel; chwd hat vor allem Grafikpakete und ein paar
+  Sonderfälle eingerichtet. Jetzt: feste Regeln in `apps/desktop-studio/helper/hardware-regeln`
+  (→ `/usr/lib/desktop-studio/hardware-regeln`), gelesen von Desktop Studio (Karte „Hardware und
+  Treiber“, Knopf „Einrichten“) und vom Werkzeug (`system-aendern hardware-einrichten`);
+  `mikos-apply` richtet bei der Installation ein, was fehlt (`desktop-studio --hardware-fehlt`).
+  Entscheidungen: NVIDIA ab Turing über `nvidia-open-dkms` (so geht auch Liquorix), ältere Karten
+  mit nouveau; keine 32-Bit-Pakete (multilib bleibt aus; Steam bei Bedarf als Flatpak);
+  Fingerabdruck nur fprintd, sudo bleibt beim Passwort (chwd hatte pam_fprintd für sudo
+  eingetragen).
+- **Mikes Notebook** (HP, Subsystem 8720; `lspci -k` vom 12.12.): Intel Tiger Lake mit Iris Xe
+  (i915), Wi-Fi 6 AX201 (iwlwifi, Bluetooth am USB), Audio mit Sound Open Firmware
+  (sof-audio-pci-intel-tgl → `sof-firmware`), LTE-Modem Intel XMM7360 (iosm), Sensor-Hub
+  (intel_ish_ipc), Thunderbolt 4, NVMe hinter Intel VMD (RAID-Modus, Modul vmd), Fingerabdruck-Leser
+  (chwd-Profil fprint). Bei der Neuinstallation prüfen: dass der Installer die NVMe hinter VMD
+  sieht, und ob das XMM7360 mit ModemManager Verbindungen aufbaut.
 - **Geprüft (12.12., Paketbau und Probe der Paketquelle in reinen Arch-Containern):** alle
   MikOS-Pakete und die vier AUR-Pakete bauen und installieren sich; Desktop Studio 0.18 besteht
   Tests und Selbsttest; Vela installiert sich (Qt 6.12.1, ohne AVX-512); die Systemkennung

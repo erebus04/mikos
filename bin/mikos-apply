@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Wendet die MikOS-Systemeinstellungen an. Mehrfach ausführbar.
-#   sudo mikos-apply          Plymouth, früher Grafikstart, Snapshots im Bootmenü, Design-Standard, Info-Center,
-#                             Systemkennung MikOS samt Eintrag im Bootmenü, Drucken, Flatpak-Apps
+#   sudo mikos-apply          Hardware (Firmware, Treiberpakete), Plymouth, früher Grafikstart, Snapshots
+#                             im Bootmenü, Design-Standard, Info-Center, Systemkennung MikOS samt Eintrag
+#                             im Bootmenü, Drucken, Flatpak-Apps
 #   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (SilentSDDM) umstellen
 # Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
 set -uo pipefail
@@ -12,7 +13,7 @@ DO_SDDM=0
 for arg in "$@"; do
   case "$arg" in
     --sddm) DO_SDDM=1 ;;
-    -h|--help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $arg (siehe --help)"; exit 1 ;;
   esac
 done
@@ -117,6 +118,32 @@ if have limine-snapper-sync; then
   fi
 else
   ok "limine-snapper-sync ist nicht installiert – übersprungen"
+fi
+
+# ---------------------------------------------------------------------------
+step "Hardware (Firmware, Treiberpakete, Dienste)"
+# Was die Geräte über die Treiber im Kernel hinaus brauchen (Firmware, Vulkan und Videobeschleunigung,
+# Bluetooth, Ton-Firmware, NVIDIA, Gastwerkzeuge einer VM …), steht in den Hardware-Regeln von
+# Desktop Studio (/usr/lib/desktop-studio/hardware-regeln). Unter CachyOS hat das chwd erledigt.
+# Eingerichtet wird nur, was fehlt – über dasselbe Werkzeug wie in Desktop Studio (Seite System).
+HW_TOOL=/usr/lib/desktop-studio/system-aendern
+if have desktop-studio && [[ -x "$HW_TOOL" ]]; then
+  if hw_missing="$(desktop-studio --hardware-fehlt 2>&1)"; then
+    if [[ -z "$hw_missing" ]]; then
+      ok "nichts zu tun"
+    else
+      # shellcheck disable=SC2086  # Kennungen der Regeln, je ein Wort
+      if "$HW_TOOL" hardware-einrichten $hw_missing; then
+        ok "eingerichtet: $hw_missing"
+      else
+        warn "Hardware nicht vollständig eingerichtet ($hw_missing) – in Desktop Studio, Seite System, noch einmal versuchen"
+      fi
+    fi
+  else
+    warn "Die Hardware-Regeln ließen sich nicht lesen: $hw_missing"
+  fi
+else
+  ok "Desktop Studio fehlt – übersprungen (kommt mit mikos-desktop)"
 fi
 
 # ---------------------------------------------------------------------------

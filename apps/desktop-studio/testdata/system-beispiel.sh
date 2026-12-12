@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Beispieldaten für die Seiten System, Drucker und Vela von Desktop Studio: ein nachgestelltes System
-# unter ZIEL/root und Attrappen für pacman, snapper, checkupdates, systemctl (nur „show“), lpstat,
-# lpoptions, lp, ippfind und vulkaninfo unter ZIEL/stubs. Gebraucht im Paketbau (PKGBUILD, check) und in der
+# unter ZIEL/root und Attrappen für pacman, snapper, checkupdates, systemctl (nur „show“), journalctl,
+# lpstat, lpoptions, lp, ippfind und vulkaninfo unter ZIEL/stubs. Gebraucht im Paketbau (PKGBUILD, check) und in der
 # Probe (Bildschirmfotos mit Inhalt).
 #
 #   system-beispiel.sh ZIEL
@@ -37,6 +37,16 @@ pci 0000:03:00.0 0x030000 0x1002 0x73bf amdgpu 1
 pci 0000:05:00.0 0x028000 0x8086 0x2725 iwlwifi 0
 pci 0000:06:00.0 0x020000 0x10ec 0x8125 "" 0
 pci 0000:00:00.0 0x060000 0x1022 0x14d8 "" 0
+# Hardware (seit 0.18): Audio mit Sound Open Firmware (Modul snd_sof geladen), ein Bluetooth-Adapter
+# am USB, das WLAN-Gerät als wlan0 – dazu fehlen sof-firmware und bluez; der Kernel fand eine
+# Bluetooth-Firmware nicht (journalctl).
+pci 0000:00:1f.3 0x040100 0x1022 0x15e3 sof-audio-pci-amd 0
+install -d "$root/sys/module/snd_sof" "$root/sys/class/bluetooth/hci0" "$root/sys/class/net/wlan0/wireless" "$root/sys/class/net/lo"
+ln -s ../../../bus/pci/devices/0000:05:00.0 "$root/sys/class/net/wlan0/device"
+install -d "$root/sys/bus/usb/devices/1-4" "$root/sys/bus/usb/devices/1-4:1.0"
+echo 8087 > "$root/sys/bus/usb/devices/1-4/idVendor"; echo 0032 > "$root/sys/bus/usb/devices/1-4/idProduct"
+echo e0 > "$root/sys/bus/usb/devices/1-4:1.0/bInterfaceClass"; echo 01 > "$root/sys/bus/usb/devices/1-4:1.0/bInterfaceSubClass"
+echo 01 > "$root/sys/bus/usb/devices/1-4:1.0/bInterfaceProtocol"
 cat > "$root/usr/share/hwdata/pci.ids" <<'IDS'
 # Auszug aus pci.ids
 1002  Advanced Micro Devices, Inc. [AMD/ATI]
@@ -112,7 +122,8 @@ cat > "$stubs/pacman" <<'STUB'
 #!/bin/sh
 case "$1" in
   -Q) if [ $# -eq 1 ]; then
-        printf '%s\n' 'linux 6.18.1.arch1-2' 'linux-lts 6.12.60-1' 'mesa 1:25.3.2-1' \
+        printf '%s\n' 'linux 6.18.1.arch1-2' 'linux-lts 6.12.60-1' 'mesa 1:25.3.2-1' 'linux-firmware 20261124-1' \
+          'gst-plugin-va 1.28.9-3' 'amd-ucode 20261103-1' \
           'vulkan-radeon 1:25.3.2-1' 'python-alt 3.1-2' 'qt5-alt 5.15.17-1' \
           'cups 2:2.4.21-1' 'cups-filters 2.0.1-3' 'ipp-usb 0.9.34-2' 'nss-mdns 0.15.1-3' 'print-manager 1:6.8.4-1' \
           'system-config-printer 1.5.18-7' 'pipewire 1:1.4.9-1' 'wireplumber 0.5.12-1'
@@ -171,8 +182,17 @@ cat > "$stubs/systemctl" <<'STUB'
 [ "$1" = show ] || exit 0
 printf 'Id=cups.socket\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n\n'
 printf 'Id=cups.service\nLoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\n\n'
-printf 'Id=avahi-daemon.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n'
+printf 'Id=avahi-daemon.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n\n'
+# für die Hardware-Regeln (Seite System): Bluetooth ist aus
+printf 'Id=bluetooth.service\nLoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\n'
 STUB
+cat > "$stubs/journalctl" <<'STUB'
+#!/bin/sh
+# nur das Kernel-Protokoll dieses Starts (Seite System, Firmware)
+printf '%s\n' 'Bluetooth: hci0: Direct firmware load for intel/ibt-0041-0041.sfi failed with error -2' \
+  'iwlwifi 0000:05:00.0: loaded firmware version 89.202a2f7b.0 ty-a0-gf-a0-89.ucode'
+STUB
+chmod 755 "$stubs/journalctl"
 cat > "$stubs/lpstat" <<'STUB'
 #!/bin/sh
 case "$1" in

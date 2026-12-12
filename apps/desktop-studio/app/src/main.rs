@@ -3,6 +3,7 @@
 //! `desktop-studio`             öffnet die Oberfläche
 //! `desktop-studio --print`     gibt die Übersicht als Text aus (ohne Oberfläche)
 //! `desktop-studio --system`    gibt den Stand des Systems aus (Kernel, Treiber, Aufräumen, Updates)
+//! `desktop-studio --hardware-fehlt`  nennt die Hardware-Regeln, bei denen etwas fehlt (für mikos-apply)
 //! `desktop-studio --drucker`   gibt den Stand der Drucker aus (Druckdienst, eingerichtet, gefunden)
 //! `desktop-studio --vela`      gibt aus, ob Vela installiert ist und ob der Rechner es tragen kann
 //! `desktop-studio --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
@@ -32,7 +33,10 @@ Aufruf: desktop-studio [Option]
   (ohne Option)   Oberfläche öffnen
   --print         Übersicht als Text ausgeben
   --report        Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht)
-  --system        Kernel, Grafik und Treiber, Aufräumen, Stand der Aktualisierungen ausgeben (nur lesend)
+  --system        Kernel, Hardware und Treiber, Aufräumen, Stand der Aktualisierungen ausgeben (nur lesend)
+  --hardware-fehlt
+                  die Kennungen der Hardware-Regeln ausgeben, bei denen etwas fehlt (eine Zeile;
+                  leer, wenn nichts fehlt) – für „system-aendern hardware-einrichten“
   --drucker       Druckdienst, eingerichtete und gefundene Drucker ausgeben (nur lesend, sucht
                   ein paar Sekunden im Netz)
   --vela          Vela: installiert?, Voraussetzungen (Prozessor, Grafik, Kernel), was dazukäme
@@ -101,6 +105,18 @@ fn main() {
         let tools = desktop_studio_core::system::Tools::find(defaults.as_ref());
         let state = desktop_studio_core::system::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system(), &tools);
         println!("{}", state.text(now));
+        return;
+    }
+
+    if has("--hardware-fehlt") {
+        let defaults = desktop_studio_core::defaults::Defaults::load(&Env::from_system().defaults_file);
+        let tools = desktop_studio_core::system::Tools::find(defaults.as_ref());
+        let state = desktop_studio_core::system::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system(), &tools);
+        if !state.hardware.rules {
+            eprintln!("desktop-studio: Die Hardware-Regeln fehlen (hardware-regeln neben den Werkzeugen).");
+            std::process::exit(2);
+        }
+        println!("{}", state.hardware.missing().join(" "));
         return;
     }
 

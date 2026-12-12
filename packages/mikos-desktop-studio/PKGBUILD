@@ -182,6 +182,7 @@ JSON
   printf '#!/bin/sh\nexit 0\n' > "$srcdir/werkzeuge/system-aendern"
   printf '#!/bin/sh\nexit 0\n' > "$srcdir/werkzeuge/snapshots-lesen"
   chmod 755 "$srcdir/werkzeuge/system-aendern" "$srcdir/werkzeuge/snapshots-lesen"
+  install -m644 "$_app/helper/hardware-regeln" "$srcdir/werkzeuge/hardware-regeln"
   printf 'SYSTEM_TOOL_DIR="%s"\n' "$srcdir/werkzeuge" >> "$probe_defaults"
   rm -f "$script" "$undo_script" "$slide_script"
   : > "$calls"
@@ -226,15 +227,30 @@ JSON
      || bash "$_app/helper/system-aendern" vela-entfernen linux 2> /dev/null; then
     echo "mikos-desktop-studio: Das Werkzeug nimmt bei Vela Argumente an." >&2; return 1
   fi
+  # Hardware (0.18): nur Regeln aus der Regeldatei, keine Paketnamen oder Optionen
+  if bash "$_app/helper/system-aendern" hardware-einrichten 2> /dev/null \
+     || bash "$_app/helper/system-aendern" hardware-einrichten gibtsnicht 2> /dev/null \
+     || bash "$_app/helper/system-aendern" hardware-einrichten -Syu 2> /dev/null \
+     || bash "$_app/helper/system-aendern" treiber-pakete mesa 2> /dev/null; then
+    echo "mikos-desktop-studio: Das Werkzeug nimmt bei der Hardware Angaben an, die es ablehnen soll." >&2; return 1
+  fi
   # System (nur lesend): einmal mit nachgestellten Daten und Attrappen für pacman, snapper und
   # checkupdates (testdata/system-beispiel.sh), einmal mit dem, was die Bauumgebung hergibt
   local sysdemo="$srcdir/system-beispiel"
   bash "$_app/testdata/system-beispiel.sh" "$sysdemo"
-  printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --system)
+  # nur die Hardware-Regeln als „Werkzeug“, damit die Seite sie liest
+  install -Dm644 "$_app/helper/hardware-regeln" "$srcdir/regeln/hardware-regeln"
+  printf 'SYSTEM_TOOL_DIR="%s"\n' "$srcdir/regeln" > "$srcdir/regeln.conf"
+  printed=$(DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --system)
   grep -qxF 'Kernel:          linux 6.18.1.arch1-2 (läuft) · linux-lts 6.12.60-1 (LTS)' <<< "$printed" \
     && grep -qxF 'Neustart nötig:  nein' <<< "$printed" \
     && grep -qxF 'Grafik:          AMD Navi 21 [Radeon RX 6800/6800 XT / 6900 XT] (1002:73bf) · Treiber amdgpu' <<< "$printed" \
-    && grep -qxF '  Treiber:       amd – Pakete vollständig' <<< "$printed" \
+    && grep -qxF '  Regel:         grafik-amd – Pakete vollständig' <<< "$printed" \
+    && grep -qxF 'Hardware:        Grafik – AMD-Grafik: Vulkan und Videobeschleunigung: eingerichtet' <<< "$printed" \
+    && grep -qxF 'Hardware:        Ton – Firmware für den Audio-Prozessor (Sound Open Firmware): fehlt (sof-firmware installieren)' <<< "$printed" \
+    && grep -qxF 'Hardware:        Bluetooth – Bluetooth: fehlt (bluez, bluez-utils installieren; bluetooth.service einschalten)' <<< "$printed" \
+    && grep -qxF 'WLAN:            wlan0 (iwlwifi)' <<< "$printed" \
+    && grep -qxF 'Firmware fehlt:  intel/ibt-0041-0041.sfi' <<< "$printed" \
     && grep -qF 'Ohne Treiber:    Netzwerk – Realtek Semiconductor Co., Ltd. RTL8125 2.5GbE Controller' <<< "$printed" \
     && grep -qxF 'Verwaist:        2 Pakete, 42,7 MiB (python-alt, qt5-alt)' <<< "$printed" \
     && grep -qF 'ältere Fassungen 30,0 MiB (1), nicht mehr installiert 12,0 MiB (1)' <<< "$printed" \
@@ -243,6 +259,9 @@ JSON
     && grep -qxF '  ohne Wahl:     der zuletzt gewählte Eintrag (nach 5 s)' <<< "$printed" \
     && grep -qF '(3 Pakete, vor 2 Tagen)' <<< "$printed" \
     || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der System-Seite sieht nicht aus wie erwartet." >&2; return 1; }
+  printed=$(DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --hardware-fehlt)
+  [[ $printed == "ton-sof bluetooth" ]] \
+    || { echo "$printed"; echo "mikos-desktop-studio: --hardware-fehlt nennt nicht die erwarteten Regeln." >&2; return 1; }
   "$app" --system > "$srcdir/system-bau.txt" 2>&1 \
     || { cat "$srcdir/system-bau.txt"; echo "mikos-desktop-studio: desktop-studio --system schlägt in der Bauumgebung fehl." >&2; return 1; }
   # Drucker (nur lesend): mit denselben Beispieldaten, und mit dem, was die Bauumgebung hergibt
@@ -442,7 +461,7 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Aktualisierungen fand die zwei der Attrappe
   grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
-    && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-lts ist schon installiert. | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-lts entfernen? | kernel-entfernen standard: linux läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | treiber-pakete: Es fehlen keine Grafikpakete. | standard-kernel lts: linux-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-lts steht schon im Bootmenü. | aktualisieren mesa: System aktualisieren?' "$out" \
+    && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-lts ist schon installiert. | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-lts entfernen? | kernel-entfernen standard: linux läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | hardware-einrichten: Hardware einrichten (2 Punkte)? | standard-kernel lts: linux-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-lts steht schon im Bootmenü. | aktualisieren mesa: System aktualisieren?' "$out" \
     && grep -qxF 'Selbsttest Ändern: geklappt – Entfernt: python-alt.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern verwaiste python-alt" "$calls" \
     && grep -qF 'Selbsttest Updates: 2 Aktualisierungen stehen aus.' "$out" \
@@ -488,6 +507,7 @@ package() {
   install -Dm755 "$_app/helper/snapshots-lesen" "$pkgdir/usr/lib/desktop-studio/snapshots-lesen"
   install -Dm755 "$_app/helper/system-aendern" "$pkgdir/usr/lib/desktop-studio/system-aendern"
   install -Dm755 "$_app/helper/bootmenue-lesen" "$pkgdir/usr/lib/desktop-studio/bootmenue-lesen"
+  install -Dm644 "$_app/helper/hardware-regeln" "$pkgdir/usr/lib/desktop-studio/hardware-regeln"
   install -Dm644 "$_app/helper/org.mikos.desktop-studio.policy" \
     "$pkgdir/usr/share/polkit-1/actions/org.mikos.desktop-studio.policy"
 

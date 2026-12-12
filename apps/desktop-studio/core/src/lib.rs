@@ -10,6 +10,7 @@ pub mod appearance;
 pub mod defaults;
 pub mod desk;
 pub mod env;
+pub mod hardware;
 pub mod ini;
 pub mod layout;
 pub mod login;

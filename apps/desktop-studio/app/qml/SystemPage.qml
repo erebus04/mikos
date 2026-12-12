@@ -25,7 +25,9 @@ Kirigami.ScrollablePage {
                                                         .map(k => ({ text: k.name + (k.bootDefault ? " (jetzt Standard)" : ""),
                                                                      kind: k.kind, current: k.bootDefault }))
     readonly property int bootChoiceIndex: bootChoices.findIndex(c => c.current)
-    readonly property var drivers: info.drivers ?? ({ gpus: [], unbound: [], nvidiaMissing: [], fix: "", fixPackages: [], nvidiaFix: [] })
+    readonly property var drivers: info.drivers ?? ({ gpus: [], unbound: [], nvidiaMissing: [], nvidiaFix: [] })
+    readonly property var hardware: info.hardware ?? ({ rules: false, items: [], wifi: [], bluetooth: [], firmwareMissing: [], journal: false })
+    readonly property var hardwareMissing: hardware.items.filter(i => !i.ok)
     readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false })
     // Knöpfe, die etwas ändern: nur mit Werkzeug, nicht während etwas läuft
     readonly property bool changeable: can.change && !backend.working && !backend.busy
@@ -94,7 +96,7 @@ Kirigami.ScrollablePage {
         const kinds = [["zwischenspeicher", []], ["timer", [cleanup.cache && cleanup.cache.timer ? "aus" : "an"]],
                        ["kernel-installieren", ["lts"]], ["kernel-installieren", ["lqx"]],
                        ["kernel-entfernen", ["lts"]], ["kernel-entfernen", ["standard"]], ["liquorix-entfernen", []],
-                       ["treiber-pakete", []],
+                       ["hardware-einrichten", []],
                        ["standard-kernel", ["lts"]], ["bootmenue-eintragen", ["lts"]], ["aktualisieren", pending.map(p => p.name)]]
         return kinds.map(k => {
             const plan = JSON.parse(backend.planFor(k[0], JSON.stringify(k[1])))
@@ -685,7 +687,7 @@ Kirigami.ScrollablePage {
 
             // --- Grafik und Treiber -------------------------------------------------------------
             Section {
-                heading: "Grafik und Treiber"
+                heading: "Hardware und Treiber"
                 iconName: "cs-drivers"
                 iconFallback: "video-display"
 
@@ -752,12 +754,64 @@ Kirigami.ScrollablePage {
                         onTriggered: page.ask("kernel-installieren", [page.drivers.nvidiaFix[0]])
                     }
                 }
+                // WLAN und Bluetooth: die Geräte und ihr Treiber im Kernel
+                Line {
+                    visible: page.loaded
+                    text: "WLAN: " + (page.hardware.wifi.length === 0 ? "keins gefunden"
+                          : page.hardware.wifi.map(r => r.name + (r.driver.length > 0 ? " (" + r.driver + ")" : "")).join(", "))
+                          + " · Bluetooth: " + (page.hardware.bluetooth.length === 0 ? "keins gefunden"
+                          : page.hardware.bluetooth.map(r => r.name + (r.driver.length > 0 ? " (" + r.driver + ")" : "")).join(", "))
+                }
+                // Was für die Geräte zusätzlich gebraucht wird (Hardware-Regeln): je Regel eine Zeile
+                Kirigami.Separator {
+                    Layout.fillWidth: true
+                    visible: page.hardware.items.length > 0
+                }
+                Line {
+                    visible: page.hardware.items.length > 0
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Erkannt (Firmware, Pakete und Dienste zur Hardware):"
+                }
+                Repeater {
+                    model: page.hardware.items
+
+                    delegate: RowLayout {
+                        id: hwItem
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Chip {
+                            tone: hwItem.modelData.ok ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                            text: hwItem.modelData.ok ? "eingerichtet" : "fehlt"
+                        }
+                        Line {
+                            Layout.fillWidth: true
+                            text: hwItem.modelData.area + " – " + hwItem.modelData.name
+                                  + (hwItem.modelData.ok ? "" : ": " + hwItem.modelData.missing.join("; "))
+                        }
+                    }
+                }
                 QQC2.Button {
-                    visible: page.can.change && page.drivers.fix.length > 0
+                    visible: page.can.change && page.hardwareMissing.length > 0
                     enabled: page.changeable
                     icon.name: "list-add"
-                    text: "Fehlende Pakete installieren (" + page.drivers.fixPackages.join(", ") + ")"
-                    onClicked: page.ask("treiber-pakete", [])
+                    text: page.hardwareMissing.length === 1 ? "Einrichten" : "Alles einrichten (" + page.hardwareMissing.length + ")"
+                    onClicked: page.ask("hardware-einrichten", [])
+                }
+                Line {
+                    visible: page.loaded && !page.hardware.rules
+                    color: Kirigami.Theme.neutralTextColor
+                    text: "Die Hardware-Regeln fehlen (/usr/lib/desktop-studio/hardware-regeln) – mikos-desktop-studio neu installieren."
+                }
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    visible: page.hardware.firmwareMissing.length > 0
+                    type: Kirigami.MessageType.Warning
+                    text: "Der Kernel konnte diese Firmware beim Start nicht laden: " + page.hardware.firmwareMissing.join(", ")
+                          + ". Meist hilft „System aktualisieren“ (linux-firmware); fehlt sie danach weiter, gibt es sie in Arch nicht."
                 }
                 Repeater {
                     model: page.drivers.unbound

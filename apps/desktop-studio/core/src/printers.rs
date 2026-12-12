@@ -932,7 +932,7 @@ mod tests {
                            e3248000-80ce-11db-8000-30055c773bcf\t\t";
 
     fn tools() -> Tools {
-        Tools { read: None, change: Some(PathBuf::from("/usr/lib/desktop-studio/system-aendern")), boot: None }
+        Tools { read: None, change: Some(PathBuf::from("/usr/lib/desktop-studio/system-aendern")), boot: None, rules: None }
     }
 
     /// Ein Ordner als Wurzel, mit /etc/nsswitch.conf (mit mdns).

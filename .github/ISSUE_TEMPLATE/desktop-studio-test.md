@@ -138,6 +138,9 @@ unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten k
 - [ ] Liquorix: Rückfrage nennt Quelle und Schlüssel; danach `[liquorix]` am Ende von /etc/pacman.conf, Schlüssel mit uid Steven Barrett
 - [ ] Liquorix startet; Entfernen nimmt Quelle und Schlüssel wieder mit
 - [ ] Treiber: kein Knopf, wenn alles da ist
+- [ ] (0.18, Arch) Karte „Hardware und Treiber“: WLAN und Bluetooth mit Treiber; unter „Erkannt“ je Regel „eingerichtet“ oder „fehlt: …“ (beim HP-Notebook: Intel-Grafik, Ton, Bluetooth, Fingerabdruck, Mobilfunk, Sensoren, Thunderbolt, Microcode)
+- [ ] (0.18) Fehlt etwas: „Einrichten“ – Rückfrage nennt Pakete und Dienste; danach alles „eingerichtet“ (`desktop-studio --hardware-fehlt` gibt eine leere Zeile aus)
+- [ ] (0.18) Fehlende Firmware wird gelb gemeldet (nur, wenn es welche gibt)
 - [ ] Rückfragen und Meldungen verständlich (sonst notiert, welche)
 - [ ] (0.17) „Jetzt aktualisieren“: Rückfrage mit Paketen und Flatpak; Ausgabe läuft mit; danach grün, Liste leer, `checkupdates` leer
 - [ ] (0.17) Kernel-Karte: „Ohne Wahl startet der zuletzt gewählte Eintrag – nach 5 Sekunden“; kein Kernel „fehlt im Bootmenü“

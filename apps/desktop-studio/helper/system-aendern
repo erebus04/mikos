@@ -11,7 +11,8 @@
 #   system-aendern kernel-entfernen standard|lts|lqx   nie den laufenden, nie den letzten
 #   system-aendern liquorix-einbinden             Paketquelle liquorix.net samt Schlüssel eintragen
 #   system-aendern liquorix-entfernen             … und wieder austragen (nur, wenn linux-lqx fehlt)
-#   system-aendern treiber-pakete PAKET…          fehlende Grafikpakete (nur aus einer festen Liste)
+#   system-aendern hardware-einrichten REGEL…     Hardware-Regeln einrichten (Pakete, Dienste, feste
+#                                                 Aktion; nur Regeln aus hardware-regeln neben dieser Datei)
 #   system-aendern drucken-einrichten             Druckpakete (feste Liste), Dienste (CUPS, Avahi) und
 #                                                 Namensauflösung im Netz (nss-mdns in /etc/nsswitch.conf)
 #   system-aendern drucker-einrichten ADRESSE NAME  gefundenen Drucker ohne Treiber einrichten
@@ -64,8 +65,11 @@ fail() { echo "system-aendern: $*" >&2; exit 1; }
 # wie Paketnamen aussehen; nichts, was pacman als Option lesen könnte
 valid_name() { [[ $1 =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]]; }
 
-# die Pakete, die die Seite für Grafikkarten nennt (desktop_studio_core::system, gpu_profile)
-readonly GPU_PACKAGES=" mesa vulkan-radeon vulkan-intel nvidia-utils vulkan-virtio spice-vdagent qemu-guest-agent virtualbox-guest-utils open-vm-tools vulkan-swrast "
+# Die Hardware-Regeln liegen neben dieser Datei (desktop_studio_core::hardware liest dieselbe Datei).
+# Ein Zugriff von außen auf ihren Pfad ändert nichts: Die Datei muss root gehören und darf nur für
+# root schreibbar sein.
+RULES="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/hardware-regeln"
+readonly RULES
 
 PACMAN=(pacman --noconfirm --noprogressbar)
 
@@ -473,14 +477,100 @@ kernel_entfernen() {
   fi
 }
 
-treiber_pakete() {
-  (( $# > 0 )) || fail "Keine Pakete angegeben."
-  local p
-  for p in "$@"; do
-    [[ $GPU_PACKAGES == *" $p "* ]] || fail "$p gehört nicht zu den Grafikpaketen."
+# Liest eine Regel aus der Regeldatei: setzt RULE_PACKAGES (je Eintrag „a|b“), RULE_SERVICES,
+# RULE_HEADERS (ja/leer), RULE_ACTION. Bedingungen (wenn) und Fortsetzungszeilen interessieren hier
+# nicht: Die Pakete einer Regel sind auf jedem Rechner harmlos; ob sie zutrifft, zeigt die App.
+read_rule() {  # <Kennung>
+  local id=$1 key rest current=""
+  RULE_PACKAGES=() RULE_SERVICES=() RULE_HEADERS="" RULE_ACTION="" RULE_FOUND=0
+  while read -r key rest; do
+    case $key in
+      regel) current=$rest; [[ $current == "$id" ]] && RULE_FOUND=1 ;;
+      pakete) [[ $current == "$id" ]] && read -ra RULE_PACKAGES <<< "$rest" ;;
+      dienste) [[ $current == "$id" ]] && read -ra RULE_SERVICES <<< "$rest" ;;
+      kopfdateien) [[ $current == "$id" && $rest == ja ]] && RULE_HEADERS=ja ;;
+      aktion) [[ $current == "$id" ]] && RULE_ACTION=$rest ;;
+    esac
+  done < "$RULES"
+  (( RULE_FOUND )) || fail "Die Regel „$id“ gibt es nicht."
+  return 0
+}
+
+# Die festen Aktionen der Regeln (desktop_studio_core::hardware::ACTIONS)
+aktion_ausfuehren() {  # <Aktion>
+  case $1 in
+    "") ;;
+    nvidia-kms)
+      # Mit dem Treiber von NVIDIA soll der freie Treiber nouveau nicht schon in der Initramfs laden
+      # (der Hook kms bringt ihn mit). Wie chwd unter CachyOS und das Arch-Wiki es vorsehen.
+      install -d /etc/mkinitcpio.conf.d
+      printf '%s\n' '# MikOS (Desktop Studio, Hardware-Regel grafik-nvidia): ohne nouveau in der Initramfs' \
+        'HOOKS=(${HOOKS[@]/kms/})' > /etc/mkinitcpio.conf.d/10-mikos-nvidia.conf
+      echo "Initramfs ohne nouveau: /etc/mkinitcpio.conf.d/10-mikos-nvidia.conf" ;;
+    broadcom-wl)
+      install -d /etc/modprobe.d
+      printf '%s\n' '# MikOS (Desktop Studio, Hardware-Regel wlan-broadcom-wl): Treiber wl statt der freien' \
+        blacklist\ b43 blacklist\ b43legacy blacklist\ ssb blacklist\ bcm43xx blacklist\ brcm80211 \
+        blacklist\ brcmfmac blacklist\ brcmsmac blacklist\ bcma > /etc/modprobe.d/10-mikos-broadcom-wl.conf
+      echo "Freie Broadcom-Treiber gesperrt: /etc/modprobe.d/10-mikos-broadcom-wl.conf" ;;
+    *) fail "Unbekannte Aktion: $1" ;;
+  esac
+}
+
+hardware_einrichten() {
+  (( $# > 0 )) || fail "Keine Regel angegeben."
+  local owner mode f a
+  owner=$(stat -c '%u' "$RULES" 2> /dev/null) || fail "Die Hardware-Regeln fehlen ($RULES)."
+  mode=$(stat -c '%a' "$RULES")
+  # nur für root schreibbar (im Paketbau gehört sie dem Bau-Benutzer, der das Werkzeug auch ausführt)
+  [[ $owner == "$EUID" && $(( 8#$mode & 8#022 )) == 0 ]] || fail "Die Hardware-Regeln ($RULES) sind nicht geschützt – nichts geändert."
+  local id p alt want packages=() services=() actions=() k kernels=()
+  for f in /usr/lib/modules/*/pkgbase; do
+    [[ -f $f ]] && kernels+=("$(tr -d '[:space:]' < "$f")")
   done
-  snapshot_before "dem Installieren von Grafikpaketen"
-  "${PACMAN[@]}" -S --needed "$@"
+  for id in "$@"; do
+    valid_name "$id" || fail "Ungültige Regel: $id"
+    read_rule "$id"
+    for p in "${RULE_PACKAGES[@]}"; do
+      # „a|b“: eines genügt; fehlt beides, wird a installiert
+      want=""
+      IFS='|' read -ra alt <<< "$p"
+      for a in "${alt[@]}"; do
+        valid_name "$a" || fail "Ungültiger Paketname in der Regel $id: $a"
+        if installed "$a"; then want=""; break; fi
+        [[ -n $want ]] || want=$a
+      done
+      [[ -z $want ]] || packages+=("$want")
+    done
+    if [[ $RULE_HEADERS == ja ]]; then
+      for k in "${kernels[@]}"; do
+        valid_name "$k" || continue
+        installed "$k-headers" || packages+=("$k-headers")
+      done
+    fi
+    for p in "${RULE_SERVICES[@]}"; do
+      [[ $p =~ ^[A-Za-z0-9@._-]+\.service$ ]] || fail "Ungültiger Dienst in der Regel $id: $p"
+      services+=("$p")
+    done
+    [[ -z $RULE_ACTION ]] || actions+=("$RULE_ACTION")
+  done
+  # Die Aktionen zuerst: Ein neues Kernel-Modul (DKMS) baut die Initramfs dann schon richtig.
+  if (( ${#actions[@]} )); then
+    snapshot_before "dem Einrichten der Hardware" selbst
+    for a in "${actions[@]}"; do aktion_ausfuehren "$a"; done
+  fi
+  if (( ${#packages[@]} )); then
+    snapshot_before "dem Installieren von Hardware-Paketen"
+    "${PACMAN[@]}" -S --needed "${packages[@]}"
+  fi
+  for p in "${services[@]}"; do
+    systemctl enable "$p"
+    # im laufenden System gleich starten (in der Installationsumgebung gibt es kein laufendes systemd)
+    if [[ -d /run/systemd/system ]] && ! systemctl start "$p"; then
+      echo "Hinweis: $p ließ sich nicht starten (siehe journalctl -u $p); er startet beim nächsten Hochfahren."
+    fi
+  done
+  echo "Hardware eingerichtet: $*"
 }
 
 drucken_einrichten() {
@@ -619,7 +709,7 @@ case $command in
   kernel-entfernen) (( $# == 1 )) || fail "kernel-entfernen standard|lts|lqx"; kernel_entfernen "$1" ;;
   liquorix-einbinden) (( $# == 0 )) || fail "liquorix-einbinden nimmt keine Argumente."; liquorix_einbinden ;;
   liquorix-entfernen) (( $# == 0 )) || fail "liquorix-entfernen nimmt keine Argumente."; liquorix_entfernen ;;
-  treiber-pakete) treiber_pakete "$@" ;;
+  hardware-einrichten) hardware_einrichten "$@" ;;
   drucken-einrichten) (( $# == 0 )) || fail "drucken-einrichten nimmt keine Argumente."; drucken_einrichten ;;
   drucker-einrichten) (( $# == 2 )) || fail "drucker-einrichten ADRESSE NAME"; drucker_einrichten "$1" "$2" ;;
   drucker-entfernen) (( $# == 1 )) || fail "drucker-entfernen NAME"; drucker_entfernen "$1" ;;

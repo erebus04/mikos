@@ -404,10 +404,18 @@ mit einem Befehl im Terminal gegenprüfen. Dieselben Angaben gibt `desktop-studi
    „LTS“ bei einem mit Langzeitpflege. Nach einem Kernel-Update ohne Neustart erscheint oben gelb
    „Neustart nötig“.
 3. **Grafik und Treiber:** jede Grafikkarte mit Namen, „Treiber im Kernel: …“ und den wichtigsten
-   Paketen (grün mit Fassung, rot „fehlt“). Auf Arch (Zweig `arch`, 0.18) gibt es kein chwd: Die
-   Seite nennt die Pakete aus den Paketquellen von Arch, die zur Karte gehören. Gegenprobe:
+   Paketen (grün mit Fassung, rot „fehlt“). Auf Arch (Zweig `arch`, 0.18) gibt es kein chwd; die
+   Karte heißt jetzt **„Hardware und Treiber“**: darunter WLAN und Bluetooth mit ihrem Treiber im
+   Kernel und unter „Erkannt“ die Hardware-Regeln, die auf den Rechner zutreffen, je mit
+   „eingerichtet“ oder „fehlt: …“ (Firmware, Pakete, Dienste). Beim HP-Notebook erwartet: Firmware,
+   Microcode für Intel, Intel-Grafik, Ton (Sound Open Firmware), Bluetooth, Mobilfunk-Modem,
+   Fingerabdruck-Leser, Sensoren, Thunderbolt. Konnte der Kernel beim Start Firmware nicht laden,
+   steht das gelb darunter. Gegenproben:
    ```bash
-   lspci -k | grep -A 3 -E 'VGA|3D|Display'    # Name und "Kernel driver in use"
+   lspci -k | grep -A 3 -E 'VGA|3D|Display|Network|Audio'   # Name und "Kernel driver in use"
+   desktop-studio --system | grep -E '^(Hardware|WLAN|Bluetooth|Firmware)'
+   desktop-studio --hardware-fehlt                          # Regeln, bei denen etwas fehlt
+   journalctl -k -b | grep -i firmware                      # was der Kernel geladen hat
    ```
 4. **Aufräumen:** verwaiste Pakete (Gegenprobe `pacman -Qdtq`), der Paket-Zwischenspeicher und was
    sich frei machen ließe (Gegenprobe: `paccache -dk3` und `paccache -duk0`, nur Anzeige),
@@ -458,8 +466,11 @@ Snapshots davor und danach) oder rot, was nicht geklappt hat. Die Seite liest da
    zeigt dann keinen Abschnitt `[liquorix]` mehr, `sudo pacman-key --list-keys C5AD…` findet den
    Schlüssel nicht. Steht die Quelle noch da, aber kein Liquorix-Kernel, bietet die Seite
    „Austragen“ an.
-10. **Treiber:** Ein Knopf erscheint nur, wenn ein Grafikpaket fehlt („Fehlende Pakete
-    installieren“). Bei deinem Rechner ist alles da – dann gibt es keinen Knopf.
+10. **Hardware einrichten:** Ein Knopf erscheint nur, wenn bei einer Regel etwas fehlt
+    („Einrichten“ bzw. „Alles einrichten (N)“). Die Rückfrage nennt je Regel die Pakete, Dienste
+    und – bei NVIDIA – die Änderung an der Initramfs. Danach steht überall „eingerichtet“;
+    `systemctl is-enabled bluetooth ModemManager` sagt `enabled`. Nach einer Neuinstallation hat
+    `sudo mikos-apply` das schon erledigt (Schritt „Hardware“).
 11. **Neu einlesen** (oben rechts) und das Zurückkommen ins Fenster lesen den Stand neu.
 
 **Updates installieren (neu in 0.17).**
