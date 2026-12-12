@@ -3,7 +3,7 @@
 Kurzfassung für alle, die hier weiterarbeiten – Mensch oder KI. Diese Datei wird bei jeder
 größeren Änderung nachgeführt. Einzelheiten stehen in den verlinkten Dokumenten.
 
-Zuletzt nachgeführt: 11.12.2026
+Zuletzt nachgeführt: 12.12.2026 (Zweig `arch`)
 
 ## Was MikOS ist
 
@@ -12,6 +12,44 @@ Btrfs mit Snapper, die letzten 5 Snapshots im Bootmenü, eigenes Design (Colloid
 Eisblau `#6CB4EE`, Fensterdekoration Plastik, Gipfel-Logo), SDDM mit SilentSDDM.
 Vorinstalliert: OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer; seit 11.12. auch das Drucken
 (CUPS, ipp-usb, Druckereinstellungen von KDE – ohne Treiberpakete).
+
+## Umstellung auf reines Arch Linux (Zweig `arch`, seit 12.12.2026)
+
+Mike hat am 12.12. entschieden: MikOS kommt auf reines Arch Linux statt CachyOS. Gearbeitet wird
+in den Zweigen `arch` von `mikos` und `mikos-repo`, bis alles sauber läuft; `main` bleibt bis dahin
+die CachyOS-Fassung (Mikes Notebook).
+
+- **Warum:** Die Markenrichtlinie von CachyOS verlangt von Ableitungen, Name und Logo zu
+  entfernen; die Richtlinie für ihre Paketquellen erlaubt die Weitergabe ihrer Pakete in einem
+  verteilten System-Abbild (ISO) nur dem CachyOS-Team. Ein öffentliches MikOS-ISO auf
+  CachyOS-Basis verträgt sich damit nicht. Arch erlaubt „based on Arch Linux“; zur Weitergabe der
+  Arch-Pakete sagt seine Markenrichtlinie nichts. Geprüft im Wiki-Repo von CachyOS
+  (`src/content/docs/policy/`) und auf terms.archlinux.org.
+- **Kernel:** `linux` (Standard), `linux-lts` (Reserve), Liquorix zum Installieren (Mike, 12.12.).
+  Es entfallen BORE und die CachyOS-Kernel, chwd, die Optimierung auf x86-64-v3 (außer Vela, das
+  sie selbst verlangt) und die CachyOS-Werkzeuge.
+- **Paketquelle:** Release `x86_64-arch` in `mikos-repo` (gebaut gegen `core`/`extra`; Ablauf
+  „Pakete bauen“ von Hand mit Zweig `arch`, Zeitpläne laufen nur im Hauptzweig). `defaults.conf`
+  und `mikos-update` zeigen im Zweig `arch` dorthin; `mikos-update` lehnt Systeme mit
+  CachyOS-Paketquellen ab.
+- **AUR:** Was MikOS braucht und Arch nicht hat (`limine-mkinitcpio-hook`, `limine-snapper-sync`,
+  `onlyoffice-bin`, `helium-browser-bin`), baut `mikos-repo` aus geprüften, festgehaltenen
+  Kopien der AUR-Bauanleitungen (`mikos-repo/aur/`, Herkunft und Durchsicht in `aur/README.md`).
+  **Nicht Chaotic-AUR:** Dessen Betreiber hat die Nutzung durch eine Distribution 2021 als seine
+  ausdrückliche Erlaubnis für Garuda beschrieben; eine Regel für andere Distributionen nennt die
+  Seite nicht. Dazu kamen 2026 mehrere Angriffswellen auf das AUR. Für eigene Extras der Nutzer
+  bleibt Chaotic-AUR möglich.
+- **Systemkennung:** `ID_LIKE=arch`; der Hook hört auf `filesystem` und `lsb-release`; der
+  frühere Name des Bootmenü-Eintrags kann „Arch Linux“ oder „CachyOS“ sein; `branding undo`
+  stellt die Kennung von Arch wieder her.
+- **zram:** kam bei CachyOS aus `cachyos-settings`; jetzt `mikos-settings`
+  (`/usr/lib/systemd/zram-generator.conf`, halber Arbeitsspeicher, zstd; sysctl nach dem Arch-Wiki).
+- **Desktop Studio 0.18:** Kernel und NVIDIA-Module von Arch (`nvidia-open`, `nvidia-open-lts`;
+  Liquorix mit NVIDIA nur über DKMS), Treiber ohne chwd.
+- **Noch offen:** ISO mit archiso und dem Installer archinstall mit MikOS-Vorgabe (Limine, Btrfs,
+  Snapper, Plasma, MikOS-Pakete) statt Calamares; Test in einer VM; danach Mikes Notebook neu
+  installieren (`/home` sichern) statt im laufenden System umzustellen. Das ISO wird nur auf
+  Mikes ausdrücklichen Wunsch gebaut.
 
 ## Repos
 
