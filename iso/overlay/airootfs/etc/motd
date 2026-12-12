@@ -1,0 +1,11 @@
+
+  MikOS – Live- und Installationsmedium (auf Basis von Arch Linux)
+
+  Installieren:       mikos-installieren
+  WLAN verbinden:     iwctl   (dann: station wlan0 connect <Netzname>)
+  Netz prüfen:        ping -c 3 github.com
+  Tastatur:           deutsch (loadkeys us für US)
+
+  Die Installation löscht die gewählte Platte vollständig.
+  Anleitung: https://github.com/erebus04/mikos/blob/arch/iso/README.md
+

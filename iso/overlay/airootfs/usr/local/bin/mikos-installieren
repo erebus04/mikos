@@ -1,0 +1,292 @@
+#!/usr/bin/env bash
+# MikOS installieren (Live-System des MikOS-ISO, Zweig arch). Richtet MikOS auf einer ganzen Platte
+# ein – so, wie es bisher der Installer von CachyOS getan hat:
+#
+#   * UEFI, EFI-Systempartition (2 GiB, FAT32) unter /boot, darauf Limine mit den Werkzeugen
+#     limine-mkinitcpio-hook und limine-snapper-sync (Einträge je Kernel und für Snapshots)
+#   * Btrfs mit den Subvolumes @, @home, @root, @srv, @cache, @tmp, @log; Snapper für @
+#   * Kernel linux (Standard) und linux-lts (Reserve), KDE Plasma, die MikOS-Pakete
+#   * Deutsch: Sprache, Tastatur, Zeitzone Europe/Berlin; ein Benutzer mit sudo (Gruppe wheel)
+#   * danach mikos-apply (Hardware, Design, Bootmenü, SDDM …) über /usr/lib/mikos/installer-setup
+#
+#   mikos-installieren                  fragt nach Platte, Rechnername, Benutzer und Passwort
+#   mikos-installieren --antworten DATEI  ohne Rückfragen (Test): ZIEL, RECHNER, BENUTZER, NAME,
+#                                       PASSWORT, LOESCHEN=JA als SCHLÜSSEL=Wert-Zeilen
+#   mikos-installieren --ohne-uefi      Limine nur auf den Standardpfad der EFI-Partition legen,
+#                                       ohne Eintrag im UEFI (Test in einem Container)
+#   mikos-installieren --konsole TTY    zusätzlich Ausgabe auf dieser Konsole (Test: ttyS0)
+#
+# Protokoll: /var/log/mikos-installieren.log (im Live-System und danach im installierten System).
+set -Eeuo pipefail
+
+REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64-arch"
+TARGET=/mnt
+LOG=/var/log/mikos-installieren.log
+ESP_SIZE=2G
+SUBVOLS=(@:/ @home:/home @root:/root @srv:/srv @cache:/var/cache @tmp:/var/tmp @log:/var/log)
+MOUNT_OPTS="noatime,compress=zstd"
+
+# Stufe 1: Grundsystem ohne Kernel (die Einstellungen für Limine müssen stehen, bevor ein Kernel
+# kommt – dessen Hook legt die Einträge im Bootmenü an)
+BASE_PACKAGES=(base linux-firmware btrfs-progs dosfstools efibootmgr limine sudo snapper networkmanager nano)
+# Stufe 3: Kernel, Desktop und MikOS
+DESKTOP_PACKAGES=(
+  linux linux-lts mkinitcpio
+  base-devel git man-db fish
+  plasma-meta sddm konsole dolphin kate ark spectacle gwenview okular kcalc filelight partitionmanager
+  kwalletmanager ffmpegthumbs kdegraphics-thumbnailers xdg-user-dirs
+  pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber
+  noto-fonts noto-fonts-emoji
+  mikos-desktop mikos-boot
+)
+
+ANSWERS=""; NO_UEFI=0; CONSOLE=""
+while (($#)); do
+  case "$1" in
+    --antworten) ANSWERS="${2:?}"; shift ;;
+    --ohne-uefi) NO_UEFI=1 ;;
+    --konsole) CONSOLE="${2:?}"; shift ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 1 ;;
+  esac
+  shift
+done
+
+bold=$'\e[1m'; blue=$'\e[38;2;108;180;238m'; red=$'\e[31m'; off=$'\e[0m'
+step() { printf '\n%s==> %s%s\n' "$blue$bold" "$*" "$off"; }
+note() { printf '    %s\n' "$*"; }
+die()  { printf '\n%sFEHLER: %s%s\n' "$red$bold" "$*" "$off" >&2; exit 1; }
+in_target() { arch-chroot "$TARGET" "$@"; }
+
+[[ $EUID -eq 0 ]] || die "Bitte als root starten (im Live-System von MikOS ist man das)."
+install -d "$(dirname "$LOG")"
+exec > >(tee -a "$LOG") 2>&1
+echo "== mikos-installieren, $(date '+%d.%m.%Y %H:%M') =="
+trap 'printf "\n%sDie Installation ist nicht fertig geworden (Zeile %s: %s). Protokoll: %s%s\n" "$red$bold" "$LINENO" "$BASH_COMMAND" "$LOG" "$off"' ERR
+
+# --- Antworten ------------------------------------------------------------------------------
+declare -A A=()
+if [[ -n $ANSWERS ]]; then
+  while IFS='=' read -r key value; do
+    [[ $key =~ ^[A-Z]+$ ]] && A[$key]=$value
+  done < "$ANSWERS"
+fi
+
+ask() {  # <Schlüssel> <Frage> [Vorgabe]
+  local value="${A[$1]:-}"
+  if [[ -z $value && -z $ANSWERS ]]; then
+    read -r -p "$2${3:+ [$3]}: " value
+  fi
+  printf '%s' "${value:-${3:-}}"
+}
+
+# --- Voraussetzungen -------------------------------------------------------------------------
+step "Voraussetzungen"
+if [[ -d /sys/firmware/efi ]]; then
+  note "Start über UEFI"
+elif ((NO_UEFI)); then
+  note "kein UEFI – Limine kommt nur auf den Standardpfad der EFI-Partition (--ohne-uefi)"
+else
+  die "Der Rechner ist nicht über UEFI gestartet. MikOS braucht UEFI (in VMware: Einstellungen →
+       Optionen → Erweitert → Firmware-Typ UEFI)."
+fi
+timedatectl set-ntp true 2> /dev/null || true
+curl -fsS --retry 3 --max-time 30 -o /dev/null "$REPO_URL/mikos.db" \
+  || die "Keine Verbindung zur MikOS-Paketquelle ($REPO_URL). Ist das Netz da? (WLAN: iwctl)"
+note "Netz und MikOS-Paketquelle erreichbar"
+# Der Schlüsselbund von pacman wird beim Start des Live-Systems eingerichtet
+if systemctl list-units --all pacman-init.service 2> /dev/null | grep -q pacman-init; then
+  systemctl is-active --quiet pacman-init.service || { note "warte auf pacman-init …"; systemctl start pacman-init.service || true; }
+fi
+
+# --- Platte -----------------------------------------------------------------------------------
+step "Platte"
+live_dev=""
+if src=$(findmnt -no SOURCE /run/archiso/bootmnt 2> /dev/null); then
+  live_dev=$(lsblk -no PKNAME "$src" 2> /dev/null | head -n 1)
+fi
+mapfile -t disks < <(lsblk -dpno NAME,TYPE,RO | awk '$2 == "disk" && $3 == 0 { print $1 }' | grep -v "/dev/${live_dev:-NICHTS}$" || true)
+target_dev="${A[ZIEL]:-}"
+if [[ -z $target_dev ]]; then
+  (( ${#disks[@]} )) || die "Keine Platte gefunden, auf die MikOS passt."
+  for i in "${!disks[@]}"; do
+    printf '    %d) %s  %s  %s\n' "$((i + 1))" "${disks[$i]}" "$(lsblk -dno SIZE "${disks[$i]}")" "$(lsblk -dno MODEL "${disks[$i]}" | xargs)"
+  done
+  choice=$(ask NUMMER "Auf welche Platte soll MikOS? (Nummer)" "$([[ ${#disks[@]} -eq 1 ]] && echo 1)")
+  [[ $choice =~ ^[0-9]+$ ]] && (( choice >= 1 && choice <= ${#disks[@]} )) || die "Keine gültige Nummer."
+  target_dev="${disks[$((choice - 1))]}"
+fi
+[[ -b $target_dev ]] || die "$target_dev ist keine Platte."
+size_gb=$(( $(blockdev --getsize64 "$target_dev") / 1024 / 1024 / 1024 ))
+(( size_gb >= 30 )) || die "$target_dev ist zu klein (${size_gb} GB, gebraucht werden mindestens 30 GB)."
+note "$target_dev, ${size_gb} GB"
+lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS "$target_dev" | sed 's/^/    /'
+
+# --- Fragen -----------------------------------------------------------------------------------
+step "Angaben"
+hostname=$(ask RECHNER "Name des Rechners" "mikos")
+[[ $hostname =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$ ]] || die "Der Rechnername darf nur Buchstaben, Ziffern und - enthalten."
+user=$(ask BENUTZER "Benutzername (klein, ohne Leerzeichen)" "")
+[[ $user =~ ^[a-z_][a-z0-9_-]{0,31}$ && $user != root ]] || die "Ungültiger Benutzername: '$user'."
+fullname=$(ask NAME "Voller Name (für die Anmeldung)" "$user")
+[[ $fullname != *:* ]] || die "Der Name darf keinen Doppelpunkt enthalten."
+password="${A[PASSWORT]:-}"
+if [[ -z $password ]]; then
+  while true; do
+    read -r -s -p "Passwort für $user: " password; echo
+    read -r -s -p "Passwort wiederholen: " again; echo
+    [[ -n $password && $password == "$again" ]] && break
+    echo "Die Passwörter sind leer oder verschieden – noch einmal."
+  done
+fi
+note "Sprache Deutsch, Tastatur deutsch, Zeitzone Europe/Berlin"
+
+confirm="${A[LOESCHEN]:-}"
+if [[ -z $confirm ]]; then
+  printf '\n%sAlles auf %s wird gelöscht.%s Zum Fortfahren JA eingeben: ' "$red$bold" "$target_dev" "$off"
+  read -r confirm
+fi
+[[ $confirm == JA ]] || die "Abgebrochen – nichts geändert."
+
+# --- Partitionen und Dateisysteme ---------------------------------------------------------------
+step "Partitionen und Dateisysteme"
+part() { if [[ $1 =~ [0-9]$ ]]; then echo "${1}p$2"; else echo "$1$2"; fi; }
+umount -R "$TARGET" 2> /dev/null || true
+wipefs -a -q "$target_dev"
+sgdisk -Z "$target_dev" > /dev/null
+sgdisk -n "1:0:+$ESP_SIZE" -t 1:ef00 -c 1:EFI -n 2:0:0 -t 2:8300 -c 2:MikOS "$target_dev" > /dev/null
+partprobe "$target_dev" 2> /dev/null || true
+udevadm settle
+esp=$(part "$target_dev" 1); root=$(part "$target_dev" 2)
+for _ in 1 2 3 4 5; do [[ -b $esp && -b $root ]] && break; sleep 1; done
+# Ohne udev (etwa im Container des Installationstests) legt niemand die Geräte der Partitionen an
+for p in "$esp" "$root"; do
+  if [[ ! -b $p && -r /sys/class/block/${p#/dev/}/dev ]]; then
+    IFS=: read -r major minor < "/sys/class/block/${p#/dev/}/dev"
+    mknod "$p" b "$major" "$minor"
+  fi
+done
+[[ -b $esp && -b $root ]] || die "Die neuen Partitionen erscheinen nicht ($esp, $root)."
+mkfs.fat -F 32 -n EFI "$esp" > /dev/null
+mkfs.btrfs -q -f -L MikOS "$root"
+mount "$root" "$TARGET"
+for sv in "${SUBVOLS[@]}"; do btrfs -q subvolume create "$TARGET/${sv%%:*}"; done
+umount "$TARGET"
+mount -o "$MOUNT_OPTS,subvol=@" "$root" "$TARGET"
+for sv in "${SUBVOLS[@]:1}"; do
+  install -d "$TARGET${sv#*:}"
+  mount -o "$MOUNT_OPTS,subvol=${sv%%:*}" "$root" "$TARGET${sv#*:}"
+done
+install -d "$TARGET/boot"
+mount -o umask=0077 "$esp" "$TARGET/boot"
+root_uuid=$(blkid -s UUID -o value "$root")
+note "EFI: $esp (2 GiB, /boot) · Btrfs: $root (UUID $root_uuid), Subvolumes ${SUBVOLS[*]%%:*}"
+
+# --- Paketquellen -----------------------------------------------------------------------------
+conf=/tmp/mikos-pacman.conf
+cp /etc/pacman.conf "$conf"
+grep -q '^\[mikos\]' "$conf" || printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = %s\n' "$REPO_URL" >> "$conf"
+
+# --- Stufe 1: Grundsystem ---------------------------------------------------------------------
+step "Grundsystem (pacstrap)"
+ucode=()
+case "$(awk -F': ' '/^vendor_id/ { print $2; exit }' /proc/cpuinfo)" in
+  GenuineIntel) ucode=(intel-ucode) ;;
+  AuthenticAMD) ucode=(amd-ucode) ;;
+esac
+pacstrap -K -C "$conf" "$TARGET" "${BASE_PACKAGES[@]}" "${ucode[@]}"
+grep -q '^\[mikos\]' "$TARGET/etc/pacman.conf" \
+  || printf '\n# MikOS-Pakete (https://github.com/erebus04/mikos-repo)\n[mikos]\nSigLevel = Optional TrustAll\nServer = %s\n' "$REPO_URL" >> "$TARGET/etc/pacman.conf"
+
+step "Einstellungen"
+genfstab -U "$TARGET" >> "$TARGET/etc/fstab"
+sed -i -E 's/^#(de_DE\.UTF-8 UTF-8|en_US\.UTF-8 UTF-8)/\1/' "$TARGET/etc/locale.gen"
+in_target locale-gen > /dev/null
+echo "LANG=de_DE.UTF-8" > "$TARGET/etc/locale.conf"
+printf 'KEYMAP=de-latin1-nodeadkeys\n' > "$TARGET/etc/vconsole.conf"
+install -d "$TARGET/etc/X11/xorg.conf.d"
+cat > "$TARGET/etc/X11/xorg.conf.d/00-keyboard.conf" <<'EOF'
+Section "InputClass"
+        Identifier "system-keyboard"
+        MatchIsKeyboard "on"
+        Option "XkbLayout" "de"
+        Option "XkbVariant" "nodeadkeys"
+EndSection
+EOF
+ln -sf /usr/share/zoneinfo/Europe/Berlin "$TARGET/etc/localtime"
+in_target hwclock --systohc 2> /dev/null || true
+echo "$hostname" > "$TARGET/etc/hostname"
+printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s.localdomain %s\n' "$hostname" "$hostname" >> "$TARGET/etc/hosts"
+
+# Limine: Einstellungen der Werkzeuge (vor dem ersten Kernel), Kernel-Zeile
+cmdline="root=UUID=$root_uuid rootflags=subvol=/@ rw quiet splash nowatchdog"
+[[ -z $CONSOLE ]] || cmdline+=" console=tty0 console=$CONSOLE,115200"
+install -d "$TARGET/etc/kernel"
+echo "$cmdline" > "$TARGET/etc/kernel/cmdline"
+install -d "$TARGET/etc/default"
+cat > "$TARGET/etc/default/limine" <<EOF
+# MikOS (mikos-installieren): Einstellungen der Limine-Werkzeuge; die Vorgaben stehen in
+# /etc/limine-entry-tool.conf. Den Standard-Kernel stellt Desktop Studio (Seite System) ein.
+ESP_PATH="/boot"
+KERNEL_CMDLINE[default]+="$cmdline"
+BOOT_ORDER="*, *lts, *fallback, Snapshots"
+TARGET_OS_NAME="MikOS"
+ENABLE_LIMINE_FALLBACK=yes
+EOF
+note "Limine: ESP /boot, Eintrag MikOS, Kernel-Zeile: $cmdline"
+
+# Snapper für @ (snap-pac legt danach vor und nach jedem Paketvorgang Snapshots an)
+in_target snapper --no-dbus -c root create-config /
+note "Snapper: Einstellung root für /"
+
+# --- Stufe 2: Bootmanager ---------------------------------------------------------------------
+step "Bootmanager (Limine)"
+pacstrap -C "$conf" "$TARGET" limine-mkinitcpio-hook
+if ((NO_UEFI)) || [[ ! -d /sys/firmware/efi ]]; then
+  in_target limine-install --skip-uefi --fallback
+else
+  in_target limine-install --fallback
+fi
+
+# --- Stufe 3: Kernel, Desktop, MikOS ----------------------------------------------------------
+step "Kernel, Desktop und MikOS (pacstrap) – das dauert"
+pacstrap -C "$conf" "$TARGET" "${DESKTOP_PACKAGES[@]}"
+
+step "Benutzer"
+in_target useradd -m -G wheel -s /usr/bin/fish -c "$fullname" "$user"
+printf '%s:%s\n' "$user" "$password" | in_target chpasswd
+in_target passwd -l root > /dev/null
+install -d -m 750 "$TARGET/etc/sudoers.d"
+echo '%wheel ALL=(ALL:ALL) ALL' > "$TARGET/etc/sudoers.d/10-mikos-wheel"
+chmod 440 "$TARGET/etc/sudoers.d/10-mikos-wheel"
+note "$user (Gruppe wheel, sudo), Shell fish; root ist gesperrt"
+
+step "Dienste"
+for unit in NetworkManager.service systemd-timesyncd.service fstrim.timer; do
+  in_target systemctl enable "$unit" > /dev/null 2>&1 && note "$unit" || note "Hinweis: $unit ließ sich nicht einschalten"
+done
+
+step "MikOS einrichten (mikos-apply)"
+# Hardware, Design, Bootmenü (Eintrag MikOS, Snapshots), Plymouth, SDDM, Drucken; Flatpak-Apps
+# holt der erste Start nach (mikos-firstboot). Das Protokoll liegt in /var/log/mikos-install.log.
+in_target /usr/lib/mikos/installer-setup "$user" || note "Hinweis: installer-setup meldete einen Fehler"
+grep -E 'WARNUNG|==>' "$TARGET/var/log/mikos-install.log" 2> /dev/null | sed 's/^/    /' || true
+
+# --- Prüfen -----------------------------------------------------------------------------------
+step "Prüfen"
+conf_file="$TARGET/boot/limine.conf"
+[[ -f $conf_file ]] || die "Im Bootmenü fehlt die Datei limine.conf ($conf_file)."
+for k in linux linux-lts; do
+  grep -qE "kernel-id=$k([[:space:]]|$)" "$conf_file" || die "Im Bootmenü fehlt der Kernel $k ($conf_file)."
+done
+grep -qE '^/\+?MikOS$' "$conf_file" || die "Im Bootmenü fehlt der Eintrag MikOS."
+[[ -f $TARGET/boot/EFI/BOOT/BOOTX64.EFI ]] || die "Limine liegt nicht auf dem Standardpfad der EFI-Partition."
+note "Bootmenü: $(grep -cE 'kernel-id=' "$conf_file") Einträge unter MikOS"
+in_target systemctl is-enabled sddm.service > /dev/null 2>&1 && note "Anmeldebildschirm: SDDM" || note "Hinweis: SDDM ist nicht eingeschaltet"
+grep -q '^NAME="MikOS"' "$TARGET/etc/os-release" && note "Systemkennung: MikOS" || note "Hinweis: Systemkennung ist nicht MikOS"
+
+cp "$LOG" "$TARGET/var/log/mikos-installieren.log" 2> /dev/null || true
+sync
+umount -R "$TARGET"
+step "Fertig"
+note "MikOS ist auf $target_dev installiert. Medium entfernen und neu starten: reboot"

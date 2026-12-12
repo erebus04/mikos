@@ -106,8 +106,10 @@ snapshot_before() {  # <Beschreibung> [selbst]  – „selbst“: auch mit snap-
     return 0
   fi
   command -v snapper > /dev/null || fail "Ohne Snapshot ändere ich nichts – snapper fehlt."
-  local n
-  n=$(snapper -c root create --type single --cleanup-algorithm number --print-number --description "Desktop Studio: vor $1") \
+  local n dbus=()
+  # Ohne laufenden Systembus (Installation in der chroot-Umgebung) spricht snapper direkt mit dem Dateisystem
+  [[ -S /run/dbus/system_bus_socket ]] || dbus=(--no-dbus)
+  n=$(snapper "${dbus[@]}" -c root create --type single --cleanup-algorithm number --print-number --description "Desktop Studio: vor $1") \
     || fail "Ohne Snapshot ändere ich nichts – snapper konnte keinen anlegen."
   echo "Snapshot $n angelegt."
 }
