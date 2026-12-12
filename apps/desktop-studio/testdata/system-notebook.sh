@@ -98,7 +98,7 @@ cat > "$stubs/pacman" <<'STUB'
 case "$1" in
   -Q) if [ $# -eq 1 ]; then
         printf '%s\n' 'linux 7.3.8.arch1-1' 'linux-lts 6.18.67-1' 'mesa 1:26.3.1-3' 'vulkan-intel 1:26.3.1-3' \
-          'intel-media-driver 26.3.5-1' 'vpl-gpu-rt 26.3.5-1' 'gst-plugin-va 1.28.9-3' 'linux-firmware 20261124-1' \
+          'intel-media-driver 26.3.5-1' 'vpl-gpu-rt 26.3.5-1' 'gst-plugin-va 1.28.9-3' 'linux-firmware 20261124-1' 'wireless-regdb 2026.10.07-1' \
           'intel-ucode 20261103-1' 'sof-firmware 2026.09-1' 'bluez 5.85-1' 'bluez-utils 5.85-1' 'modemmanager 1.26.0-1' \
           'fprintd 1.94.5-1' 'iio-sensor-proxy 3.8-1' 'bolt 0.9.10-1' 'pipewire 1:1.4.9-1' 'wireplumber 0.5.12-1' \
           'cups 2:2.4.21-1' 'pacman-contrib 1.13.1-1'

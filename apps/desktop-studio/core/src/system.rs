@@ -2079,7 +2079,7 @@ mod tests {
             Package { name: "vulkan-radeon".into(), version: String::new() },
             Package { name: "gst-plugin-va".into(), version: String::new() },
         ]);
-        assert_eq!(state.hardware.missing(), ["firmware", "grafik-amd"], "linux-firmware fehlt hier auch");
+        assert_eq!(state.hardware.missing(), ["firmware", "grafik-amd", "wlan-funkregeln"], "linux-firmware fehlt hier auch");
         assert_eq!(d.unbound.len(), 1, "nur das WLAN-Gerät, nicht die Brücke");
         assert_eq!((d.unbound[0].kind.as_str(), d.unbound[0].name.as_str()), ("Netzwerk", "Intel Wi-Fi 6E(802.11ax) AX210/AX1675* 2x2 [Typhoon Peak]"));
         assert!(d.nvidia_missing.is_empty());

@@ -122,7 +122,7 @@ cat > "$stubs/pacman" <<'STUB'
 #!/bin/sh
 case "$1" in
   -Q) if [ $# -eq 1 ]; then
-        printf '%s\n' 'linux 6.18.1.arch1-2' 'linux-lts 6.12.60-1' 'mesa 1:25.3.2-1' 'linux-firmware 20261124-1' \
+        printf '%s\n' 'linux 6.18.1.arch1-2' 'linux-lts 6.12.60-1' 'mesa 1:25.3.2-1' 'linux-firmware 20261124-1' 'wireless-regdb 2026.10.07-1' \
           'gst-plugin-va 1.28.9-3' 'amd-ucode 20261103-1' \
           'vulkan-radeon 1:25.3.2-1' 'python-alt 3.1-2' 'qt5-alt 5.15.17-1' \
           'cups 2:2.4.21-1' 'cups-filters 2.0.1-3' 'ipp-usb 0.9.34-2' 'nss-mdns 0.15.1-3' 'print-manager 1:6.8.4-1' \

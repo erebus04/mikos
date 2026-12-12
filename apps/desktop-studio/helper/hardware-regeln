@@ -129,6 +129,14 @@ regel bluetooth
   pakete       bluez bluez-utils
   dienste      bluetooth.service
 
+# WLAN: die Funkregeln der Länder (erlaubte Kanäle und Sendeleistung). Ohne sie meldet der Kernel
+# beim Start „Direct firmware load for regulatory.db failed“ und nimmt die vorsichtigsten Werte.
+regel wlan-funkregeln
+  bereich      WLAN
+  name         Funkregeln der Länder für WLAN (wireless-regdb)
+  wenn         pci * 0280
+  pakete       wireless-regdb
+
 # Broadcom-WLAN, das der Kernel nicht selbst kann (Liste aus chwd von CachyOS, GPL-3.0)
 regel wlan-broadcom-wl
   bereich      WLAN
