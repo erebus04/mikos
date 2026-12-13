@@ -62,6 +62,11 @@ pub mod qobject {
         /// Ist ein Vorgang im Hintergrund abgestürzt? Liefert die Meldung einmal (danach leer).
         #[qinvokable]
         fn crash(self: &Studio) -> QString;
+
+        /// Anrede für die Startseite: der volle Name des Benutzers, sonst sein Anmeldename.
+        #[qinvokable]
+        #[cxx_name = "userName"]
+        fn user_name(self: &Studio) -> QString;
     }
 }
 
@@ -204,6 +209,18 @@ impl qobject::Studio {
     /// Die Meldung eines abgestürzten Hintergrundvorgangs (siehe `crate::crash`), einmal.
     pub fn crash(&self) -> QString {
         QString::from(&crate::crash::take().unwrap_or_default())
+    }
+
+    /// Voller Name aus /etc/passwd (erstes Feld der Beschreibung), sonst der Anmeldename.
+    pub fn user_name(&self) -> QString {
+        let login = std::env::var("USER").or_else(|_| std::env::var("LOGNAME")).unwrap_or_default();
+        let full = std::fs::read_to_string("/etc/passwd").ok().and_then(|text| {
+            text.lines().find_map(|line| {
+                let mut fields = line.split(':');
+                (fields.next() == Some(login.as_str())).then(|| fields.nth(3).unwrap_or("").split(',').next().unwrap_or("").trim().to_string())
+            })
+        });
+        QString::from(&full.filter(|name| !name.is_empty()).unwrap_or(login))
     }
 
     /// Fenstergröße merken. Scheitert das, startet das Fenster beim nächsten Mal in der Grundgröße.

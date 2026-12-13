@@ -36,6 +36,10 @@ Kirigami.ScrollablePage {
     readonly property var updates: info.updates ?? ({ lastUpgrade: 0, lastUpgradeText: "", lastUpgradePackages: 0 })
     readonly property var pending: JSON.parse(backend.updatesJson.length > 0 ? backend.updatesJson : "[]")
 
+    // Welcher Teil zu sehen ist – die Unterreiter des Hauptfensters setzen ihn:
+    // "kernel", "hardware", "updates", "sources" oder "cleanup"
+    property string part: "kernel"
+
     property bool showAllOrphans: false
     property bool showAllPending: false
     // ausgewählte verwaiste Pakete (Namen); nach jedem Einlesen leer
@@ -250,6 +254,8 @@ Kirigami.ScrollablePage {
         // daran, schaukelten sich beide auf (breit → eine Zeile → breiter Wunsch → …), und die
         // Seite fror beim Anordnen ein (Mikes Notebook, 12.12.2026: fünf Paket-Felder).
         Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+        // je Unterreiter ein Bereich: auf breiten Bildschirmen nicht über die ganze Breite ziehen
+        Layout.maximumWidth: Kirigami.Units.gridUnit * 52
 
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
@@ -418,13 +424,14 @@ Kirigami.ScrollablePage {
         GridLayout {
             Layout.fillWidth: true
             visible: page.loaded
-            columns: page.width >= Kirigami.Units.gridUnit * 46 ? 2 : 1
+            columns: 1
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true
 
             // --- Aktualisierungen ---------------------------------------------------------------
             Section {
+                visible: page.part === "updates"
                 heading: "Aktualisierungen"
                 iconName: "system-software-update"
                 iconFallback: "update-none"
@@ -499,6 +506,7 @@ Kirigami.ScrollablePage {
 
             // --- Kernel -------------------------------------------------------------------------
             Section {
+                visible: page.part === "kernel"
                 heading: "Kernel"
                 iconName: "preferences-system-linux"
                 iconFallback: "preferences-system"
@@ -701,6 +709,7 @@ Kirigami.ScrollablePage {
 
             // --- Grafik und Treiber -------------------------------------------------------------
             Section {
+                visible: page.part === "hardware"
                 heading: "Hardware und Treiber"
                 iconName: "cs-drivers"
                 iconFallback: "video-display"
@@ -844,6 +853,7 @@ Kirigami.ScrollablePage {
 
             // --- Paketquellen -------------------------------------------------------------------
             Section {
+                visible: page.part === "sources"
                 heading: "Paketquellen"
                 iconName: "folder-download"
                 iconFallback: "package-x-generic"
@@ -940,6 +950,7 @@ Kirigami.ScrollablePage {
 
             // --- Aufräumen ----------------------------------------------------------------------
             Section {
+                visible: page.part === "cleanup"
                 heading: "Aufräumen"
                 iconName: "user-trash-full"
                 iconFallback: "edit-clear-all"

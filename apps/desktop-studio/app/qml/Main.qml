@@ -1,6 +1,7 @@
-// Hauptfenster: Seitenleiste links, Seiten rechts.
+// Hauptfenster: Reiter oben (Start, Aussehen, System, Drucker, Vela, Info), darunter die Seite.
 import QtQuick
 import QtQuick.Window
+import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 
@@ -21,7 +22,8 @@ Kirigami.ApplicationWindow {
     // Die Größe vom letzten Mal (nicht im Selbsttest – dort gilt die verlangte Größe). Unter
     // Wayland legt die Fensterverwaltung die Lage fest; gemerkt wird deshalb nur die Größe.
     Component.onCompleted: {
-        openPage(overviewPage)
+        sys = ensurePage(systemPage)
+        show("start", "")
         if (studio.selfTest) {
             return
         }
@@ -67,16 +69,10 @@ Kirigami.ApplicationWindow {
     }
 
     function openPage(component) {
-        let page = livePages.get(component)
-        const fresh = !page
-        if (fresh) {
-            page = component.createObject(pageHolder)
-            if (!page) {
-                console.error("Seite ließ sich nicht anlegen: " + component.errorString())
-                return
-            }
-            livePages.set(component, page)
-            readAt.set(page, Date.now())
+        const fresh = !livePages.has(component)
+        const page = ensurePage(component)
+        if (!page) {
+            return
         }
         if (pageStack.currentItem === page) {
             return
@@ -146,122 +142,304 @@ Kirigami.ApplicationWindow {
         visible: false
     }
 
+    // Kopf: Hauptreiter, rechts Zustand und Aktualisierungen; darunter die Unterreiter.
     // Desktop Studio stellt Plasma ein. In einer anderen Sitzung (etwa Vela) sagt es das deutlich,
     // statt Knöpfe anzubieten, die dort nichts bewirken.
-    header: Kirigami.InlineMessage {
-        visible: !root.studio.plasma
-        position: Kirigami.InlineMessage.Position.Header
-        type: Kirigami.MessageType.Warning
-        text: "Diese Sitzung ist nicht KDE Plasma – erkannt: " + root.studio.sessionName + ". Desktop Studio stellt Plasma ein: "
-              + "Was hier geändert wird, gilt für die Plasma-Sitzung; manches lässt sich nur dort anwenden."
-    }
+    header: ColumnLayout {
+        id: head
 
-    // Von der Übersicht aus zu einer Seite springen; die Seitenleiste zieht mit.
-    function go(name) {
-        const targets = {
-            "wallpaper": [wallpaperAction, wallpaperPage],
-            "layout": [layoutAction, layoutPage],
-            "theme": [themeAction, themePage],
-            "profile": [profileAction, profilePage]
-        }
-        const target = targets[name]
-        if (target) {
-            target[0].checked = true
-            openPage(target[1])
-        }
-    }
+        // Zustand des Systems in einem Wort – aus der Systemseite
+        readonly property bool sysLoaded: root.sys !== null && root.sys.loaded
+        readonly property int sysIssues: !sysLoaded ? 0
+            : (root.sys.info.notes ?? []).length + root.sys.hardwareMissing.length + (root.sys.kernels.reboot ? 1 : 0)
+        readonly property int pendingCount: root.sys !== null && root.sys.backend.checked ? root.sys.pending.length : -1
 
-    QQC2.ActionGroup { id: pageGroup }
+        spacing: 0
 
-    globalDrawer: Kirigami.GlobalDrawer {
-        isMenu: false
-        modal: false
-        collapsible: true
-        title: "Desktop Studio"
-        titleIcon: "preferences-desktop-theme-global"
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: navRow.implicitHeight + Kirigami.Units.largeSpacing
+            Kirigami.Theme.colorSet: Kirigami.Theme.Header
+            Kirigami.Theme.inherit: false
+            color: Kirigami.Theme.backgroundColor
 
-        actions: [
-            Kirigami.Action {
-                text: "Übersicht"
-                icon.name: "view-list-details"
-                checkable: true
-                checked: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(overviewPage)
-            },
-            Kirigami.Action {
-                id: wallpaperAction
+            RowLayout {
+                id: navRow
 
-                text: "Wallpaper"
-                icon.name: "preferences-desktop-wallpaper"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(wallpaperPage)
-            },
-            Kirigami.Action {
-                id: layoutAction
+                anchors.fill: parent
+                anchors.leftMargin: Kirigami.Units.largeSpacing * 2
+                anchors.rightMargin: Kirigami.Units.largeSpacing * 2
+                spacing: Kirigami.Units.largeSpacing
 
-                text: "Layout"
-                icon.name: "preferences-desktop-plasma"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(layoutPage)
-            },
-            Kirigami.Action {
-                id: themeAction
+                QQC2.Label {
+                    visible: root.width >= Kirigami.Units.gridUnit * 52
+                    text: "Desktop Studio"
+                    font.weight: Font.Bold
+                }
+                Rectangle {
+                    implicitWidth: mainRow.implicitWidth + 6
+                    implicitHeight: mainRow.implicitHeight + 6
+                    radius: Kirigami.Units.cornerRadius + 3
+                    color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.06)
+                    border.width: 1
+                    border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.15)
 
-                text: "Theme"
-                icon.name: "preferences-desktop-theme-global"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(themePage)
-            },
-            Kirigami.Action {
-                id: profileAction
+                    Row {
+                        id: mainRow
 
-                text: "Profile"
-                icon.name: "preferences-desktop-activities"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(profilePage)
-            },
-            Kirigami.Action {
-                separator: true
-            },
-            Kirigami.Action {
-                id: systemAction
+                        anchors.centerIn: parent
+                        spacing: 2
 
-                text: "System"
-                icon.name: "computer"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(systemPage)
-            },
-            Kirigami.Action {
-                text: "Drucker"
-                icon.name: "printer"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(printerPage)
-            },
-            Kirigami.Action {
-                text: "Vela"
-                icon.name: "preferences-desktop-display"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(velaPage)
-            },
-            Kirigami.Action {
-                text: "Info"
-                icon.name: "help-about"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(infoPage)
+                        Repeater {
+                            model: root.mainTabs
+
+                            delegate: NavPill {
+                                required property var modelData
+
+                                text: modelData.text
+                                current: root.mainTab === modelData.id
+                                onClicked: root.show(modelData.id, "")
+                            }
+                        }
+                    }
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                QQC2.BusyIndicator {
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                    running: root.sys !== null && root.sys.backend.busy
+                    visible: running
+                }
+                RowLayout {
+                    visible: head.sysLoaded && root.width >= Kirigami.Units.gridUnit * 44
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Rectangle {
+                        implicitWidth: Kirigami.Units.smallSpacing * 2
+                        implicitHeight: implicitWidth
+                        radius: width / 2
+                        color: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                    }
+                    QQC2.Label {
+                        text: head.sysIssues === 0 ? "System in Ordnung" : head.sysIssues === 1 ? "1 Hinweis" : head.sysIssues + " Hinweise"
+                        color: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                        font.weight: Font.DemiBold
+                    }
+                }
+                QQC2.Button {
+                    highlighted: head.pendingCount > 0
+                    icon.name: "system-software-update"
+                    text: head.pendingCount > 0 ? (head.pendingCount === 1 ? "1 Aktualisierung" : head.pendingCount + " Aktualisierungen")
+                        : head.pendingCount === 0 ? "Aktuell" : "Aktualisierungen"
+                    display: root.width >= Kirigami.Units.gridUnit * 40 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+                    Accessible.name: text
+                    onClicked: root.show("system", "updates")
+                }
             }
-        ]
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            visible: root.subTabs[root.mainTab] !== undefined
+            implicitHeight: subRow.implicitHeight
+            Kirigami.Theme.colorSet: Kirigami.Theme.Header
+            Kirigami.Theme.inherit: false
+            color: Kirigami.Theme.backgroundColor
+
+            Row {
+                id: subRow
+
+                anchors.left: parent.left
+                anchors.leftMargin: Kirigami.Units.largeSpacing * 2
+                spacing: Kirigami.Units.gridUnit
+
+                Repeater {
+                    model: root.subTabs[root.mainTab] ?? []
+
+                    delegate: SubTab {
+                        required property var modelData
+
+                        text: modelData.text
+                        current: root.subTab === modelData.id
+                        onClicked: root.show(root.mainTab, modelData.id)
+                    }
+                }
+            }
+        }
+        Kirigami.Separator {
+            Layout.fillWidth: true
+        }
+        Kirigami.InlineMessage {
+            id: sessionNote
+
+            Layout.fillWidth: true
+            visible: !root.studio.plasma
+            position: Kirigami.InlineMessage.Position.Header
+            type: Kirigami.MessageType.Warning
+            text: "Diese Sitzung ist nicht KDE Plasma – erkannt: " + root.studio.sessionName + ". Desktop Studio stellt Plasma ein: "
+                  + "Was hier geändert wird, gilt für die Plasma-Sitzung; manches lässt sich nur dort anwenden."
+        }
     }
 
+    // --- Navigation: Reiter oben (seit 0.21, Entwurf D) ------------------------------------------
+    // Hauptreiter; „Aussehen“ und „System“ haben Unterreiter.
+    readonly property var mainTabs: [
+        { id: "start", text: "Start" },
+        { id: "aussehen", text: "Aussehen" },
+        { id: "system", text: "System" },
+        { id: "drucker", text: "Drucker" },
+        { id: "vela", text: "Vela" },
+        { id: "info", text: "Info" }
+    ]
+    readonly property var subTabs: ({
+        "aussehen": [
+            { id: "desk", text: "Mein Desktop" },
+            { id: "wallpaper", text: "Wallpaper" },
+            { id: "layout", text: "Layout" },
+            { id: "theme", text: "Theme" },
+            { id: "profile", text: "Profile" }
+        ],
+        "system": [
+            { id: "kernel", text: "Kernel & Start" },
+            { id: "hardware", text: "Hardware" },
+            { id: "updates", text: "Aktualisierungen" },
+            { id: "sources", text: "Paketquellen" },
+            { id: "cleanup", text: "Aufräumen" }
+        ]
+    })
+    property string mainTab: "start"
+    // der zuletzt gewählte Unterreiter je Hauptreiter
+    property var subChoice: ({ "aussehen": "desk", "system": "kernel" })
+    readonly property string subTab: subChoice[mainTab] ?? ""
+    // Die Systemseite gibt es von Anfang an: Startseite und Kopfzeile zeigen ihren Stand.
+    property var sys: null
 
+    function ensurePage(component) {
+        let page = livePages.get(component)
+        if (!page) {
+            page = component.createObject(pageHolder)
+            if (!page) {
+                console.error("Seite ließ sich nicht anlegen: " + component.errorString())
+                return null
+            }
+            livePages.set(component, page)
+            readAt.set(page, Date.now())
+        }
+        return page
+    }
+
+    // Einen Reiter öffnen; ohne Unterreiter den zuletzt gewählten.
+    function show(main, sub) {
+        if (subTabs[main]) {
+            const wanted = sub && subTabs[main].some(t => t.id === sub) ? sub : subChoice[main]
+            const next = Object.assign({}, subChoice)
+            next[main] = wanted
+            subChoice = next
+        }
+        mainTab = main
+        const chosen = subChoice[main] ?? ""
+        switch (main) {
+        case "aussehen":
+            openPage({ "desk": overviewPage, "wallpaper": wallpaperPage, "layout": layoutPage,
+                       "theme": themePage, "profile": profilePage }[chosen])
+            break
+        case "system":
+            if (sys) {
+                sys.part = chosen
+            }
+            openPage(systemPage)
+            break
+        case "drucker":
+            openPage(printerPage)
+            break
+        case "vela":
+            openPage(velaPage)
+            break
+        case "info":
+            openPage(infoPage)
+            break
+        default:
+            openPage(startPage)
+        }
+    }
+
+    // Von der Übersicht aus zu einer Seite springen: "wallpaper", "layout", "theme" oder "profile".
+    function go(name) {
+        show("aussehen", name)
+    }
+
+    // Ein Hauptreiter: abgerundetes Feld, gewählt in der Akzentfarbe.
+    component NavPill: QQC2.AbstractButton {
+        id: pill
+
+        property bool current: false
+
+        implicitWidth: pillLabel.implicitWidth + Kirigami.Units.largeSpacing * 3
+        implicitHeight: pillLabel.implicitHeight + Kirigami.Units.smallSpacing * 3
+        Accessible.name: text
+        Accessible.role: Accessible.PageTab
+
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius
+            color: pill.current ? Kirigami.Theme.highlightColor
+                 : pill.hovered || pill.visualFocus ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
+                 : "transparent"
+            border.width: pill.visualFocus ? 1 : 0
+            border.color: Kirigami.Theme.focusColor
+        }
+        contentItem: QQC2.Label {
+            id: pillLabel
+
+            text: pill.text
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.weight: pill.current ? Font.DemiBold : Font.Medium
+            color: pill.current ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+            opacity: pill.current || pill.hovered ? 1 : 0.8
+        }
+    }
+
+    // Ein Unterreiter: Text mit Strich darunter, wenn gewählt.
+    component SubTab: QQC2.AbstractButton {
+        id: tab
+
+        property bool current: false
+
+        implicitWidth: tabLabel.implicitWidth + Kirigami.Units.smallSpacing * 2
+        implicitHeight: tabLabel.implicitHeight + Kirigami.Units.largeSpacing * 2
+        Accessible.name: text
+        Accessible.role: Accessible.PageTab
+
+        background: Item {
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: 2
+                color: tab.current ? Kirigami.Theme.highlightColor
+                     : tab.hovered || tab.visualFocus ? Kirigami.Theme.disabledTextColor : "transparent"
+            }
+        }
+        contentItem: QQC2.Label {
+            id: tabLabel
+
+            text: tab.text
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.weight: tab.current ? Font.DemiBold : Font.Normal
+            opacity: tab.current || tab.hovered ? 1 : 0.8
+        }
+    }
+
+    Component {
+        id: startPage
+        StartPage {
+            studio: root.studio
+            sys: root.sys
+            onGoRequested: (main, sub) => root.show(main, sub)
+        }
+    }
     Component {
         id: overviewPage
         OverviewPage {
@@ -344,19 +522,22 @@ Kirigami.ApplicationWindow {
         property int printerTicks: 0
         property int velaState: 0 // Vela: 0 Einlesen, 1 Rückfrage, 2 Installieren, 3 Foto, 6 erledigt
         property int velaTicks: 0
-        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, systemPage, printerPage, velaPage, infoPage]
-        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "profile", "system", "drucker", "vela", "info"]
+        readonly property var pages: [startPage, overviewPage, wallpaperPage, layoutPage, themePage, profilePage, systemPage, printerPage, velaPage, infoPage]
+        readonly property var names: ["start", "uebersicht", "wallpaper", "layout", "theme", "profile", "system", "drucker", "vela", "info"]
+        // der Weg zu jeder Seite: Hauptreiter, Unterreiter
+        readonly property var routes: [["start", ""], ["aussehen", "desk"], ["aussehen", "wallpaper"], ["aussehen", "layout"], ["aussehen", "theme"],
+                                       ["aussehen", "profile"], ["system", "kernel"], ["drucker", ""], ["vela", ""], ["info", ""]]
 
         function advance() {
             waiting = 0
             settle = 0
             if (step < pages.length) {
-                root.openPage(pages[step])
+                root.show(routes[step][0], routes[step][1])
                 step++
             } else {
                 // Seiten bleiben bestehen: Ein zweiter Besuch zeigt dieselbe Seite, nicht eine neue.
                 const before = root.livePages.get(systemPage)
-                root.openPage(systemPage)
+                root.show("system", "cleanup")
                 root.studio.report("Selbsttest Seiten: " + (before && root.pageStack.currentItem === before && root.livePages.size === pages.length
                     ? "bleiben erhalten (" + root.livePages.size + ")" : "FEHLER – Seite wurde neu angelegt oder fehlt"))
                 root.studio.report("Selbsttest: " + pages.length + " Seiten geöffnet")
@@ -391,13 +572,9 @@ Kirigami.ApplicationWindow {
         function afterPage() {
             if (step === pages.length && !drawerDone) {
                 drawerDone = true
-                shoot(root.globalDrawer.contentItem, "0-seitenleiste", function () {
+                shoot(root.header, "0-kopf", function () {
                     // außerhalb von Plasma auch den Hinweis über den Seiten festhalten
-                    if (!root.studio.plasma && root.header) {
-                        selfTest.shoot(root.header, "0-hinweis", selfTest.advance)
-                    } else {
-                        selfTest.advance()
-                    }
+                    selfTest.advance()
                 })
             } else {
                 advance()
