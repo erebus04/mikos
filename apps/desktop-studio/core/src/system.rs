@@ -296,6 +296,8 @@ pub struct SourceOffer {
     pub enabled: bool,
     /// von Desktop Studio eingetragen (dann lässt sie sich hier auch wieder austragen)
     pub ours: bool,
+    /// Quelle von Arch Linux selbst (multilib) – keine fremde
+    pub official: bool,
 }
 
 /// Paketquellen: was pacman kennt und was sich dazunehmen lässt.
@@ -1233,8 +1235,9 @@ pub fn pending_json(list: &[Pending]) -> String {
 pub const CHAOTIC_KEY: &str = "EF925EA60F33D0CB85C44AD13056513887B78AEB";
 
 /// Die Quellen, die die Seite anbietet: Kennung, Name, Beschreibung, Hinweis, Seite, Anfang der
-/// Markierung in pacman.conf (dieselbe wie im Werkzeug `helper/system-aendern`).
-const SOURCES: [(&str, &str, &str, &str, &str, &str); 1] = [(
+/// Markierung in pacman.conf (dieselbe wie im Werkzeug `helper/system-aendern`). Quellen von
+/// Arch Linux selbst stehen in `OFFICIAL`.
+const SOURCES: [(&str, &str, &str, &str, &str, &str); 2] = [(
     "chaotic-aur",
     "Chaotic-AUR",
     "Fertig gebaute Pakete aus dem AUR (dem Sammelbecken der Arch-Nutzer) – vieles, was es bei Arch Linux nicht gibt, ohne selbst zu bauen.",
@@ -1242,7 +1245,17 @@ const SOURCES: [(&str, &str, &str, &str, &str, &str); 1] = [(
      Wer die Quelle kontrolliert, kann Programme auf diesen Rechner bringen – nur einbinden, wenn daraus wirklich etwas gebraucht wird.",
     "https://aur.chaotic.cx",
     "# >>> Chaotic-AUR – von Desktop Studio eingetragen",
+), (
+    "multilib",
+    "multilib",
+    "32-Bit-Programme und -Bibliotheken von Arch Linux – gebraucht vor allem für Steam, Wine und ältere Spiele.",
+    "Offizielle Quelle von Arch Linux, mit denselben Schlüsseln geprüft wie core und extra.",
+    "https://wiki.archlinux.org/title/Official_repositories#multilib",
+    "# >>> multilib – von Desktop Studio eingetragen",
 )];
+
+/// Quellen aus `SOURCES`, die von Arch Linux selbst stammen.
+const OFFICIAL: [&str; 1] = ["multilib"];
 
 /// Die Paketquellen aus dem Text von /etc/pacman.conf.
 fn read_sources(conf: &str) -> Sources {
@@ -1261,6 +1274,7 @@ fn read_sources(conf: &str) -> Sources {
             url: url.to_string(),
             enabled: active.iter().any(|a| a == id),
             ours: conf.lines().any(|l| l.starts_with(mark)),
+            official: OFFICIAL.contains(id),
         })
         .collect();
     Sources { active, offers }
@@ -1506,6 +1520,22 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 if offer.enabled {
                     return Err(format!("{name} ist schon eingebunden."));
                 }
+                if offer.official {
+                    return Ok(Plan {
+                        title: format!("Paketquelle {name} einbinden?"),
+                        lines: vec![
+                            format!("Paketliste von [{id}] laden (Server wie bei core und extra)"),
+                            format!("Abschnitt [{id}] am Ende von /etc/pacman.conf eintragen"),
+                        ],
+                        note: format!("{} Vorher entsteht ein Snapshot.", offer.warning),
+                        confirm: "Einbinden".into(),
+                        done: format!(
+                            "{name} ist eingebunden. Vor dem ersten Installieren daraus bitte das System aktualisieren, \
+                             damit 32-Bit- und 64-Bit-Pakete zueinander passen."
+                        ),
+                        args: vec!["quelle-einbinden".into(), id.clone()],
+                    });
+                }
                 return Ok(Plan {
                     title: format!("Paketquelle {name} einbinden?"),
                     lines: vec![
@@ -1528,6 +1558,18 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
             }
             if !offer.ours {
                 return Err(format!("{name} wurde nicht von Desktop Studio eingetragen – die Quelle bleibt, wie sie ist."));
+            }
+            if offer.official {
+                return Ok(Plan {
+                    title: format!("Paketquelle {name} austragen?"),
+                    lines: vec![format!("Abschnitt [{id}] aus /etc/pacman.conf entfernen")],
+                    note: "Pakete, die aus dieser Quelle installiert sind, bleiben – sie bekommen dann aber keine Aktualisierungen mehr. \
+                           Das Werkzeug nennt sie am Ende."
+                        .into(),
+                    confirm: "Austragen".into(),
+                    done: format!("{name} ist ausgetragen."),
+                    args: vec!["quelle-entfernen".into(), id.clone()],
+                });
             }
             Ok(Plan {
                 title: format!("Paketquelle {name} austragen?"),
@@ -2573,6 +2615,23 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         assert!(by_hand.offers[0].enabled && !by_hand.offers[0].ours);
         with.sources = by_hand;
         assert!(plan(&with, "quelle-entfernen", &["chaotic-aur".into()]).unwrap_err().starts_with("Chaotic-AUR wurde nicht von Desktop Studio eingetragen"));
+
+        // multilib: Quelle von Arch selbst – kein Schlüssel, keine Zusatzpakete
+        let m = &state.sources.offers[1];
+        assert_eq!((m.id.as_str(), m.enabled, m.official), ("multilib", false, true));
+        assert!(!state.sources.offers[0].official);
+        let p = plan(&state, "quelle-einbinden", &["multilib".into()]).unwrap();
+        assert_eq!(p.lines, ["Paketliste von [multilib] laden (Server wie bei core und extra)", "Abschnitt [multilib] am Ende von /etc/pacman.conf eintragen"]);
+        assert_eq!(p.args, ["quelle-einbinden", "multilib"]);
+        assert!(state.text(0).contains("  zusätzlich:    multilib – nicht eingebunden"));
+        // auskommentiert (wie Arch es ausliefert) zählt nicht; von Desktop Studio eingetragen lässt sich austragen
+        let stock = format!("{conf}#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n");
+        assert!(!read_sources(&stock).offers[1].enabled);
+        let s = read_sources(&format!("{stock}\n# >>> multilib – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n# <<< multilib\n"));
+        assert!(s.offers[1].enabled && s.offers[1].ours && !s.offers[0].enabled);
+        with.sources = s;
+        let p = plan(&with, "quelle-entfernen", &["multilib".into()]).unwrap();
+        assert_eq!(p.lines, ["Abschnitt [multilib] aus /etc/pacman.conf entfernen"]);
     }
 
     #[test]

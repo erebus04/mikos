@@ -39,7 +39,22 @@ Auf echter Hardware prüft nur Mike.
 5. **Paketbau prüft zusätzlich mit den Daten des Notebooks** (`testdata/system-notebook.sh`):
    11 Regeln „eingerichtet“, Bootmenü „linux, linux-lts“, keine verwaisten Pakete, Selbsttest.
 
-## Verbesserungen, nicht umgesetzt (Vorschläge)
+## Umgesetzt in 0.20.0 (13.12., auf Mikes Wort)
+
+- **Seiten bleiben bestehen:** `Main.qml` legt jede Seite einmal an (`livePages`, Elternteil
+  `pageHolder`, damit Kirigami sie beim Leeren der Seitenreihe nicht löscht). Der Selbsttest prüft es
+  („Selbsttest Seiten: bleiben erhalten (9)“).
+- **Seltener neu einlesen:** System, Drucker und Vela (`costlyRefresh`) lesen beim Wiederkommen und
+  beim Aktivieren des Fensters nur neu ein, wenn ihr Stand älter als 30 Sekunden ist; die übrigen
+  Seiten (nur Dateien) wie bisher sofort.
+- **Fingerabdruck für sudo:** `pam_fprintd.so timeout=10`. Berichtigung zum Vorschlag unten:
+  pam_fprintd wartet nicht endlos, sondern von sich aus 30 Sekunden (Handbuchseite pam_fprintd(8)).
+  Neue Einträge bekommen die Grenze gleich; bestehende zieht `mikos-apply` nach.
+- **multilib** als zweite Quelle unter „Paketquellen“ (Quelle von Arch selbst, kein Schlüssel nötig).
+- **Firewall (ufw), fwupd, 7zip** hängen an mikos-desktop; `mikos-apply` schaltet die Firewall
+  einmal ein (eingehend gesperrt, ausgehend erlaubt) und lässt sie danach, wie sie eingestellt ist.
+
+## Verbesserungen – Stand vor 0.20.0 (zur Nachvollziehbarkeit)
 
 - **Seiten am Leben lassen.** `openPage` verwirft die Seite bei jedem Wechsel und baut sie neu;
   Auswahl und Rollposition gehen verloren, die Systemseite liest neu ein. Besser: Seiten einmal

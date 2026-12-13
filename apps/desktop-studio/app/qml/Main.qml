@@ -21,6 +21,7 @@ Kirigami.ApplicationWindow {
     // Die Größe vom letzten Mal (nicht im Selbsttest – dort gilt die verlangte Größe). Unter
     // Wayland legt die Fensterverwaltung die Lage fest; gemerkt wird deshalb nur die Größe.
     Component.onCompleted: {
+        openPage(overviewPage)
         if (studio.selfTest) {
             return
         }
@@ -38,9 +39,56 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Jede Seite wird einmal angelegt und bleibt bestehen: Beim Wechsel gehen Auswahl und
+    // Rollposition nicht verloren, und die Seite muss sich nicht neu aufbauen. Die Seiten hängen
+    // an `pageHolder` – Kirigami löscht beim Leeren der Seitenreihe nur Seiten ohne Elternteil.
+    readonly property var livePages: new Map()  // Komponente → Seite
+    readonly property var readAt: new Map()     // Seite → Zeitpunkt des letzten Einlesens (ms)
+    // Seiten, deren Einlesen etwas kostet (Werkzeuge mit Passwortabfrage, Suche im Netz), lesen
+    // beim Wiederkommen nur neu ein, wenn ihr Stand älter ist als das hier.
+    readonly property int staleAfter: 30000
+
+    Item {
+        id: pageHolder
+
+        visible: false
+    }
+
+    function refreshPage(page) {
+        if (!page || typeof page.refreshFromSystem !== "function") {
+            return
+        }
+        const now = Date.now()
+        if (page.costlyRefresh === true && now - (readAt.get(page) ?? 0) < staleAfter) {
+            return
+        }
+        readAt.set(page, now)
+        page.refreshFromSystem()
+    }
+
     function openPage(component) {
+        let page = livePages.get(component)
+        const fresh = !page
+        if (fresh) {
+            page = component.createObject(pageHolder)
+            if (!page) {
+                console.error("Seite ließ sich nicht anlegen: " + component.errorString())
+                return
+            }
+            livePages.set(component, page)
+            readAt.set(page, Date.now())
+        }
+        if (pageStack.currentItem === page) {
+            return
+        }
         pageStack.clear()
-        pageStack.push(component)
+        pageStack.push(page)
+        // Auf einer anderen Seite kann sich inzwischen etwas geändert haben. Im Selbsttest nicht:
+        // Dort bestimmt der Ablauf, was wann geschieht.
+        if (!fresh && !studio.selfTest) {
+            studio.refresh()
+            refreshPage(page)
+        }
     }
 
     // Text in die Zwischenablage legen (QML kann das nur über ein Textfeld).
@@ -59,10 +107,7 @@ Kirigami.ApplicationWindow {
             return
         }
         studio.refresh()
-        const page = pageStack.currentItem
-        if (page && typeof page.refreshFromSystem === "function") {
-            page.refreshFromSystem()
-        }
+        refreshPage(pageStack.currentItem)
     }
 
     // Ein Vorgang im Hintergrund ist mit einem Programmfehler abgebrochen: Die Seite, die auf ihn
@@ -216,7 +261,6 @@ Kirigami.ApplicationWindow {
         ]
     }
 
-    pageStack.initialPage: overviewPage
 
     Component {
         id: overviewPage
@@ -310,6 +354,11 @@ Kirigami.ApplicationWindow {
                 root.openPage(pages[step])
                 step++
             } else {
+                // Seiten bleiben bestehen: Ein zweiter Besuch zeigt dieselbe Seite, nicht eine neue.
+                const before = root.livePages.get(systemPage)
+                root.openPage(systemPage)
+                root.studio.report("Selbsttest Seiten: " + (before && root.pageStack.currentItem === before && root.livePages.size === pages.length
+                    ? "bleiben erhalten (" + root.livePages.size + ")" : "FEHLER – Seite wurde neu angelegt oder fehlt"))
                 root.studio.report("Selbsttest: " + pages.length + " Seiten geöffnet")
                 Qt.exit(0)
             }

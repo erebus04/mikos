@@ -11,8 +11,8 @@
 #   system-aendern kernel-entfernen standard|lts|lqx   nie den laufenden, nie den letzten
 #   system-aendern liquorix-einbinden             Paketquelle liquorix.net samt Schlüssel eintragen
 #   system-aendern liquorix-entfernen             … und wieder austragen (nur, wenn linux-lqx fehlt)
-#   system-aendern quelle-einbinden chaotic-aur   zusätzliche Paketquelle samt Schlüssel eintragen
-#   system-aendern quelle-entfernen chaotic-aur   … und wieder austragen (nur, wenn hier eingetragen)
+#   system-aendern quelle-einbinden <Kennung>     zusätzliche Paketquelle samt Schlüssel eintragen
+#   system-aendern quelle-entfernen <Kennung>     … und wieder austragen (nur, wenn hier eingetragen)
 #   system-aendern hardware-einrichten REGEL…     Hardware-Regeln einrichten (Pakete, Dienste, feste
 #                                                 Aktion; nur Regeln aus hardware-regeln neben dieser Datei)
 #   system-aendern drucken-einrichten             Druckpakete (feste Liste), Dienste (CUPS, Avahi) und
@@ -95,6 +95,8 @@ readonly CHAOTIC_URL=https://cdn-mirror.chaotic.cx/chaotic-aur
 readonly CHAOTIC_LIST=/etc/pacman.d/chaotic-mirrorlist
 readonly CHAOTIC_BEGIN='# >>> Chaotic-AUR – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)'
 readonly CHAOTIC_END='# <<< Chaotic-AUR'
+readonly MULTILIB_BEGIN='# >>> multilib – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)'
+readonly MULTILIB_END='# <<< multilib'
 # hier merkt sich das Werkzeug, dass es den Schlüssel selbst signiert hat (dann nimmt es ihn auch wieder heraus)
 readonly STATE_DIR=/var/lib/desktop-studio
 
@@ -273,9 +275,46 @@ chaotic_entfernen() {
   fi
 }
 
+# multilib: die 32-Bit-Quelle von Arch Linux. Arch liefert sie auskommentiert mit; eingetragen wird
+# ein eigener, markierter Abschnitt am Ende – so lässt er sich sauber wieder entfernen.
+multilib_present() { grep -qxF '[multilib]' "$CONF"; }
+
+multilib_einbinden() {
+  ! multilib_present || fail "[multilib] steht schon in $CONF."
+  [[ -s /etc/pacman.d/mirrorlist ]] || fail "/etc/pacman.d/mirrorlist fehlt."
+  snapshot_before "dem Einbinden von multilib" selbst
+  # Erst die Paketliste laden, dann eintragen (wie bei Chaotic-AUR) – und nur diese eine Liste.
+  local tmp
+  tmp=$(mktemp)
+  printf '[options]\nArchitecture = auto\nSigLevel = Required DatabaseOptional\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' > "$tmp"
+  "${PACMAN[@]}" -Sy --config "$tmp" || { rm -f "$tmp"; fail "Die Paketliste von multilib ließ sich nicht laden – nicht eingetragen."; }
+  rm -f "$tmp"
+  printf '\n%s\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n%s\n' "$MULTILIB_BEGIN" "$MULTILIB_END" >> "$CONF"
+  echo "Paketquelle [multilib] am Ende von $CONF eingetragen."
+  echo "Vor dem ersten Installieren daraus bitte das System aktualisieren."
+}
+
+multilib_entfernen() {
+  if grep -qxF "$MULTILIB_BEGIN" "$CONF"; then
+    remove_marked "$MULTILIB_BEGIN" "$MULTILIB_END"
+    echo "Paketquelle [multilib] aus $CONF entfernt."
+  elif multilib_present; then
+    fail "[multilib] steht in $CONF, aber nicht von Desktop Studio eingetragen – das bleibt, wie es ist."
+  else
+    fail "[multilib] steht nicht in $CONF."
+  fi
+  rm -f /var/lib/pacman/sync/multilib.db /var/lib/pacman/sync/multilib.db.sig /var/lib/pacman/sync/multilib.files
+  local foreign
+  foreign=$(pacman -Qmq 2> /dev/null | tr '\n' ' ') || foreign=""
+  if [[ -n ${foreign// /} ]]; then
+    echo "Ohne Paketquelle (bleiben installiert, bekommen keine Aktualisierungen mehr): $foreign"
+  fi
+}
+
 quelle() {  # einbinden|entfernen <Kennung>
   case $2 in
     chaotic-aur) "chaotic_$1" ;;
+    multilib) "multilib_$1" ;;
     *) fail "Unbekannte Paketquelle: $2" ;;
   esac
 }
@@ -617,7 +656,9 @@ aktion_ausfuehren() {  # <Aktion>
         echo "sudo nimmt den Fingerabdruck schon an ($pam)."
       else
         cp -p "$pam" "$STATE_DIR/pam-sudo.vorher" 2> /dev/null || { install -d "$STATE_DIR"; cp -p "$pam" "$STATE_DIR/pam-sudo.vorher"; }
-        sed -i '0,/^[[:space:]]*auth[[:space:]]/s//auth      sufficient  pam_fprintd.so  # MikOS (Desktop Studio): Fingerabdruck\n&/' "$pam"
+        # timeout=10: Liegt kein Finger auf (Deckel zu, Rechner am Monitor), fragt sudo nach zehn
+        # Sekunden nach dem Passwort statt nach dreißig (Vorgabe von pam_fprintd).
+        sed -i '0,/^[[:space:]]*auth[[:space:]]/s//auth      sufficient  pam_fprintd.so timeout=10  # MikOS (Desktop Studio): Fingerabdruck\n&/' "$pam"
         grep -q 'pam_fprintd\.so' "$pam" || fail "pam_fprintd ließ sich nicht in $pam eintragen."
         echo "sudo nimmt jetzt auch den Fingerabdruck an ($pam; vorher: $STATE_DIR/pam-sudo.vorher)."
       fi ;;
@@ -823,8 +864,8 @@ case $command in
   kernel-entfernen) (( $# == 1 )) || fail "kernel-entfernen standard|lts|lqx"; kernel_entfernen "$1" ;;
   liquorix-einbinden) (( $# == 0 )) || fail "liquorix-einbinden nimmt keine Argumente."; liquorix_einbinden ;;
   liquorix-entfernen) (( $# == 0 )) || fail "liquorix-entfernen nimmt keine Argumente."; liquorix_entfernen ;;
-  quelle-einbinden) (( $# == 1 )) || fail "quelle-einbinden chaotic-aur"; quelle einbinden "$1" ;;
-  quelle-entfernen) (( $# == 1 )) || fail "quelle-entfernen chaotic-aur"; quelle entfernen "$1" ;;
+  quelle-einbinden) (( $# == 1 )) || fail "quelle-einbinden chaotic-aur|multilib"; quelle einbinden "$1" ;;
+  quelle-entfernen) (( $# == 1 )) || fail "quelle-entfernen chaotic-aur|multilib"; quelle entfernen "$1" ;;
   hardware-einrichten) hardware_einrichten "$@" ;;
   drucken-einrichten) (( $# == 0 )) || fail "drucken-einrichten nimmt keine Argumente."; drucken_einrichten ;;
   drucker-einrichten) (( $# == 2 )) || fail "drucker-einrichten ADRESSE NAME"; drucker_einrichten "$1" "$2" ;;

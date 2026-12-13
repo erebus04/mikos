@@ -147,6 +147,16 @@ Unterschieden:
   Die übrigen Schlüssel aus chaotic-keyring bleiben im Schlüsselbund von pacman, ohne die Quelle
   haben sie nichts mehr zu beglaubigen.
 
+## multilib und Firewall (0.20, 13.12.)
+
+- **multilib** ist eine Quelle von Arch Linux selbst (32-Bit-Pakete), mit den Schlüsseln von Arch
+  geprüft – kein neuer Schlüssel, kein fremder Anbieter. Das Werkzeug trägt einen markierten
+  Abschnitt am Ende von pacman.conf ein und lädt vorher nur diese eine Paketliste.
+- **Firewall:** `ufw`, einmal von `mikos-apply` eingeschaltet – eingehend gesperrt, ausgehend
+  erlaubt (Vorgabe von ufw). mDNS (Drucker- und Gerätesuche) lässt ufw durch. Danach fasst MikOS
+  die Einstellung nicht mehr an; abschalten: `sudo ufw disable`.
+- **Fingerabdruck für sudo:** `timeout=10` verkürzt nur die Wartezeit bis zur Passwortfrage.
+
 ## Liquorix: eine fremde Paketquelle (0.14)
 
 Mike hat am 10.12. entschieden, den Liquorix-Kernel anzubieten, obwohl es ihn nur aus der eigenen

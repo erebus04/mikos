@@ -88,6 +88,10 @@ Kirigami.ScrollablePage {
     }
 
     // Vom Hauptfenster gerufen, wenn es wieder nach vorn kommt.
+    // Das Einlesen kostet hier etwas: Main.qml liest beim Wiederkommen nur neu ein, wenn der
+    // Stand älter als eine halbe Minute ist.
+    readonly property bool costlyRefresh: true
+
     function refreshFromSystem() {
         backend.load()
     }

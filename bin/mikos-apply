@@ -357,6 +357,56 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+step "Fingerabdruck für sudo: Zeitgrenze"
+# pam_fprintd wartet von sich aus 30 Sekunden auf den Finger. Ist der Deckel zu (Notebook am
+# Monitor), dauert jedes sudo so lange, bis die Passwortfrage kommt. Zehn Sekunden reichen.
+# Angefasst wird nur die Zeile, die Desktop Studio eingetragen hat.
+PAM_SUDO=/etc/pam.d/sudo
+if [[ -f $PAM_SUDO ]] && grep -q 'pam_fprintd\.so.*# MikOS (Desktop Studio): Fingerabdruck' "$PAM_SUDO"; then
+  if grep -qE 'pam_fprintd\.so[^#]*timeout=' "$PAM_SUDO"; then
+    ok "gesetzt"
+  elif sed -i -E '/# MikOS \(Desktop Studio\): Fingerabdruck/s/pam_fprintd\.so[[:space:]]+/pam_fprintd.so timeout=10  /' "$PAM_SUDO" \
+      && grep -qE 'pam_fprintd\.so timeout=10' "$PAM_SUDO"; then
+    ok "sudo fragt nach 10 Sekunden ohne Finger nach dem Passwort (bisher 30)"
+  else
+    warn "Zeitgrenze ließ sich nicht in $PAM_SUDO eintragen"
+  fi
+else
+  ok "kein Fingerabdruck für sudo eingerichtet – nichts zu tun"
+fi
+
+# ---------------------------------------------------------------------------
+step "Firewall (ufw)"
+# Eingehende Verbindungen sperren, ausgehende erlauben (Vorgabe von ufw; so hatte es auch CachyOS).
+# Die Suche nach Druckern und Geräten im Netz (mDNS) lässt ufw von sich aus durch. Eingerichtet
+# wird einmal: Wer die Firewall danach umstellt oder abschaltet, behält seine Einstellung.
+FW_MARK=/var/lib/mikos/firewall-eingerichtet
+if ! have ufw; then
+  ok "ufw ist nicht installiert (kommt mit mikos-desktop) – nichts zu tun"
+elif [[ -e $FW_MARK ]]; then
+  ok "schon eingerichtet – bleibt, wie sie eingestellt ist"
+elif systemctl is-enabled --quiet firewalld.service 2> /dev/null; then
+  ok "firewalld ist eingeschaltet – ufw bleibt aus"
+else
+  fw_ok=1
+  if pacman -Qq kdeconnect > /dev/null 2>&1; then
+    ufw allow 1714:1764/udp > /dev/null && ufw allow 1714:1764/tcp > /dev/null || fw_ok=0
+  fi
+  if ((IN_CHROOT)); then
+    # im Installer: nur vormerken, geladen werden die Regeln beim ersten Start
+    sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf && systemctl enable ufw.service > /dev/null 2>&1 || fw_ok=0
+  else
+    ufw --force enable > /dev/null && systemctl enable ufw.service > /dev/null 2>&1 || fw_ok=0
+  fi
+  if ((fw_ok)); then
+    install -d -m 755 "${FW_MARK%/*}" && : > "$FW_MARK"
+    ok "eingeschaltet: eingehend gesperrt, ausgehend erlaubt (ändern: Systemeinstellungen › Firewall; aus: sudo ufw disable)"
+  else
+    warn "Die Firewall ließ sich nicht einschalten (von Hand: sudo ufw enable && sudo systemctl enable ufw)"
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 step "Flatpak-Apps"
 if ((IN_CHROOT)); then
   ok "folgt beim ersten Start (Orca Slicer wird dann im Hintergrund geladen)"

@@ -146,6 +146,15 @@ die CachyOS-Fassung (Mikes Notebook).
   (power-profiles-daemon; fehlte auf Notebooks, plasma-meta bringt es nicht mit).
   Nicht aufgenommen, als Vorschläge an Mike: Firewall (CachyOS hatte ufw), fwupd, 7zip für Ark,
   multilib als weitere Paketquelle in Desktop Studio.
+- **Desktop Studio 0.20.0 und Grundausstattung (13.12., Mikes Wort „so umsetzen“):** Seiten bleiben
+  beim Wechsel bestehen; teure Seiten lesen höchstens alle 30 s neu ein; multilib als Paketquelle;
+  `pam_fprintd.so timeout=10`; mikos-desktop bringt `ufw`, `fwupd`, `7zip`. `mikos-apply`: Schritte
+  „Fingerabdruck für sudo: Zeitgrenze“ und „Firewall (ufw)“ – die Firewall wird einmal eingeschaltet
+  (Merker `/var/lib/mikos/firewall-eingerichtet`), danach nicht mehr angefasst; KDE Connect bekommt
+  seine Ports nur, wenn es installiert ist. Wer per SSH auf den Rechner will: `sudo ufw allow ssh`.
+- **Design der App (13.12.):** Mike wählt die Mischung aus A und B – Zentrale (Startseite mit Zustand,
+  „Mein Desktop“, Einrichten) mit Reitern oben statt Seitenleiste, Listen statt Karten auf den
+  Systemseiten. Entwurf D auf der Design-Fläche; Umbau der App steht aus (Freigabe des Entwurfs).
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch

@@ -29,6 +29,9 @@ depends=(
   # Softwareverwaltung: Shelly (grafisch, für Pakete, AUR und Flatpak; GPL-3.0, aus dem AUR –
   # mikos-repo/aur/shelly-bin) samt Flatpak-Teil
   'shelly-bin' 'shelly-flatpak-backend-bin'
+  # Firewall (mikos-apply schaltet sie einmal ein; Bedienung: Systemeinstellungen › Firewall),
+  # Firmware-Aktualisierungen (fwupdmgr), 7z-Archive in Ark
+  'ufw' 'fwupd' '7zip'
   # Anwendungen
   'onlyoffice-bin' 'helium-browser-bin' 'freecad' 'flatpak'
   # Drucken: Druckdienst, Drucker ohne Treiber im Netz und am USB-Kabel (ipp-usb), Namen im Netz
