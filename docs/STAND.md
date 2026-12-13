@@ -178,6 +178,18 @@ die CachyOS-Fassung (Mikes Notebook).
   hat; dann aus mikos-desktop nehmen. Technisch: flate2 mit zlib des Systems und `crc32fast =1.4.2`,
   weil der Paketbau keine AVX-512-Befehle im Programm zulässt.
   Offen: Flatpaks nur systemweit; Aktualisierungen bleiben unter System; keine Größenangaben.
+- **Entwurf F umgesetzt, Schritte 1 und 2 (13.12., Desktop Studio 0.23.0; Design-Review auf Mikes
+  Wunsch „moderner“):** eine schlanke Kopfzeile (Reiter, Zustand, Aktualisierungen), darunter die
+  Zeile zur Seite (Unterreiter links, Aktionen der Seite und Warteschlange rechts);
+  `pageStack.globalToolBar.style: None` – die Seiten haben keine Titelzeile mehr, ihre `actions`
+  zeigt `Main.qml`. Inhalt mittig mit Höchstbreite (`root.sideMargin`; Seiten mit `ownMargins`
+  setzen die Ränder selbst). Eigene Bausteine `Card.qml` und `PillButton.qml` statt
+  `Kirigami.AbstractCard` und `QQC2.Button` – in allen Seiten ersetzt. Software: Tabelle mit
+  sortierbaren Spalten (`sortBy`, `sorted`), Kategorien als Leiste, Warteschlange als Knopf in der
+  Kopfzeile (`reviewQueue()`), ohne Auswahl weiter die Empfehlungen (Mikes Wahl „wie bisher“).
+  **Offen:** Schritt 3 – Systembereiche als Zeilen. **Neuer Name für die App:** Mike überlegt,
+  bisherige Vorschläge (Basislager, Kompass, MikOS Zentrale, Leitstand, Gipfelbuch) passten nicht;
+  erst sichtbarer Name, später Befehl/Paket/Ordner mit Umzug der gespeicherten Profile.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch
