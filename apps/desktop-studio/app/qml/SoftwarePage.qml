@@ -351,6 +351,34 @@ Kirigami.Page {
                     text: row.app.summary
                 }
             }
+            // Fassung: die der installierten Quelle, sonst die der Quelle, die „Vormerken“ nähme
+            ColumnLayout {
+                id: versionField
+
+                readonly property var source: row.app.sources.find(s => s.installed) ?? row.pick ?? (row.app.sources.length > 0 ? row.app.sources[0] : undefined)
+                readonly property string version: source !== undefined ? source.version : ""
+
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 8
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 8
+                visible: page.width >= Kirigami.Units.gridUnit * 36
+                spacing: 0
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                    elide: Text.ElideRight
+                    text: versionField.version.length > 0 ? versionField.version : "–"
+                    Accessible.name: "Fassung " + text
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                    elide: Text.ElideRight
+                    font: Kirigami.Theme.smallFont
+                    color: Kirigami.Theme.disabledTextColor
+                    text: versionField.source !== undefined && row.app.sources.length > 1 ? "von " + versionField.source.label : "Fassung"
+                }
+            }
             QQC2.Label {
                 visible: row.app.installed && !row.removable
                 color: Kirigami.Theme.positiveTextColor
@@ -617,7 +645,8 @@ Kirigami.Page {
                                         Layout.fillWidth: true
                                         checked: page.detailItem === modelData.item
                                         enabled: modelData.available || modelData.installed
-                                        text: modelData.label + (modelData.installed ? " – installiert" : "")
+                                        text: modelData.label + (modelData.version.length > 0 ? " · Fassung " + modelData.version : "")
+                                            + (modelData.installed ? " – installiert" : "")
                                         onClicked: {
                                             page.detailItem = modelData.item
                                             checked = Qt.binding(() => page.detailItem === modelData.item)
@@ -684,7 +713,6 @@ Kirigami.Page {
                                 }
                                 Repeater {
                                     model: [
-                                        { label: "Fassung laut App-Daten", value: detailView.app.version ?? "" },
                                         { label: "Lizenz", value: detailView.app.license ?? "" },
                                         { label: "Hersteller", value: detailView.app.developer ?? "" },
                                         { label: "Webseite", value: detailView.app.homepage ?? "" }

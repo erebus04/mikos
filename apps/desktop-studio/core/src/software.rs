@@ -55,6 +55,9 @@ pub struct Source {
     pub item: String,
     /// Paketname bzw. Flatpak-Kennung
     pub package: String,
+    /// Fassung, die sich aus dieser Quelle installieren lässt: bei Paketen die der Paketquelle,
+    /// bei Flathub die jüngste laut App-Daten; leer, wenn unbekannt
+    pub version: String,
     /// lässt sich jetzt installieren (steht in einer eingebundenen Quelle)
     pub available: bool,
     /// ist installiert
@@ -159,7 +162,7 @@ pub struct Catalog {
     /// Stichwort → Pakete
     keywords: Vec<(Vec<String>, Vec<String>)>,
     /// Pakete der Quellen ohne App-Daten: Name → (Quelle, installiert)
-    plain: BTreeMap<String, (String, bool)>,
+    plain: BTreeMap<String, (String, bool, String)>,
     arch_data: bool,
     flathub: bool,
     repos: HashSet<String>,
@@ -408,27 +411,28 @@ fn normal_id(id: &str) -> String {
     id.strip_suffix(".desktop").unwrap_or(id).to_lowercase()
 }
 
-/// `pacman -Sl`: je Zeile „Quelle Paket Fassung [installiert]“ → Paket → (Quelle, installiert).
+/// `pacman -Sl`: je Zeile „Quelle Paket Fassung [installiert]“ → Paket → (Quelle, installiert, Fassung).
 /// Steht ein Paket in mehreren Quellen, gilt die erste (wie bei pacman).
-fn parse_sync_list(text: &str) -> BTreeMap<String, (String, bool)> {
+fn parse_sync_list(text: &str) -> BTreeMap<String, (String, bool, String)> {
     let mut map = BTreeMap::new();
     for line in text.lines() {
         let mut f = line.split_whitespace();
-        let (Some(repo), Some(name), Some(_version)) = (f.next(), f.next(), f.next()) else { continue };
-        map.entry(name.to_string()).or_insert_with(|| (repo.to_string(), f.next().is_some()));
+        let (Some(repo), Some(name), Some(version)) = (f.next(), f.next(), f.next()) else { continue };
+        map.entry(name.to_string()).or_insert_with(|| (repo.to_string(), f.next().is_some(), version.to_string()));
     }
     map
 }
 
-fn pacman_source(package: &str, sync: &BTreeMap<String, (String, bool)>, expected_repo: &str) -> Source {
+fn pacman_source(package: &str, sync: &BTreeMap<String, (String, bool, String)>, expected_repo: &str) -> Source {
     match sync.get(package) {
-        Some((repo, installed)) => {
+        Some((repo, installed, version)) => {
             let kind = kind_of_repo(repo);
             Source {
                 kind: kind.into(),
                 label: label(kind).into(),
                 item: format!("paket:{package}"),
                 package: package.into(),
+                version: version.clone(),
                 available: true,
                 installed: *installed,
                 note: if kind == "chaotic" { "Inoffizielles Paket – weder Arch Linux noch MikOS prüfen es.".into() } else { String::new() },
@@ -439,6 +443,7 @@ fn pacman_source(package: &str, sync: &BTreeMap<String, (String, bool)>, expecte
             label: "Arch".into(),
             item: format!("paket:{package}"),
             package: package.into(),
+            version: String::new(),
             available: false,
             installed: false,
             note: if expected_repo == "multilib" {
@@ -553,6 +558,7 @@ impl Catalog {
                 label: "Flathub".into(),
                 item: format!("flatpak:{flat_id}"),
                 package: flat_id.clone(),
+                version: raw.version.clone(),
                 available: true,
                 installed: flatpaks.contains(&flat_id),
                 note: String::new(),
@@ -631,8 +637,8 @@ impl Catalog {
         }
 
         // Pakete der Quellen ohne App-Daten: nur über den Namen zu finden
-        let plain: BTreeMap<String, (String, bool)> =
-            sync.iter().filter(|(name, (repo, _))| matches!(repo.as_str(), "mikos" | "chaotic-aur") && !by_package.contains_key(*name)).map(|(n, v)| (n.clone(), v.clone())).collect();
+        let plain: BTreeMap<String, (String, bool, String)> =
+            sync.iter().filter(|(name, (repo, ..))| matches!(repo.as_str(), "mikos" | "chaotic-aur") && !by_package.contains_key(*name)).map(|(n, v)| (n.clone(), v.clone())).collect();
         let keywords = KEYWORDS
             .lines()
             .map(str::trim)
@@ -640,7 +646,7 @@ impl Catalog {
             .filter_map(|l| l.split_once('='))
             .map(|(words, packages)| (words.split(',').map(|w| w.trim().to_lowercase()).filter(|w| !w.is_empty()).collect(), packages.split_whitespace().map(str::to_string).collect()))
             .collect();
-        let repos = sync.values().map(|(repo, _)| repo.clone()).collect();
+        let repos = sync.values().map(|(repo, ..)| repo.clone()).collect();
         Catalog { apps, by_package, keywords, plain, arch_data, flathub, repos, notes }
     }
 
@@ -758,7 +764,7 @@ impl Catalog {
         let mut out: Vec<Brief> = hits.into_iter().take(limit).map(|(_, a)| Brief::from(a)).collect();
         // Pakete ohne App-Daten (MikOS, Chaotic-AUR): über den Namen
         if q.len() >= 3 && category.is_empty() && out.len() < limit {
-            for (name, (repo, installed)) in &self.plain {
+            for (name, (repo, installed, _)) in &self.plain {
                 let kind = kind_of_repo(repo);
                 let wanted = match filter {
                     "" | "alle" => true,
@@ -947,6 +953,7 @@ mod tests {
     const FLAT: &str = r#"<components version="0.8" origin="flatpak">
   <component type="desktop-application">
     <id>org.kde.kdenlive</id><name>Kdenlive</name><summary>Video editor</summary>
+    <releases><release version="26.12.0" timestamp="2"/><release version="26.08.3"/></releases>
     <bundle type="flatpak" runtime="org.kde.Platform/x86_64/6.9">app/org.kde.kdenlive/x86_64/stable</bundle>
     <icon type="cached" height="64" width="64">org.kde.kdenlive.png</icon>
   </component>
@@ -1025,6 +1032,8 @@ mod tests {
         let k = c.app("org.kde.kdenlive").expect("Kdenlive");
         assert_eq!((k.name.as_str(), k.summary.as_str()), ("Kdenlive", "Video-Editor"));
         assert_eq!(k.sources.iter().map(|s| (s.kind.as_str(), s.item.as_str(), s.available, s.installed)).collect::<Vec<_>>(), [("arch", "paket:kdenlive", true, false), ("flathub", "flatpak:org.kde.kdenlive", true, false)]);
+        // Fassung je Quelle: die der Paketquelle bzw. die jüngste laut App-Daten von Flathub
+        assert_eq!(k.sources.iter().map(|s| s.version.as_str()).collect::<Vec<_>>(), ["26.08.2-1", "26.12.0"]);
         assert!(k.icon.ends_with("archlinux-arch-extra/64x64/kdenlive_kdenlive.jxl"), "{}", k.icon);
         assert_eq!(k.categories, ["video"]);
         assert!(k.recommended);
@@ -1034,10 +1043,10 @@ mod tests {
         assert_eq!(b.categories, ["spiele", "system"]);
         // multilib nicht eingebunden: bekannt, aber nicht verfügbar
         let s = c.app("com.valvesoftware.steam").unwrap();
-        assert!(!s.sources[0].available && s.sources[0].note.contains("multilib") && !s.recommended);
+        assert!(!s.sources[0].available && s.sources[0].note.contains("multilib") && !s.recommended && s.sources[0].version.is_empty());
         // Paket von MikOS ohne App-Daten: aus der Empfehlungsliste, installiert (auch mit deutscher Markierung)
         let o = c.app("paket:onlyoffice-bin").unwrap();
-        assert_eq!((o.name.as_str(), o.sources[0].kind.as_str(), o.installed(), o.recommended), ("OnlyOffice", "mikos", true, true));
+        assert_eq!((o.name.as_str(), o.sources[0].kind.as_str(), o.installed(), o.recommended, o.sources[0].version.as_str()), ("OnlyOffice", "mikos", true, true, "9.0-1"));
         let home = c.home();
         assert!(home.arch_data && home.flathub && home.chaotic && !home.multilib && home.notes.is_empty(), "{home:?}");
         assert_eq!(home.categories.iter().find(|c| c.id == "video").unwrap().count, 1);
