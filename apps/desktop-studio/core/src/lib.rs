@@ -22,6 +22,7 @@ pub mod profile;
 pub mod report;
 pub mod run;
 pub mod sketch;
+pub mod software;
 pub mod store;
 pub mod system;
 pub mod vela;

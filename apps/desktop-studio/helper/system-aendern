@@ -11,6 +11,8 @@
 #   system-aendern kernel-entfernen standard|lts|lqx   nie den laufenden, nie den letzten
 #   system-aendern liquorix-einbinden             Paketquelle liquorix.net samt Schlüssel eintragen
 #   system-aendern liquorix-entfernen             … und wieder austragen (nur, wenn linux-lqx fehlt)
+#   system-aendern software-installieren paket:NAME|flatpak:KENNUNG …   Apps installieren (Reiter Software)
+#   system-aendern software-entfernen paket:NAME|flatpak:KENNUNG       eine App entfernen
 #   system-aendern quelle-einbinden <Kennung>     zusätzliche Paketquelle samt Schlüssel eintragen
 #   system-aendern quelle-entfernen <Kennung>     … und wieder austragen (nur, wenn hier eingetragen)
 #   system-aendern hardware-einrichten REGEL…     Hardware-Regeln einrichten (Pakete, Dienste, feste
@@ -309,6 +311,84 @@ multilib_entfernen() {
   if [[ -n ${foreign// /} ]]; then
     echo "Ohne Paketquelle (bleiben installiert, bekommen keine Aktualisierungen mehr): $foreign"
   fi
+}
+
+# --- Software (Reiter „Software“, seit 0.22) -----------------------------------------------------
+# Apps installieren und entfernen: Pakete aus den eingebundenen Paketquellen (pacman) und Flatpaks
+# von Flathub (für alle Benutzer). Angenommen werden nur „paket:NAME“ und „flatpak:KENNUNG“; jeder
+# Name wird geprüft – ein Paket muss in einer eingebundenen Quelle stehen, Flathub muss als Quelle
+# des Systems eingerichtet sein. Das AUR ist nicht dabei.
+readonly SOFTWARE_GESCHUETZT='^(mikos-.*|linux|linux-lts|linux-lqx|linux-firmware.*|base|base-devel|pacman|systemd.*|glibc|sudo|polkit|bash|coreutils|filesystem|mkinitcpio|limine.*|snapper|snap-pac|btrfs-progs|networkmanager|sddm|plasma-desktop|plasma-workspace|kwin|flatpak|pipewire.*|wireplumber|mesa|archlinux-keyring)$'
+
+software_teilen() {  # <Einträge …> → füllt SW_PAKETE und SW_FLATPAKS
+  SW_PAKETE=() SW_FLATPAKS=()
+  local item name
+  (( $# > 0 )) || fail "Nichts angegeben."
+  (( $# <= 40 )) || fail "Zu viele Einträge auf einmal (höchstens 40)."
+  for item in "$@"; do
+    name=${item#*:}
+    case $item in
+      paket:*)
+        [[ $name =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]] || fail "Kein gültiger Paketname: $name"
+        SW_PAKETE+=("$name") ;;
+      flatpak:*)
+        [[ $name =~ ^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$ ]] || fail "Keine gültige Flatpak-Kennung: $name"
+        SW_FLATPAKS+=("$name") ;;
+      *) fail "Unbekannter Eintrag: $item (erwartet paket:NAME oder flatpak:KENNUNG)" ;;
+    esac
+  done
+}
+
+flathub_da() { command -v flatpak > /dev/null && flatpak remotes --system --columns=name 2> /dev/null | grep -qx flathub; }
+
+software_installieren() {
+  software_teilen "$@"
+  local p known
+  if (( ${#SW_PAKETE[@]} )); then
+    known=$(pacman -Slq) || fail "Die Paketlisten ließen sich nicht lesen."
+    for p in "${SW_PAKETE[@]}"; do
+      grep -qxF -- "$p" <<< "$known" || fail "Das Paket $p steht in keiner eingebundenen Paketquelle."
+    done
+  fi
+  if (( ${#SW_FLATPAKS[@]} )); then
+    flathub_da || fail "Flathub ist nicht als Quelle des Systems eingerichtet (flatpak remotes --system)."
+  fi
+  if (( ${#SW_PAKETE[@]} )); then
+    snapshot_before "dem Installieren von ${SW_PAKETE[*]}"
+    echo "==> Pakete: ${SW_PAKETE[*]}"
+    "${PACMAN[@]}" -S --needed -- "${SW_PAKETE[@]}" || fail "Die Pakete ließen sich nicht installieren – nichts davon ist installiert."
+  fi
+  if (( ${#SW_FLATPAKS[@]} )); then
+    echo "==> Flathub: ${SW_FLATPAKS[*]}"
+    flatpak install --system --noninteractive -y flathub "${SW_FLATPAKS[@]}" \
+      || fail "Die Flatpak-Apps ließen sich nicht installieren${SW_PAKETE[*]:+ (die Pakete sind installiert)}."
+  fi
+  echo "Installiert."
+}
+
+software_entfernen() {
+  (( $# == 1 )) || fail "software-entfernen paket:NAME|flatpak:KENNUNG"
+  software_teilen "$1"
+  local p weg
+  if (( ${#SW_FLATPAKS[@]} )); then
+    p=${SW_FLATPAKS[0]}
+    flatpak info --system "$p" > /dev/null 2>&1 || fail "Die Flatpak-App $p ist nicht für alle Benutzer installiert."
+    flatpak uninstall --system --noninteractive -y "$p" || fail "$p ließ sich nicht entfernen."
+    echo "Entfernt: $p"
+    return 0
+  fi
+  p=${SW_PAKETE[0]}
+  installed "$p" || fail "Das Paket $p ist nicht installiert."
+  # Was mit entfernt würde (das Paket und was nur es gebraucht hat): Gehört etwas davon zum
+  # System, wird nichts entfernt. Braucht ein anderes Paket dieses hier, lehnt pacman selbst ab.
+  weg=$(pacman -Rs --print --print-format '%n' -- "$p" 2>&1) || fail "Das Paket $p lässt sich nicht entfernen: $(tail -n 3 <<< "$weg" | tr '\n' ' ')"
+  if grep -Eq "$SOFTWARE_GESCHUETZT" <<< "$weg"; then
+    fail "Das Entfernen von $p nähme Teile des Systems mit ($(grep -E "$SOFTWARE_GESCHUETZT" <<< "$weg" | tr '\n' ' ')) – abgelehnt."
+  fi
+  snapshot_before "dem Entfernen von $p"
+  echo "==> Entfernen: $(tr '\n' ' ' <<< "$weg")"
+  "${PACMAN[@]}" -Rs -- "$p" || fail "$p ließ sich nicht entfernen."
+  echo "Entfernt: $p"
 }
 
 quelle() {  # einbinden|entfernen <Kennung>
@@ -864,6 +944,8 @@ case $command in
   kernel-entfernen) (( $# == 1 )) || fail "kernel-entfernen standard|lts|lqx"; kernel_entfernen "$1" ;;
   liquorix-einbinden) (( $# == 0 )) || fail "liquorix-einbinden nimmt keine Argumente."; liquorix_einbinden ;;
   liquorix-entfernen) (( $# == 0 )) || fail "liquorix-entfernen nimmt keine Argumente."; liquorix_entfernen ;;
+  software-installieren) software_installieren "$@" ;;
+  software-entfernen) software_entfernen "$@" ;;
   quelle-einbinden) (( $# == 1 )) || fail "quelle-einbinden chaotic-aur|multilib"; quelle einbinden "$1" ;;
   quelle-entfernen) (( $# == 1 )) || fail "quelle-entfernen chaotic-aur|multilib"; quelle entfernen "$1" ;;
   hardware-einrichten) hardware_einrichten "$@" ;;

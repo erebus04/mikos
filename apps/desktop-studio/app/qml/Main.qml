@@ -287,6 +287,7 @@ Kirigami.ApplicationWindow {
     readonly property var mainTabs: [
         { id: "start", text: "Start" },
         { id: "aussehen", text: "Aussehen" },
+        { id: "software", text: "Software" },
         { id: "system", text: "System" },
         { id: "drucker", text: "Drucker" },
         { id: "vela", text: "Vela" },
@@ -300,6 +301,10 @@ Kirigami.ApplicationWindow {
             { id: "theme", text: "Theme" },
             { id: "profile", text: "Profile" }
         ],
+        "software": [
+            { id: "discover", text: "Entdecken" },
+            { id: "installed", text: "Installiert" }
+        ],
         "system": [
             { id: "kernel", text: "Kernel & Start" },
             { id: "hardware", text: "Hardware" },
@@ -310,7 +315,7 @@ Kirigami.ApplicationWindow {
     })
     property string mainTab: "start"
     // der zuletzt gewählte Unterreiter je Hauptreiter
-    property var subChoice: ({ "aussehen": "desk", "system": "kernel" })
+    property var subChoice: ({ "aussehen": "desk", "software": "discover", "system": "kernel" })
     readonly property string subTab: subChoice[mainTab] ?? ""
     // Die Systemseite gibt es von Anfang an: Startseite und Kopfzeile zeigen ihren Stand.
     property var sys: null
@@ -344,6 +349,14 @@ Kirigami.ApplicationWindow {
             openPage({ "desk": overviewPage, "wallpaper": wallpaperPage, "layout": layoutPage,
                        "theme": themePage, "profile": profilePage }[chosen])
             break
+        case "software": {
+            const software = ensurePage(softwarePage)
+            if (software) {
+                software.part = chosen
+            }
+            openPage(softwarePage)
+            break
+        }
         case "system":
             if (sys) {
                 sys.part = chosen
@@ -464,6 +477,10 @@ Kirigami.ApplicationWindow {
         ProfilePage {}
     }
     Component {
+        id: softwarePage
+        SoftwarePage {}
+    }
+    Component {
         id: systemPage
         SystemPage {}
     }
@@ -522,11 +539,13 @@ Kirigami.ApplicationWindow {
         property int printerTicks: 0
         property int velaState: 0 // Vela: 0 Einlesen, 1 Rückfrage, 2 Installieren, 3 Foto, 6 erledigt
         property int velaTicks: 0
-        readonly property var pages: [startPage, overviewPage, wallpaperPage, layoutPage, themePage, profilePage, systemPage, printerPage, velaPage, infoPage]
-        readonly property var names: ["start", "uebersicht", "wallpaper", "layout", "theme", "profile", "system", "drucker", "vela", "info"]
+        readonly property var pages: [startPage, overviewPage, wallpaperPage, layoutPage, themePage, profilePage, softwarePage, systemPage, printerPage, velaPage, infoPage]
+        readonly property var names: ["start", "uebersicht", "wallpaper", "layout", "theme", "profile", "software", "system", "drucker", "vela", "info"]
+        property int softwareState: 0 // Software: 0 Einlesen, 1 Foto der Startansicht, 2 App-Seite mit Warteschlange, 3 erledigt
+        property int softwareTicks: 0
         // der Weg zu jeder Seite: Hauptreiter, Unterreiter
         readonly property var routes: [["start", ""], ["aussehen", "desk"], ["aussehen", "wallpaper"], ["aussehen", "layout"], ["aussehen", "theme"],
-                                       ["aussehen", "profile"], ["system", "kernel"], ["drucker", ""], ["vela", ""], ["info", ""]]
+                                       ["aussehen", "profile"], ["software", "discover"], ["system", "kernel"], ["drucker", ""], ["vela", ""], ["info", ""]]
 
         function advance() {
             waiting = 0
@@ -731,6 +750,35 @@ Kirigami.ApplicationWindow {
                     wallpaperShot = 2
                     return
                 }
+            }
+            if (names[step - 1] === "software" && current && current.backend && softwareState < 3) {
+                if (softwareState === 0) {
+                    // die App-Daten werden im Hintergrund gelesen
+                    if (!current.backend.ready && ++softwareTicks < 120) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Software: " + current.selfTestSummary())
+                    softwareState = 1
+                    settle = 2
+                    return
+                }
+                if (softwareState === 1) {
+                    if (settle > 0) {
+                        settle--
+                        return
+                    }
+                    softwareState = 2
+                    shoot(root.pageStack, step + "-software", function () {
+                        // danach: eine App vormerken und öffnen
+                        if (!current.selfTestOpen()) {
+                            selfTest.softwareState = 3
+                        }
+                    })
+                    return
+                }
+                softwareState = 3
+                settle = 2
+                return
             }
             if (names[step - 1] === "system" && current && current.backend && systemState < 10) {
                 // einlesen abwarten, dann nach Updates suchen (im Paketbau antwortet eine Attrappe);
@@ -1102,7 +1150,7 @@ Kirigami.ApplicationWindow {
                 return
             }
             shoot(root.pageStack, step + "-" + names[step - 1] + (names[step - 1] === "uebersicht" ? "-alle"
-                  : names[step - 1] === "wallpaper" || names[step - 1] === "system" || names[step - 1] === "drucker" || names[step - 1] === "vela" ? "-ende" : ""), afterPage)
+                  : names[step - 1] === "wallpaper" || names[step - 1] === "software" || names[step - 1] === "system" || names[step - 1] === "drucker" || names[step - 1] === "vela" ? "-ende" : ""), afterPage)
         }
     }
 }

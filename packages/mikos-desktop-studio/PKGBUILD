@@ -14,7 +14,9 @@ url="https://github.com/erebus04/mikos"
 license=('GPL-3.0-or-later' 'MIT' 'Apache-2.0' 'Zlib' 'Unicode-3.0')
 # pacman-contrib: checkupdates und paccache für die Seite „System“; polkit: deren Werkzeuge
 # vulkan-tools: vulkaninfo prüft auf der Seite Vela, ob die Grafikkarte Vulkan 1.4 kann
-depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'pacman-contrib' 'polkit' 'vulkan-tools')
+# archlinux-appstream-data: App-Daten für den Reiter Software; kimageformats und libjxl: deren Symbole (JPEG XL)
+depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'pacman-contrib' 'polkit' 'vulkan-tools'
+         'archlinux-appstream-data' 'kimageformats' 'libjxl')
 optdepends=(
   'plasma-workspace: Wallpaper als Desktop-Hintergrund setzen (plasma-apply-wallpaperimage)'
   'kconfig: Wallpaper als Sperrbildschirm setzen (kwriteconfig6)'
@@ -238,6 +240,15 @@ JSON
   # checkupdates (testdata/system-beispiel.sh), einmal mit dem, was die Bauumgebung hergibt
   local sysdemo="$srcdir/system-beispiel"
   bash "$_app/testdata/system-beispiel.sh" "$sysdemo"
+  # Reiter Software: App-Daten von Arch (vier Apps) und die Paketlisten dazu
+  bash "$_app/testdata/software-daten.sh" "$sysdemo"
+  printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --software)
+  grep -qxF 'Apps:            6 (4 installiert)' <<< "$printed" \
+    && grep -qxF 'App-Daten:       Arch Linux: ja, Flathub: nein' <<< "$printed" \
+    && grep -qxF '  OnlyOffice – Büropaket für Texte, Tabellen und Präsentationen [MikOS (installiert)]' <<< "$printed" \
+    && grep -qxF '  Kdenlive – Video-Editor [Arch]' <<< "$printed" \
+    && DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --software bildbearbeitung | grep -qxF '  GIMP – Bildbearbeitung [Arch (installiert)]' \
+    || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe von --software sieht nicht aus wie erwartet." >&2; return 1; }
   # nur die Hardware-Regeln als „Werkzeug“, damit die Seite sie liest
   install -Dm644 "$_app/helper/hardware-regeln" "$srcdir/regeln/hardware-regeln"
   printf 'SYSTEM_TOOL_DIR="%s"\n' "$srcdir/regeln" > "$srcdir/regeln.conf"
@@ -301,6 +312,7 @@ JSON
   # Die Beispieldaten oben decken den Fall „alles in Ordnung“ nicht ab.
   local nbdemo="$srcdir/system-notebook"
   bash "$_app/testdata/system-notebook.sh" "$nbdemo" > /dev/null
+  bash "$_app/testdata/software-daten.sh" "$nbdemo"
   printed=$(DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" DESKTOP_STUDIO_SYSTEM_ROOT="$nbdemo/root" PATH="$nbdemo/stubs:$PATH" "$app" --system)
   [[ $(grep -c '^Hardware: .*: eingerichtet$' <<< "$printed") == 11 ]] && ! grep -q '^Hardware: .*fehlt' <<< "$printed" \
     && grep -qxF 'Bootmenü:        MikOS (/boot/limine.conf): linux, linux-lts' <<< "$printed" \
@@ -331,9 +343,9 @@ JSON
     echo "mikos-desktop-studio: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
     return 1
   fi
-  grep -q 'Selbsttest: 10 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
+  grep -q 'Selbsttest: 11 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
   # Seiten bleiben beim Wechsel bestehen (seit 0.20): Der zweite Besuch zeigt dieselbe Seite.
-  grep -qF 'Selbsttest Seiten: bleiben erhalten (10)' "$out" || { cat "$out"; echo "mikos-desktop-studio: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
+  grep -qF 'Selbsttest Seiten: bleiben erhalten (11)' "$out" || { cat "$out"; echo "mikos-desktop-studio: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
   # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.
@@ -484,6 +496,9 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
   [[ $(ls "$data/desktop-studio/profiles" | tr '\n' ' ') == "abend selbsttest vor-dem-letzten-wechsel " ]] \
     && grep -qF '"name": "Stand vor dem letzten Profilwechsel"' "$data/desktop-studio/profiles/vor-dem-letzten-wechsel/profil.json" \
     || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
+  # Reiter Software: App-Daten gelesen, Suche nach Aufgabe, Plan für die erste freie Empfehlung
+  grep -qxF 'Selbsttest Software: 6 Apps, 6 empfohlen, 4 installiert; Arch-Daten: ja, Flathub: nein; Suche „videoschnitt“: Kdenlive; Plan: VLC media player installieren?' "$out" \
+    || { grep 'Selbsttest Software' "$out"; echo "mikos-desktop-studio: Der Reiter Software im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Aktualisierungen fand die zwei der Attrappe
   grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
     && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-lts ist schon installiert. | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-lts entfernen? | kernel-entfernen standard: linux läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | hardware-einrichten: Hardware einrichten (2 Punkte)? | standard-kernel lts: linux-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-lts steht schon im Bootmenü. | aktualisieren mesa: System aktualisieren?' "$out" \

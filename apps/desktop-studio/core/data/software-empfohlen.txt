@@ -1,0 +1,51 @@
+# Empfohlen von MikOS. Kategorie | paket:NAME oder flatpak:KENNUNG | Name | Beschreibung
+# Name und Beschreibung nur bei Paketen ohne App-Daten (MikOS). Reihenfolge = Reihenfolge der Anzeige.
+Büro | paket:onlyoffice-bin | OnlyOffice | Büropaket für Texte, Tabellen und Präsentationen
+Büro | paket:libreoffice-fresh
+Büro | paket:okular
+Internet | paket:helium-browser-bin | Helium | Schlanker Browser auf Chromium-Basis, ohne Ballast
+Internet | paket:firefox
+Internet | paket:thunderbird
+Internet | paket:signal-desktop
+Internet | paket:telegram-desktop
+Internet | paket:discord
+Internet | paket:element-desktop
+Internet | paket:qbittorrent
+Internet | paket:remmina
+Bild und Foto | paket:gimp
+Bild und Foto | paket:krita
+Bild und Foto | paket:inkscape
+Bild und Foto | paket:darktable
+Bild und Foto | paket:digikam
+Video und Ton | paket:vlc
+Video und Ton | paket:mpv
+Video und Ton | paket:kdenlive
+Video und Ton | paket:obs-studio
+Video und Ton | paket:audacity
+Video und Ton | paket:handbrake
+Video und Ton | paket:elisa
+3D-Druck und CAD | paket:freecad
+3D-Druck und CAD | flatpak:com.orcaslicer.OrcaSlicer
+3D-Druck und CAD | paket:prusa-slicer
+3D-Druck und CAD | paket:blender
+3D-Druck und CAD | paket:kicad
+3D-Druck und CAD | paket:openscad
+Spiele | paket:steam
+Spiele | paket:lutris
+Spiele | flatpak:com.heroicgameslauncher.hgl
+Spiele | flatpak:com.usebottles.bottles
+Spiele | paket:prismlauncher
+Entwicklung | paket:code
+Entwicklung | paket:kate
+Entwicklung | paket:zed
+Entwicklung | paket:meld
+Entwicklung | paket:virt-manager
+Entwicklung | flatpak:io.podman_desktop.PodmanDesktop
+System | paket:btrfs-assistant
+System | paket:partitionmanager
+System | paket:gparted
+System | paket:filelight
+System | paket:keepassxc
+System | paket:bitwarden
+System | paket:kdeconnect
+System | paket:yakuake

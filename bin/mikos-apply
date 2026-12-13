@@ -415,6 +415,13 @@ elif have flatpak; then
     && flatpak install -y --noninteractive flathub com.orcaslicer.OrcaSlicer \
     && ok "Orca Slicer installiert" \
     || warn "Orca Slicer konnte nicht installiert werden (Netzwerk?)"
+  # App-Daten von Flathub (Namen, Beschreibungen, Symbole): Daraus liest Desktop Studio im Reiter
+  # „Software“, was es bei Flathub gibt. flatpak frischt sie bei jeder Aktualisierung selbst auf.
+  if flatpak update --system --appstream > /dev/null 2>&1 && [[ -f /var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz ]]; then
+    ok "App-Daten von Flathub sind da (Desktop Studio, Reiter Software)"
+  else
+    warn "Die App-Daten von Flathub ließen sich nicht laden (Netzwerk?) – der Reiter Software zeigt dann nur Arch und MikOS"
+  fi
 else
   warn "flatpak ist nicht installiert"
 fi

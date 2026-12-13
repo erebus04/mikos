@@ -5,6 +5,7 @@
 //! `desktop-studio --system`    gibt den Stand des Systems aus (Kernel, Treiber, Aufräumen, Updates)
 //! `desktop-studio --hardware-fehlt`  nennt die Hardware-Regeln, bei denen etwas fehlt (für mikos-apply)
 //! `desktop-studio --drucker`   gibt den Stand der Drucker aus (Druckdienst, eingerichtet, gefunden)
+//! `desktop-studio --software [SUCHE]`  Apps: Zahlen und Empfehlungen oder die Treffer einer Suche
 //! `desktop-studio --vela`      gibt aus, ob Vela installiert ist und ob der Rechner es tragen kann
 //! `desktop-studio --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
@@ -15,6 +16,7 @@ mod imaging;
 mod layouts;
 mod printers;
 mod profiles;
+mod software;
 mod system;
 mod vela;
 mod themes;
@@ -40,6 +42,9 @@ Aufruf: desktop-studio [Option]
                   leer, wenn nichts fehlt) – für „system-aendern hardware-einrichten“
   --drucker       Druckdienst, eingerichtete und gefundene Drucker ausgeben (nur lesend, sucht
                   ein paar Sekunden im Netz)
+  --software [SUCHE]
+                  Apps von Arch Linux, MikOS und Flathub: Zahlen und Empfehlungen, oder die
+                  Treffer einer Suche (nur lesend)
   --vela          Vela: installiert?, Voraussetzungen (Prozessor, Grafik, Kernel), was dazukäme
   --crop BILD BxH [LAGE]
                   Bild für einen Bildschirm der Größe BxH zuschneiden (z. B. 5120x1440) und im
@@ -135,6 +140,12 @@ fn main() {
         let session = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
         let state = desktop_studio_core::vela::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system(), &tools, &session);
         println!("{}", state.text());
+        return;
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--software") {
+        let catalog = desktop_studio_core::software::Catalog::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system());
+        println!("{}", catalog.text(args.get(pos + 1).map(String::as_str).unwrap_or("")));
         return;
     }
 
