@@ -27,6 +27,8 @@ Kirigami.Page {
     property string detailItem: ""
     // Warteschlange: [{ item, name, label }]
     property var queue: []
+    // Rollposition der Liste, bevor eine App geöffnet wurde
+    property real listY: 0
     // die Ausgabe des letzten Eingriffs zeigen
     property bool showLog: false
     // Rückfrage vor „Jetzt installieren“ und „Entfernen“
@@ -114,10 +116,26 @@ Kirigami.Page {
         if (id.startsWith("paket:") && JSON.parse(backend.app(id)).id === undefined) {
             return
         }
+        // die Stelle in der Liste merken und die App-Seite von oben zeigen – sonst stünde der
+        // Zurück-Knopf außerhalb des sichtbaren Bereichs, wenn die Liste weit unten stand
+        listY = scroll.contentItem.contentY
         detailId = id
         const app = JSON.parse(backend.app(id))
         const source = (app.sources ?? []).find(s => s.installed) ?? defaultSource(app)
         detailItem = source ? source.item : ""
+        scroll.contentItem.contentY = 0
+    }
+
+    // Von der App-Seite zurück zur Liste, an die Stelle von vorher.
+    function closeApp() {
+        if (detailId.length === 0) {
+            return
+        }
+        const y = listY
+        detailId = ""
+        Qt.callLater(() => {
+            scroll.contentItem.contentY = Math.max(0, Math.min(y, scroll.contentItem.contentHeight - scroll.contentItem.height))
+        })
     }
 
     // Erst zeigen, dann tun: den Plan holen und die Rückfrage öffnen.
@@ -178,7 +196,10 @@ Kirigami.Page {
     padding: 0
     Component.onCompleted: backend.load()
 
-    onPartChanged: detailId = ""
+    onPartChanged: {
+        detailId = ""
+        listY = 0
+    }
 
     Connections {
         target: page.backend
@@ -192,6 +213,15 @@ Kirigami.Page {
     }
 
     actions: [
+        // Zurück von der App-Seite: auch in der Titelzeile, damit der Weg immer zu sehen ist
+        Kirigami.Action {
+            text: page.part === "installed" ? "Zurück zu Installiert" : "Zurück zur Liste"
+            icon.name: "go-previous"
+            visible: page.detailId.length > 0
+            displayHint: Kirigami.DisplayHint.KeepVisible
+            shortcut: page.detailId.length > 0 ? "Esc" : ""
+            onTriggered: page.closeApp()
+        },
         Kirigami.Action {
             text: "Neu einlesen"
             icon.name: "view-refresh"
@@ -481,10 +511,9 @@ Kirigami.Page {
                         spacing: Kirigami.Units.largeSpacing
 
                         QQC2.Button {
-                            flat: true
                             icon.name: "go-previous"
-                            text: page.part === "installed" ? "Zurück zu Installiert" : page.searching ? "Zurück zur Suche" : "Zurück"
-                            onClicked: page.detailId = ""
+                            text: page.part === "installed" ? "Zurück zu Installiert" : page.searching ? "Zurück zur Liste" : "Zurück"
+                            onClicked: page.closeApp()
                         }
                         RowLayout {
                             Layout.fillWidth: true
@@ -746,10 +775,9 @@ Kirigami.Page {
                             text: "Flathub ist auf diesem Rechner noch nicht als Quelle eingerichtet – „sudo mikos-apply“ holt das nach. Bis dahin zeigt die Suche Arch Linux und MikOS."
                         }
 
-                        // Kategorien
+                        // Kategorien: immer alle zu sehen. Ein Klick wählt eine, ein zweiter hebt die Wahl auf.
                         GridLayout {
                             Layout.fillWidth: true
-                            visible: !page.searching
                             columns: page.width >= Kirigami.Units.gridUnit * 44 ? 4 : 2
                             rowSpacing: Kirigami.Units.largeSpacing
                             columnSpacing: Kirigami.Units.largeSpacing
@@ -766,27 +794,41 @@ Kirigami.Page {
                                     Layout.fillWidth: true
                                     // feste Wunschbreite: Die Breite der Karte hängt nicht von ihrem Inhalt ab (siehe SystemPage, Section)
                                     Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                                    readonly property bool active: page.category === modelData.id
+
                                     showClickFeedback: true
-                                    Accessible.name: modelData.name + ": " + modelData.hint
-                                    onClicked: page.category = modelData.id
+                                    Accessible.name: modelData.name + ": " + modelData.hint + (active ? " – gewählt" : "")
+                                    onClicked: page.category = active ? "" : modelData.id
 
-                                    contentItem: ColumnLayout {
-                                        spacing: 0
+                                    contentItem: RowLayout {
+                                        spacing: Kirigami.Units.largeSpacing
 
-                                        QQC2.Label {
-                                            Layout.fillWidth: true
-                                            Layout.preferredWidth: 0
-                                            elide: Text.ElideRight
-                                            font.weight: Font.DemiBold
-                                            text: cat.modelData.name
+                                        // gewählt: Strich in der Akzentfarbe, Name in der Akzentfarbe
+                                        Rectangle {
+                                            Layout.fillHeight: true
+                                            implicitWidth: 4
+                                            radius: 2
+                                            color: cat.active ? Kirigami.Theme.highlightColor : "transparent"
                                         }
-                                        QQC2.Label {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
                                             Layout.preferredWidth: 0
-                                            elide: Text.ElideRight
-                                            font: Kirigami.Theme.smallFont
-                                            color: Kirigami.Theme.disabledTextColor
-                                            text: cat.modelData.hint + " · " + cat.modelData.count
+                                            spacing: 0
+
+                                            QQC2.Label {
+                                                Layout.fillWidth: true
+                                                elide: Text.ElideRight
+                                                font.weight: cat.active ? Font.Bold : Font.DemiBold
+                                                color: cat.active ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                                text: cat.modelData.name
+                                            }
+                                            QQC2.Label {
+                                                Layout.fillWidth: true
+                                                elide: Text.ElideRight
+                                                font: Kirigami.Theme.smallFont
+                                                color: Kirigami.Theme.disabledTextColor
+                                                text: cat.modelData.hint + " · " + cat.modelData.count
+                                            }
                                         }
                                     }
                                 }
@@ -811,7 +853,7 @@ Kirigami.Page {
                                 visible: page.category.length > 0
                                 flat: true
                                 icon.name: "edit-clear"
-                                text: "Kategorie verlassen"
+                                text: "Alle Kategorien"
                                 onClicked: page.category = ""
                             }
                         }
