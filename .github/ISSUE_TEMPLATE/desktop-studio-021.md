@@ -39,5 +39,18 @@ Vorher: `sudo pacman -Syu`, dann `sudo mikos-apply`. Fassung prüfen: `desktop-s
 - [ ] System › Paketquellen: „multilib“ steht als zweite Quelle da (Einbinden nur, wenn gewünscht)
 - [ ] System › Aktualisierungen: Suchen klappt; danach zeigt der Knopf oben die Zahl
 
+## Reiter Software (ab 0.22)
+Vorher einmal `sudo mikos-apply` (lädt die App-Daten von Flathub).
+- [ ] Reiter „Software“ öffnet sich; nach kurzer Zeit erscheinen Kategorien und „Empfohlen von MikOS“
+- [ ] Apps haben Symbole (nicht nur Buchstaben)
+- [ ] Suche „videoschnitt“ findet Kdenlive; Suche „firefox“ findet Firefox
+- [ ] Filter Arch / MikOS / Flathub / Installiert wirken
+- [ ] Eine Kategorie öffnen und wieder verlassen
+- [ ] App anklicken: Beschreibung, Bildschirmfotos, Quelle wählbar (Arch oder Flathub)
+- [ ] Zwei Apps vormerken (eine von Arch, eine von Flathub): Warteschlange zeigt, was geschieht
+- [ ] „Installieren“: eine Passwortabfrage, Ausgabe läuft mit, am Ende Erfolgsmeldung; beide Apps im Startmenü
+- [ ] Unterreiter „Installiert“ zeigt die Apps; eine davon entfernen klappt
+- [ ] `desktop-studio --software steam` nennt „braucht multilib“ bzw. nach dem Einbinden „Arch“
+
 ## Was auffällt
 <!-- Fotos oder Text -->
