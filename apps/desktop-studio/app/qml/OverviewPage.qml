@@ -48,7 +48,7 @@ Kirigami.ScrollablePage {
         return row ? row.current : ""
     }
 
-    title: "Übersicht"
+    title: "Mein Desktop"
     // Auf einer anderen Seite kann sich inzwischen etwas geändert haben.
     Component.onCompleted: studio.refresh()
 
