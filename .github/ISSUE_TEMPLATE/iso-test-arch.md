@@ -54,5 +54,10 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] `mikos-info` zeigt Systemkennung MikOS und „Snapshots im Bootmenü 5“
 - [ ] Nach einem Update (`sudo pacman -Syu`) und Neustart: im Limine-Menü Snapshot-Einträge
 
+- [ ] Konsole: ein neues Fenster zeigt fastfetch mit dem MIKOS-Logo (statt „Willkommen in fish …“)
+- [ ] Shelly (Softwareverwaltung) steht im Startmenü und startet; ein Paket suchen geht
+- [ ] Seite System, Karte „Paketquellen“: core, extra, mikos; Chaotic-AUR als „aus“ mit Knopf „Einbinden“
+- [ ] Notebook: Akku-Symbol bietet die Energieprofile (Sparsam, Ausgeglichen, Leistung)
+
 ### F. Auffälligkeiten
 (alles, was komisch aussieht oder hakt – mit Foto, wenn möglich)
