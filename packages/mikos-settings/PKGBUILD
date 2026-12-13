@@ -45,6 +45,8 @@ package() {
   # MikOS als Name des Systems: pacman-Hook, Terminal-Logo, Hintergrund fürs Bootmenü
   install -Dm644 "$_root/system/zz-mikos-branding.hook" "$pkgdir/usr/share/libalpm/hooks/zz-mikos-branding.hook"
   install -Dm644 -t "$pkgdir/usr/share/mikos/fastfetch" "$_root/branding/fastfetch/config.jsonc" "$_root/branding/fastfetch/logo.txt"
+  # fish: Begrüßung mit fastfetch (für alle Benutzer; fish liest vendor_conf.d vor der eigenen config.fish)
+  install -Dm644 "$_root/system/fish/mikos.fish" "$pkgdir/usr/share/fish/vendor_conf.d/mikos.fish"
   install -Dm644 "$_root/branding/limine-splash.png" "$pkgdir/usr/share/mikos/branding/limine-splash.png"
   install -Dm644 "$_root/system/mikos-firstboot.service" "$pkgdir/usr/lib/systemd/system/mikos-firstboot.service"
   install -Dm644 "$_root/system/first-login.desktop" "$pkgdir/usr/share/mikos/first-login.desktop"

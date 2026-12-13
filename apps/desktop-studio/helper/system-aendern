@@ -11,6 +11,8 @@
 #   system-aendern kernel-entfernen standard|lts|lqx   nie den laufenden, nie den letzten
 #   system-aendern liquorix-einbinden             Paketquelle liquorix.net samt Schlüssel eintragen
 #   system-aendern liquorix-entfernen             … und wieder austragen (nur, wenn linux-lqx fehlt)
+#   system-aendern quelle-einbinden chaotic-aur   zusätzliche Paketquelle samt Schlüssel eintragen
+#   system-aendern quelle-entfernen chaotic-aur   … und wieder austragen (nur, wenn hier eingetragen)
 #   system-aendern hardware-einrichten REGEL…     Hardware-Regeln einrichten (Pakete, Dienste, feste
 #                                                 Aktion; nur Regeln aus hardware-regeln neben dieser Datei)
 #   system-aendern drucken-einrichten             Druckpakete (feste Liste), Dienste (CUPS, Avahi) und
@@ -84,6 +86,15 @@ readonly LIQUORIX_KEY=C5ADB4F3FEBBCE27A3E54D7D9AE4078033F8024D
 readonly LIQUORIX_SERVER='https://liquorix.net/archlinux/$repo/$arch'
 readonly MARK_BEGIN='# >>> Liquorix – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)'
 readonly MARK_END='# <<< Liquorix'
+# Chaotic-AUR (aur.chaotic.cx): fertig gebaute AUR-Pakete, auf Wunsch. Der Weg ist der, den die
+# Quelle selbst nennt: Primärschlüssel laden und lokal signieren, damit die Pakete chaotic-keyring
+# (weitere Schlüssel) und chaotic-mirrorlist (Server) installieren, Abschnitt ans Ende von pacman.conf.
+# Pedro Henrique Lara Campos (3056513887B78AEB)
+readonly CHAOTIC_KEY=EF925EA60F33D0CB85C44AD13056513887B78AEB
+readonly CHAOTIC_URL=https://cdn-mirror.chaotic.cx/chaotic-aur
+readonly CHAOTIC_LIST=/etc/pacman.d/chaotic-mirrorlist
+readonly CHAOTIC_BEGIN='# >>> Chaotic-AUR – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)'
+readonly CHAOTIC_END='# <<< Chaotic-AUR'
 # hier merkt sich das Werkzeug, dass es den Schlüssel selbst signiert hat (dann nimmt es ihn auch wieder heraus)
 readonly STATE_DIR=/var/lib/desktop-studio
 
@@ -165,16 +176,7 @@ liquorix_einbinden() {
 liquorix_entfernen() {
   ! installed linux-lqx || fail "linux-lqx ist noch installiert – erst den Kernel entfernen."
   if grep -qxF "$MARK_BEGIN" "$CONF"; then
-    local tmp
-    tmp=$(mktemp "$CONF.XXXXXX")
-    # den markierten Abschnitt entfernen, samt der Leerzeile davor
-    awk -v b="$MARK_BEGIN" -v e="$MARK_END" '
-      $0 == b { if (hold && held != "") print held; hold = 0; skip = 1; next }
-      skip { if ($0 == e) skip = 0; next }
-      { if (hold) print held; held = $0; hold = 1 }
-      END { if (hold) print held }' "$CONF" > "$tmp"
-    chmod 644 "$tmp"
-    mv "$tmp" "$CONF"
+    remove_marked "$MARK_BEGIN" "$MARK_END"
     echo "Paketquelle [liquorix] aus $CONF entfernt."
   elif liquorix_present; then
     fail "[liquorix] steht in $CONF, aber nicht von Desktop Studio eingetragen – das bleibt, wie es ist."
@@ -185,6 +187,89 @@ liquorix_entfernen() {
     rm -f "$STATE_DIR/liquorix-schluessel"
     echo "Schlüssel $LIQUORIX_KEY entfernt."
   fi
+}
+
+# Entfernt aus pacman.conf den Abschnitt zwischen zwei Markierungen, samt der Leerzeile davor.
+remove_marked() {  # <Anfang> <Ende>
+  local tmp
+  tmp=$(mktemp "$CONF.XXXXXX")
+  awk -v b="$1" -v e="$2" '
+    $0 == b { if (hold && held != "") print held; hold = 0; skip = 1; next }
+    skip { if ($0 == e) skip = 0; next }
+    { if (hold) print held; held = $0; hold = 1 }
+    END { if (hold) print held }' "$CONF" > "$tmp"
+  chmod 644 "$tmp"
+  mv "$tmp" "$CONF"
+}
+
+chaotic_present() { grep -qxF '[chaotic-aur]' "$CONF"; }
+
+chaotic_einbinden() {
+  ! chaotic_present || fail "[chaotic-aur] steht schon in $CONF."
+  snapshot_before "dem Einbinden von Chaotic-AUR" selbst
+  if ! pacman-key --list-keys "$CHAOTIC_KEY" > /dev/null 2>&1; then
+    # nach vollem Fingerabdruck: gpg nimmt nur einen Schlüssel an, der genau dazu passt
+    pacman-key --keyserver hkps://keyserver.ubuntu.com --recv-keys "$CHAOTIC_KEY" \
+      || pacman-key --keyserver hkps://keys.openpgp.org --recv-keys "$CHAOTIC_KEY" \
+      || fail "Der Schlüssel von Chaotic-AUR ließ sich nicht laden (Schlüsselserver nicht erreichbar?)."
+    pacman-key --list-keys "$CHAOTIC_KEY" > /dev/null 2>&1 || fail "Der geladene Schlüssel passt nicht zum Fingerabdruck."
+    install -d -m 755 "$STATE_DIR"
+    : > "$STATE_DIR/chaotic-schluessel"
+  fi
+  pacman-key --lsign-key "$CHAOTIC_KEY" > /dev/null
+  echo "Schlüssel $CHAOTIC_KEY vertraut."
+  # Die beiden Pakete sind mit diesem Schlüssel signiert; pacman prüft das (SigLevel Required).
+  local tmp
+  tmp=$(mktemp)
+  printf '[options]\nArchitecture = auto\nSigLevel = Required\nLocalFileSigLevel = Required\nRemoteFileSigLevel = Required\n' > "$tmp"
+  "${PACMAN[@]}" --config "$tmp" -U "$CHAOTIC_URL/chaotic-keyring.pkg.tar.zst" "$CHAOTIC_URL/chaotic-mirrorlist.pkg.tar.zst" \
+    || { rm -f "$tmp"; fail "chaotic-keyring und chaotic-mirrorlist ließen sich nicht installieren (Netz? Signatur?)."; }
+  [[ -s $CHAOTIC_LIST ]] || { rm -f "$tmp"; fail "$CHAOTIC_LIST fehlt nach der Installation."; }
+  # Erst die Paketliste dieser Quelle laden, dann eintragen: Eine Quelle in pacman.conf, deren
+  # Liste sich nicht laden lässt, bräche jede Aktualisierung ab. Und nur diese eine Liste – ein
+  # „pacman -Sy“ für alle Quellen ohne Aktualisierung wäre eine halbe Aktualisierung.
+  printf '[options]\nArchitecture = auto\n[chaotic-aur]\nInclude = %s\n' "$CHAOTIC_LIST" > "$tmp"
+  "${PACMAN[@]}" -Sy --config "$tmp" || { rm -f "$tmp"; fail "Die Paketliste von Chaotic-AUR ließ sich nicht laden – nicht eingetragen."; }
+  rm -f "$tmp"
+  printf '\n%s\n[chaotic-aur]\nInclude = %s\n%s\n' "$CHAOTIC_BEGIN" "$CHAOTIC_LIST" "$CHAOTIC_END" >> "$CONF"
+  echo "Paketquelle [chaotic-aur] am Ende von $CONF eingetragen."
+}
+
+chaotic_entfernen() {
+  if grep -qxF "$CHAOTIC_BEGIN" "$CONF"; then
+    remove_marked "$CHAOTIC_BEGIN" "$CHAOTIC_END"
+    echo "Paketquelle [chaotic-aur] aus $CONF entfernt."
+  elif chaotic_present; then
+    fail "[chaotic-aur] steht in $CONF, aber nicht von Desktop Studio eingetragen – das bleibt, wie es ist."
+  else
+    fail "[chaotic-aur] steht nicht in $CONF."
+  fi
+  rm -f /var/lib/pacman/sync/chaotic-aur.db /var/lib/pacman/sync/chaotic-aur.db.sig /var/lib/pacman/sync/chaotic-aur.files
+  local p gone=()
+  for p in chaotic-mirrorlist chaotic-keyring; do
+    installed "$p" && gone+=("$p")
+  done
+  if (( ${#gone[@]} )); then
+    "${PACMAN[@]}" -Rn "${gone[@]}" || echo "Hinweis: ${gone[*]} ließen sich nicht entfernen (werden noch gebraucht?)."
+  fi
+  if [[ -f $STATE_DIR/chaotic-schluessel ]]; then
+    pacman-key --delete "$CHAOTIC_KEY" > /dev/null 2>&1 || true
+    rm -f "$STATE_DIR/chaotic-schluessel"
+    echo "Schlüssel $CHAOTIC_KEY entfernt."
+  fi
+  # was jetzt zu keiner Paketquelle mehr gehört (auch von Hand Installiertes): bleibt, veraltet aber
+  local foreign
+  foreign=$(pacman -Qmq 2> /dev/null | tr '\n' ' ') || foreign=""
+  if [[ -n ${foreign// /} ]]; then
+    echo "Ohne Paketquelle (bleiben installiert, bekommen keine Aktualisierungen mehr): $foreign"
+  fi
+}
+
+quelle() {  # einbinden|entfernen <Kennung>
+  case $2 in
+    chaotic-aur) "chaotic_$1" ;;
+    *) fail "Unbekannte Paketquelle: $2" ;;
+  esac
 }
 
 # das Paket des laufenden Kernels; leer, wenn er nicht mehr installiert ist (nach einem Update)
@@ -730,6 +815,8 @@ case $command in
   kernel-entfernen) (( $# == 1 )) || fail "kernel-entfernen standard|lts|lqx"; kernel_entfernen "$1" ;;
   liquorix-einbinden) (( $# == 0 )) || fail "liquorix-einbinden nimmt keine Argumente."; liquorix_einbinden ;;
   liquorix-entfernen) (( $# == 0 )) || fail "liquorix-entfernen nimmt keine Argumente."; liquorix_entfernen ;;
+  quelle-einbinden) (( $# == 1 )) || fail "quelle-einbinden chaotic-aur"; quelle einbinden "$1" ;;
+  quelle-entfernen) (( $# == 1 )) || fail "quelle-entfernen chaotic-aur"; quelle entfernen "$1" ;;
   hardware-einrichten) hardware_einrichten "$@" ;;
   drucken-einrichten) (( $# == 0 )) || fail "drucken-einrichten nimmt keine Argumente."; drucken_einrichten ;;
   drucker-einrichten) (( $# == 2 )) || fail "drucker-einrichten ADRESSE NAME"; drucker_einrichten "$1" "$2" ;;

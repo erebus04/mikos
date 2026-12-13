@@ -31,6 +31,7 @@ Kirigami.ScrollablePage {
     readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false })
     // Knöpfe, die etwas ändern: nur mit Werkzeug, nicht während etwas läuft
     readonly property bool changeable: can.change && !backend.working && !backend.busy
+    readonly property var sources: info.sources ?? ({ active: [], offers: [] })
     readonly property var cleanup: info.cleanup ?? ({ orphans: [], orphansBytes: 0, cache: null, snapshots: null })
     readonly property var updates: info.updates ?? ({ lastUpgrade: 0, lastUpgradeText: "", lastUpgradePackages: 0 })
     readonly property var pending: JSON.parse(backend.updatesJson.length > 0 ? backend.updatesJson : "[]")
@@ -97,7 +98,8 @@ Kirigami.ScrollablePage {
                        ["kernel-installieren", ["lts"]], ["kernel-installieren", ["lqx"]],
                        ["kernel-entfernen", ["lts"]], ["kernel-entfernen", ["standard"]], ["liquorix-entfernen", []],
                        ["hardware-einrichten", []],
-                       ["standard-kernel", ["lts"]], ["bootmenue-eintragen", ["lts"]], ["aktualisieren", pending.map(p => p.name)]]
+                       ["standard-kernel", ["lts"]], ["bootmenue-eintragen", ["lts"]], ["aktualisieren", pending.map(p => p.name)],
+                       ["quelle-einbinden", ["chaotic-aur"]], ["quelle-entfernen", ["chaotic-aur"]]]
         return kinds.map(k => {
             const plan = JSON.parse(backend.planFor(k[0], JSON.stringify(k[1])))
             return k[0] + (k[1].length > 0 ? " " + k[1][0] : "") + ": " + (plan.ok ? plan.title : plan.error)
@@ -832,6 +834,102 @@ Kirigami.ScrollablePage {
                         visible: true
                         type: Kirigami.MessageType.Warning
                         text: "Ohne Treiber: " + modelData.kind + " – " + modelData.name + " (" + modelData.ids + ")"
+                    }
+                }
+            }
+
+            // --- Paketquellen -------------------------------------------------------------------
+            Section {
+                heading: "Paketquellen"
+                iconName: "folder-download"
+                iconFallback: "package-x-generic"
+
+                Line {
+                    font.weight: Font.DemiBold
+                    text: page.sources.active.length === 0 ? "Keine Paketquellen gefunden" : "Woher pacman Pakete holt"
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    visible: page.sources.active.length > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Repeater {
+                        model: page.sources.active
+
+                        delegate: Chip {
+                            required property string modelData
+
+                            text: modelData
+                            tone: page.sources.offers.some(o => o.id === modelData) ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.positiveTextColor
+                        }
+                    }
+                }
+                Line {
+                    visible: page.sources.active.length > 1
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "In dieser Reihenfolge: Gibt es ein Paket in mehreren Quellen, gilt die Fassung der vorderen."
+                }
+                Kirigami.Separator {
+                    Layout.fillWidth: true
+                    visible: page.sources.offers.length > 0
+                }
+                Line {
+                    visible: page.sources.offers.length > 0
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Zusätzliche Quellen (auf Wunsch):"
+                }
+                Repeater {
+                    model: page.sources.offers
+
+                    delegate: ColumnLayout {
+                        id: offer
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        spacing: Kirigami.Units.smallSpacing
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            QQC2.Label {
+                                font.weight: Font.DemiBold
+                                text: offer.modelData.name
+                            }
+                            Chip {
+                                text: offer.modelData.enabled ? "eingebunden" : "aus"
+                                tone: offer.modelData.enabled ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                            }
+                            QQC2.Button {
+                                visible: page.can.change && !offer.modelData.enabled
+                                enabled: page.changeable
+                                icon.name: "list-add"
+                                text: "Einbinden"
+                                onClicked: page.ask("quelle-einbinden", [offer.modelData.id])
+                            }
+                            QQC2.Button {
+                                visible: page.can.change && offer.modelData.enabled && offer.modelData.ours
+                                enabled: page.changeable
+                                icon.name: "list-remove"
+                                text: "Austragen"
+                                onClicked: page.ask("quelle-entfernen", [offer.modelData.id])
+                            }
+                        }
+                        Line {
+                            text: offer.modelData.about
+                        }
+                        Line {
+                            color: Kirigami.Theme.disabledTextColor
+                            text: offer.modelData.enabled && !offer.modelData.ours
+                                ? "Von Hand in /etc/pacman.conf eingetragen – das bleibt, wie es ist."
+                                : offer.modelData.warning
+                        }
                     }
                 }
             }

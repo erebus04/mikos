@@ -111,6 +111,19 @@ die CachyOS-Fassung (Mikes Notebook).
   Offen daraus: „Bootmenü: linux, linux-lts, linux“ (Snapshot-Eintrag mitgezählt?),
   `wireless-regdb` in die Hardware-Regeln (Meldung „Firmware fehlt: regulatory.db“), Abstürze
   (Rückgabe 139) am Ende mancher Selbsttest-Läufe bei Skalierung über 1.
+- **Zusätzliche Paketquellen (13.12., Mikes Wunsch, Desktop Studio 0.19):** Karte „Paketquellen“
+  auf der Seite System: zeigt die Abschnitte aus pacman.conf und bietet feste zusätzliche Quellen
+  an – als erste Chaotic-AUR (als Vorgabe weiterhin verworfen, jetzt auf Wunsch einzubinden).
+  `system-aendern quelle-einbinden|quelle-entfernen chaotic-aur`: Snapshot, Primärschlüssel nach
+  festem Fingerabdruck, chaotic-keyring und chaotic-mirrorlist (Signatur verlangt), Abschnitt
+  zwischen Markierungen am Ende von pacman.conf (Arch und MikOS behalten Vorrang); Austragen nur,
+  wenn hier eingetragen. Weitere Quellen: Eintrag in `SOURCES` (core/src/system.rs) und ein
+  Funktionspaar im Werkzeug. Der Paketquellen-Test bindet Chaotic-AUR wirklich ein und trägt es
+  wieder aus.
+- **fish mit fastfetch (13.12.):** `system/fish/mikos.fish` → `/usr/share/fish/vendor_conf.d/`
+  (mikos-settings): Begrüßung ist fastfetch mit dem MikOS-Logo, wie zuvor unter CachyOS;
+  abschaltbar über `set -U fish_greeting ""`. fish und fastfetch hängen an mikos-desktop.
+  Die Kürzel von CachyOS (ls über eza usw.) sind nicht übernommen.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch

@@ -258,6 +258,8 @@ JSON
     && grep -qxF 'Bootmenü:        MikOS (/boot/limine.conf): linux, linux-lts' <<< "$printed" \
     && grep -qxF '  ohne Wahl:     der zuletzt gewählte Eintrag (nach 5 s)' <<< "$printed" \
     && grep -qF '(3 Pakete, vor 2 Tagen)' <<< "$printed" \
+    && grep -qxF 'Paketquellen:    core, extra, mikos' <<< "$printed" \
+    && grep -qxF '  zusätzlich:    Chaotic-AUR – nicht eingebunden' <<< "$printed" \
     || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der System-Seite sieht nicht aus wie erwartet." >&2; return 1; }
   printed=$(DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --hardware-fehlt)
   [[ $printed == "ton-sof bluetooth" ]] \

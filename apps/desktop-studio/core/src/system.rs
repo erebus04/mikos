@@ -278,6 +278,36 @@ pub struct Boot {
     pub boot_order: String,
 }
 
+/// Eine zusätzliche Paketquelle, die sich über die Seite einbinden lässt (feste Liste, seit 0.19).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceOffer {
+    /// Kennung und Name des Abschnitts in pacman.conf (`chaotic-aur`)
+    pub id: String,
+    /// Name für die Anzeige
+    pub name: String,
+    /// was die Quelle ist
+    pub about: String,
+    /// was man vorher wissen sollte
+    pub warning: String,
+    /// Seite der Quelle
+    pub url: String,
+    /// steht in /etc/pacman.conf
+    pub enabled: bool,
+    /// von Desktop Studio eingetragen (dann lässt sie sich hier auch wieder austragen)
+    pub ours: bool,
+}
+
+/// Paketquellen: was pacman kennt und was sich dazunehmen lässt.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sources {
+    /// die Abschnitte in /etc/pacman.conf, in der Reihenfolge der Datei (vorn gewinnt)
+    pub active: Vec<String>,
+    /// die Quellen, die die Seite anbietet
+    pub offers: Vec<SourceOffer>,
+}
+
 /// Alles zusammen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -292,6 +322,8 @@ pub struct State {
     pub hardware: crate::hardware::Hardware,
     /// Aufräumen
     pub cleanup: Cleanup,
+    /// Paketquellen
+    pub sources: Sources,
     /// Aktualisierungen
     pub updates: Updates,
     /// Was sich nicht lesen ließ
@@ -397,7 +429,8 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
         flatpak: places.at("/usr/bin/flatpak").is_file(),
     };
     let boot = read_boot(runner, places, tools);
-    let mut state = State { kernels, boot, drivers, hardware, cleanup, updates, notes, can, installed };
+    let sources = read_sources(&conf);
+    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, updates, notes, can, installed };
     offers(&mut state);
     state
 }
@@ -1193,6 +1226,46 @@ pub fn pending_json(list: &[Pending]) -> String {
 
 // --- Ändern: erst zeigen, dann tun -----------------------------------------------------------
 
+// --- Zusätzliche Paketquellen ------------------------------------------------------------------
+
+/// Primärschlüssel von Chaotic-AUR (Pedro Henrique Lara Campos), wie ihn aur.chaotic.cx nennt
+/// (3056513887B78AEB); mit ihm sind chaotic-keyring und chaotic-mirrorlist signiert.
+pub const CHAOTIC_KEY: &str = "EF925EA60F33D0CB85C44AD13056513887B78AEB";
+
+/// Die Quellen, die die Seite anbietet: Kennung, Name, Beschreibung, Hinweis, Seite, Anfang der
+/// Markierung in pacman.conf (dieselbe wie im Werkzeug `helper/system-aendern`).
+const SOURCES: [(&str, &str, &str, &str, &str, &str); 1] = [(
+    "chaotic-aur",
+    "Chaotic-AUR",
+    "Fertig gebaute Pakete aus dem AUR (dem Sammelbecken der Arch-Nutzer) – vieles, was es bei Arch Linux nicht gibt, ohne selbst zu bauen.",
+    "Inoffizielle Quelle: Die Pakete baut ein Automat aus Bauanleitungen von Nutzern; weder Arch Linux noch MikOS prüfen sie. \
+     Wer die Quelle kontrolliert, kann Programme auf diesen Rechner bringen – nur einbinden, wenn daraus wirklich etwas gebraucht wird.",
+    "https://aur.chaotic.cx",
+    "# >>> Chaotic-AUR – von Desktop Studio eingetragen",
+)];
+
+/// Die Paketquellen aus dem Text von /etc/pacman.conf.
+fn read_sources(conf: &str) -> Sources {
+    let active: Vec<String> = conf
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix('[')?.strip_suffix(']').map(str::to_string))
+        .filter(|name| name != "options")
+        .collect();
+    let offers = SOURCES
+        .iter()
+        .map(|(id, name, about, warning, url, mark)| SourceOffer {
+            id: id.to_string(),
+            name: name.to_string(),
+            about: about.to_string(),
+            warning: warning.to_string(),
+            url: url.to_string(),
+            enabled: active.iter().any(|a| a == id),
+            ours: conf.lines().any(|l| l.starts_with(mark)),
+        })
+        .collect();
+    Sources { active, offers }
+}
+
 /// Was ein Eingriff tun würde, in Worten – für die Rückfrage vor dem Ausführen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1424,6 +1497,51 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 confirm: "Austragen".into(),
                 done: "Die Paketquelle von Liquorix ist ausgetragen.".into(),
                 args: vec!["liquorix-entfernen".into()],
+            })
+        }
+        "quelle-einbinden" | "quelle-entfernen" => {
+            let offer = state.sources.offers.iter().find(|o| o.id == one()).ok_or_else(|| format!("Unbekannte Paketquelle: {}", one()))?;
+            let (id, name) = (&offer.id, &offer.name);
+            if kind == "quelle-einbinden" {
+                if offer.enabled {
+                    return Err(format!("{name} ist schon eingebunden."));
+                }
+                return Ok(Plan {
+                    title: format!("Paketquelle {name} einbinden?"),
+                    lines: vec![
+                        format!("dem Schlüssel von {name} vertrauen: {}", spaced(CHAOTIC_KEY)),
+                        "chaotic-keyring und chaotic-mirrorlist installieren (weitere Schlüssel der Quelle, Liste ihrer Server)".into(),
+                        format!("Abschnitt [{id}] am Ende von /etc/pacman.conf eintragen"),
+                    ],
+                    note: format!(
+                        "{} Die Quelle steht am Ende: Gibt es ein Paket auch bei Arch Linux oder MikOS, gilt weiter deren Fassung. \
+                         Vorher entsteht ein Snapshot.",
+                        offer.warning
+                    ),
+                    confirm: "Einbinden".into(),
+                    done: format!("{name} ist eingebunden. Pakete daraus installiert „sudo pacman -S <Name>“; sie werden mit dem System aktualisiert."),
+                    args: vec!["quelle-einbinden".into(), id.clone()],
+                });
+            }
+            if !offer.enabled {
+                return Err(format!("{name} ist nicht eingebunden."));
+            }
+            if !offer.ours {
+                return Err(format!("{name} wurde nicht von Desktop Studio eingetragen – die Quelle bleibt, wie sie ist."));
+            }
+            Ok(Plan {
+                title: format!("Paketquelle {name} austragen?"),
+                lines: vec![
+                    format!("Abschnitt [{id}] aus /etc/pacman.conf entfernen"),
+                    "chaotic-keyring und chaotic-mirrorlist entfernen".into(),
+                    format!("Schlüssel {} wieder herausnehmen (wenn die Seite ihn eingetragen hat)", spaced(CHAOTIC_KEY)),
+                ],
+                note: "Pakete, die aus dieser Quelle installiert sind, bleiben – sie bekommen dann aber keine Aktualisierungen mehr. \
+                       Das Werkzeug nennt sie am Ende."
+                    .into(),
+                confirm: "Austragen".into(),
+                done: format!("{name} ist ausgetragen."),
+                args: vec!["quelle-entfernen".into(), id.clone()],
             })
         }
         "hardware-einrichten" => {
@@ -1860,6 +1978,15 @@ impl State {
             out.push("Firmware:        alles geladen".to_string());
         } else {
             out.push(format!("Firmware fehlt:  {}", h.firmware_missing.join(", ")));
+        }
+        out.push(format!("Paketquellen:    {}", if self.sources.active.is_empty() { "keine gefunden".to_string() } else { self.sources.active.join(", ") }));
+        for o in &self.sources.offers {
+            let state = match (o.enabled, o.ours) {
+                (true, true) => "eingebunden (von Desktop Studio)",
+                (true, false) => "eingebunden (von Hand)",
+                _ => "nicht eingebunden",
+            };
+            out.push(format!("  zusätzlich:    {} – {state}", o.name));
         }
         let c = &self.cleanup;
         out.push(format!(
@@ -2407,6 +2534,45 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         assert!(p.lines[0].starts_with("1 Paket aus") && p.note.contains("danach neu starten") && p.done.contains("neu starten"));
         assert!(plan(&state, "aktualisieren", &["linux-lts-headers".into()]).unwrap().note.contains("danach neu starten"));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn zusaetzliche_paketquellen() {
+        // nicht eingebunden: Angebot mit Plan; Austragen geht nicht
+        let (root, state, _) = sample("quellen", "");
+        assert!(state.sources.active.is_empty());
+        let o = &state.sources.offers[0];
+        assert_eq!((o.id.as_str(), o.enabled, o.ours), ("chaotic-aur", false, false));
+        let p = plan(&state, "quelle-einbinden", &["chaotic-aur".into()]).unwrap();
+        assert_eq!(p.title, "Paketquelle Chaotic-AUR einbinden?");
+        assert_eq!(p.args, ["quelle-einbinden", "chaotic-aur"]);
+        assert!(p.lines[0].ends_with("EF92 5EA6 0F33 D0CB 85C4 4AD1 3056 5138 87B7 8AEB"), "{:?}", p.lines);
+        assert!(p.note.starts_with("Inoffizielle Quelle") && p.note.ends_with("Vorher entsteht ein Snapshot."), "{}", p.note);
+        assert_eq!(plan(&state, "quelle-entfernen", &["chaotic-aur".into()]).unwrap_err(), "Chaotic-AUR ist nicht eingebunden.");
+        assert_eq!(plan(&state, "quelle-einbinden", &["irgendwas".into()]).unwrap_err(), "Unbekannte Paketquelle: irgendwas");
+        assert_eq!(plan(&state, "quelle-einbinden", &[]).unwrap_err(), "Unbekannte Paketquelle: ");
+        assert!(state.text(0).contains("  zusätzlich:    Chaotic-AUR – nicht eingebunden"));
+        let _ = fs::remove_dir_all(&root);
+
+        // von Desktop Studio eingetragen: Austragen geht, Einbinden nicht; auskommentierte Abschnitte zählen nicht
+        let conf = "[options]\nArchitecture = auto\n#[core-testing]\n[core]\nInclude = /etc/pacman.d/mirrorlist\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n[mikos]\nServer = x\n";
+        let ours = format!("{conf}\n# >>> Chaotic-AUR – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)\n[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist\n# <<< Chaotic-AUR\n");
+        let s = read_sources(&ours);
+        assert_eq!(s.active, ["core", "extra", "mikos", "chaotic-aur"]);
+        assert!(s.offers[0].enabled && s.offers[0].ours);
+        let mut with = state.clone();
+        with.sources = s;
+        assert_eq!(plan(&with, "quelle-einbinden", &["chaotic-aur".into()]).unwrap_err(), "Chaotic-AUR ist schon eingebunden.");
+        let p = plan(&with, "quelle-entfernen", &["chaotic-aur".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.confirm.as_str()), ("Paketquelle Chaotic-AUR austragen?", "Austragen"));
+        assert_eq!(p.args, ["quelle-entfernen", "chaotic-aur"]);
+        assert!(with.text(0).contains("Paketquellen:    core, extra, mikos, chaotic-aur\n  zusätzlich:    Chaotic-AUR – eingebunden (von Desktop Studio)"));
+
+        // von Hand eingetragen: bleibt, wie es ist
+        let by_hand = read_sources(&format!("{conf}[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist\n"));
+        assert!(by_hand.offers[0].enabled && !by_hand.offers[0].ours);
+        with.sources = by_hand;
+        assert!(plan(&with, "quelle-entfernen", &["chaotic-aur".into()]).unwrap_err().starts_with("Chaotic-AUR wurde nicht von Desktop Studio eingetragen"));
     }
 
     #[test]

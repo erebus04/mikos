@@ -11,6 +11,8 @@ depends=(
   'mikos-settings'
   # Design
   'mikos-theme-kde' 'mikos-theme-gtk' 'mikos-icons' 'mikos-sddm' 'kvantum'
+  # Terminal: fish als Shell (setzt der Installer), Begrüßung mit fastfetch (mikos-settings)
+  'fish' 'fastfetch'
   # Anwendungen
   'onlyoffice-bin' 'helium-browser-bin' 'freecad' 'flatpak'
   # Drucken: Druckdienst, Drucker ohne Treiber im Netz und am USB-Kabel (ipp-usb), Namen im Netz

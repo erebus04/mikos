@@ -127,6 +127,26 @@ Aktualisierungen vor ([DEPENDABOT.md](DEPENDABOT.md)); beim Paketbau sind die Fa
   gehört root (`/usr/share/mikos/defaults.conf`); eine andere über `DESKTOP_STUDIO_DEFAULTS`
   betrifft nur den, der sie setzt.
 
+## Chaotic-AUR: zusätzliche Paketquelle auf Wunsch (0.19)
+
+Als Vorgabe hat MikOS Chaotic-AUR verworfen (12.12.); seit dem 13.12. lässt es sich auf Mikes
+Wunsch über die Seite System einbinden. Es gilt dasselbe wie bei Liquorix unten, mit diesen
+Unterschieden:
+
+- **Mehr Vertrauen nötig:** Die Pakete baut ein Automat aus Bauanleitungen des AUR, die jeder
+  Nutzer einstellen kann. Das Paket chaotic-keyring bringt die Schlüssel mehrerer Betreuer mit;
+  pacman vertraut ihnen danach für Pakete aller Quellen. Das steht in der Rückfrage.
+- **Fester Fingerabdruck** des Primärschlüssels `EF925EA60F33D0CB85C44AD13056513887B78AEB`
+  (`3056513887B78AEB`, wie aur.chaotic.cx ihn nennt). Mit ihm müssen chaotic-keyring und
+  chaotic-mirrorlist signiert sein – das Werkzeug installiert sie mit einer eigenen kurzen
+  pacman-Konfiguration, die Signaturen auch für geladene Paketdateien verlangt.
+- **Erst prüfen, dann eintragen:** Der Abschnitt kommt erst in pacman.conf, wenn sich die
+  Paketliste der Quelle laden ließ – eine tote Quelle bräche sonst jede Aktualisierung ab.
+- **Rückweg:** „Austragen“ entfernt Abschnitt, Paketliste, die beiden Pakete und den selbst
+  geholten Schlüssel. Daraus installierte Pakete bleiben und veralten; das Werkzeug nennt sie.
+  Die übrigen Schlüssel aus chaotic-keyring bleiben im Schlüsselbund von pacman, ohne die Quelle
+  haben sie nichts mehr zu beglaubigen.
+
 ## Liquorix: eine fremde Paketquelle (0.14)
 
 Mike hat am 10.12. entschieden, den Liquorix-Kernel anzubieten, obwohl es ihn nur aus der eigenen
