@@ -127,6 +127,14 @@ snapshot_before() {  # <Beschreibung> [selbst]  – „selbst“: auch mit snap-
 
 installed() { pacman -Q "$1" > /dev/null 2>&1; }
 
+# Einem geladenen Schlüssel vertrauen (lokal signieren). Fehlt dem Schlüsselbund von pacman der
+# eigene Hauptschlüssel (nie eingerichtet), legt „pacman-key --init“ ihn an.
+trust_key() {  # <Fingerabdruck>
+  pacman-key --lsign-key "$1" > /dev/null 2>&1 \
+    || { pacman-key --init > /dev/null 2>&1 && pacman-key --lsign-key "$1" > /dev/null; } \
+    || fail "Dem Schlüssel $1 ließ sich nicht vertrauen (pacman-key --lsign-key)."
+}
+
 kernel_package() {  # standard|lts|lqx → Paketname (die Kernel von Arch Linux und Liquorix)
   case ${1:-} in
     standard) echo linux ;;
@@ -157,7 +165,7 @@ liquorix_einbinden() {
     install -d -m 755 "$STATE_DIR"
     : > "$STATE_DIR/liquorix-schluessel"
   fi
-  pacman-key --lsign-key "$LIQUORIX_KEY" > /dev/null
+  trust_key "$LIQUORIX_KEY"
   echo "Schlüssel $LIQUORIX_KEY vertraut."
   if ! liquorix_present; then
     printf '\n%s\n[liquorix]\nSigLevel = Required DatabaseOptional\nServer = %s\n%s\n' \
@@ -216,7 +224,7 @@ chaotic_einbinden() {
     install -d -m 755 "$STATE_DIR"
     : > "$STATE_DIR/chaotic-schluessel"
   fi
-  pacman-key --lsign-key "$CHAOTIC_KEY" > /dev/null
+  trust_key "$CHAOTIC_KEY"
   echo "Schlüssel $CHAOTIC_KEY vertraut."
   # Die beiden Pakete sind mit diesem Schlüssel signiert; pacman prüft das (SigLevel Required).
   local tmp
