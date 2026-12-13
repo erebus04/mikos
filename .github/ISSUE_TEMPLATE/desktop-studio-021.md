@@ -47,7 +47,8 @@ Vorher einmal `sudo mikos-apply` (lädt die App-Daten von Flathub).
 - [ ] Filter Arch / MikOS / Flathub / Installiert wirken
 - [ ] Kategorie anklicken: sie ist markiert, alle Kacheln bleiben sichtbar; zweiter Klick hebt die Wahl auf
 - [ ] App öffnen (auch weit unten in der Liste): „Zurück“ steht oben auf der Seite und in der Titelzeile; Esc geht auch; die Liste steht danach an derselben Stelle
-- [ ] App anklicken: Beschreibung, Bildschirmfotos, Quelle wählbar (Arch oder Flathub)
+- [ ] In der Liste steht bei jeder App die Fassung (und von welcher Quelle)
+- [ ] App anklicken: Beschreibung, Bildschirmfotos, Quelle wählbar (Arch oder Flathub), je Quelle mit Fassung
 - [ ] Zwei Apps vormerken (eine von Arch, eine von Flathub): Warteschlange zeigt, was geschieht
 - [ ] „Installieren“: eine Passwortabfrage, Ausgabe läuft mit, am Ende Erfolgsmeldung; beide Apps im Startmenü
 - [ ] Unterreiter „Installiert“ zeigt die Apps; eine davon entfernen klappt
