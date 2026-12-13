@@ -25,7 +25,8 @@ Auf echter Hardware prüft nur Mike.
    `process::exit` auf, ohne Oberfläche und Anwendung vorher abzubauen. Die Abschlussroutinen von
    Qt liefen, während die QML-Oberfläche noch bestand. In der Probe stürzte das Programm so in 7 von
    10 Läufen beim Beenden ab (bei Maßstab 1,5 und 2 immer, bei 1 gelegentlich); unter gdb nie.
-   Jetzt: erst `engine`, dann `app` abbauen, dann beenden. Auf dem Notebook hätte das beim
+   Jetzt: erst `engine`, dann `app` abbauen, dann beenden. Nachgeprüft mit dem gebauten Paket
+   0.19.4.r94: dieselbe Probe, 10 von 10 Läufen enden sauber (Rückgabe 0). Auf dem Notebook hätte das beim
    Schließen des Fensters Absturzmeldungen (DrKonqi) geben können.
 2. **Ein Fehler in einem Arbeitsfaden ließ die Seite ewig „lädt“ anzeigen.** Neu: `app/src/crash.rs`
    merkt sich die Meldung, `Main.qml` zeigt unten einen Fehlerbalken mit dem Text.
