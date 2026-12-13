@@ -212,3 +212,12 @@ regel thunderbolt
   name         Thunderbolt-Geräte freigeben (bolt)
   wenn         pci-treiber thunderbolt
   pakete       bolt
+
+# Notebooks: Energieprofile (Sparsam, Ausgeglichen, Leistung) im Akku-Symbol von Plasma. Ohne den
+# Dienst fehlt dort die Auswahl.
+regel notebook-energie
+  bereich      Energie
+  name         Energieprofile für Notebooks (power-profiles-daemon)
+  wenn         notebook
+  pakete       power-profiles-daemon
+  dienste      power-profiles-daemon.service

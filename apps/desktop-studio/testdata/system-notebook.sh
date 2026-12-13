@@ -100,7 +100,7 @@ case "$1" in
         printf '%s\n' 'linux 7.3.8.arch1-1' 'linux-lts 6.18.67-1' 'mesa 1:26.3.1-3' 'vulkan-intel 1:26.3.1-3' \
           'intel-media-driver 26.3.5-1' 'vpl-gpu-rt 26.3.5-1' 'gst-plugin-va 1.28.9-3' 'linux-firmware 20261124-1' 'wireless-regdb 2026.10.07-1' \
           'intel-ucode 20261103-1' 'sof-firmware 2026.09-1' 'bluez 5.85-1' 'bluez-utils 5.85-1' 'modemmanager 1.26.0-1' \
-          'fprintd 1.94.5-1' 'iio-sensor-proxy 3.8-1' 'bolt 0.9.10-1' 'pipewire 1:1.4.9-1' 'wireplumber 0.5.12-1' \
+          'fprintd 1.94.5-1' 'iio-sensor-proxy 3.8-1' 'bolt 0.9.10-1' 'power-profiles-daemon 0.30-1' 'pipewire 1:1.4.9-1' 'wireplumber 0.5.12-1' \
           'cups 2:2.4.21-1' 'pacman-contrib 1.13.1-1'
         i=1; while [ $i -le 903 ]; do echo "paket$i 1.0-1"; i=$((i + 1)); done
         exit 0
@@ -119,7 +119,8 @@ cat > "$stubs/systemctl" <<'STUB'
 [ "$1" = show ] || exit 0
 printf 'Id=cups.socket\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n\n'
 printf 'Id=ModemManager.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n\n'
-printf 'Id=bluetooth.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n'
+printf 'Id=bluetooth.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n\n'
+printf 'Id=power-profiles-daemon.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n'
 STUB
 cat > "$stubs/journalctl" <<'STUB'
 #!/bin/sh

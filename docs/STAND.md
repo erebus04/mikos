@@ -124,6 +124,17 @@ die CachyOS-Fassung (Mikes Notebook).
   (mikos-settings): Begrüßung ist fastfetch mit dem MikOS-Logo, wie zuvor unter CachyOS;
   abschaltbar über `set -U fish_greeting ""`. fish und fastfetch hängen an mikos-desktop.
   Die Kürzel von CachyOS (ls über eza usw.) sind nicht übernommen.
+- **Shelly als Softwareverwaltung (13.12., Mikes Wunsch):** `shelly-bin` und
+  `shelly-flatpak-backend-bin` (GPL-3.0-only, Seafoam Labs; bei CachyOS seit April 2026 Standard)
+  als geprüfte AUR-Kopie in mikos-repo/aur, Abhängigkeit von mikos-desktop – kommt also bei jeder
+  Installation mit. Discover aus plasma-meta bleibt daneben. Der Benachrichtigungsdienst von
+  Shelly ist nicht von uns eingeschaltet.
+- **Bestandsprüfung (13.12.):** Die ISO-Probe prüft nach der Installation die Platte: Pakete,
+  Dateien, Dienste, Benutzer – samt Shelly, fish/fastfetch, Paketquellen, neuen Hardware-Regeln
+  (`scripts/build-iso.sh`, „Bestand der Installation“). Neue Regel `notebook-energie`
+  (power-profiles-daemon; fehlte auf Notebooks, plasma-meta bringt es nicht mit).
+  Nicht aufgenommen, als Vorschläge an Mike: Firewall (CachyOS hatte ufw), fwupd, 7zip für Ark,
+  multilib als weitere Paketquelle in Desktop Studio.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch

@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-studio"
-version = "0.19.2"
+version = "0.19.3"
 dependencies = [
  "cxx",
  "cxx-qt",
@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-studio-core"
-version = "0.19.2"
+version = "0.19.3"
 dependencies = [
  "serde",
  "serde_json",

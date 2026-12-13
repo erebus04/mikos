@@ -717,8 +717,9 @@ mod tests {
             ("fingerabdruck", false),
             ("sensoren", false),
             ("thunderbolt", true),
+            ("notebook-energie", false),
         ]);
-        assert_eq!(hw.missing(), ["microcode-intel", "ton-sof", "wlan-funkregeln", "mobilfunk", "fingerabdruck", "sensoren"]);
+        assert_eq!(hw.missing(), ["microcode-intel", "ton-sof", "wlan-funkregeln", "mobilfunk", "fingerabdruck", "sensoren", "notebook-energie"]);
         let fp = hw.items.iter().find(|i| i.id == "fingerabdruck").unwrap();
         assert_eq!(fp.missing, ["fprintd installieren", "sudo nimmt auch den Fingerabdruck an (pam_fprintd in /etc/pam.d/sudo)"]);
         // eingetragen (auch von Hand, mit anderen Zeilen davor): erledigt; nur als Kommentar: nicht
