@@ -65,6 +65,36 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Ein Vorgang im Hintergrund ist mit einem Programmfehler abgebrochen: Die Seite, die auf ihn
+    // wartet, bliebe sonst still stehen. Hier steht dann, was geschehen ist und was hilft.
+    property string crashText: ""
+
+    Timer {
+        interval: 2000
+        repeat: true
+        running: !root.studio.selfTest
+        onTriggered: {
+            const why = root.studio.crash()
+            if (why.length > 0) {
+                root.crashText = why
+            }
+        }
+    }
+
+    footer: Kirigami.InlineMessage {
+        visible: root.crashText.length > 0
+        position: Kirigami.InlineMessage.Position.Footer
+        type: Kirigami.MessageType.Error
+        showCloseButton: true
+        text: "Ein Vorgang im Hintergrund ist mit einem Programmfehler abgebrochen – die Anzeige kann unvollständig sein. "
+              + "Bitte Desktop Studio neu starten und den Fehler melden: " + root.crashText
+        onVisibleChanged: {
+            if (!visible) {
+                root.crashText = ""
+            }
+        }
+    }
+
     TextEdit {
         id: clipboardHelper
 

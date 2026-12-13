@@ -58,6 +58,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "saveWindow"]
         fn save_window(self: &Studio, width: i32, height: i32, maximized: bool);
+
+        /// Ist ein Vorgang im Hintergrund abgestürzt? Liefert die Meldung einmal (danach leer).
+        #[qinvokable]
+        fn crash(self: &Studio) -> QString;
     }
 }
 
@@ -195,6 +199,11 @@ impl qobject::Studio {
     /// Meldungen ohne Terminal ins Systemprotokoll statt in die Ausgabe schreibt.
     pub fn report(&self, message: &QString) {
         println!("{message}");
+    }
+
+    /// Die Meldung eines abgestürzten Hintergrundvorgangs (siehe `crate::crash`), einmal.
+    pub fn crash(&self) -> QString {
+        QString::from(&crate::crash::take().unwrap_or_default())
     }
 
     /// Fenstergröße merken. Scheitert das, startet das Fenster beim nächsten Mal in der Grundgröße.

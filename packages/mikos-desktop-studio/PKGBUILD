@@ -295,6 +295,26 @@ JSON
     || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der Vela-Seite sieht nicht aus wie erwartet." >&2; return 1; }
   timeout 60 "$app" --vela > "$srcdir/vela-bau.txt" 2>&1 \
     || { cat "$srcdir/vela-bau.txt"; echo "mikos-desktop-studio: desktop-studio --vela schlägt in der Bauumgebung fehl." >&2; return 1; }
+  # Zweiter Datensatz für die Seite System: ein Notebook, auf dem alles eingerichtet ist und nichts
+  # aufzuräumen (testdata/system-notebook.sh – mit solchen Daten fror die Seite am 12.12.2026 ein).
+  # Die Beispieldaten oben decken den Fall „alles in Ordnung“ nicht ab.
+  local nbdemo="$srcdir/system-notebook"
+  bash "$_app/testdata/system-notebook.sh" "$nbdemo" > /dev/null
+  printed=$(DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" DESKTOP_STUDIO_SYSTEM_ROOT="$nbdemo/root" PATH="$nbdemo/stubs:$PATH" "$app" --system)
+  [[ $(grep -c '^Hardware: .*: eingerichtet$' <<< "$printed") == 11 ]] && ! grep -q '^Hardware: .*fehlt' <<< "$printed" \
+    && grep -qxF 'Bootmenü:        MikOS (/boot/limine.conf): linux, linux-lts' <<< "$printed" \
+    && grep -qxF 'Verwaist:        keine Pakete' <<< "$printed" \
+    || { echo "$printed"; echo "mikos-desktop-studio: Die Notebook-Daten ergeben nicht den erwarteten Stand." >&2; return 1; }
+  mkdir -p "$srcdir/home-nb" "$srcdir/run"
+  if ! HOME="$srcdir/home-nb" XDG_DATA_HOME="$srcdir/home-nb/.local/share" XDG_CONFIG_HOME="$srcdir/home-nb/.config" \
+       XDG_RUNTIME_DIR="$srcdir/run" PATH="$nbdemo/stubs:$PATH" DESKTOP_STUDIO_SYSTEM_ROOT="$nbdemo/root" \
+       DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+       timeout 120 "$app" --selftest > "$srcdir/selftest-nb.log" 2>&1 \
+     || ! grep -q 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (Intel/i915), 0 verwaiste Pakete' "$srcdir/selftest-nb.log"; then
+    cat "$srcdir/selftest-nb.log"
+    echo "mikos-desktop-studio: Der Selbsttest mit den Notebook-Daten scheitert (siehe oben)." >&2
+    return 1
+  fi
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
        XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$sysdemo/stubs:$PATH" XDG_DATA_DIRS="$share:/usr/local/share:/usr/share" \
        DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" \

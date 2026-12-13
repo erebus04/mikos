@@ -106,6 +106,8 @@ Kirigami.ScrollablePage {
 
         Layout.fillWidth: true
         Layout.fillHeight: true
+        // feste Wunschbreite: Die Breite der Karte hängt nicht von ihrem Inhalt ab (siehe SystemPage, Section)
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 12
         showClickFeedback: true
         Accessible.name: kind + ": " + name + ". " + hint
         onClicked: page.openRequested(tile.target)

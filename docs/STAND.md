@@ -127,8 +127,19 @@ die CachyOS-Fassung (Mikes Notebook).
 - **Shelly als Softwareverwaltung (13.12., Mikes Wunsch):** `shelly-bin` und
   `shelly-flatpak-backend-bin` (GPL-3.0-only, Seafoam Labs; bei CachyOS seit April 2026 Standard)
   als geprüfte AUR-Kopie in mikos-repo/aur, Abhängigkeit von mikos-desktop – kommt also bei jeder
-  Installation mit. Discover aus plasma-meta bleibt daneben. Der Benachrichtigungsdienst von
-  Shelly ist nicht von uns eingeschaltet.
+  Installation mit. Der Benachrichtigungsdienst von Shelly ist nicht von uns eingeschaltet.
+- **Discover wird nicht mehr installiert (13.12., Mikes Wunsch – für Arch nicht zu gebrauchen):**
+  mikos-desktop nennt die Plasma-Pakete jetzt einzeln statt über `plasma-meta` (nur das verlangt
+  Discover); der Installer fordert `plasma-meta` nicht mehr an. Auf bestehenden Rechnern entfernt
+  `mikos-apply` (Schritt „Softwareverwaltung“) `plasma-meta` und `discover`, wenn nichts anderes
+  sie braucht. Kommt in Plasma ein Paket neu zu plasma-meta, muss es hier von Hand nachgetragen
+  werden. Paketquellen-Test und ISO-Probe melden Discover als unerwünscht.
+  **Das ISO vom 13.12. (sha256 c550ea…) installiert Discover noch** – sein Installer ist der alte.
+  Neues ISO erst auf Mikes Wort.
+- **Durchsicht des Codes (13.12., Desktop Studio 0.19.4):** Befunde, Behobenes und offene
+  Vorschläge in `docs/DESKTOP-STUDIO-PRUEFUNG.md`. Wichtigster Fund: Absturz beim Beenden
+  (Abbau-Reihenfolge in `main`). Designvorschläge für die App: Design-Artefakt
+  „Desktop Studio – Designvorschläge“ (Mike wählt).
 - **Bestandsprüfung (13.12.):** Die ISO-Probe prüft nach der Installation die Platte: Pakete,
   Dateien, Dienste, Benutzer – samt Shelly, fish/fastfetch, Paketquellen, neuen Hardware-Regeln
   (`scripts/build-iso.sh`, „Bestand der Installation“). Neue Regel `notebook-energie`

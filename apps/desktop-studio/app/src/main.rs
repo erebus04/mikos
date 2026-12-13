@@ -10,6 +10,7 @@
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
 
 mod backend;
+mod crash;
 mod imaging;
 mod layouts;
 mod printers;
@@ -151,6 +152,7 @@ fn main() {
         std::env::set_var("QT_ASSUME_STDERR_HAS_CONSOLE", "1");
     }
 
+    crash::install();
     let mut app = QApplication::new();
     if let Some(app) = app.as_mut() {
         app.set_application_name(&QString::from("desktop-studio"));
@@ -185,5 +187,10 @@ fn main() {
     }
 
     let code = app.as_mut().map(|app| app.exec()).unwrap_or(1);
+    // Erst die Oberfläche abbauen, dann die Anwendung, dann beenden. `process::exit` räumt lokale
+    // Werte nicht ab: Ohne diese Reihenfolge liefen die Abschlussroutinen von Qt, während die
+    // Oberfläche noch bestand, und das Programm stürzte beim Beenden gelegentlich ab (Rückgabe 139).
+    drop(engine);
+    drop(app);
     std::process::exit(code);
 }

@@ -183,6 +183,8 @@ Kirigami.ScrollablePage {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    // feste Wunschbreite: Die Breite der Karte hängt nicht von ihrem Inhalt ab (siehe SystemPage, Section)
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 12
                     showClickFeedback: true
                     enabled: !page.backend.busy
                     onClicked: {
@@ -286,6 +288,8 @@ Kirigami.ScrollablePage {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    // feste Wunschbreite: Die Breite der Karte hängt nicht von ihrem Inhalt ab (siehe SystemPage, Section)
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 12
                     showClickFeedback: true
                     enabled: !page.backend.busy
                     onClicked: {

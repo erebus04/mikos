@@ -117,7 +117,11 @@ impl qobject::SystemInfo {
                 trace(&format!("System: Oberfläche übernimmt den Stand ({} Zeichen)", json.len()));
                 this.as_mut().rust_mut().last = Some(state);
                 this.as_mut().rust_mut().tools = tools;
-                this.as_mut().set_state_json(QString::from(&json));
+                // Nur bei geändertem Stand: Die Seite liest neu, sobald das Fenster nach vorn kommt;
+                // derselbe Stand soll sie dann nicht neu aufbauen (Flackern, Sprung beim Blättern).
+                if this.state_json().to_string() != json {
+                    this.as_mut().set_state_json(QString::from(&json));
+                }
                 this.as_mut().set_busy(false);
                 trace("System: Seite aufgebaut");
             });
