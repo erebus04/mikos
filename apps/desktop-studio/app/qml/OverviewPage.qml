@@ -93,7 +93,7 @@ Kirigami.ScrollablePage {
     }
 
     // Eine Kachel, die zu einer Seite führt: Vorschau, Bezeichnung, Name und ein Satz dazu.
-    component Tile: Kirigami.AbstractCard {
+    component Tile: Card {
         id: tile
 
         property string kind
@@ -169,7 +169,7 @@ Kirigami.ScrollablePage {
     }
 
     // Eine der neun Einstellungen als Kachel: kleine Zeichnung, Name, eingestellter Wert, Vergleich mit der Vorgabe.
-    component SettingTile: Kirigami.AbstractCard {
+    component SettingTile: Card {
         id: tile
 
         required property var modelData
@@ -284,7 +284,7 @@ Kirigami.ScrollablePage {
                 text: "entspricht der Vorgabe"
                 color: Kirigami.Theme.positiveTextColor
             }
-            QQC2.Button {
+            PillButton {
                 visible: entry.withButton
                 text: "Vorgabe übernehmen"
                 enabled: !page.backend.busy
@@ -304,7 +304,7 @@ Kirigami.ScrollablePage {
         }
 
         // Der Desktop, wie er jetzt aussieht, und der Vergleich in einem Satz
-        Kirigami.AbstractCard {
+        Card {
             Layout.fillWidth: true
 
             contentItem: GridLayout {
@@ -391,7 +391,7 @@ Kirigami.ScrollablePage {
                         Layout.topMargin: Kirigami.Units.largeSpacing
                         spacing: Kirigami.Units.smallSpacing
 
-                        QQC2.Button {
+                        PillButton {
                             text: "Als Theme sichern …"
                             icon.name: "document-save-as"
                             enabled: !page.backend.busy
@@ -403,7 +403,7 @@ Kirigami.ScrollablePage {
                                 saveDialog.open()
                             }
                         }
-                        QQC2.Button {
+                        PillButton {
                             visible: page.studio.mikos && page.desk.differing + page.desk.unset > 0
                             text: "Zurück zur MikOS-Vorgabe …"
                             icon.name: "edit-undo"
@@ -496,7 +496,7 @@ Kirigami.ScrollablePage {
         }
 
         // Was von den Vorgaben abweicht – und auf Wunsch die ganze Liste
-        Kirigami.AbstractCard {
+        Card {
             Layout.fillWidth: true
 
             contentItem: ColumnLayout {
@@ -531,7 +531,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     visible: page.studio.mikos
                 }
-                QQC2.Button {
+                PillButton {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     Layout.bottomMargin: page.showAll ? Kirigami.Units.smallSpacing : 0
                     visible: page.studio.mikos

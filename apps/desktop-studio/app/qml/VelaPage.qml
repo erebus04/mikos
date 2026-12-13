@@ -130,7 +130,7 @@ Kirigami.ScrollablePage {
     }
 
     // Ein Bereich als Karte: Symbol, Überschrift, darunter der Inhalt
-    component Section: Kirigami.AbstractCard {
+    component Section: Card {
         id: section
 
         property string heading
@@ -358,14 +358,14 @@ Kirigami.ScrollablePage {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     spacing: Kirigami.Units.smallSpacing
 
-                    QQC2.Button {
+                    PillButton {
                         visible: !page.installed && page.can.change
                         enabled: page.changeable && page.info.installable === true
                         icon.name: "run-build-install"
                         text: "Vela installieren"
                         onClicked: page.ask("vela-installieren")
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.installed && page.can.logout
                         icon.name: "system-log-out"
                         text: "Abmelden …"
@@ -375,7 +375,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.installed && page.can.change
                         enabled: page.changeable && page.info.running !== true
                         flat: true

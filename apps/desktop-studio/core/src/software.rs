@@ -113,6 +113,8 @@ pub struct Brief {
     pub name: String,
     pub summary: String,
     pub icon: String,
+    /// Name der ersten Kategorie der Seite (für die Spalte der Tabelle), leer: keine
+    pub category: String,
     pub sources: Vec<Source>,
     pub installed: bool,
     pub recommended: bool,
@@ -120,7 +122,8 @@ pub struct Brief {
 
 impl From<&App> for Brief {
     fn from(a: &App) -> Self {
-        Brief { id: a.id.clone(), name: a.name.clone(), summary: a.summary.clone(), icon: a.icon.clone(), sources: a.sources.clone(), installed: a.installed(), recommended: a.recommended }
+        let category = a.categories.first().and_then(|id| CATEGORIES.iter().find(|(c, ..)| c == id)).map(|(_, name, ..)| name.to_string()).unwrap_or_default();
+        Brief { id: a.id.clone(), name: a.name.clone(), summary: a.summary.clone(), icon: a.icon.clone(), category, sources: a.sources.clone(), installed: a.installed(), recommended: a.recommended }
     }
 }
 
@@ -777,6 +780,7 @@ impl Catalog {
                         name: name.clone(),
                         summary: format!("Paket aus {} – ohne App-Daten, nur der Paketname ist bekannt.", label(kind)),
                         icon: String::new(),
+                        category: String::new(),
                         sources: vec![pacman_source(name, &self.plain, "")],
                         installed: *installed,
                         recommended: false,
@@ -1064,6 +1068,7 @@ mod tests {
         let (root, c) = sample("suche", false);
         let names = |q: &str, f: &str, cat: &str| c.search(q, f, cat, 20).into_iter().map(|b| b.name).collect::<Vec<_>>();
         assert_eq!(names("kden", "", ""), ["Kdenlive"]);
+        assert_eq!(c.search("kden", "", "", 5)[0].category, "Video und Ton");
         assert_eq!(names("Videoschnitt", "", ""), ["Kdenlive"], "Stichwort der Liste");
         assert_eq!(names("video-editor", "", ""), ["Kdenlive"], "deutsche Kurzbeschreibung");
         assert_eq!(names("schnitt", "", ""), ["Kdenlive"], "Stichwort der App");

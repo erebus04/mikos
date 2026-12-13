@@ -60,7 +60,7 @@ Kirigami.ScrollablePage {
     ]
 
     // Eine Kachel: Bezeichnung, große Aussage, Zustand mit Punkt. Führt zu einer Seite.
-    component Tile: Kirigami.AbstractCard {
+    component Tile: Card {
         id: tile
 
         property string label
@@ -70,6 +70,7 @@ Kirigami.ScrollablePage {
         property int level: 0
         property string main
         property string sub
+        property string iconName
         readonly property color tone: level === 0 ? Kirigami.Theme.positiveTextColor
                                     : level === 1 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
 
@@ -84,17 +85,37 @@ Kirigami.ScrollablePage {
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
 
-            QQC2.Label {
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredWidth: 0
-                elide: Text.ElideRight
-                color: Kirigami.Theme.disabledTextColor
-                text: tile.label
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    elide: Text.ElideRight
+                    color: Kirigami.Theme.disabledTextColor
+                    text: tile.label
+                }
+                Rectangle {
+                    implicitWidth: Kirigami.Units.iconSizes.medium
+                    implicitHeight: implicitWidth
+                    radius: Kirigami.Units.cornerRadius * 1.5
+                    color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.10)
+
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        width: Kirigami.Units.iconSizes.small
+                        height: width
+                        source: tile.iconName
+                        color: tile.tone
+                        isMask: true
+                    }
+                }
             }
             Kirigami.Heading {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
-                level: 2
+                level: 1
                 elide: Text.ElideRight
                 font.weight: Font.Bold
                 text: tile.value
@@ -168,7 +189,7 @@ Kirigami.ScrollablePage {
                 text: step.detail
             }
         }
-        QQC2.Button {
+        PillButton {
             text: step.button
             Accessible.name: step.button + ": " + step.heading
             onClicked: page.goRequested(step.main, step.sub)
@@ -186,6 +207,8 @@ Kirigami.ScrollablePage {
                 Layout.fillWidth: true
                 level: 1
                 wrapMode: Text.WordWrap
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2.2
+                font.weight: Font.Bold
                 text: page.greeting()
             }
             QQC2.Label {
@@ -207,6 +230,7 @@ Kirigami.ScrollablePage {
 
             Tile {
                 label: "System"
+                iconName: "computer-symbolic"
                 value: !page.loaded ? "Wird gelesen …" : page.issues === 0 ? "In Ordnung" : page.issues === 1 ? "1 Hinweis" : page.issues + " Hinweise"
                 detail: !page.loaded ? "Kernel, Hardware, Bootmenü"
                       : page.kernels.reboot ? "Neustart nötig: Der Kernel wurde aktualisiert"
@@ -220,6 +244,7 @@ Kirigami.ScrollablePage {
             }
             Tile {
                 label: "Aktualisierungen"
+                iconName: "system-software-update-symbolic"
                 value: page.pending > 0 ? page.pending + " bereit" : page.pending === 0 ? "Aktuell"
                      : page.updates.lastUpgrade > 0 ? page.sys.ago(page.updates.lastUpgrade) : "Unbekannt"
                 detail: page.pending >= 0
@@ -233,6 +258,7 @@ Kirigami.ScrollablePage {
                 readonly property var snaps: page.cleanup.snapshots
 
                 label: "Snapshots"
+                iconName: "document-open-recent-symbolic"
                 value: !page.loaded ? "…" : snaps && snaps.state === "ok" ? (snaps.count === 1 ? "1 vorhanden" : snaps.count + " vorhanden")
                      : snaps && snaps.state === "missing" ? "Nicht eingerichtet" : "Nicht lesbar"
                 detail: !page.loaded ? "Sicherung vor Änderungen"
@@ -244,6 +270,7 @@ Kirigami.ScrollablePage {
             }
             Tile {
                 label: "Aufräumen"
+                iconName: "edit-clear-all-symbolic"
                 value: !page.loaded ? "…" : page.cleanup.orphans.length === 0 ? "Nichts zu tun"
                      : page.cleanup.orphans.length === 1 ? "1 Paket verwaist" : page.cleanup.orphans.length + " Pakete verwaist"
                 detail: !page.loaded ? "Verwaiste Pakete, Zwischenspeicher"
@@ -262,7 +289,7 @@ Kirigami.ScrollablePage {
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true
 
-            Kirigami.AbstractCard {
+            Card {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.alignment: Qt.AlignTop
@@ -280,7 +307,7 @@ Kirigami.ScrollablePage {
                             level: 3
                             text: "Mein Desktop"
                         }
-                        QQC2.Button {
+                        PillButton {
                             flat: true
                             text: "Anpassen"
                             icon.name: "configure"
@@ -351,7 +378,7 @@ Kirigami.ScrollablePage {
                 }
             }
 
-            Kirigami.AbstractCard {
+            Card {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.alignment: Qt.AlignTop

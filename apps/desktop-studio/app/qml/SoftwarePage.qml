@@ -55,12 +55,23 @@ Kirigami.Page {
         backend.revision
         return detailId.length > 0 ? JSON.parse(backend.app(detailId)) : ({})
     }
-    readonly property var queuePlan: {
-        backend.revision
-        return queue.length > 0 ? JSON.parse(backend.planFor("installieren", JSON.stringify(queue.map(q => q.item)))) : ({})
-    }
-    readonly property bool wide: width >= Kirigami.Units.gridUnit * 48
-    readonly property bool panelVisible: queue.length > 0
+    // Die Seite setzt ihre Ränder selbst (Main.qml): Inhalt mittig mit Höchstbreite
+    readonly property bool ownMargins: true
+    readonly property real sideMargin: Math.max(Kirigami.Units.largeSpacing * 2, (width - Kirigami.Units.gridUnit * 64) / 2)
+    // Tabelle: Spaltenbreiten; die Kategorie nur, wenn Platz ist
+    readonly property real colSource: Kirigami.Units.gridUnit * 9
+    readonly property real colVersion: Kirigami.Units.gridUnit * 8
+    readonly property real colCategory: Kirigami.Units.gridUnit * 9
+    readonly property real colAction: Kirigami.Units.gridUnit * 9
+    readonly property bool showSource: width >= Kirigami.Units.gridUnit * 40
+    readonly property bool showVersion: width >= Kirigami.Units.gridUnit * 46
+    readonly property bool showCategory: width >= Kirigami.Units.gridUnit * 60
+    // Sortierung: "" = wie geliefert (beste Treffer bzw. Reihenfolge der Empfehlungen), sonst
+    // "name", "source", "version" oder "category"; ein dritter Klick auf die Spalte hebt sie auf
+    property string sortKey: ""
+    property bool sortDown: false
+    // die Rückfrage kam aus der Warteschlange (dann bietet sie auch „Leeren“ an)
+    property bool askedFromQueue: false
     readonly property var categoryInfo: home ? home.categories.find(c => c.id === category) : undefined
 
     readonly property var filters: {
@@ -147,21 +158,55 @@ Kirigami.Page {
             return
         }
         planError = ""
+        askedFromQueue = false
         askedKind = kind
         askedItems = items
         askedPlan = plan
         confirmDialog.open()
     }
 
-    function installQueue() {
-        if (queue.length === 0 || !queuePlan.ok) {
+    // Die Warteschlange ansehen: zeigt, was geschieht, und bietet Installieren oder Leeren an.
+    function reviewQueue() {
+        if (queue.length === 0) {
             return
         }
-        planError = ""
-        askedPlan = queuePlan
-        askedKind = "installieren"
-        askedItems = queue.map(q => q.item)
-        backend.run(askedKind, JSON.stringify(askedItems))
+        ask("installieren", queue.map(q => q.item))
+        askedFromQueue = planError.length === 0
+    }
+
+    // die Quelle, deren Fassung die Tabelle zeigt: die installierte, sonst die, die „Vormerken“ nähme
+    function shownSource(app) {
+        return app.sources.find(s => s.installed) ?? defaultSource(app) ?? (app.sources.length > 0 ? app.sources[0] : undefined)
+    }
+
+    function sortBy(key) {
+        if (sortKey !== key) {
+            sortKey = key
+            sortDown = false
+        } else if (!sortDown) {
+            sortDown = true
+        } else {
+            sortKey = ""
+            sortDown = false
+        }
+    }
+
+    function sorted(list) {
+        if (sortKey.length === 0) {
+            return list
+        }
+        const value = a => {
+            const source = shownSource(a)
+            return sortKey === "source" ? (source ? source.label : "")
+                 : sortKey === "version" ? (source ? source.version : "")
+                 : sortKey === "category" ? a.category : a.name
+        }
+        const copy = list.slice()
+        copy.sort((a, b) => {
+            const order = value(a).localeCompare(value(b), "de", { numeric: true, sensitivity: "base" })
+            return (order !== 0 ? order : a.name.localeCompare(b.name, "de", { sensitivity: "base" })) * (sortDown ? -1 : 1)
+        })
+        return copy
     }
 
     // Für den Selbsttest im Paketbau: Zahlen, eine Suche nach Aufgabe und ein Plan in einem Satz.
@@ -291,7 +336,82 @@ Kirigami.Page {
         }
     }
 
-    // Eine App als Zeile: Symbol, Name, Herkunft, ein Satz, Knopf
+    // Kopf einer Spalte: Klick sortiert (auf, ab, aus)
+    component HeadCell: QQC2.AbstractButton {
+        id: cell
+
+        property string key
+        readonly property bool active: page.sortKey === key
+
+        implicitHeight: cellRow.implicitHeight
+        Accessible.name: text + (active ? (page.sortDown ? ", absteigend sortiert" : ", aufsteigend sortiert") : ", sortieren")
+        onClicked: page.sortBy(key)
+
+        contentItem: RowLayout {
+            id: cellRow
+
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                text: cell.text
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                font.capitalization: Font.AllUppercase
+                font.weight: Font.DemiBold
+                color: cell.active || cell.hovered ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
+            }
+            Kirigami.Icon {
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small * 0.75
+                Layout.preferredHeight: Kirigami.Units.iconSizes.small * 0.75
+                visible: cell.active
+                source: page.sortDown ? "arrow-down" : "arrow-up"
+                color: Kirigami.Theme.highlightColor
+                isMask: true
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+        }
+    }
+
+    // Kopfzeile der Tabelle – dieselben Spalten wie AppRow
+    component TableHead: RowLayout {
+        Layout.fillWidth: true
+        Layout.leftMargin: Kirigami.Units.largeSpacing * 2
+        Layout.rightMargin: Kirigami.Units.largeSpacing * 2
+        Layout.topMargin: Kirigami.Units.largeSpacing
+        Layout.bottomMargin: Kirigami.Units.largeSpacing
+        spacing: Kirigami.Units.largeSpacing * 1.5
+
+        HeadCell {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            text: "App"
+            key: "name"
+        }
+        HeadCell {
+            Layout.preferredWidth: page.colSource
+            visible: page.showSource
+            text: "Quelle"
+            key: "source"
+        }
+        HeadCell {
+            Layout.preferredWidth: page.colVersion
+            visible: page.showVersion
+            text: "Fassung"
+            key: "version"
+        }
+        HeadCell {
+            Layout.preferredWidth: page.colCategory
+            visible: page.showCategory
+            text: "Kategorie"
+            key: "category"
+        }
+        Item {
+            Layout.preferredWidth: page.colAction
+        }
+    }
+
+    // Eine App als Zeile der Tabelle: Symbol und Name, Quelle, Fassung, Kategorie, Knopf
     component AppRow: QQC2.ItemDelegate {
         id: row
 
@@ -301,112 +421,151 @@ Kirigami.Page {
         readonly property var app: modelData
         readonly property bool isQueued: page.appQueued(app)
         readonly property var pick: page.defaultSource(app)
+        readonly property var shown: page.shownSource(app)
 
         Layout.fillWidth: true
         Layout.preferredWidth: 0
-        Accessible.name: app.name + ". " + app.summary
+        leftPadding: Kirigami.Units.largeSpacing * 2
+        rightPadding: Kirigami.Units.largeSpacing * 2
+        topPadding: Kirigami.Units.smallSpacing * 1.5
+        bottomPadding: Kirigami.Units.smallSpacing * 1.5
+        Accessible.name: app.name + ". " + app.summary + (shown !== undefined && shown.version.length > 0 ? ". Fassung " + shown.version : "")
         onClicked: page.openApp(app.id)
 
-        contentItem: RowLayout {
-            spacing: Kirigami.Units.largeSpacing
+        background: Rectangle {
+            color: row.hovered || row.visualFocus ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.09) : "transparent"
 
-            AppIcon {
-                file: row.app.icon
-                name: row.app.name
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: 1
+                color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
             }
-            ColumnLayout {
+        }
+        contentItem: RowLayout {
+            spacing: Kirigami.Units.largeSpacing * 1.5
+
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 0
-                spacing: 0
+                spacing: Kirigami.Units.largeSpacing
 
-                RowLayout {
+                AppIcon {
+                    file: row.app.icon
+                    name: row.app.name
+                    size: Kirigami.Units.iconSizes.medium
+                }
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
+                    Layout.preferredWidth: 0
+                    spacing: 0
 
                     QQC2.Label {
-                        Layout.maximumWidth: Kirigami.Units.gridUnit * 16
+                        Layout.fillWidth: true
                         elide: Text.ElideRight
                         font.weight: Font.DemiBold
                         text: row.app.name
                     }
-                    Repeater {
-                        model: row.app.sources
-
-                        delegate: SourceChip {
-                            required property var modelData
-
-                            kind: modelData.kind
-                            text: modelData.label
-                        }
-                    }
-                    Item {
+                    QQC2.Label {
                         Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        font: Kirigami.Theme.smallFont
+                        color: Kirigami.Theme.disabledTextColor
+                        text: row.app.summary
                     }
-                }
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    font: Kirigami.Theme.smallFont
-                    color: Kirigami.Theme.disabledTextColor
-                    text: row.app.summary
                 }
             }
-            // Fassung: die der installierten Quelle, sonst die der Quelle, die „Vormerken“ nähme
-            ColumnLayout {
-                id: versionField
+            RowLayout {
+                Layout.preferredWidth: page.colSource
+                Layout.maximumWidth: page.colSource
+                visible: page.showSource
+                spacing: Kirigami.Units.smallSpacing
 
-                readonly property var source: row.app.sources.find(s => s.installed) ?? row.pick ?? (row.app.sources.length > 0 ? row.app.sources[0] : undefined)
-                readonly property string version: source !== undefined ? source.version : ""
+                Repeater {
+                    model: row.app.sources
 
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 8
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 8
-                visible: page.width >= Kirigami.Units.gridUnit * 36
-                spacing: 0
+                    delegate: SourceChip {
+                        required property var modelData
 
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignRight
-                    elide: Text.ElideRight
-                    text: versionField.version.length > 0 ? versionField.version : "–"
-                    Accessible.name: "Fassung " + text
+                        kind: modelData.kind
+                        text: modelData.label
+                    }
                 }
-                QQC2.Label {
+                Item {
                     Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignRight
-                    elide: Text.ElideRight
-                    font: Kirigami.Theme.smallFont
-                    color: Kirigami.Theme.disabledTextColor
-                    text: versionField.source !== undefined && row.app.sources.length > 1 ? "von " + versionField.source.label : "Fassung"
                 }
             }
             QQC2.Label {
-                visible: row.app.installed && !row.removable
-                color: Kirigami.Theme.positiveTextColor
-                font.weight: Font.DemiBold
-                text: "installiert"
-            }
-            QQC2.Button {
-                visible: row.app.installed && row.removable
-                enabled: !page.backend.working
-                icon.name: "edit-delete"
-                text: "Entfernen"
-                Accessible.name: row.app.name + " entfernen"
-                onClicked: {
-                    const source = row.app.sources.find(s => s.installed)
-                    if (source) {
-                        page.ask("entfernen", [source.item])
-                    }
+                Layout.preferredWidth: page.colVersion
+                Layout.maximumWidth: page.colVersion
+                visible: page.showVersion
+                elide: Text.ElideRight
+                text: row.shown !== undefined && row.shown.version.length > 0 ? row.shown.version : "–"
+                QQC2.ToolTip.visible: versionHover.hovered && row.app.sources.length > 1 && row.shown !== undefined
+                QQC2.ToolTip.text: row.shown !== undefined ? "Fassung von " + row.shown.label : ""
+
+                HoverHandler {
+                    id: versionHover
                 }
             }
-            QQC2.Button {
-                visible: !row.app.installed
-                enabled: (row.isQueued || row.pick !== undefined) && !page.backend.working
-                icon.name: row.isQueued ? "checkmark" : "list-add"
-                text: row.isQueued ? "Vorgemerkt" : "Vormerken"
-                Accessible.name: (row.isQueued ? "Vormerkung aufheben: " : "Vormerken: ") + row.app.name
-                QQC2.ToolTip.visible: hovered && row.pick === undefined && !row.isQueued
-                QQC2.ToolTip.text: row.app.sources.length > 0 ? row.app.sources[0].note : ""
-                onClicked: row.isQueued ? page.dequeueApp(row.app) : page.enqueue(row.app, row.pick)
+            QQC2.Label {
+                Layout.preferredWidth: page.colCategory
+                Layout.maximumWidth: page.colCategory
+                visible: page.showCategory
+                elide: Text.ElideRight
+                color: Kirigami.Theme.disabledTextColor
+                text: row.app.category.length > 0 ? row.app.category : "–"
+            }
+            RowLayout {
+                Layout.preferredWidth: page.colAction
+                Layout.maximumWidth: page.colAction
+                spacing: 0
+
+                Item {
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    visible: row.app.installed && !row.removable
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Icon {
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                        source: "emblem-ok-symbolic"
+                        color: Kirigami.Theme.positiveTextColor
+                        isMask: true
+                    }
+                    QQC2.Label {
+                        color: Kirigami.Theme.positiveTextColor
+                        font.weight: Font.DemiBold
+                        text: "installiert"
+                    }
+                }
+                PillButton {
+                    visible: row.app.installed && row.removable
+                    enabled: !page.backend.working
+                    icon.name: "edit-delete"
+                    text: "Entfernen"
+                    Accessible.name: row.app.name + " entfernen"
+                    onClicked: {
+                        const source = row.app.sources.find(s => s.installed)
+                        if (source) {
+                            page.ask("entfernen", [source.item])
+                        }
+                    }
+                }
+                PillButton {
+                    visible: !row.app.installed
+                    enabled: (row.isQueued || row.pick !== undefined) && !page.backend.working
+                    highlighted: row.isQueued
+                    icon.name: row.isQueued ? "checkmark" : ""
+                    text: row.isQueued ? "Vorgemerkt" : "Vormerken"
+                    Accessible.name: (row.isQueued ? "Vormerkung aufheben: " : "Vormerken: ") + row.app.name
+                    QQC2.ToolTip.visible: hovered && row.pick === undefined && !row.isQueued
+                    QQC2.ToolTip.text: row.app.sources.length > 0 ? row.app.sources[0].note : ""
+                    onClicked: row.isQueued ? page.dequeueApp(row.app) : page.enqueue(row.app, row.pick)
+                }
             }
         }
     }
@@ -418,17 +577,13 @@ Kirigami.Page {
         wrapMode: Text.WordWrap
     }
 
-    GridLayout {
+    Item {
         anchors.fill: parent
-        columns: page.wide ? 2 : 1
-        columnSpacing: 0
-        rowSpacing: 0
 
         QQC2.ScrollView {
             id: scroll
 
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+            anchors.fill: parent
             contentWidth: availableWidth
             QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
 
@@ -438,8 +593,11 @@ Kirigami.Page {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.margins: Kirigami.Units.largeSpacing * 2
-                    spacing: Kirigami.Units.largeSpacing
+                    Layout.leftMargin: page.sideMargin
+                    Layout.rightMargin: page.sideMargin
+                    Layout.topMargin: Kirigami.Units.largeSpacing
+                    Layout.bottomMargin: Kirigami.Units.largeSpacing * 2
+                    spacing: Kirigami.Units.largeSpacing * 1.5
 
                     // --- Meldungen ---------------------------------------------------------------
                     Kirigami.InlineMessage {
@@ -538,7 +696,7 @@ Kirigami.Page {
                         visible: page.detailId.length > 0 && app.id !== undefined
                         spacing: Kirigami.Units.largeSpacing
 
-                        QQC2.Button {
+                        PillButton {
                             icon.name: "go-previous"
                             text: page.part === "installed" ? "Zurück zu Installiert" : page.searching ? "Zurück zur Liste" : "Zurück"
                             onClicked: page.closeApp()
@@ -680,7 +838,7 @@ Kirigami.Page {
                                     Layout.topMargin: Kirigami.Units.smallSpacing
                                     spacing: Kirigami.Units.smallSpacing
 
-                                    QQC2.Button {
+                                    PillButton {
                                         Layout.fillWidth: true
                                         visible: detailView.chosen !== undefined && !detailView.chosen.installed
                                         enabled: detailView.chosen !== undefined && detailView.chosen.available && !page.backend.working
@@ -690,7 +848,7 @@ Kirigami.Page {
                                         text: isQueued ? "Vorgemerkt" : "Vormerken"
                                         onClicked: page.queued(detailView.chosen.item) ? page.dequeue(detailView.chosen.item) : page.enqueue(detailView.app, detailView.chosen)
                                     }
-                                    QQC2.Button {
+                                    PillButton {
                                         Layout.fillWidth: true
                                         visible: detailView.chosen !== undefined && !detailView.chosen.installed
                                         enabled: detailView.chosen !== undefined && detailView.chosen.available && !page.backend.working
@@ -698,7 +856,7 @@ Kirigami.Page {
                                         text: "Jetzt installieren"
                                         onClicked: page.ask("installieren", [detailView.chosen.item])
                                     }
-                                    QQC2.Button {
+                                    PillButton {
                                         Layout.fillWidth: true
                                         visible: detailView.chosen !== undefined && detailView.chosen.installed
                                         enabled: !page.backend.working
@@ -766,7 +924,7 @@ Kirigami.Page {
                             Repeater {
                                 model: page.filters
 
-                                delegate: QQC2.Button {
+                                delegate: PillButton {
                                     required property var modelData
 
                                     // nicht checkable: Ein Klick löste sonst die Bindung an den Filter
@@ -782,7 +940,7 @@ Kirigami.Page {
                             Repeater {
                                 model: page.searching ? [] : ["Firefox", "VLC", "Discord", "Steam"]
 
-                                delegate: QQC2.Button {
+                                delegate: PillButton {
                                     required property string modelData
 
                                     flat: true
@@ -803,62 +961,32 @@ Kirigami.Page {
                             text: "Flathub ist auf diesem Rechner noch nicht als Quelle eingerichtet – „sudo mikos-apply“ holt das nach. Bis dahin zeigt die Suche Arch Linux und MikOS."
                         }
 
-                        // Kategorien: immer alle zu sehen. Ein Klick wählt eine, ein zweiter hebt die Wahl auf.
+                        // Kategorien als Leiste: immer alle zu sehen. Ein Klick wählt eine, ein zweiter hebt die Wahl auf.
                         GridLayout {
                             Layout.fillWidth: true
-                            columns: page.width >= Kirigami.Units.gridUnit * 44 ? 4 : 2
-                            rowSpacing: Kirigami.Units.largeSpacing
-                            columnSpacing: Kirigami.Units.largeSpacing
+                            columns: page.width >= Kirigami.Units.gridUnit * 62 ? 8 : page.width >= Kirigami.Units.gridUnit * 40 ? 4 : 2
+                            rowSpacing: Kirigami.Units.smallSpacing
+                            columnSpacing: Kirigami.Units.smallSpacing
                             uniformCellWidths: true
 
                             Repeater {
                                 model: page.home ? page.home.categories : []
 
-                                delegate: Kirigami.AbstractCard {
+                                delegate: PillButton {
                                     id: cat
 
                                     required property var modelData
-
-                                    Layout.fillWidth: true
-                                    // feste Wunschbreite: Die Breite der Karte hängt nicht von ihrem Inhalt ab (siehe SystemPage, Section)
-                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 10
                                     readonly property bool active: page.category === modelData.id
 
-                                    showClickFeedback: true
-                                    Accessible.name: modelData.name + ": " + modelData.hint + (active ? " – gewählt" : "")
+                                    Layout.fillWidth: true
+                                    // feste Wunschbreite: Die Breite hängt nicht vom Text ab (siehe SystemPage, Section)
+                                    Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                                    highlighted: active
+                                    text: modelData.name
+                                    Accessible.name: modelData.name + ": " + modelData.hint + ", " + modelData.count + " Apps" + (active ? " – gewählt" : "")
+                                    QQC2.ToolTip.visible: hovered
+                                    QQC2.ToolTip.text: modelData.hint + " · " + modelData.count + " Apps"
                                     onClicked: page.category = active ? "" : modelData.id
-
-                                    contentItem: RowLayout {
-                                        spacing: Kirigami.Units.largeSpacing
-
-                                        // gewählt: Strich in der Akzentfarbe, Name in der Akzentfarbe
-                                        Rectangle {
-                                            Layout.fillHeight: true
-                                            implicitWidth: 4
-                                            radius: 2
-                                            color: cat.active ? Kirigami.Theme.highlightColor : "transparent"
-                                        }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            Layout.preferredWidth: 0
-                                            spacing: 0
-
-                                            QQC2.Label {
-                                                Layout.fillWidth: true
-                                                elide: Text.ElideRight
-                                                font.weight: cat.active ? Font.Bold : Font.DemiBold
-                                                color: cat.active ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                                                text: cat.modelData.name
-                                            }
-                                            QQC2.Label {
-                                                Layout.fillWidth: true
-                                                elide: Text.ElideRight
-                                                font: Kirigami.Theme.smallFont
-                                                color: Kirigami.Theme.disabledTextColor
-                                                text: cat.modelData.hint + " · " + cat.modelData.count
-                                            }
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -877,7 +1005,7 @@ Kirigami.Page {
                                     + (page.results.length === 0 ? "keine Treffer" : page.results.length === 1 ? "1 Treffer"
                                        : page.results.length + (page.results.length >= 80 ? " Treffer und mehr" : " Treffer"))
                             }
-                            QQC2.Button {
+                            PillButton {
                                 visible: page.category.length > 0
                                 flat: true
                                 icon.name: "edit-clear"
@@ -897,14 +1025,24 @@ Kirigami.Page {
                             level: 3
                             text: "Empfohlen von MikOS"
                         }
-                        ColumnLayout {
+                        Card {
                             Layout.fillWidth: true
-                            spacing: 0
+                            Layout.preferredWidth: 0
+                            visible: discoverRows.count > 0
+                            padding: 0
+                            bottomPadding: Kirigami.Units.smallSpacing
 
-                            Repeater {
-                                model: page.part === "discover" ? (page.searching ? page.results : (page.home ? page.home.recommended : [])) : []
+                            contentItem: ColumnLayout {
+                                spacing: 0
 
-                                delegate: AppRow {}
+                                TableHead {}
+                                Repeater {
+                                    id: discoverRows
+
+                                    model: page.part === "discover" ? page.sorted(page.searching ? page.results : (page.home ? page.home.recommended : [])) : []
+
+                                    delegate: AppRow {}
+                                }
                             }
                         }
                     }
@@ -920,122 +1058,28 @@ Kirigami.Page {
                             text: page.installedApps.length + " installierte Apps mit App-Daten. Bausteine des Systems und Programme ohne Fenster stehen hier nicht; "
                                 + "Aktualisierungen laufen unter System › Aktualisierungen."
                         }
-                        ColumnLayout {
+                        Card {
                             Layout.fillWidth: true
-                            spacing: 0
+                            Layout.preferredWidth: 0
+                            visible: installedRows.count > 0
+                            padding: 0
+                            bottomPadding: Kirigami.Units.smallSpacing
 
-                            Repeater {
-                                model: page.installedApps
+                            contentItem: ColumnLayout {
+                                spacing: 0
 
-                                delegate: AppRow {
-                                    removable: true
+                                TableHead {}
+                                Repeater {
+                                    id: installedRows
+
+                                    model: page.sorted(page.installedApps)
+
+                                    delegate: AppRow {
+                                        removable: true
+                                    }
                                 }
                             }
                         }
-                    }
-                }
-            }
-        }
-
-        // --- Warteschlange -----------------------------------------------------------------------
-        QQC2.Pane {
-            Layout.fillHeight: page.wide
-            Layout.fillWidth: !page.wide
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
-            visible: page.panelVisible
-            padding: Kirigami.Units.largeSpacing * 2
-            Kirigami.Theme.colorSet: Kirigami.Theme.Window
-            Kirigami.Theme.inherit: false
-
-            contentItem: ColumnLayout {
-                spacing: Kirigami.Units.largeSpacing
-
-                Kirigami.Heading {
-                    level: 3
-                    text: "Warteschlange"
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-
-                    Repeater {
-                        model: page.queue
-
-                        delegate: RowLayout {
-                            id: entry
-
-                            required property var modelData
-
-                            Layout.fillWidth: true
-                            spacing: Kirigami.Units.smallSpacing
-
-                            QQC2.Label {
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
-                                elide: Text.ElideRight
-                                font.weight: Font.DemiBold
-                                text: entry.modelData.name
-                            }
-                            QQC2.Label {
-                                font: Kirigami.Theme.smallFont
-                                color: Kirigami.Theme.disabledTextColor
-                                text: entry.modelData.label
-                            }
-                            QQC2.ToolButton {
-                                enabled: !page.backend.working
-                                icon.name: "list-remove"
-                                display: QQC2.AbstractButton.IconOnly
-                                text: entry.modelData.name + " aus der Warteschlange nehmen"
-                                Accessible.name: text
-                                onClicked: page.dequeue(entry.modelData.item)
-                            }
-                        }
-                    }
-                }
-                QQC2.Label {
-                    font: Kirigami.Theme.smallFont
-                    color: Kirigami.Theme.disabledTextColor
-                    text: "Was geschieht"
-                }
-                Repeater {
-                    model: page.queuePlan.ok ? page.queuePlan.lines : []
-
-                    delegate: Line {
-                        required property string modelData
-                        required property int index
-
-                        text: (index + 1) + "  " + modelData
-                    }
-                }
-                Line {
-                    visible: page.queuePlan.ok === false
-                    color: Kirigami.Theme.negativeTextColor
-                    text: page.queuePlan.error ?? ""
-                }
-                Line {
-                    visible: page.queuePlan.ok === true
-                    font: Kirigami.Theme.smallFont
-                    color: Kirigami.Theme.disabledTextColor
-                    text: page.queuePlan.note ?? ""
-                }
-                Item {
-                    Layout.fillHeight: true
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-
-                    QQC2.Button {
-                        enabled: !page.backend.working
-                        text: "Leeren"
-                        onClicked: page.queue = []
-                    }
-                    QQC2.Button {
-                        Layout.fillWidth: true
-                        enabled: page.queuePlan.ok === true && !page.backend.working
-                        highlighted: true
-                        text: page.queuePlan.confirm ?? "Installieren"
-                        onClicked: page.installQueue()
                     }
                 }
             }
@@ -1046,7 +1090,8 @@ Kirigami.Page {
         id: confirmDialog
 
         title: page.askedPlan.title ?? ""
-        subtitle: (page.askedPlan.lines ?? []).map(l => "• " + l).join("\n")
+        subtitle: (page.askedFromQueue ? "Vorgemerkt: " + page.queue.map(q => q.name + " (" + q.label + ")").join(", ") + "\n\n" : "")
+                  + (page.askedPlan.lines ?? []).map(l => "• " + l).join("\n")
                   + ((page.askedPlan.note ?? "").length > 0 ? "\n\n" + page.askedPlan.note : "")
                   + "\n\nDanach fragt das System nach dem Passwort eines Verwalters."
         standardButtons: Kirigami.Dialog.NoButton
@@ -1055,6 +1100,15 @@ Kirigami.Page {
                 text: "Abbrechen"
                 icon.name: "dialog-cancel"
                 onTriggered: confirmDialog.close()
+            },
+            Kirigami.Action {
+                text: "Warteschlange leeren"
+                icon.name: "edit-clear-all"
+                visible: page.askedFromQueue
+                onTriggered: {
+                    confirmDialog.close()
+                    page.queue = []
+                }
             },
             Kirigami.Action {
                 text: page.askedPlan.confirm ?? "Ausführen"

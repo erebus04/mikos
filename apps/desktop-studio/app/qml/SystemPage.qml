@@ -237,7 +237,7 @@ Kirigami.ScrollablePage {
     }
 
     // Ein Bereich als Karte: Symbol, Überschrift, darunter der Inhalt
-    component Section: Kirigami.AbstractCard {
+    component Section: Card {
         id: section
 
         property string heading
@@ -447,7 +447,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
 
-                    QQC2.Button {
+                    PillButton {
                         text: page.backend.checking ? "Suche läuft …" : "Nach Updates suchen"
                         icon.name: "system-software-update"
                         QQC2.ToolTip.text: "Die Paketlisten in einen eigenen Ordner laden und vergleichen – braucht das Netz, ändert nichts am System"
@@ -483,13 +483,13 @@ Kirigami.ScrollablePage {
                         wrapMode: Text.NoWrap
                     }
                 }
-                QQC2.Button {
+                PillButton {
                     visible: page.pending.length > 8
                     flat: true
                     text: page.showAllPending ? "Weniger zeigen" : "Alle " + page.pending.length + " zeigen"
                     onClicked: page.showAllPending = !page.showAllPending
                 }
-                QQC2.Button {
+                PillButton {
                     visible: page.pending.length > 0 && page.can.change
                     enabled: page.changeable
                     icon.name: "system-software-update"
@@ -556,7 +556,7 @@ Kirigami.ScrollablePage {
                         Item {
                             Layout.fillWidth: true
                         }
-                        QQC2.Button {
+                        PillButton {
                             visible: page.boot.state === "ok" && !kernelRow.modelData.inBootMenu && kernelRow.modelData.kind.length > 0
                                      && page.can.change
                             enabled: page.changeable
@@ -565,7 +565,7 @@ Kirigami.ScrollablePage {
                             text: "Ins Bootmenü"
                             onClicked: page.ask("bootmenue-eintragen", [kernelRow.modelData.kind])
                         }
-                        QQC2.Button {
+                        PillButton {
                             visible: kernelRow.modelData.removable && page.can.change
                             enabled: page.changeable
                             flat: true
@@ -615,7 +615,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                     }
-                    QQC2.Button {
+                    PillButton {
                         enabled: page.changeable && defaultBox.currentIndex >= 0
                                  && !page.bootChoices[defaultBox.currentIndex].current
                         icon.name: "dialog-ok-apply"
@@ -675,7 +675,7 @@ Kirigami.ScrollablePage {
                                 text: offerRow.modelData.hint
                             }
                         }
-                        QQC2.Button {
+                        PillButton {
                             Layout.alignment: Qt.AlignVCenter
                             enabled: page.changeable
                             icon.name: "list-add"
@@ -693,7 +693,7 @@ Kirigami.ScrollablePage {
                         color: Kirigami.Theme.neutralTextColor
                         text: "Die Paketquelle von Liquorix ist noch eingetragen, aber kein Liquorix-Kernel installiert."
                     }
-                    QQC2.Button {
+                    PillButton {
                         enabled: page.changeable
                         icon.name: "edit-delete-remove"
                         text: "Austragen"
@@ -818,7 +818,7 @@ Kirigami.ScrollablePage {
                         }
                     }
                 }
-                QQC2.Button {
+                PillButton {
                     visible: page.can.change && page.hardwareMissing.length > 0
                     enabled: page.changeable
                     icon.name: "list-add"
@@ -920,14 +920,14 @@ Kirigami.ScrollablePage {
                             Item {
                                 Layout.fillWidth: true
                             }
-                            QQC2.Button {
+                            PillButton {
                                 visible: page.can.change && !offer.modelData.enabled
                                 enabled: page.changeable
                                 icon.name: "list-add"
                                 text: "Einbinden"
                                 onClicked: page.ask("quelle-einbinden", [offer.modelData.id])
                             }
-                            QQC2.Button {
+                            PillButton {
                                 visible: page.can.change && offer.modelData.enabled && offer.modelData.ours
                                 enabled: page.changeable
                                 icon.name: "list-remove"
@@ -1004,7 +1004,7 @@ Kirigami.ScrollablePage {
                     visible: page.cleanup.orphans.length > 0
                     spacing: Kirigami.Units.smallSpacing
 
-                    QQC2.Button {
+                    PillButton {
                         visible: page.can.change
                         enabled: page.changeable && page.selectedOrphans.length > 0
                         icon.name: "edit-delete-remove"
@@ -1012,7 +1012,7 @@ Kirigami.ScrollablePage {
                             : "Ausgewählte entfernen (" + page.selectedOrphans.length + ")"
                         onClicked: page.ask("verwaiste", page.selectedOrphans)
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.can.change
                         enabled: page.changeable
                         flat: true
@@ -1023,7 +1023,7 @@ Kirigami.ScrollablePage {
                     Item {
                         Layout.fillWidth: true
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.cleanup.orphans.length > 6
                         flat: true
                         text: page.showAllOrphans ? "Weniger zeigen" : "Alle " + page.cleanup.orphans.length + " zeigen"
@@ -1057,14 +1057,14 @@ Kirigami.ScrollablePage {
                     visible: page.can.change && !!page.cleanup.cache
                     spacing: Kirigami.Units.smallSpacing
 
-                    QQC2.Button {
+                    PillButton {
                         enabled: page.changeable && page.can.paccache && !!page.cleanup.cache
                                  && page.cleanup.cache.oldBytes + page.cleanup.cache.goneBytes > 0
                         icon.name: "edit-clear-all"
                         text: "Zwischenspeicher aufräumen"
                         onClicked: page.ask("zwischenspeicher", [])
                     }
-                    QQC2.Button {
+                    PillButton {
                         enabled: page.changeable && page.can.paccache
                         flat: true
                         icon.name: "chronometer"

@@ -8,6 +8,8 @@ fn main() {
         // Dieselbe Kennung wie desktop_studio_core::APP_ID; QML importiert sie unter diesem Namen.
         QmlModule::new("io.github.erebus04.desktopstudio").qml_files([
             "qml/Main.qml",
+            "qml/Card.qml",
+            "qml/PillButton.qml",
             "qml/StartPage.qml",
             "qml/SoftwarePage.qml",
             "qml/OverviewPage.qml",

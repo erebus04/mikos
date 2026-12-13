@@ -164,7 +164,7 @@ Kirigami.ScrollablePage {
 
         // Darstellung: hell oder dunkel (nur auf MikOS), dazu die Akzentfarbe – beides unabhängig
         // vom Theme. Das erste Farbfeld ist die Farbe der Vorgaben für die geltende Darstellung.
-        Kirigami.AbstractCard {
+        Card {
             Layout.fillWidth: true
             visible: page.accentPresets.length > 0 || page.appearance.available === true
 
@@ -182,7 +182,7 @@ Kirigami.ScrollablePage {
                         level: 4
                         text: "Darstellung"
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Dunkel"
                         icon.name: "weather-clear-night"
                         checkable: true
@@ -199,7 +199,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Hell"
                         icon.name: "weather-clear"
                         checkable: true
@@ -264,7 +264,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Eigene …"
                         icon.name: "color-picker"
                         enabled: !page.backend.busy
@@ -286,7 +286,7 @@ Kirigami.ScrollablePage {
         }
 
         // Das gewählte Theme: woraus es besteht, was damit geht
-        Kirigami.AbstractCard {
+        Card {
             Layout.fillWidth: true
             visible: page.selected !== null
 
@@ -303,13 +303,13 @@ Kirigami.ScrollablePage {
                         text: page.selected ? page.selected.name : ""
                         elide: Text.ElideRight
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Exportieren …"
                         icon.name: "document-export"
                         enabled: !page.backend.busy
                         onClicked: exportChoice.open()
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.selected !== null && page.selected.origin === "saved"
                         text: "Löschen"
                         icon.name: "edit-delete"
@@ -372,7 +372,7 @@ Kirigami.ScrollablePage {
                               ? "Was nicht installiert ist, wird beim Anwenden übersprungen – oder hier nachinstalliert."
                               : "Fehlende Bestandteile lassen sich nachinstallieren."
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Installieren …"
                         icon.name: "download"
                         enabled: !page.backend.busy
@@ -423,7 +423,7 @@ Kirigami.ScrollablePage {
                     Repeater {
                         model: group.shown
 
-                        delegate: Kirigami.AbstractCard {
+                        delegate: Card {
                             id: card
 
                             required property var modelData

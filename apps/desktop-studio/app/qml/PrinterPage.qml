@@ -176,7 +176,7 @@ Kirigami.ScrollablePage {
     }
 
     // Ein Bereich als Karte: Symbol, Überschrift, darunter der Inhalt
-    component Section: Kirigami.AbstractCard {
+    component Section: Card {
         id: section
 
         property string heading
@@ -412,14 +412,14 @@ Kirigami.ScrollablePage {
                             spacing: Kirigami.Units.smallSpacing
                             visible: entry.modelData.queue.length === 0 && (entry.ready ? page.can.change : !entry.modelData.driverless && page.can.settings)
 
-                            QQC2.Button {
+                            PillButton {
                                 visible: entry.ready
                                 enabled: page.changeable
                                 icon.name: "list-add"
                                 text: "Einrichten"
                                 onClicked: page.ask("drucker-einrichten", [entry.modelData.id])
                             }
-                            QQC2.Button {
+                            PillButton {
                                 visible: !entry.modelData.driverless
                                 flat: true
                                 icon.name: "configure"
@@ -495,14 +495,14 @@ Kirigami.ScrollablePage {
                             Layout.preferredWidth: 0
                             spacing: Kirigami.Units.smallSpacing
 
-                            QQC2.Button {
+                            PillButton {
                                 visible: page.can.testpage
                                 enabled: !page.backend.working
                                 icon.name: "document-print"
                                 text: "Testseite"
                                 onClicked: page.backend.testPage(queue.modelData.name)
                             }
-                            QQC2.Button {
+                            PillButton {
                                 visible: page.can.change
                                 enabled: page.changeable
                                 flat: true
@@ -556,14 +556,14 @@ Kirigami.ScrollablePage {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     spacing: Kirigami.Units.smallSpacing
 
-                    QQC2.Button {
+                    PillButton {
                         visible: page.base.fix && page.can.change
                         enabled: page.changeable
                         icon.name: "run-build-install"
                         text: "Drucken einrichten"
                         onClicked: page.ask("drucken-einrichten", [])
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.can.settings
                         flat: true
                         icon.name: "configure"

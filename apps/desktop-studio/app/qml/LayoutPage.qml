@@ -175,7 +175,7 @@ Kirigami.ScrollablePage {
             Repeater {
                 model: page.entries
 
-                delegate: Kirigami.AbstractCard {
+                delegate: Card {
                     id: card
 
                     required property var modelData
@@ -281,7 +281,7 @@ Kirigami.ScrollablePage {
             Repeater {
                 model: page.own
 
-                delegate: Kirigami.AbstractCard {
+                delegate: Card {
                     id: ownCard
 
                     required property var modelData

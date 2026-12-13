@@ -202,7 +202,7 @@ Kirigami.ScrollablePage {
             Repeater {
                 model: page.entries
 
-                delegate: Kirigami.AbstractCard {
+                delegate: Card {
                     id: card
 
                     required property var modelData
@@ -295,7 +295,7 @@ Kirigami.ScrollablePage {
                                 color: Kirigami.Theme.neutralTextColor
                                 text: "Hier nicht installiert, wird übersprungen: " + card.modelData.missing.join(", ")
                             }
-                            QQC2.Button {
+                            PillButton {
                                 text: "Installieren …"
                                 icon.name: "download"
                                 enabled: !page.backend.busy
@@ -317,7 +317,7 @@ Kirigami.ScrollablePage {
                             Layout.fillWidth: true
                             spacing: Kirigami.Units.smallSpacing
 
-                            QQC2.Button {
+                            PillButton {
                                 text: "Anwenden"
                                 icon.name: "dialog-ok-apply"
                                 enabled: !page.backend.busy

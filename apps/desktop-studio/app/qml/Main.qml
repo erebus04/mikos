@@ -142,9 +142,18 @@ Kirigami.ApplicationWindow {
         visible: false
     }
 
-    // Kopf: Hauptreiter, rechts Zustand und Aktualisierungen; darunter die Unterreiter.
+    // Kopf (Entwurf F): eine schlanke Zeile mit Namen, Hauptreitern, Zustand und Aktualisierungen;
+    // darunter die Zeile zur Seite – Unterreiter links, die Aktionen der Seite rechts. Die Seiten
+    // haben keine eigene Titelzeile mehr.
     // Desktop Studio stellt Plasma ein. In einer anderen Sitzung (etwa Vela) sagt es das deutlich,
     // statt Knöpfe anzubieten, die dort nichts bewirken.
+    readonly property var currentPage: pageStack.currentItem
+    // Höchstbreite des Inhalts: Auf breiten Bildschirmen steht er mittig statt über die ganze Breite.
+    readonly property real contentMax: Kirigami.Units.gridUnit * 64
+    readonly property real sideMargin: Math.max(Kirigami.Units.largeSpacing * 2, (width - contentMax) / 2)
+
+    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
+
     header: ColumnLayout {
         id: head
 
@@ -153,53 +162,48 @@ Kirigami.ApplicationWindow {
         readonly property int sysIssues: !sysLoaded ? 0
             : (root.sys.info.notes ?? []).length + root.sys.hardwareMissing.length + (root.sys.kernels.reboot ? 1 : 0)
         readonly property int pendingCount: root.sys !== null && root.sys.backend.checked ? root.sys.pending.length : -1
+        readonly property var tabs: root.subTabs[root.mainTab] ?? []
+        readonly property var pageActions: root.currentPage && root.currentPage.actions ? root.currentPage.actions : []
+        readonly property int queueLength: root.currentPage && root.currentPage.queue !== undefined ? root.currentPage.queue.length : 0
 
         spacing: 0
 
-        Rectangle {
+        Item {
             Layout.fillWidth: true
-            implicitHeight: navRow.implicitHeight + Kirigami.Units.largeSpacing
-            Kirigami.Theme.colorSet: Kirigami.Theme.Header
-            Kirigami.Theme.inherit: false
-            color: Kirigami.Theme.backgroundColor
+            implicitHeight: navRow.implicitHeight + Kirigami.Units.largeSpacing * 2
 
             RowLayout {
                 id: navRow
 
                 anchors.fill: parent
-                anchors.leftMargin: Kirigami.Units.largeSpacing * 2
-                anchors.rightMargin: Kirigami.Units.largeSpacing * 2
+                anchors.leftMargin: root.sideMargin
+                anchors.rightMargin: root.sideMargin
                 spacing: Kirigami.Units.largeSpacing
 
+                Kirigami.Icon {
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                    source: "mikos-logo"
+                    fallback: "preferences-desktop-theme-global"
+                }
                 QQC2.Label {
-                    visible: root.width >= Kirigami.Units.gridUnit * 52
+                    visible: root.width >= Kirigami.Units.gridUnit * 56
                     text: "Desktop Studio"
                     font.weight: Font.Bold
                 }
-                Rectangle {
-                    implicitWidth: mainRow.implicitWidth + 6
-                    implicitHeight: mainRow.implicitHeight + 6
-                    radius: Kirigami.Units.cornerRadius + 3
-                    color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.06)
-                    border.width: 1
-                    border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.15)
+                Row {
+                    Layout.leftMargin: Kirigami.Units.smallSpacing
+                    spacing: 2
 
-                    Row {
-                        id: mainRow
+                    Repeater {
+                        model: root.mainTabs
 
-                        anchors.centerIn: parent
-                        spacing: 2
+                        delegate: NavPill {
+                            required property var modelData
 
-                        Repeater {
-                            model: root.mainTabs
-
-                            delegate: NavPill {
-                                required property var modelData
-
-                                text: modelData.text
-                                current: root.mainTab === modelData.id
-                                onClicked: root.show(modelData.id, "")
-                            }
+                            text: modelData.text
+                            current: root.mainTab === modelData.id
+                            onClicked: root.show(modelData.id, "")
                         }
                     }
                 }
@@ -213,49 +217,47 @@ Kirigami.ApplicationWindow {
                     visible: running
                 }
                 RowLayout {
-                    visible: head.sysLoaded && root.width >= Kirigami.Units.gridUnit * 44
+                    visible: head.sysLoaded && root.width >= Kirigami.Units.gridUnit * 48
                     spacing: Kirigami.Units.smallSpacing
 
-                    Rectangle {
-                        implicitWidth: Kirigami.Units.smallSpacing * 2
-                        implicitHeight: implicitWidth
-                        radius: width / 2
+                    Kirigami.Icon {
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                        source: head.sysIssues === 0 ? "emblem-ok-symbolic" : "emblem-important-symbolic"
                         color: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                        isMask: true
                     }
                     QQC2.Label {
-                        text: head.sysIssues === 0 ? "System in Ordnung" : head.sysIssues === 1 ? "1 Hinweis" : head.sysIssues + " Hinweise"
+                        text: head.sysIssues === 0 ? "In Ordnung" : head.sysIssues === 1 ? "1 Hinweis" : head.sysIssues + " Hinweise"
                         color: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
                         font.weight: Font.DemiBold
                     }
                 }
-                QQC2.Button {
+                PillButton {
                     highlighted: head.pendingCount > 0
                     icon.name: "system-software-update"
                     text: head.pendingCount > 0 ? (head.pendingCount === 1 ? "1 Aktualisierung" : head.pendingCount + " Aktualisierungen")
                         : head.pendingCount === 0 ? "Aktuell" : "Aktualisierungen"
-                    display: root.width >= Kirigami.Units.gridUnit * 40 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
-                    Accessible.name: text
+                    display: root.width >= Kirigami.Units.gridUnit * 42 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
                     onClicked: root.show("system", "updates")
                 }
             }
         }
-        Rectangle {
+        Item {
             Layout.fillWidth: true
-            visible: root.subTabs[root.mainTab] !== undefined
-            implicitHeight: subRow.implicitHeight
-            Kirigami.Theme.colorSet: Kirigami.Theme.Header
-            Kirigami.Theme.inherit: false
-            color: Kirigami.Theme.backgroundColor
+            visible: head.tabs.length > 0 || head.pageActions.length > 0
+            implicitHeight: contextRow.implicitHeight + Kirigami.Units.smallSpacing * 2
 
-            Row {
-                id: subRow
+            RowLayout {
+                id: contextRow
 
-                anchors.left: parent.left
-                anchors.leftMargin: Kirigami.Units.largeSpacing * 2
-                spacing: Kirigami.Units.gridUnit
+                anchors.fill: parent
+                anchors.leftMargin: root.sideMargin
+                anchors.rightMargin: root.sideMargin
+                spacing: Kirigami.Units.smallSpacing
 
                 Repeater {
-                    model: root.subTabs[root.mainTab] ?? []
+                    model: head.tabs
 
                     delegate: SubTab {
                         required property var modelData
@@ -265,10 +267,36 @@ Kirigami.ApplicationWindow {
                         onClicked: root.show(root.mainTab, modelData.id)
                     }
                 }
+                Item {
+                    Layout.fillWidth: true
+                }
+                // Reiter Software: die Warteschlange, immer im Blick
+                PillButton {
+                    visible: head.queueLength > 0
+                    highlighted: true
+                    icon.name: "download"
+                    text: head.queueLength + " vorgemerkt · Installieren"
+                    onClicked: root.currentPage.reviewQueue()
+                }
+                // die Aktionen der Seite (Neu einlesen, Zurück …)
+                Repeater {
+                    model: head.pageActions
+
+                    delegate: PillButton {
+                        required property var modelData
+
+                        visible: modelData.visible
+                        enabled: modelData.enabled
+                        flat: true
+                        icon.name: modelData.icon.name
+                        text: modelData.text
+                        display: root.width >= Kirigami.Units.gridUnit * 50 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+                        QQC2.ToolTip.visible: hovered && display === QQC2.AbstractButton.IconOnly
+                        QQC2.ToolTip.text: modelData.text
+                        onClicked: modelData.trigger()
+                    }
+                }
             }
-        }
-        Kirigami.Separator {
-            Layout.fillWidth: true
         }
         Kirigami.InlineMessage {
             id: sessionNote
@@ -330,6 +358,11 @@ Kirigami.ApplicationWindow {
             }
             livePages.set(component, page)
             readAt.set(page, Date.now())
+            // Inhalt mittig mit Höchstbreite (Seiten, die ihre Ränder selbst setzen, nennen `ownMargins`)
+            if (page.ownMargins !== true) {
+                page.leftPadding = Qt.binding(() => root.sideMargin)
+                page.rightPadding = Qt.binding(() => root.sideMargin)
+            }
         }
         return page
     }
@@ -382,23 +415,23 @@ Kirigami.ApplicationWindow {
         show("aussehen", name)
     }
 
-    // Ein Hauptreiter: abgerundetes Feld, gewählt in der Akzentfarbe.
+    // Ein Hauptreiter: abgerundetes Feld; der gewählte liegt auf einer ruhigen Fläche.
     component NavPill: QQC2.AbstractButton {
         id: pill
 
         property bool current: false
 
-        implicitWidth: pillLabel.implicitWidth + Kirigami.Units.largeSpacing * 3
-        implicitHeight: pillLabel.implicitHeight + Kirigami.Units.smallSpacing * 3
+        implicitWidth: pillLabel.implicitWidth + Kirigami.Units.largeSpacing * 2.6
+        implicitHeight: pillLabel.implicitHeight + Kirigami.Units.smallSpacing * 3.2
         Accessible.name: text
         Accessible.role: Accessible.PageTab
 
         background: Rectangle {
-            radius: Kirigami.Units.cornerRadius
-            color: pill.current ? Kirigami.Theme.highlightColor
-                 : pill.hovered || pill.visualFocus ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
+            radius: height / 2
+            color: pill.current ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.13)
+                 : pill.hovered || pill.visualFocus ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.07)
                  : "transparent"
-            border.width: pill.visualFocus ? 1 : 0
+            border.width: pill.visualFocus ? 2 : 0
             border.color: Kirigami.Theme.focusColor
         }
         contentItem: QQC2.Label {
@@ -408,31 +441,28 @@ Kirigami.ApplicationWindow {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             font.weight: pill.current ? Font.DemiBold : Font.Medium
-            color: pill.current ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-            opacity: pill.current || pill.hovered ? 1 : 0.8
+            opacity: pill.current || pill.hovered ? 1 : 0.72
         }
     }
 
-    // Ein Unterreiter: Text mit Strich darunter, wenn gewählt.
+    // Ein Unterreiter: kleines Feld; der gewählte in der Akzentfarbe auf getönter Fläche.
     component SubTab: QQC2.AbstractButton {
         id: tab
 
         property bool current: false
 
-        implicitWidth: tabLabel.implicitWidth + Kirigami.Units.smallSpacing * 2
-        implicitHeight: tabLabel.implicitHeight + Kirigami.Units.largeSpacing * 2
+        implicitWidth: tabLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
+        implicitHeight: tabLabel.implicitHeight + Kirigami.Units.smallSpacing * 2.4
         Accessible.name: text
         Accessible.role: Accessible.PageTab
 
-        background: Item {
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 2
-                color: tab.current ? Kirigami.Theme.highlightColor
-                     : tab.hovered || tab.visualFocus ? Kirigami.Theme.disabledTextColor : "transparent"
-            }
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius
+            color: tab.current ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.18)
+                 : tab.hovered || tab.visualFocus ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.07)
+                 : "transparent"
+            border.width: tab.visualFocus ? 2 : 0
+            border.color: Kirigami.Theme.focusColor
         }
         contentItem: QQC2.Label {
             id: tabLabel
@@ -441,7 +471,8 @@ Kirigami.ApplicationWindow {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             font.weight: tab.current ? Font.DemiBold : Font.Normal
-            opacity: tab.current || tab.hovered ? 1 : 0.8
+            color: tab.current ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.highlightColor, Kirigami.Theme.textColor, 0.25) : Kirigami.Theme.textColor
+            opacity: tab.current || tab.hovered ? 1 : 0.72
         }
     }
 
