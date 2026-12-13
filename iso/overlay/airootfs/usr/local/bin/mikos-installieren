@@ -33,11 +33,12 @@ MOUNT_OPTS="noatime,compress=zstd"
 # Stufe 1: Grundsystem ohne Kernel (die Einstellungen für Limine müssen stehen, bevor ein Kernel
 # kommt – dessen Hook legt die Einträge im Bootmenü an)
 BASE_PACKAGES=(base linux-firmware btrfs-progs dosfstools efibootmgr limine sudo snapper networkmanager nano)
-# Stufe 3: Kernel, Desktop und MikOS
+# Stufe 3: Kernel, Desktop und MikOS. Plasma selbst bringt mikos-desktop mit (die Pakete von
+# plasma-meta ohne Discover).
 DESKTOP_PACKAGES=(
   linux linux-lts mkinitcpio
   base-devel git man-db fish
-  plasma-meta sddm konsole dolphin kate ark spectacle gwenview okular kcalc filelight partitionmanager
+  sddm konsole dolphin kate ark spectacle gwenview okular kcalc filelight partitionmanager
   kwalletmanager ffmpegthumbs kdegraphics-thumbnailers xdg-user-dirs
   pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber
   noto-fonts noto-fonts-emoji

@@ -2,7 +2,7 @@
 # Wendet die MikOS-Systemeinstellungen an. Mehrfach ausführbar.
 #   sudo mikos-apply          Hardware (Firmware, Treiberpakete), Plymouth, früher Grafikstart, Snapshots
 #                             im Bootmenü, Design-Standard, Info-Center, Systemkennung MikOS samt Eintrag
-#                             im Bootmenü, Drucken, Flatpak-Apps
+#                             im Bootmenü, Drucken, Discover entfernen, Flatpak-Apps
 #   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (SilentSDDM) umstellen
 # Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
 set -uo pipefail
@@ -327,6 +327,32 @@ else
       && chmod 644 /etc/nsswitch.conf.mikos-neu && mv /etc/nsswitch.conf.mikos-neu /etc/nsswitch.conf \
       && ok "Druckernamen im Netz (.local): nss-mdns in /etc/nsswitch.conf eingetragen" \
       || warn "nss-mdns ließ sich nicht in /etc/nsswitch.conf eintragen"
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+step "Softwareverwaltung (Shelly statt Discover)"
+# Discover kann unter Arch keine Systempakete verwalten (kein PackageKit) und stünde nur neben
+# Shelly im Startmenü. Neue Installationen bekommen es gar nicht erst: mikos-desktop nennt die
+# Plasma-Pakete selbst, statt an plasma-meta zu hängen (das Discover verlangt). Auf einem System,
+# das noch mit plasma-meta installiert wurde, gehen hier plasma-meta und Discover – und nur diese
+# zwei: alles andere, was plasma-meta mitbrachte, braucht jetzt mikos-desktop.
+if ! pacman -Q discover > /dev/null 2>&1; then
+  ok "Discover ist nicht installiert"
+else
+  needed_by=$(LC_ALL=C pacman -Qi discover | sed -n 's/^Required By *: //p')
+  drop=(discover)
+  pacman -Q plasma-meta > /dev/null 2>&1 && drop=(plasma-meta discover)
+  if ! LC_ALL=C pacman -Qi mikos-desktop 2> /dev/null | sed -n '/^Depends On/,/^Optional Deps/p' | grep -qw plasma-desktop; then
+    ok "Discover bleibt vorerst: mikos-desktop ist noch nicht auf dem Stand, der Plasma selbst mitbringt (sudo pacman -Syu)"
+  elif [[ $needed_by != None && $needed_by != plasma-meta ]]; then
+    ok "Discover bleibt: Es wird noch gebraucht von $needed_by"
+  elif [[ ${#drop[@]} == 2 && $(LC_ALL=C pacman -Qi plasma-meta | sed -n 's/^Required By *: //p') != None ]]; then
+    ok "Discover bleibt: plasma-meta wird noch von einem anderen Paket gebraucht"
+  elif pacman -R --noconfirm --noprogressbar "${drop[@]}" > /dev/null 2>&1; then
+    ok "entfernt: ${drop[*]} (Shelly ist die Softwareverwaltung; was nur Discover brauchte, zeigt Desktop Studio unter „Aufräumen“)"
+  else
+    warn "Discover ließ sich nicht entfernen (von Hand: sudo pacman -R ${drop[*]})"
   fi
 fi
 
