@@ -154,7 +154,15 @@ die CachyOS-Fassung (Mikes Notebook).
   seine Ports nur, wenn es installiert ist. Wer per SSH auf den Rechner will: `sudo ufw allow ssh`.
 - **Design der App (13.12.):** Mike wählt die Mischung aus A und B – Zentrale (Startseite mit Zustand,
   „Mein Desktop“, Einrichten) mit Reitern oben statt Seitenleiste, Listen statt Karten auf den
-  Systemseiten. Entwurf D auf der Design-Fläche; Umbau der App steht aus (Freigabe des Entwurfs).
+  Systemseiten. Entwurf D auf der Design-Fläche.
+- **Entwurf D umgesetzt, Stufe 1 (13.12., Desktop Studio 0.21.0):** `Main.qml` hat Reiter statt
+  Seitenleiste (`mainTabs`, `subTabs`, `show(main, sub)`); neue `StartPage.qml` (Zustand in vier
+  Kacheln, Mein Desktop, Einrichten) liest aus der Systemseite, die es von Programmstart an gibt
+  (`root.sys`). Die Systemseite zeigt je Unterreiter einen Bereich (`part`). Die alte Übersicht ist
+  „Aussehen › Mein Desktop“. Selbsttest: 10 Seiten, Bild `0-kopf` statt `0-seitenleiste`, die
+  Nummern der Bilder sind um eins verschoben (System jetzt 7).
+  **Offen (Stufe 2):** Inhalte der Systembereiche als Zeilen statt als Karte wie im Entwurf;
+  Titelzeile der Seiten unter den Reitern verschlanken. Erst nach Mikes Test am Notebook.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch

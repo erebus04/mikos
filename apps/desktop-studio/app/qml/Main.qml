@@ -490,7 +490,7 @@ Kirigami.ApplicationWindow {
     // Selbsttest (desktop-studio --selftest): jede Seite einmal öffnen, dann beenden. Lässt sich eine
     // Seite nicht laden, meldet QML das als Fehler und der Paketbau bemerkt es. Ist ein Ordner für
     // Bildschirmfotos genannt (DESKTOP_STUDIO_SHOTS), wird jede Seite vor dem Weiterblättern
-    // festgehalten, am Ende auch die Seitenleiste.
+    // festgehalten, am Ende auch der Kopf mit den Reitern.
     Timer {
         id: selfTest
 
@@ -572,6 +572,8 @@ Kirigami.ApplicationWindow {
         function afterPage() {
             if (step === pages.length && !drawerDone) {
                 drawerDone = true
+                // der Kopf mit Unterreitern: dafür einen Reiter öffnen, der welche hat
+                root.show("system", "hardware")
                 shoot(root.header, "0-kopf", function () {
                     // außerhalb von Plasma auch den Hinweis über den Seiten festhalten
                     selfTest.advance()

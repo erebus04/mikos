@@ -1,5 +1,10 @@
 # Desktop Studio testen
 
+> **Seit 0.21 (13.12.2026):** Die Seitenleiste gibt es nicht mehr. Oben stehen die Reiter Start,
+> Aussehen, System, Drucker, Vela, Info; „Aussehen“ und „System“ haben Unterreiter. Wo unten
+> „Seitenleiste“ steht, ist der entsprechende Reiter gemeint; die frühere „Übersicht“ heißt
+> „Aussehen › Mein Desktop“. Checkliste zum Abhaken: Issue-Vorlage „Desktop Studio 0.21 testen“.
+
 Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben in Rust mit einer
 Kirigami-Oberfläche. Stand: 11.12.2026, Fassung 0.15 – Übersicht, Wallpaper, Layout, Theme,
 Profile, System und Drucker.
