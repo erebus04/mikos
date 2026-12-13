@@ -236,7 +236,7 @@ chaotic_einbinden() {
   # Erst die Paketliste dieser Quelle laden, dann eintragen: Eine Quelle in pacman.conf, deren
   # Liste sich nicht laden lässt, bräche jede Aktualisierung ab. Und nur diese eine Liste – ein
   # „pacman -Sy“ für alle Quellen ohne Aktualisierung wäre eine halbe Aktualisierung.
-  printf '[options]\nArchitecture = auto\n[chaotic-aur]\nInclude = %s\n' "$CHAOTIC_LIST" > "$tmp"
+  printf '[options]\nArchitecture = auto\nSigLevel = Required DatabaseOptional\n[chaotic-aur]\nInclude = %s\n' "$CHAOTIC_LIST" > "$tmp"
   "${PACMAN[@]}" -Sy --config "$tmp" || { rm -f "$tmp"; fail "Die Paketliste von Chaotic-AUR ließ sich nicht laden – nicht eingetragen."; }
   rm -f "$tmp"
   printf '\n%s\n[chaotic-aur]\nInclude = %s\n%s\n' "$CHAOTIC_BEGIN" "$CHAOTIC_LIST" "$CHAOTIC_END" >> "$CONF"
