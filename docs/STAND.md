@@ -163,6 +163,21 @@ die CachyOS-Fassung (Mikes Notebook).
   Nummern der Bilder sind um eins verschoben (System jetzt 7).
   **Offen (Stufe 2):** Inhalte der Systembereiche als Zeilen statt als Karte wie im Entwurf;
   Titelzeile der Seiten unter den Reitern verschlanken. Erst nach Mikes Test am Notebook.
+- **Reiter „Software“ (13.12., Desktop Studio 0.22.0; Mike: „Shelly gefällt mir noch nicht“, Entwurf E
+  freigegeben, beide Stufen, mit Flathub):** `core/src/software.rs` liest die App-Daten (AppStream)
+  von Arch (`archlinux-appstream-data`, Symbole als JPEG XL → `kimageformats` + `libjxl`) und von
+  Flathub (`/var/lib/flatpak/appstream/flathub/…`), führt dieselbe App aus beiden Quellen zusammen
+  und sucht nach Name, Paket und Aufgabe (`core/data/software-stichworte.txt`). Empfehlungen in
+  `core/data/software-empfohlen.txt` (MikOS-Pakete ohne App-Daten stehen dort mit Name und
+  Beschreibung). Chaotic-AUR- und MikOS-Pakete ohne App-Daten findet die Suche nur über den
+  Paketnamen. Oberfläche: `SoftwarePage.qml` (Entdecken, Installiert, App-Seite, Warteschlange).
+  Werkzeug: `software-installieren`, `software-entfernen` (nur `paket:`/`flatpak:`, Namen geprüft,
+  Systemteile geschützt). `desktop-studio --software [SUCHE]` für Tests. Kein AUR, kein GitHub.
+  Vorbilder: CachyOS Package Installer 2.0, ArchEasy (MIT; nur Ideen: eine Suche über alle Quellen,
+  Warteschlange, Suche nach Aufgabe). **Shelly bleibt installiert**, bis Mike den Reiter getestet
+  hat; dann aus mikos-desktop nehmen. Technisch: flate2 mit zlib des Systems und `crc32fast =1.4.2`,
+  weil der Paketbau keine AVX-512-Befehle im Programm zulässt.
+  Offen: Flatpaks nur systemweit; Aktualisierungen bleiben unter System; keine Größenangaben.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch

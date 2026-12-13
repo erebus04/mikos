@@ -157,6 +157,21 @@ Unterschieden:
   die Einstellung nicht mehr an; abschalten: `sudo ufw disable`.
 - **Fingerabdruck für sudo:** `timeout=10` verkürzt nur die Wartezeit bis zur Passwortfrage.
 
+## Reiter Software (0.22, 13.12.)
+
+- **Gelesen** wird ohne Sonderrechte: App-Daten aus Dateien, `pacman -Sl`, `flatpak list`.
+  Bildschirmfotos lädt die App-Seite von den Adressen in den App-Daten (nur `https://`), erst
+  wenn eine App geöffnet wird.
+- **Geändert** wird nur über `system-aendern software-installieren|software-entfernen`. Das
+  Werkzeug nimmt ausschließlich `paket:NAME` und `flatpak:KENNUNG` an, prüft die Schreibweise,
+  verlangt, dass ein Paket in einer eingebundenen Paketquelle steht, und installiert Flatpaks nur
+  von der Quelle `flathub` des Systems. Vor Paketen entsteht ein Snapshot.
+- **Entfernen:** Nähme `pacman -Rs` ein Paket aus der Schutzliste mit (Kernel, Grundsystem,
+  Plasma-Kern, alles `mikos-*`), lehnt das Werkzeug ab.
+- **Nicht dabei:** AUR (Bauanleitungen von Nutzern als root bauen), Installieren von GitHub.
+  Chaotic-AUR erscheint nur, wenn es unter Paketquellen eingebunden wurde, und ist als inoffiziell
+  markiert – auch im Plan vor dem Installieren.
+
 ## Liquorix: eine fremde Paketquelle (0.14)
 
 Mike hat am 10.12. entschieden, den Liquorix-Kernel anzubieten, obwohl es ihn nur aus der eigenen

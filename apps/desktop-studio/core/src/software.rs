@@ -25,8 +25,8 @@ use crate::run::Runner;
 use crate::system::{Places, Plan};
 
 /// Empfohlen von MikOS: `Kategorie | paket:NAME oder flatpak:KENNUNG | Name | Beschreibung`.
-/// Name und Beschreibung nur, wo die App-Daten fehlen (Pakete von MikOS). Was es in den
-/// eingebundenen Quellen nicht gibt, erscheint nicht.
+/// Name und Beschreibung nur, wo die App-Daten fehlen (Pakete von MikOS) oder nicht passen (ein
+/// Paket mit mehreren Apps). Was es in den eingebundenen Quellen nicht gibt, erscheint nicht.
 pub const RECOMMENDED: &str = include_str!("../data/software-empfohlen.txt");
 /// Suche nach Aufgabe: `stichwort, stichwort … = paket paket …` (Paketnamen oder Flatpak-Kennungen).
 pub const KEYWORDS: &str = include_str!("../data/software-stichworte.txt");
@@ -602,6 +602,11 @@ impl Catalog {
             if let Some(&i) = by_package.get(package) {
                 let app = &mut apps[i];
                 app.recommended = app.sources.iter().any(|s| s.available);
+                // Name und Beschreibung aus der Liste gehen vor (Pakete mit mehreren Apps, etwa LibreOffice)
+                if let (Some(name), Some(summary)) = (f.get(2).filter(|s| !s.is_empty()), f.get(3)) {
+                    app.name = name.to_string();
+                    app.summary = summary.to_string();
+                }
                 if let Some(c) = &cat_id {
                     if !app.categories.contains(c) {
                         app.categories.insert(0, c.clone());
