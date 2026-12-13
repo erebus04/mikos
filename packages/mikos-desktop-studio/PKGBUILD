@@ -534,8 +534,8 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
   # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 1 für das Nachinstallieren,
   # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates,
   # 1 für das Entfernen eines verwaisten Pakets, 1 für den Standard-Kernel, 1 für das Einrichten eines
-  # Druckers, 1 für Vela
-  [[ $(wc -l < "$calls") == 64 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 64)." >&2; return 1; }
+  # Druckers, 1 für Vela, 1 für die installierten Flatpak-Apps (Reiter Software, nur lesend)
+  [[ $(wc -l < "$calls") == 65 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 65)." >&2; return 1; }
 }
 
 package() {
