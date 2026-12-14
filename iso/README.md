@@ -14,7 +14,7 @@ im Zweig `main`.)
 | Bootmanager | Limine mit `limine-mkinitcpio-hook` und `limine-snapper-sync`: Eintrag „MikOS“ mit den Kerneln und den letzten 5 Snapshots |
 | Kernel | `linux` (Standard) und `linux-lts` (Reserve); Liquorix später über Desktop Studio |
 | Desktop | KDE Plasma (`plasma-meta`) mit Konsole, Dolphin, Kate, Ark, Spectacle, Gwenview, Okular u. a.; SDDM mit SilentSDDM |
-| MikOS | `mikos-desktop`, `mikos-boot` (Design, OnlyOffice, Helium, FreeCAD, Flatpak, Drucken, Desktop Studio), danach `mikos-apply --sddm` |
+| MikOS | `mikos-desktop`, `mikos-boot` (Design, Helium, FreeCAD, Flatpak, Drucken, MikOS Cockpit; OnlyOffice und Orca Slicer von Flathub beim ersten Start), danach `mikos-apply --sddm` |
 | Hardware | `mikos-apply` richtet nach den Hardware-Regeln ein, was fehlt (Grafik, Ton, Bluetooth, Fingerabdruck …) |
 | Sprache | Deutsch, Tastatur deutsch (ohne Tottasten), Zeitzone Europe/Berlin |
 | Benutzer | einer, mit sudo (Gruppe wheel), Shell fish; root ist gesperrt |

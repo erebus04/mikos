@@ -1003,7 +1003,7 @@ mod tests {
         let ficons = root.join("var/lib/flatpak/appstream/flathub/x86_64/active/icons/64x64");
         std::fs::create_dir_all(&ficons).unwrap();
         std::fs::write(ficons.join("com.usebottles.bottles.png"), b"x").unwrap();
-        let mut sync = "extra kdenlive 26.08.2-1\nextra gimp 3.0-1 [installed]\nmikos onlyoffice-bin 9.0-1 [installiert]\nmikos mikos-settings 1-1 [installed]\nchaotic-aur davinci-resolve 20-1\n".to_string();
+        let mut sync = "extra kdenlive 26.08.2-1\nextra gimp 3.0-1 [installed]\nmikos helium-browser-bin 9.0-1 [installiert]\nmikos mikos-settings 1-1 [installed]\nchaotic-aur davinci-resolve 20-1\n".to_string();
         if with_multilib {
             sync.push_str("multilib steam 1.0-1\n");
         }
@@ -1049,13 +1049,13 @@ mod tests {
         let s = c.app("com.valvesoftware.steam").unwrap();
         assert!(!s.sources[0].available && s.sources[0].note.contains("multilib") && !s.recommended && s.sources[0].version.is_empty());
         // Paket von MikOS ohne App-Daten: aus der Empfehlungsliste, installiert (auch mit deutscher Markierung)
-        let o = c.app("paket:onlyoffice-bin").unwrap();
-        assert_eq!((o.name.as_str(), o.sources[0].kind.as_str(), o.installed(), o.recommended, o.sources[0].version.as_str()), ("OnlyOffice", "mikos", true, true, "9.0-1"));
+        let o = c.app("paket:helium-browser-bin").unwrap();
+        assert_eq!((o.name.as_str(), o.sources[0].kind.as_str(), o.installed(), o.recommended, o.sources[0].version.as_str()), ("Helium", "mikos", true, true, "9.0-1"));
         let home = c.home();
         assert!(home.arch_data && home.flathub && home.chaotic && !home.multilib && home.notes.is_empty(), "{home:?}");
         assert_eq!(home.categories.iter().find(|c| c.id == "video").unwrap().count, 1);
-        assert_eq!(home.recommended.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["OnlyOffice", "GIMP", "Kdenlive", "Bottles"]);
-        assert_eq!(c.installed().iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["Bottles", "GIMP", "OnlyOffice"]);
+        assert_eq!(home.recommended.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["Helium", "GIMP", "Kdenlive", "Bottles"]);
+        assert_eq!(c.installed().iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["Bottles", "GIMP", "Helium"]);
         let _ = std::fs::remove_dir_all(&root);
 
         let (root, c) = sample("multilib", true);
@@ -1074,7 +1074,7 @@ mod tests {
         assert_eq!(names("schnitt", "", ""), ["Kdenlive"], "Stichwort der App");
         assert_eq!(names("bildbearbeitung", "", ""), ["GIMP"]);
         assert_eq!(names("", "", "spiele"), ["Bottles", "Steam"]);
-        assert_eq!(names("", "installiert", ""), ["GIMP", "OnlyOffice", "Bottles"]);
+        assert_eq!(names("", "installiert", ""), ["GIMP", "Helium", "Bottles"]);
         assert_eq!(names("kdenlive", "flathub", ""), ["Kdenlive"]);
         assert_eq!(names("gimp", "flathub", ""), Vec::<String>::new());
         // Paket ohne App-Daten: nur über den Namen, mit Herkunft; Systempakete von MikOS ebenso
@@ -1084,7 +1084,7 @@ mod tests {
         assert_eq!(names("xyzxyz", "", ""), Vec::<String>::new());
         let text = c.text("");
         assert!(text.starts_with("Apps:            5 (3 installiert)\nApp-Daten:       Arch Linux: ja, Flathub: ja\n"), "{text}");
-        assert!(text.contains("\nEmpfohlen:       4\n  OnlyOffice – Büropaket für Texte, Tabellen und Präsentationen [MikOS (installiert)]\n"), "{text}");
+        assert!(text.contains("\nEmpfohlen:       4\n  Helium – Schlanker Browser auf Chromium-Basis, ohne Ballast [MikOS (installiert)]\n"), "{text}");
         assert!(c.text("kdenlive").ends_with("Suche „kdenlive“: 1 Treffer\n  Kdenlive – Video-Editor [Arch, Flathub]"), "{}", c.text("kdenlive"));
         let _ = std::fs::remove_dir_all(&root);
     }

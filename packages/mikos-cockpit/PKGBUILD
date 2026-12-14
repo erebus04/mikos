@@ -247,9 +247,9 @@ JSON
   # Reiter Software: App-Daten von Arch (vier Apps) und die Paketlisten dazu
   bash "$_app/testdata/software-daten.sh" "$sysdemo"
   printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --software)
-  grep -qxF 'Apps:            6 (4 installiert)' <<< "$printed" \
+  grep -qxF 'Apps:            5 (3 installiert)' <<< "$printed" \
     && grep -qxF 'App-Daten:       Arch Linux: ja, Flathub: nein' <<< "$printed" \
-    && grep -qxF '  OnlyOffice – Büropaket für Texte, Tabellen und Präsentationen [MikOS (installiert)]' <<< "$printed" \
+    && grep -qxF '  Helium – Schlanker Browser auf Chromium-Basis, ohne Ballast [MikOS (installiert)]' <<< "$printed" \
     && grep -qxF '  Kdenlive – Video-Editor [Arch]' <<< "$printed" \
     && DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --software bildbearbeitung | grep -qxF '  GIMP – Bildbearbeitung [Arch (installiert)]' \
     || { echo "$printed"; echo "mikos-cockpit: Die Ausgabe von --software sieht nicht aus wie erwartet." >&2; return 1; }

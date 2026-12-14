@@ -20,5 +20,5 @@ app() {  # <Kennung> <Paket> <Name> <Satz> <Satz deutsch> <Kategorie>
   printf '<component type="addon"><id>addon.x</id><name>Zusatz</name><pkgname>zusatz</pkgname></component>\n</components>\n'
 } | gzip > "$root/usr/share/swcatalog/xml/extra.xml.gz"
 # pacman -Sl: in die Attrappe vor dem ersten „esac“
-grep -q -- '-Sl)' "$stubs/pacman" || sed -i "0,/^esac\$/s//  -Sl) printf '%s\\\\n' 'extra kdenlive 26.08.2-1' 'extra gimp 3.0.6-1 [installed]' 'extra firefox 146.0-1 [installed]' 'extra vlc 3.0.21-1' 'mikos onlyoffice-bin 9.1.0-1 [installed]' 'mikos helium-browser-bin 0.7.6-1 [installed]' 'mikos mikos-settings 1.r90-1 [installed]'; exit 0 ;;\\nesac/" "$stubs/pacman"
+grep -q -- '-Sl)' "$stubs/pacman" || sed -i "0,/^esac\$/s//  -Sl) printf '%s\\\\n' 'extra kdenlive 26.08.2-1' 'extra gimp 3.0.6-1 [installed]' 'extra firefox 146.0-1 [installed]' 'extra vlc 3.0.21-1' 'mikos helium-browser-bin 0.7.6-1 [installed]' 'mikos mikos-settings 1.r90-1 [installed]'; exit 0 ;;\\nesac/" "$stubs/pacman"
 grep -q -- '-Sl)' "$stubs/pacman"

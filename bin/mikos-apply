@@ -409,12 +409,21 @@ fi
 # ---------------------------------------------------------------------------
 step "Flatpak-Apps"
 if ((IN_CHROOT)); then
-  ok "folgt beim ersten Start (Orca Slicer wird dann im Hintergrund geladen)"
+  ok "folgt beim ersten Start (OnlyOffice und Orca Slicer werden dann im Hintergrund geladen)"
 elif have flatpak; then
   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
-    && flatpak install -y --noninteractive flathub com.orcaslicer.OrcaSlicer \
-    && ok "Orca Slicer installiert" \
-    || warn "Orca Slicer konnte nicht installiert werden (Netzwerk?)"
+    || warn "Flathub ließ sich nicht einbinden (Netzwerk?)"
+  # OnlyOffice kommt von Flathub (dort vom Hersteller selbst, bestätigt) – seit dem 14.12.2026
+  # nicht mehr als eigenes Paket; Orca Slicer gibt es für Arch nur so.
+  for app in "org.onlyoffice.desktopeditors:OnlyOffice" "com.orcaslicer.OrcaSlicer:Orca Slicer"; do
+    if flatpak info --system "${app%%:*}" > /dev/null 2>&1; then
+      ok "${app#*:} ist installiert"
+    elif flatpak install -y --noninteractive --system flathub "${app%%:*}" > /dev/null 2>&1; then
+      ok "${app#*:} installiert"
+    else
+      warn "${app#*:} konnte nicht installiert werden (Netzwerk?) – später: MikOS Cockpit › Software"
+    fi
+  done
   # App-Daten von Flathub (Namen, Beschreibungen, Symbole): Daraus liest MikOS Cockpit im Reiter
   # „Software“, was es bei Flathub gibt. flatpak frischt sie bei jeder Aktualisierung selbst auf.
   if flatpak update --system --appstream > /dev/null 2>&1 && [[ -f /var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz ]]; then

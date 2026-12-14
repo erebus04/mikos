@@ -2,7 +2,7 @@
 videoschnitt, video schneiden, videos schneiden, filme schneiden, videobearbeitung, premiere = kdenlive shotcut
 bildbearbeitung, fotos bearbeiten, bilder bearbeiten, photoshop, foto = gimp krita darktable digikam
 zeichnen, malen, illustration, vektorgrafik, illustrator = krita inkscape
-büro, office, textverarbeitung, tabellenkalkulation, word, excel, powerpoint, schreiben = onlyoffice-bin libreoffice-fresh
+büro, office, textverarbeitung, tabellenkalkulation, word, excel, powerpoint, schreiben = org.onlyoffice.desktopeditors libreoffice-fresh
 pdf, pdf lesen, pdf anzeigen = okular
 browser, internet, surfen, web = firefox helium-browser-bin chromium
 e-mail, email, mail, outlook, kalender = thunderbird

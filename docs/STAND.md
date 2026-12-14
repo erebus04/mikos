@@ -290,6 +290,23 @@ die CachyOS-Fassung (Mikes Notebook).
 - **Grenze dieser Arbeitsumgebung:** api.github.com antwortet hier nur für Mikes eigene Repos –
   das Holen eines fremden Projekts ist deshalb nur in der GitHub-Aktion geprüft (`test-repo.sh`,
   localsend/localsend; fällt dort die Abfrage aus, steht ein Hinweis im Protokoll).
+- **Ohne AUR (14.12., Mike: „Ich möchte, wenn es geht, auf das AUR verzichten“ … „setz das so
+  um“):** Geprüft auf einem echten Arch (Probe): Bei Arch selbst gibt es keines der Pakete; im
+  Chaotic-AUR alle (das sind aber dieselben AUR-Bauanleitungen, fertig gebaut von Dritten – nicht
+  ab Werk einbinden); bei Flathub nur OnlyOffice (vom Hersteller, bestätigt). FlatPark
+  (flatpark.org, Community-Flatpak-Quelle, sehr jung, Betreiber nicht genannt) hätte Helium als
+  inoffizielles Flatpak – der Hersteller lehnt Flatpak wegen der Chromium-Sandbox ab; nicht
+  genommen. **Umgesetzt:** OnlyOffice kommt von Flathub (`org.onlyoffice.desktopeditors`,
+  mikos-apply lädt es wie Orca Slicer beim ersten Start; nicht mehr in mikos-desktop). Helium und
+  die beiden Limine-Werkzeuge haben **eigene Bauanleitungen** in `mikos-repo/pakete/` (früher
+  `aur/`), die direkt beim Hersteller laden – Helium mit Signaturprüfung und eigenem Startbefehl
+  `helium-browser` (statt gepatchtem Startskript), nur x86-64. Paketnamen unverändert.
+- **Aktuell halten:** `mikos-repo/scripts/fassungen.sh` + Aktion „Fassungen prüfen“ (täglich
+  05:23 UTC; Datei in `main` und `arch`, weil Zeitpläne nur aus dem Hauptzweig laufen). Helium
+  wird von selbst übernommen und gebaut (Signatur geprüft); die Limine-Werkzeuge werden als Issue
+  gemeldet und mit einem Klick übernommen (Aktion von Hand, Paket wählen) – sie schreiben das
+  Bootmenü. Arch-Pakete und Flatpaks kommen ohnehin über „System aktualisieren“; AppImages über
+  ihre Quelle. Schwäche: Der Paketbau veröffentlicht vor der Prüfung der Paketquelle.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch
