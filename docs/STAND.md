@@ -321,6 +321,13 @@ die CachyOS-Fassung (Mikes Notebook).
   `arch`, `drucker`, `system-0.17`, `vela-seite`, `erebus04-errorinstall`; mikos-repo `arch`,
   `probe-drucker`, `probe-limine` (`probe-arch` bleibt – dort liegen die Proben); vela `i18n-de`,
   `i18n-de-notes`.
+- **ISO vom 14.12.2026, zweiter Bau** (aus `main`, Release `iso`: `mikos-2026.12.14-x86_64.iso`,
+  1784 MiB, sha256 `41157ce9…586d6c` – gleicher Dateiname wie der Bau vom Morgen, anderer Inhalt):
+  mit MikOS Cockpit 0.28.1 (AppImages, Energie und Akku), ohne Shelly und ohne OnlyOffice-Paket,
+  mit fuse2 und den eigenen Paketen für Helium und Limine. Probe in QEMU: „Bestand: vollständig“.
+  Alle Pakete wurden dafür einmal vollständig neu gebaut (Release `x86_64`, 12 Pakete).
+  Löschen von Releases ist aus der Arbeitsumgebung nicht möglich: Die alten CachyOS-Dateien hat
+  der normale Bau ersetzt; die Releases `x86_64-arch` und `iso-arch` muss Mike selbst löschen.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch
