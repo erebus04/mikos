@@ -346,7 +346,7 @@ Kirigami.ScrollablePage {
                 text: "Der Stand des Systems: Aktualisierungen, Kernel, Treiber und was sich aufräumen ließe. "
                       + (page.can.change
                          ? "Jeder Knopf, der etwas ändert, zeigt vorher, was geschieht, und fragt nach dem Passwort eines Verwalters."
-                         : "Zum Ändern fehlt das Werkzeug von Desktop Studio (mikos-desktop-studio neu installieren) – die Seite zeigt nur an.")
+                         : "Zum Ändern fehlt das Werkzeug von MikOS Cockpit (mikos-desktop-studio neu installieren) – die Seite zeigt nur an.")
             }
             QQC2.BusyIndicator {
                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium
@@ -1106,7 +1106,7 @@ Kirigami.ScrollablePage {
                     text: !snap ? ""
                         : snap.state === "ok" && snap.count > 0 ? "Ältester vom " + snap.oldest + " Uhr, jüngster vom " + snap.newest + " Uhr"
                         : snap.state === "denied" ? "Die Liste zeigt „sudo snapper list“; die Snapshots stehen auch im Bootmenü."
-                          + (page.can.change ? "" : " Mit dem Werkzeug von Desktop Studio zeigt sie auch diese Seite.")
+                          + (page.can.change ? "" : " Mit dem Werkzeug von MikOS Cockpit zeigt sie auch diese Seite.")
                         : snap.state === "error" ? snap.note
                         : ""
                 }

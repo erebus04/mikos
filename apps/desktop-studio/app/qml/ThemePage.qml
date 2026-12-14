@@ -589,7 +589,7 @@ Kirigami.ScrollablePage {
         id: deleteDialog
 
         title: page.selected ? "„" + page.selected.name + "“ löschen?" : ""
-        subtitle: "Gelöscht wird nur der Eintrag in Desktop Studio. Am eingestellten Aussehen ändert das nichts."
+        subtitle: "Gelöscht wird nur der Eintrag in MikOS Cockpit. Am eingestellten Aussehen ändert das nichts."
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [
             Kirigami.Action {
@@ -616,7 +616,7 @@ Kirigami.ScrollablePage {
         id: importDialog
 
         title: "Theme importieren"
-        nameFilters: ["Themes von Desktop Studio (*.json *.tar.gz *.tgz)", "Alle Dateien (*)"]
+        nameFilters: ["Themes von MikOS Cockpit (*.json *.tar.gz *.tgz)", "Alle Dateien (*)"]
         onAccepted: page.backend.importFrom(selectedFile)
     }
 
@@ -629,7 +629,7 @@ Kirigami.ScrollablePage {
         title: withFiles ? "Theme samt Dateien exportieren" : "Theme exportieren"
         fileMode: FileDialog.SaveFile
         defaultSuffix: withFiles ? "tar.gz" : "json"
-        nameFilters: withFiles ? ["Archiv samt Dateien (*.tar.gz)"] : ["Themes von Desktop Studio (*.json)"]
+        nameFilters: withFiles ? ["Archiv samt Dateien (*.tar.gz)"] : ["Themes von MikOS Cockpit (*.json)"]
         onAccepted: {
             if (page.selected) {
                 page.backend.exportTo(page.selected.id, selectedFile, withFiles)

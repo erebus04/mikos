@@ -265,7 +265,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-studio"
-version = "0.23.2"
+version = "0.24.0"
 dependencies = [
  "cxx",
  "cxx-qt",
@@ -277,7 +277,7 @@ dependencies = [
 
 [[package]]
 name = "desktop-studio-core"
-version = "0.23.2"
+version = "0.24.0"
 dependencies = [
  "crc32fast",
  "flate2",

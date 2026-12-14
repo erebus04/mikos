@@ -12,7 +12,7 @@ Kirigami.AboutPage {
     // Der Benutzer möchte den Bericht für die Fehlersuche in der Zwischenablage haben.
     signal copyRequested(string text)
 
-    title: "Über Desktop Studio"
+    title: "Über MikOS Cockpit"
     actions: [
         Kirigami.Action {
             text: "Bericht kopieren"
@@ -22,7 +22,7 @@ Kirigami.AboutPage {
         }
     ]
     aboutData: ({
-        displayName: "Desktop Studio",
+        displayName: "MikOS Cockpit",
         productName: "desktop-studio",
         componentName: "desktop-studio",
         programLogo: "preferences-desktop-theme-global",
@@ -45,7 +45,7 @@ Kirigami.AboutPage {
         licenses: [
             {
                 name: "GNU General Public License, Version 3 oder neuer",
-                text: "Desktop Studio ist freie Software: Sie darf unter den Bedingungen der GNU General Public License, "
+                text: "MikOS Cockpit ist freie Software: Sie darf unter den Bedingungen der GNU General Public License, "
                       + "Version 3 oder (nach Wahl) jeder neueren Version, weitergegeben und verändert werden. Sie kommt ohne "
                       + "jede Gewährleistung.\n\nDer vollständige Text und die Lizenzen der eingebauten Rust-Bausteine liegen "
                       + "auf diesem Rechner unter /usr/share/licenses/mikos-desktop-studio. Was in MikOS von wem stammt, "

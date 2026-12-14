@@ -1,3 +1,5 @@
+// Die App heißt seit 0.24 „MikOS Cockpit“ (sichtbarer Name und Symbol); Befehl, Paket und Ordner
+// heißen weiter desktop-studio.
 // Hauptfenster: Reiter oben (Start, Aussehen, System, Drucker, Vela, Info), darunter die Seite.
 import QtQuick
 import QtQuick.Window
@@ -13,7 +15,7 @@ Kirigami.ApplicationWindow {
     // Die Verbindung zur Programmlogik in Rust (app/src/backend.rs)
     readonly property Studio studio: Studio {}
 
-    title: "Desktop Studio"
+    title: "MikOS Cockpit"
     width: studio.selfTest && studio.selfTestWidth > 0 ? studio.selfTestWidth : Kirigami.Units.gridUnit * 56
     height: studio.selfTest && studio.selfTestHeight > 0 ? studio.selfTestHeight : Kirigami.Units.gridUnit * 38
     minimumWidth: Kirigami.Units.gridUnit * 34
@@ -128,7 +130,7 @@ Kirigami.ApplicationWindow {
         type: Kirigami.MessageType.Error
         showCloseButton: true
         text: "Ein Vorgang im Hintergrund ist mit einem Programmfehler abgebrochen – die Anzeige kann unvollständig sein. "
-              + "Bitte Desktop Studio neu starten und den Fehler melden: " + root.crashText
+              + "Bitte MikOS Cockpit neu starten und den Fehler melden: " + root.crashText
         onVisibleChanged: {
             if (!visible) {
                 root.crashText = ""
@@ -145,7 +147,7 @@ Kirigami.ApplicationWindow {
     // Kopf (Entwurf F): eine schlanke Zeile mit Namen, Hauptreitern, Zustand und Aktualisierungen;
     // darunter die Zeile zur Seite – Unterreiter links, die Aktionen der Seite rechts. Die Seiten
     // haben keine eigene Titelzeile mehr.
-    // Desktop Studio stellt Plasma ein. In einer anderen Sitzung (etwa Vela) sagt es das deutlich,
+    // MikOS Cockpit stellt Plasma ein. In einer anderen Sitzung (etwa Vela) sagt es das deutlich,
     // statt Knöpfe anzubieten, die dort nichts bewirken.
     readonly property var currentPage: pageStack.currentItem
     // Ränder links und rechts: Der Inhalt wächst mit dem Fenster. Eine feste Höchstbreite ließ ihn
@@ -184,12 +186,12 @@ Kirigami.ApplicationWindow {
                 Kirigami.Icon {
                     Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
                     Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
-                    source: "mikos-logo"
-                    fallback: "preferences-desktop-theme-global"
+                    source: "mikos-cockpit"
+                    fallback: "mikos-logo"
                 }
                 QQC2.Label {
                     visible: root.width >= Kirigami.Units.gridUnit * 56
-                    text: "Desktop Studio"
+                    text: "MikOS Cockpit"
                     font.weight: Font.Bold
                 }
                 Row {
@@ -306,7 +308,7 @@ Kirigami.ApplicationWindow {
             visible: !root.studio.plasma
             position: Kirigami.InlineMessage.Position.Header
             type: Kirigami.MessageType.Warning
-            text: "Diese Sitzung ist nicht KDE Plasma – erkannt: " + root.studio.sessionName + ". Desktop Studio stellt Plasma ein: "
+            text: "Diese Sitzung ist nicht KDE Plasma – erkannt: " + root.studio.sessionName + ". MikOS Cockpit stellt Plasma ein: "
                   + "Was hier geändert wird, gilt für die Plasma-Sitzung; manches lässt sich nur dort anwenden."
         }
     }

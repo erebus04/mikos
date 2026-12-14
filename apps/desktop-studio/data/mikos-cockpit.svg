@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<!-- MikOS Cockpit: „Schalttafel“ – die Gipfel von MikOS über drei Anzeigen (Mikes Wahl, 14.12.2026) -->
+<rect x="16" y="16" width="224" height="224" rx="56" fill="#252a33"/>
+<g transform="translate(51 16) scale(0.6)" fill="none" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+<path d="M36 200 100 64l64 136" stroke="#6CB4EE"/>
+<path d="M92 200 156 64l64 136" stroke="#3F6FB5" opacity=".9"/></g>
+<circle cx="80" cy="192" r="15" fill="none" stroke="#6CB4EE" stroke-width="9"/>
+<circle cx="128" cy="192" r="15" fill="#6CB4EE"/>
+<circle cx="176" cy="192" r="15" fill="none" stroke="#3F6FB5" stroke-width="9"/>
+</svg>

@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Desktop Studio
-GenericName=Aussehen des Desktops
-Comment=Theme, Wallpaper und Leisten des Plasma-Desktops verwalten
+Name=MikOS Cockpit
+GenericName=Aussehen, Software und System
+Comment=Aussehen des Desktops, Software und System von MikOS verwalten
 Exec=desktop-studio
-Icon=preferences-desktop-theme-global
+Icon=mikos-cockpit
 Terminal=false
 Categories=Qt;KDE;Settings;DesktopSettings;
-Keywords=Theme;Design;Wallpaper;Hintergrund;Layout;Leiste;MikOS;
+Keywords=Cockpit;Desktop Studio;Theme;Design;Wallpaper;Hintergrund;Layout;Leiste;Software;Apps;Installieren;System;Kernel;Drucker;MikOS;
 StartupWMClass=desktop-studio

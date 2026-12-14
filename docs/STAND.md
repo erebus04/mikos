@@ -194,6 +194,18 @@ die CachyOS-Fassung (Mikes Notebook).
   **Neuer Name für die App:** Mike überlegt,
   bisherige Vorschläge (Basislager, Kompass, MikOS Zentrale, Leitstand, Gipfelbuch) passten nicht;
   erst sichtbarer Name, später Befehl/Paket/Ordner mit Umzug der gespeicherten Profile.
+- **Die App heißt „MikOS Cockpit“ (14.12., Mikes Wahl; Desktop Studio 0.24.0):** Logo „Schalttafel“
+  (Gipfel über drei Anzeigen, `apps/desktop-studio/data/mikos-cockpit.svg`, Symbolname
+  `mikos-cockpit`). Stufe 1 ist umgesetzt: sichtbarer Name in Fenster, Kopfzeile, Startmenü
+  (`.desktop`), Info-Seite und allen Texten der Oberfläche. **Unverändert** (Stufe 2, mit Umzug der
+  gespeicherten Profile/Themes): Befehl `desktop-studio`, Paket `mikos-desktop-studio`, Ordner
+  `/usr/lib/desktop-studio` und `~/.local/share/desktop-studio`, die Kennung
+  `io.github.erebus04.desktopstudio`, die Texte der Befehlszeile und der Programmlogik (auch die
+  Markierungen „von Desktop Studio eingetragen“ in pacman.conf – die dürfen sich nicht ändern, sonst
+  erkennt das Werkzeug alte Einträge nicht). Achtung beim späteren Umbenennen: „Cockpit“ gibt es
+  schon – die Web-Verwaltung von Red Hat, bei Arch als Paket `cockpit`. Unser Paket und Befehl
+  müssen deshalb `mikos-cockpit` heißen, nie `cockpit`.
+  Dazu 0.23.2: Die Startseite zeigt eingerichtete Drucker mit Haken und Namen (`lpstat -v`).
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch

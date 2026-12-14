@@ -7,7 +7,7 @@
 pkgname=mikos-desktop-studio
 pkgver=0.1.0.r0
 pkgrel=1
-pkgdesc="MikOS: Desktop Studio – Aussehen des Plasma-Desktops verwalten"
+pkgdesc="MikOS Cockpit (desktop-studio) – Aussehen, Software und System von MikOS verwalten"
 arch=('x86_64')
 url="https://github.com/erebus04/mikos"
 # Das Programm selbst: GPL-3.0-or-later. Die übrigen Angaben gelten für eingebaute Rust-Bausteine.
@@ -542,6 +542,8 @@ package() {
   install -Dm755 "$srcdir/target/release/desktop-studio" "$pkgdir/usr/bin/desktop-studio"
   install -Dm644 "$_app/data/io.github.erebus04.desktopstudio.desktop" \
     "$pkgdir/usr/share/applications/io.github.erebus04.desktopstudio.desktop"
+  # Symbol der App („MikOS Cockpit“)
+  install -Dm644 "$_app/data/mikos-cockpit.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/mikos-cockpit.svg"
   install -Dm644 "$_app/README.md" "$pkgdir/usr/share/doc/mikos-desktop-studio/README.md"
   # Seite „System“: die Werkzeuge, die die App über pkexec aufruft, und ihre Polkit-Regeln
   install -Dm755 "$_app/helper/snapshots-lesen" "$pkgdir/usr/lib/desktop-studio/snapshots-lesen"

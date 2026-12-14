@@ -169,7 +169,7 @@ fn main() {
         app.set_application_name(&QString::from("desktop-studio"));
     }
     if let Some(app) = app.as_mut() {
-        app.set_application_display_name(&QString::from("Desktop Studio"));
+        app.set_application_display_name(&QString::from("MikOS Cockpit"));
     }
     if let Some(app) = app.as_mut() {
         app.set_application_version(&QString::from(VERSION));

@@ -225,7 +225,7 @@ Kirigami.ScrollablePage {
                 wrapMode: Text.WordWrap
                 color: Kirigami.Theme.disabledTextColor
                 text: [page.studio.systemName, page.kernels.running.length > 0 ? "Kernel " + page.kernels.running : "",
-                       "Desktop Studio " + page.studio.appVersion].filter(t => t.length > 0).join(" · ")
+                       "MikOS Cockpit " + page.studio.appVersion].filter(t => t.length > 0).join(" · ")
             }
         }
 
