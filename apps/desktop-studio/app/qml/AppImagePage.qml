@@ -649,7 +649,6 @@ Kirigami.ScrollablePage {
             Line {
                 visible: page.rows.some(r => r.sourceLabel.length > 0)
                 color: Kirigami.Theme.disabledTextColor
-                font.pointSize: Kirigami.Theme.smallFont.pointSize
                 text: page.checkedText()
             }
         }
