@@ -4,62 +4,72 @@ about: Protokoll eines Tests des MikOS-ISO – Checkliste zum Abhaken
 title: "ISO-Test vom TT.MM.JJJJ"
 ---
 
-Anleitung zu jedem Abschnitt: [docs/ISO-TEST.md](https://github.com/erebus04/mikos/blob/main/docs/ISO-TEST.md)
+Anleitung: [iso/README.md](https://github.com/erebus04/mikos/blob/main/iso/README.md), Abschnitt „Testen auf einem echten Rechner“ oder „Testen in VMware“
 
-**ISO:** mikos-JJJJ.MM.TT-x86_64.iso
-**Getestet in:** VMware
+**ISO:** mikos-JJJJ.MM.TT-x86_64.iso (Release `iso`)
+**Getestet auf:** Notebook / VMware
 
 Nach „Create“ lassen sich die Kästchen anklicken. Stimmt etwas nicht: Kästchen leer lassen und
-unter dem Punkt eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommentieren.
+darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommentieren.
 
-### A. ISO holen
-- [ ] Beide Teile geladen und zusammengesetzt
-- [ ] Prüfsumme stimmt mit der Seite des Release überein
+### A. Vorbereitung
+- [ ] ISO geladen; Prüfsumme stimmt mit der Seite des Release überein
+- [ ] Notebook: alles gesichert, was bleiben soll (die Platte wird gelöscht); Secure Boot aus; ISO auf dem USB-Stick
+- [ ] VM: **UEFI** (Secure Boot aus), 4 GB Arbeitsspeicher, 2 Kerne, 40 GB Platte
 
-### B. Virtuelle Maschine
-- [ ] Angelegt mit UEFI, Secure Boot aus
-- [ ] Die Maschine startet vom ISO
+### B. Live-System
+- [ ] Bootmenü des Mediums: „MikOS installieren (Live-System)“, nirgends „Arch Linux“
+- [ ] Start ohne Anmeldung bis zur grafischen Oberfläche (Plasma, MikOS-Hintergrundbild), alles auf Deutsch
+- [ ] Fenster mit der Begrüßung öffnet sich; Symbol „MikOS installieren“ liegt auf dem Desktop
+- [ ] Maus/Touchpad und Tastatur gehen; Tastatur ist deutsch (z, y, ä, ö, ü, ß an der richtigen Stelle)
+- [ ] WLAN: Netze erscheinen unter dem Netzwerk-Symbol unten rechts, Verbinden geht (ohne Frage nach einer „Brieftasche“)
+- [ ] Das Fenster meldet danach „Netz und MikOS-Paketquelle sind erreichbar“ und fragt „MikOS jetzt installieren?“
 
-### C. Live-System
-- [ ] Bootmenü nennt „MikOS“ und zeigt den Gipfel-Hintergrund
-- [ ] Arbeitsfläche im MikOS-Design
-- [ ] Fenster „MikOS installieren / Live-System ausprobieren“ erscheint
-- [ ] Kein „CachyOS Hello“
+### C. Installation
+- [ ] Platte wird angeboten (Nummer, Größe)
+- [ ] Rechnername, Benutzer, Name und Passwort (zweimal) verständlich abgefragt
+- [ ] Ohne **JA** bricht es ab, ohne etwas zu ändern
+- [ ] Läuft ohne weitere Fragen durch bis „Fertig“ (Dauer notieren: ___ Minuten)
+- [ ] Der Bildschirm wird währenddessen nicht gesperrt
+- [ ] Unter „Prüfen“: „Bootmenü: … Einträge unter MikOS“, „Anmeldebildschirm: SDDM“, „Systemkennung: MikOS“
+- [ ] Frage „Jetzt neu starten?“ – Neustart geht
 
-### D. Installation
-- [ ] Installer heißt „MikOS“ und zeigt das Gipfel-Logo
-- [ ] Seite Bootmanager: nur Limine
-- [ ] „Festplatte löschen“: als Dateisystem nur Btrfs
-- [ ] Keine Seite „Desktop“
-- [ ] Seite Pakete: „MikOS“ und „KDE-Desktop“ fest angehakt
-- [ ] Während der Installation läuft die MikOS-Bilderfolge
-- [ ] Installation endet mit „Alles erledigt“
+### D. Erster Start
+- [ ] Limine-Menü mit dem Eintrag „MikOS“ (aufgeklappt: linux, linux-lts) und Gipfel-Hintergrund
+- [ ] Gipfel-Startbild (Plymouth)
+- [ ] Anmeldebildschirm SilentSDDM; Anmelden mit Benutzer und Passwort geht
+- [ ] Desktop im MikOS-Design: dunkle Leiste, Gipfel-Startknopf, Plastik-Fensterrahmen
+- [ ] Netz geht (Browser Helium öffnet eine Seite)
+- [ ] Ton geht (Lautstärke ändern gibt einen Klang)
+- [ ] Ein Terminal (Konsole) öffnet fish und begrüßt mit dem MikOS-Logo
+- [ ] `sudo pacman -Syu` geht mit dem eigenen Passwort
 
-### E. Installiertes System
-- [ ] Limine-Menü: Eintrag „MikOS“, dunkler Gipfel-Hintergrund
-- [ ] Gipfel-Startbild
-- [ ] Anmeldebildschirm SilentSDDM mit deutschen Hilfetexten
-- [ ] Arbeitsfläche: dunkle Leiste, Gipfel-Startknopf, Plastik-Fensterrahmen
-- [ ] Kein „CachyOS Hello“
-- [ ] Terminal begrüßt mit Gipfel-Logo und „OS: MikOS“
-- [ ] `mikos-info`: Systemkennung MikOS
-- [ ] `mikos-info`: genau ein Bootmenü-Eintrag „MikOS“, kein „CachyOS“
-- [ ] `mikos-info`: Snapshots im Bootmenü 5
-- [ ] Info-Center: „MikOS“ mit Gipfel-Logo
-- [ ] OnlyOffice, Helium und FreeCAD im Startmenü
-- [ ] Orca Slicer erscheint einige Minuten nach dem ersten Start
+### E. MikOS
+- [ ] Desktop Studio startet; Seite System: Kernel linux (läuft) und linux-lts (LTS), Bootmenü gelesen
+- [ ] Seite System, Karte „Hardware und Treiber“: nichts rot (in der VM: „VMware: Gastwerkzeuge“ eingerichtet)
+- [ ] Notebook: WLAN und Bluetooth gehen; Ton aus den Lautsprechern; Helligkeitstasten; Zuklappen und Aufwachen
+- [ ] Notebook: Fingerabdruck in den Systemeinstellungen (Benutzer) angelernt; `sudo -k; sudo true` nimmt den Finger an
+- [ ] Notebook: Mobilfunk-Modem wird angeboten (unsicher – wenn nicht, bitte `mmcli -L` dazuschreiben)
+- [ ] Helium und FreeCAD im Startmenü; OnlyOffice und Orca Slicer (beide von Flathub) einige Minuten nach dem ersten Start
+- [ ] OnlyOffice öffnet eine Datei aus dem eigenen Ordner (Dokumente) und speichert sie wieder
+- [ ] `mikos-info` zeigt Systemkennung MikOS und „Snapshots im Bootmenü 5“
+- [ ] Nach einem Update (`sudo pacman -Syu`) und Neustart: im Limine-Menü Snapshot-Einträge
 
-Nach `sudo pacman -Syu` und Neustart:
-- [ ] System startet normal und heißt weiter MikOS
-- [ ] Im Limine-Menü gibt es Snapshot-Einträge
-- [ ] Kein zweiter Eintrag „CachyOS“ entstanden
+- [ ] Konsole: ein neues Fenster zeigt fastfetch mit dem MIKOS-Logo (statt „Willkommen in fish …“)
+- [ ] Shelly steht nicht mehr im Startmenü; Software läuft über MikOS Cockpit › Software
+- [ ] MikOS Cockpit › Software › AppImages: eine AppImage-Datei wählen (oder auf die Fläche ziehen) – Name und Symbol erscheinen, ohne dass das Programm startet
+- [ ] „Aufnehmen“: das Programm steht im Startmenü und startet von dort
+- [ ] ein GitHub-Projekt einfügen (z. B. https://github.com/localsend/localsend), „Nachschlagen“, „Laden und aufnehmen“: lädt mit Fortschritt, meldet die geprüfte Prüfsumme, steht im Startmenü
+- [ ] die Oberfläche bleibt während des Ladens bedienbar (Reiter wechseln geht)
+- [ ] bei einer Datei ohne Quelle: „Quelle nachtragen …“ nimmt die Projektadresse an
+- [ ] „Entfernen“ fragt nach und nimmt Starter und Datei weg
+- [ ] Seite System, Karte „Paketquellen“: core, extra, mikos; Chaotic-AUR als „aus“ mit Knopf „Einbinden“
+- [ ] Notebook: Akku-Symbol bietet die Energieprofile (Sparsam, Ausgeglichen, Leistung)
+- [ ] MikOS Cockpit › System › Hardware zeigt „Energie und Akku“: Ladestand, Zustand, Ladezyklen stimmen ungefähr
+- [ ] dort „Ladegrenze“: am HP EliteBook steht „nicht möglich“ mit dem Hinweis aufs BIOS (falls eine Zeile „Im BIOS: …“ erscheint, bitte abfotografieren)
+- [ ] (auf Wunsch) „Auf TLP umstellen“: läuft durch; danach bietet das Akku-Symbol weiter die drei Energieprofile
+- [ ] mit TLP: Dock ab- und anstecken, Maus/Tastatur/Monitor am Dock arbeiten weiter; Ruhezustand und Aufwachen klappen
+- [ ] „Zurück zum Standard“ stellt wieder um, Energieprofile im Akku-Symbol sind da
 
-### F. Notebook (erst nach bestandenem Abschnitt E)
-- [ ] `mikos-update` läuft ohne Fehler durch
-- [ ] `mikos-info` zeigt die Paketquelle github.com/erebus04/mikos-repo
-- [ ] `mikos-info` zeigt die Systemkennung MikOS
-- [ ] `sudo mikos-apply`: keine Warnung bei „Systemkennung und Bootmenü“
-- [ ] Nach dem Neustart: Limine-Eintrag „MikOS“, System startet normal
-
-### Auffälligkeiten
-
+### F. Auffälligkeiten
+(alles, was komisch aussieht oder hakt – mit Foto, wenn möglich)

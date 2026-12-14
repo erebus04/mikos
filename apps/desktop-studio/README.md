@@ -1,10 +1,26 @@
-# Desktop Studio
+# MikOS Cockpit
 
-Die MikOS-App für das Aussehen des Plasma-Desktops: Theme, Wallpaper, Leisten. Geschrieben in
-Rust, Oberfläche mit Kirigami (QML), verbunden über [cxx-qt](https://github.com/KDAB/cxx-qt).
-Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundgeruest`).
+Die MikOS-App (Befehl und Paket `mikos-cockpit`; bis 0.23 „Desktop Studio“ – Ordner, Rust-Pakete
+und QML-Modul tragen den alten Namen weiter): Aussehen des Plasma-Desktops, Software (Pakete,
+Flatpak, AppImages), System (Kernel und Bootmenü, Hardware und Energie, Aktualisierungen,
+Paketquellen, Aufräumen), Drucker und Vela. Geschrieben in Rust, Oberfläche mit Kirigami (QML),
+verbunden über [cxx-qt](https://github.com/KDAB/cxx-qt).
 
-## Stand
+| Ordner | Inhalt |
+|---|---|
+| `core/` | Programmlogik ohne Oberfläche, mit Tests (`cargo test -p desktop-studio-core`) |
+| `app/` | Oberfläche (QML unter `app/qml`) und die Brücken dorthin (`app/src`) |
+| `helper/` | Werkzeuge, die mit Verwalterrechten laufen (`system-aendern` über pkexec), und die Hardware-Regeln |
+| `testdata/` | nachgestellte Systeme für Tests und Selbsttest |
+
+Grundsätze für Eingriffe ins System: erst zeigen, dann tun; Snapshot davor; nur fest eingebaute
+Befehle über die Passwortabfrage – siehe [docs/SICHERHEIT.md](../../docs/SICHERHEIT.md). Der
+aktuelle Stand und die Geschichte der Fassungen stehen in [docs/STAND.md](../../docs/STAND.md).
+
+Ohne Oberfläche: `mikos-cockpit --help` nennt die Befehle (`--system`, `--software`, `--appimages`,
+`--drucker`, `--selftest` …).
+
+## Geschichte der Fassungen (bis 0.18)
 
 Fassung 0.18 (Zweig `arch`, MikOS auf reinem Arch Linux):
 

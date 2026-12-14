@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Macht aus dem Profil "releng" von archiso (das Profil des offiziellen Arch-ISO) das Profil des
-# MikOS-ISO (Zweig arch). Aufruf durch iso/build.sh:
+# MikOS-ISO. Aufruf durch iso/build.sh:
 #
 #   prepare-profile.sh <releng-Ordner> <Ziel-Ordner> <MikOS-Ordner>
 #

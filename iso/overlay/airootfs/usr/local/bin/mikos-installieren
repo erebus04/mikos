@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MikOS installieren (Live-System des MikOS-ISO, Zweig arch). Richtet MikOS auf einer ganzen Platte
+# MikOS installieren (Live-System des MikOS-ISO). Richtet MikOS auf einer ganzen Platte
 # ein – so, wie es bisher der Installer von CachyOS getan hat:
 #
 #   * UEFI, EFI-Systempartition (2 GiB, FAT32) unter /boot, darauf Limine mit den Werkzeugen
@@ -23,7 +23,7 @@ set -Eeuo pipefail
 # Ausgaben der Werkzeuge immer in derselben Sprache (das Live-System selbst ist deutsch)
 export LC_ALL=C.UTF-8
 
-REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64-arch"
+REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64"
 TARGET=/mnt
 LOG=/var/log/mikos-installieren.log
 ESP_SIZE=2G

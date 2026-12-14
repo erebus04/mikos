@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Baut das MikOS-ISO (Zweig arch: auf Basis des offiziellen Arch-ISO, Profil "releng" von archiso).
+# Baut das MikOS-ISO (auf Basis des offiziellen Arch-ISO, Profil "releng" von archiso).
 # Im Normalfall erledigt das der Bau auf GitHub (github.com/erebus04/mikos-repo, Release
-# "iso-arch"); dieses Skript ist derselbe Bau von Hand. Aufruf als normaler Benutzer auf einem
+# "iso"); dieses Skript ist derselbe Bau von Hand. Aufruf als normaler Benutzer auf einem
 # Arch-Rechner (oder MikOS) aus einem Klon des MikOS-Repos; sudo wird für pacman und mkarchiso
 # benötigt.
 #

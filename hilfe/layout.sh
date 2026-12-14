@@ -3,7 +3,7 @@
 # MikOS Cockpit 25 Sekunden lang mit dem Layout-Protokoll von Qt und zeigt, welche Größen sich
 # in der Schleife abwechseln. Ändert nichts am System.
 #
-#   curl -sL https://raw.githubusercontent.com/erebus04/mikos/arch/hilfe/layout.sh | bash
+#   curl -sL https://raw.githubusercontent.com/erebus04/mikos/main/hilfe/layout.sh | bash
 set -u
 log="$HOME/layout.log"
 pkill -x mikos-cockpit; pkill -x desktop-studio 2> /dev/null && sleep 1

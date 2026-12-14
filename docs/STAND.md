@@ -307,6 +307,20 @@ die CachyOS-Fassung (Mikes Notebook).
   gemeldet und mit einem Klick übernommen (Aktion von Hand, Paket wählen) – sie schreiben das
   Bootmenü. Arch-Pakete und Flatpaks kommen ohnehin über „System aktualisieren“; AppImages über
   ihre Quelle. Schwäche: Der Paketbau veröffentlicht vor der Prüfung der Paketquelle.
+- **Aufgeräumt (14.12., Mike: „Die alte auf Cachy basierte Version könnten wir löschen“; Antworten
+  auf die Rückfragen: main = Arch, alte Releases löschen und umbenennen, Repo Linux mit Hinweis,
+  Vela-Fork behalten):** Der Arch-Stand ist jetzt `main` in `mikos` und `mikos-repo`
+  (Zusammenführung, bei der der Inhalt von `arch` gilt – nichts überschrieben; die CachyOS-Fassung
+  steht in der Geschichte). Die Releases heißen `x86_64` und `iso` (vorher `x86_64-arch`,
+  `iso-arch`); die alten CachyOS-Releases dieses Namens sind gelöscht. Entfernt: `docs/TESTEN.md`,
+  `docs/ISO-TEST.md`, die CachyOS-Testvorlage, in mikos-repo `lib-cachyos.sh` und die alten
+  Proben. Beschreibungen (README beider Repos, App, ISO, Lizenzen) auf dem Stand. Der Paketbau
+  läuft wieder nach Zeitplan (zweimal je Stunde, nur bei geänderten Quellen). **Gearbeitet wird ab
+  jetzt auf `main`.** Vela: Mikes Übersetzung ist im Original (#377), der Fork-`main` ist auf dem
+  Stand des Originals – am Paket war nichts zu ändern. Zweige, die Mike löschen kann: mikos
+  `arch`, `drucker`, `system-0.17`, `vela-seite`, `erebus04-errorinstall`; mikos-repo `arch`,
+  `probe-drucker`, `probe-limine` (`probe-arch` bleibt – dort liegen die Proben); vela `i18n-de`,
+  `i18n-de-notes`.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch

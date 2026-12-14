@@ -1,4 +1,4 @@
-# Hardware-Regeln von MikOS (seit MikOS Cockpit 0.18, Zweig arch)
+# Hardware-Regeln von MikOS (seit MikOS Cockpit 0.18)
 #
 # Was ein MikOS-Rechner für seine Hardware zusätzlich braucht. Die meisten Treiber (Grafik, WLAN,
 # Bluetooth, Netzwerk, Ton) stecken im Kernel; dazu kommen Firmware, Pakete für die Programme und

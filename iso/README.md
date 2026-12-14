@@ -1,9 +1,9 @@
-# MikOS-ISO (Zweig `arch`)
+# MikOS-ISO
 
 Das Live- und Installationsmedium von MikOS auf Basis von Arch Linux. Es entsteht aus dem Profil
 `releng` von archiso – dem Profil des offiziellen Arch-ISO – mit wenigen, geprüften Änderungen und
-dem eigenen Installer `mikos-installieren`. (Das frühere ISO auf CachyOS-Basis mit Calamares liegt
-im Zweig `main`.)
+dem eigenen Installer `mikos-installieren`. (Das frühere ISO auf CachyOS-Basis mit Calamares
+ist seit dem 14.12.2026 entfallen; sein Stand steht in der Git-Geschichte.)
 
 | Bereich | MikOS |
 |---|---|
@@ -22,20 +22,20 @@ im Zweig `main`.)
 ## Bauen
 
 Das ISO baut GitHub, aber nur auf Anforderung: unter *Actions → ISO bauen (Arch) → Run workflow*
-mit Zweig `arch` im Repo [mikos-repo](https://github.com/erebus04/mikos-repo). Das fertige ISO liegt
-dort im Release [`iso-arch`](https://github.com/erebus04/mikos-repo/releases/tag/iso-arch), mit
+im Repo [mikos-repo](https://github.com/erebus04/mikos-repo). Das fertige ISO liegt
+dort im Release [`iso`](https://github.com/erebus04/mikos-repo/releases/tag/iso), mit
 Prüfsumme. Vorher lohnt *Actions → Installation prüfen*: Es installiert MikOS mit demselben
 Installer auf ein Platten-Abbild und startet es in QEMU.
 
 Das ISO bringt keine MikOS-Pakete mit: Der Installer holt sie wie alle anderen Pakete aus dem
-Netz, aus der Paketquelle `x86_64-arch`. Installiert wird also immer deren aktueller Stand.
+Netz, aus der Paketquelle `x86_64`. Installiert wird also immer deren aktueller Stand.
 
 Von Hand auf einem Arch-Rechner (rund 10 GB frei, 10 bis 30 Minuten):
 
 ```bash
-git clone --branch arch https://github.com/erebus04/mikos.git ~/MikOS-arch
-~/MikOS-arch/iso/build.sh --prepare-only   # Probelauf: Profil erzeugen und prüfen
-~/MikOS-arch/iso/build.sh                  # ISO bauen, Ergebnis in ~/MikOS-arch/iso/out/
+git clone https://github.com/erebus04/mikos.git ~/MikOS
+~/MikOS/iso/build.sh --prepare-only   # Probelauf: Profil erzeugen und prüfen
+~/MikOS/iso/build.sh                  # ISO bauen, Ergebnis in ~/MikOS/iso/out/
 ```
 
 ## Testen auf einem echten Rechner (Notebook)
@@ -94,7 +94,7 @@ im BIOS), sieht der Kernel sie trotzdem (Modul `vmd`).
 - **Erster Start:** `mikos-firstboot` holt im Hintergrund nach, was in der Installation nicht ging
   (Flatpak-Apps wie Orca Slicer, Abgleich der Snapshots im Bootmenü) und schaltet sich danach ab.
 - **Erstes Anmelden:** `mikos-look` richtet einmalig GTK- und Flatpak-Programme auf das Design ein.
-- **Updates:** Die Paketquelle `[mikos]` (`x86_64-arch`) ist eingetragen. MikOS-Pakete kommen mit
+- **Updates:** Die Paketquelle `[mikos]` (`x86_64`) ist eingetragen. MikOS-Pakete kommen mit
   der normalen Systemaktualisierung (Desktop Studio, `mikos-update` oder `sudo pacman -Syu`).
 
 ## Aufbau

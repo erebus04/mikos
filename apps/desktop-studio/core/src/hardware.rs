@@ -1,4 +1,4 @@
-//! Hardware (seit 0.18, Zweig arch): was ein MikOS-Rechner für seine Geräte zusätzlich braucht.
+//! Hardware (seit 0.18): was ein MikOS-Rechner für seine Geräte zusätzlich braucht.
 //!
 //! Die Treiber selbst stecken im Kernel. Was darüber hinaus nötig ist – Firmware, Pakete für die
 //! Programme, eingeschaltete Dienste –, steht als feste Regeln in `helper/hardware-regeln`

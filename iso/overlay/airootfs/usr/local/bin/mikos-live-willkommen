@@ -7,7 +7,7 @@
 #   mikos-live-willkommen --hintergrund   nur das Hintergrundbild von MikOS setzen (Autostart)
 set -u
 
-REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64-arch"
+REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64"
 WALLPAPER=/usr/share/wallpapers/MikOS/contents/images/3840x2160.png
 bold=$'\e[1m'; blue=$'\e[38;2;108;180;238m'; off=$'\e[0m'
 

@@ -8,7 +8,7 @@
 set -euo pipefail
 
 # Paketquelle. Der Wert aus den MikOS-Vorgaben gilt, sobald mikos-settings installiert ist.
-PACKAGE_REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64-arch"
+PACKAGE_REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64"
 # shellcheck disable=SC1091
 [[ -r /usr/share/mikos/defaults.conf ]] && . /usr/share/mikos/defaults.conf
 CONF=/etc/pacman.conf
