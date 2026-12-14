@@ -233,6 +233,9 @@ die CachyOS-Fassung (Mikes Notebook).
   Neuinstallation. Weiter unverändert (nur im Quelltext sichtbar): Ordner `apps/desktop-studio`,
   Rust-Pakete `desktop-studio*`, QML-Modul `io.github.erebus04.desktopstudio`, Umgebungsvariablen
   `DESKTOP_STUDIO_*`; die Verweise `desktop-studio` (Befehl, Werkzeugordner) bleiben vorerst.
+- **ISO vom 14.12.2026** (`mikos-2026.12.14-x86_64.iso`, 1784 MiB, sha256 `b90670f5…ebc1db`, Release
+  `iso-arch`): mit MikOS Cockpit 0.26.0, ohne Discover/plasma-meta, mit Firewall. Probe in QEMU
+  (Installation, erster Start): „Bestand: vollständig“. Auf echter Hardware noch nicht geprüft.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch
