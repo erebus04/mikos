@@ -671,7 +671,7 @@ fn nvidia_module(kernel: &str) -> Option<&'static str> {
 /// Fingerabdruck des Schlüssels von Liquorix (Steven Barrett) – derselbe wie im Werkzeug.
 pub const LIQUORIX_KEY: &str = "C5ADB4F3FEBBCE27A3E54D7D9AE4078033F8024D";
 /// So beginnt der Abschnitt, den das Werkzeug in /etc/pacman.conf einträgt.
-const LIQUORIX_MARK: &str = "# >>> Liquorix – von Desktop Studio eingetragen";
+const LIQUORIX_MARK: &str = "# >>> Liquorix – von MikOS Cockpit eingetragen";
 
 /// `standard`, `lts`, `lqx` oder leer.
 fn kernel_kind(package: &str) -> &'static str {
@@ -1244,14 +1244,14 @@ const SOURCES: [(&str, &str, &str, &str, &str, &str); 2] = [(
     "Inoffizielle Quelle: Die Pakete baut ein Automat aus Bauanleitungen von Nutzern; weder Arch Linux noch MikOS prüfen sie. \
      Wer die Quelle kontrolliert, kann Programme auf diesen Rechner bringen – nur einbinden, wenn daraus wirklich etwas gebraucht wird.",
     "https://aur.chaotic.cx",
-    "# >>> Chaotic-AUR – von Desktop Studio eingetragen",
+    "# >>> Chaotic-AUR – von MikOS Cockpit eingetragen",
 ), (
     "multilib",
     "multilib",
     "32-Bit-Programme und -Bibliotheken von Arch Linux – gebraucht vor allem für Steam, Wine und ältere Spiele.",
     "Offizielle Quelle von Arch Linux, mit denselben Schlüsseln geprüft wie core und extra.",
     "https://wiki.archlinux.org/title/Official_repositories#multilib",
-    "# >>> multilib – von Desktop Studio eingetragen",
+    "# >>> multilib – von MikOS Cockpit eingetragen",
 )];
 
 /// Quellen aus `SOURCES`, die von Arch Linux selbst stammen.
@@ -2598,7 +2598,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
 
         // von MikOS Cockpit eingetragen: Austragen geht, Einbinden nicht; auskommentierte Abschnitte zählen nicht
         let conf = "[options]\nArchitecture = auto\n#[core-testing]\n[core]\nInclude = /etc/pacman.d/mirrorlist\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n[mikos]\nServer = x\n";
-        let ours = format!("{conf}\n# >>> Chaotic-AUR – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)\n[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist\n# <<< Chaotic-AUR\n");
+        let ours = format!("{conf}\n# >>> Chaotic-AUR – von MikOS Cockpit eingetragen; entfernen über MikOS Cockpit (Seite System)\n[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist\n# <<< Chaotic-AUR\n");
         let s = read_sources(&ours);
         assert_eq!(s.active, ["core", "extra", "mikos", "chaotic-aur"]);
         assert!(s.offers[0].enabled && s.offers[0].ours);
@@ -2627,7 +2627,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         // auskommentiert (wie Arch es ausliefert) zählt nicht; von MikOS Cockpit eingetragen lässt sich austragen
         let stock = format!("{conf}#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n");
         assert!(!read_sources(&stock).offers[1].enabled);
-        let s = read_sources(&format!("{stock}\n# >>> multilib – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n# <<< multilib\n"));
+        let s = read_sources(&format!("{stock}\n# >>> multilib – von MikOS Cockpit eingetragen; entfernen über MikOS Cockpit (Seite System)\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n# <<< multilib\n"));
         assert!(s.offers[1].enabled && s.offers[1].ours && !s.offers[0].enabled);
         with.sources = s;
         let p = plan(&with, "quelle-entfernen", &["multilib".into()]).unwrap();

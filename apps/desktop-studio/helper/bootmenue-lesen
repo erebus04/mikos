@@ -5,7 +5,7 @@
 # Die Einträge in jeder Tiefe, auch die der Snapshots: Sonst hinge die Kennung des ersten
 # Snapshot-Kernels am Eintrag „Snapshots“, und die Seite zählte einen Kernel doppelt.
 # limine.conf liegt auf der EFI-Partition, die meist nur root lesen darf; die Polkit-Regel
-# (org.mikos.desktop-studio.bootmenue) erlaubt dieses Werkzeug dem angemeldeten Benutzer ohne
+# (org.mikos.cockpit.bootmenue) erlaubt dieses Werkzeug dem angemeldeten Benutzer ohne
 # Passwort, weil es nichts ändert und keine Eingaben nimmt.
 # Ausgabe: erste Zeile „# <Pfad der limine.conf>“, dann die Zeilen. Rückgabewert 3: kein Limine.
 set -euo pipefail

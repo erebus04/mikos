@@ -221,6 +221,18 @@ die CachyOS-Fassung (Mikes Notebook).
   die Polkit-Kennungen `org.mikos.desktop-studio.*`, die Umgebungsvariablen `DESKTOP_STUDIO_*` und
   alle Markierungen in Systemdateien („von Desktop Studio eingetragen“ in pacman.conf,
   „# MikOS (Desktop Studio)“ in PAM/modprobe) – an denen erkennt das Werkzeug seine Einträge.
+- **Umbenennung Stufe 3 (14.12., Fassung 0.26.0; Mike setzt das System ohnehin neu auf – „dann wäre
+  alles sauber“):** auch die Markierungen in Systemdateien heißen jetzt nach der App
+  („# >>> … – von MikOS Cockpit eingetragen“ in pacman.conf, „# MikOS Cockpit: Fingerabdruck“ in
+  /etc/pam.d/sudo, „# MikOS Cockpit (Hardware-Regel …)“), die Starter-Datei ist
+  `org.mikos.cockpit.desktop` (`APP_ID`), die Polkit-Regeln `org.mikos.cockpit.*` in
+  `org.mikos.cockpit.policy`, der Anwendungsname für Qt `mikos-cockpit`.
+  **Folge für Rechner mit älterem Stand:** Einträge mit der alten Markierung („von Desktop Studio
+  eingetragen“) erkennt das Werkzeug nicht mehr als eigene – es lässt sie stehen und meldet „nicht
+  von MikOS Cockpit eingetragen“; angeheftete Starter der alten Kennung zeigen ins Leere. Gewollt:
+  Neuinstallation. Weiter unverändert (nur im Quelltext sichtbar): Ordner `apps/desktop-studio`,
+  Rust-Pakete `desktop-studio*`, QML-Modul `io.github.erebus04.desktopstudio`, Umgebungsvariablen
+  `DESKTOP_STUDIO_*`; die Verweise `desktop-studio` (Befehl, Werkzeugordner) bleiben vorerst.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch

@@ -8,7 +8,7 @@
   <vendor_url>https://github.com/erebus04/mikos</vendor_url>
 
   <!-- Nur lesen: die Liste der Snapshots. Ohne Passwort für den angemeldeten Benutzer. -->
-  <action id="org.mikos.desktop-studio.snapshots">
+  <action id="org.mikos.cockpit.snapshots">
     <description>Read the list of snapshots</description>
     <description xml:lang="de">Liste der Snapshots lesen</description>
     <message>MikOS Cockpit wants to read the list of snapshots.</message>
@@ -22,7 +22,7 @@
   </action>
 
   <!-- Nur lesen: die Einträge des Bootmenüs (Limine). Ohne Passwort für den angemeldeten Benutzer. -->
-  <action id="org.mikos.desktop-studio.bootmenue">
+  <action id="org.mikos.cockpit.bootmenue">
     <description>Read the boot menu entries</description>
     <description xml:lang="de">Einträge des Bootmenüs lesen</description>
     <message>MikOS Cockpit wants to read the boot menu entries.</message>
@@ -37,7 +37,7 @@
 
   <!-- Ändern: Pakete entfernen oder installieren, Zwischenspeicher aufräumen, Kernel, Treiber.
        Passwort eines Verwalters; für kurze Zeit gemerkt. -->
-  <action id="org.mikos.desktop-studio.system">
+  <action id="org.mikos.cockpit.system">
     <description>Change packages, kernels, drivers and the boot menu</description>
     <description xml:lang="de">Pakete, Kernel, Treiber und Bootmenü ändern</description>
     <message>MikOS Cockpit wants to change the system (packages, kernel, drivers or boot menu).</message>

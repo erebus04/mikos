@@ -174,7 +174,7 @@ fn main() {
     }
     let mut app = QApplication::new();
     if let Some(app) = app.as_mut() {
-        app.set_application_name(&QString::from("desktop-studio"));
+        app.set_application_name(&QString::from("mikos-cockpit"));
     }
     if let Some(app) = app.as_mut() {
         app.set_application_display_name(&QString::from("MikOS Cockpit"));

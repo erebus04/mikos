@@ -362,10 +362,10 @@ step "Fingerabdruck für sudo: Zeitgrenze"
 # Monitor), dauert jedes sudo so lange, bis die Passwortfrage kommt. Zehn Sekunden reichen.
 # Angefasst wird nur die Zeile, die MikOS Cockpit eingetragen hat.
 PAM_SUDO=/etc/pam.d/sudo
-if [[ -f $PAM_SUDO ]] && grep -q 'pam_fprintd\.so.*# MikOS (Desktop Studio): Fingerabdruck' "$PAM_SUDO"; then
+if [[ -f $PAM_SUDO ]] && grep -q 'pam_fprintd\.so.*# MikOS Cockpit: Fingerabdruck' "$PAM_SUDO"; then
   if grep -qE 'pam_fprintd\.so[^#]*timeout=' "$PAM_SUDO"; then
     ok "gesetzt"
-  elif sed -i -E '/# MikOS \(MikOS Cockpit\): Fingerabdruck/s/pam_fprintd\.so[[:space:]]+/pam_fprintd.so timeout=10  /' "$PAM_SUDO" \
+  elif sed -i -E '/# MikOS Cockpit: Fingerabdruck/s/pam_fprintd\.so[[:space:]]+/pam_fprintd.so timeout=10  /' "$PAM_SUDO" \
       && grep -qE 'pam_fprintd\.so timeout=10' "$PAM_SUDO"; then
     ok "sudo fragt nach 10 Sekunden ohne Finger nach dem Passwort (bisher 30)"
   else

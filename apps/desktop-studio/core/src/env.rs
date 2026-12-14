@@ -86,7 +86,7 @@ impl Env {
                change_icons: None }
     }
 
-    /// Neuer oder alter Name eines Ordners der App: Bis 0.24 hieß sie Desktop Studio und ihre Ordner
+    /// Neuer oder alter Name eines Ordners der App: Bis 0.24 hieß sie MikOS Cockpit und ihre Ordner
     /// `desktop-studio`. Gibt es nur den alten (der Umzug steht noch aus oder ist gescheitert),
     /// gilt er weiter – so geht nichts verloren.
     fn named(parent: PathBuf) -> PathBuf {

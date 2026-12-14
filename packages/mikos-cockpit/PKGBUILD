@@ -546,8 +546,8 @@ package() {
   install -Dm755 "$srcdir/target/release/desktop-studio" "$pkgdir/usr/bin/mikos-cockpit"
   # der frühere Befehl und der frühere Ordner der Werkzeuge bleiben als Verweise (ältere Skripte, Gewohnheit)
   ln -s mikos-cockpit "$pkgdir/usr/bin/desktop-studio"
-  install -Dm644 "$_app/data/io.github.erebus04.desktopstudio.desktop" \
-    "$pkgdir/usr/share/applications/io.github.erebus04.desktopstudio.desktop"
+  install -Dm644 "$_app/data/org.mikos.cockpit.desktop" \
+    "$pkgdir/usr/share/applications/org.mikos.cockpit.desktop"
   # Symbol der App („MikOS Cockpit“)
   install -Dm644 "$_app/data/mikos-cockpit.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/mikos-cockpit.svg"
   install -Dm644 "$_app/README.md" "$pkgdir/usr/share/doc/mikos-cockpit/README.md"
@@ -557,8 +557,8 @@ package() {
   install -Dm755 "$_app/helper/bootmenue-lesen" "$pkgdir/usr/lib/mikos-cockpit/bootmenue-lesen"
   install -Dm644 "$_app/helper/hardware-regeln" "$pkgdir/usr/lib/mikos-cockpit/hardware-regeln"
   ln -s mikos-cockpit "$pkgdir/usr/lib/desktop-studio"
-  install -Dm644 "$_app/helper/org.mikos.desktop-studio.policy" \
-    "$pkgdir/usr/share/polkit-1/actions/org.mikos.desktop-studio.policy"
+  install -Dm644 "$_app/helper/org.mikos.cockpit.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/org.mikos.cockpit.policy"
 
   # Lizenzen. Ins Programm eingebaut sind Rust-Bausteine anderer Projekte (MIT, Apache-2.0 und
   # ähnliche); ihre Lizenztexte und Urheberhinweise gehören zum Paket. Die Liste kommt von cargo,

@@ -8,4 +8,4 @@ Icon=mikos-cockpit
 Terminal=false
 Categories=Qt;KDE;Settings;DesktopSettings;
 Keywords=Cockpit;Desktop Studio;Theme;Design;Wallpaper;Hintergrund;Layout;Leiste;Software;Apps;Installieren;System;Kernel;Drucker;MikOS;
-StartupWMClass=desktop-studio
+StartupWMClass=mikos-cockpit

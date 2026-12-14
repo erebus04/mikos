@@ -53,7 +53,7 @@ cat > "$root/usr/share/hwdata/pci.ids" <<'IDS'
 C 00  Unclassified device
 IDS
 install -d "$root/etc/pam.d"
-printf '#%%PAM-1.0\nauth      sufficient  pam_fprintd.so  # MikOS (Desktop Studio): Fingerabdruck\nauth      include   system-auth\n' > "$root/etc/pam.d/sudo"
+printf '#%%PAM-1.0\nauth      sufficient  pam_fprintd.so  # MikOS Cockpit: Fingerabdruck\nauth      include   system-auth\n' > "$root/etc/pam.d/sudo"
 
 # Bootmenü wie nach der Installation: linux als Standard, drei Sekunden
 cat > "$root/boot/limine.conf" <<'CONF'

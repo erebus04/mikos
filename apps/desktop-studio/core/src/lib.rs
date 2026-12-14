@@ -38,4 +38,4 @@ pub use overview::{Overview, Row, State};
 /// Fassung der Anwendung, wie sie in Cargo.toml steht.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Kennung der Anwendung (Desktop-Datei, QML-Modul).
-pub const APP_ID: &str = "io.github.erebus04.desktopstudio";
+pub const APP_ID: &str = "org.mikos.cockpit";

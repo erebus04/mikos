@@ -54,6 +54,6 @@ Kirigami.AboutPage {
             }
         ],
         copyrightStatement: "© 2026 erebus04 und Mitwirkende",
-        desktopFileName: "io.github.erebus04.desktopstudio"
+        desktopFileName: "org.mikos.cockpit"
     })
 }

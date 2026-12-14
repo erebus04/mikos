@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # MikOS Cockpit, Seite „System“: die Eingriffe, die Verwalterrechte brauchen. Läuft über pkexec
-# als root; die Polkit-Regel (org.mikos.desktop-studio.system) verlangt das Passwort eines
+# als root; die Polkit-Regel (org.mikos.cockpit.system) verlangt das Passwort eines
 # Verwalters. Jeder Befehl ist fest eingebaut. Pakete und Kernel prüft das Werkzeug selbst – es
 # verlässt sich nicht darauf, dass die App richtig gefragt hat.
 #
@@ -86,7 +86,7 @@ readonly CONF=/etc/pacman.conf
 readonly LIQUORIX_KEY=C5ADB4F3FEBBCE27A3E54D7D9AE4078033F8024D
 # shellcheck disable=SC2016  # $repo und $arch setzt pacman ein
 readonly LIQUORIX_SERVER='https://liquorix.net/archlinux/$repo/$arch'
-readonly MARK_BEGIN='# >>> Liquorix – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)'
+readonly MARK_BEGIN='# >>> Liquorix – von MikOS Cockpit eingetragen; entfernen über MikOS Cockpit (Seite System)'
 readonly MARK_END='# <<< Liquorix'
 # Chaotic-AUR (aur.chaotic.cx): fertig gebaute AUR-Pakete, auf Wunsch. Der Weg ist der, den die
 # Quelle selbst nennt: Primärschlüssel laden und lokal signieren, damit die Pakete chaotic-keyring
@@ -95,9 +95,9 @@ readonly MARK_END='# <<< Liquorix'
 readonly CHAOTIC_KEY=EF925EA60F33D0CB85C44AD13056513887B78AEB
 readonly CHAOTIC_URL=https://cdn-mirror.chaotic.cx/chaotic-aur
 readonly CHAOTIC_LIST=/etc/pacman.d/chaotic-mirrorlist
-readonly CHAOTIC_BEGIN='# >>> Chaotic-AUR – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)'
+readonly CHAOTIC_BEGIN='# >>> Chaotic-AUR – von MikOS Cockpit eingetragen; entfernen über MikOS Cockpit (Seite System)'
 readonly CHAOTIC_END='# <<< Chaotic-AUR'
-readonly MULTILIB_BEGIN='# >>> multilib – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)'
+readonly MULTILIB_BEGIN='# >>> multilib – von MikOS Cockpit eingetragen; entfernen über MikOS Cockpit (Seite System)'
 readonly MULTILIB_END='# <<< multilib'
 # hier merkt sich das Werkzeug, dass es den Schlüssel selbst signiert hat (dann nimmt es ihn auch wieder heraus)
 readonly STATE_DIR=/var/lib/desktop-studio
@@ -718,12 +718,12 @@ aktion_ausfuehren() {  # <Aktion>
       # Mit dem Treiber von NVIDIA soll der freie Treiber nouveau nicht schon in der Initramfs laden
       # (der Hook kms bringt ihn mit). Wie chwd unter CachyOS und das Arch-Wiki es vorsehen.
       install -d /etc/mkinitcpio.conf.d
-      printf '%s\n' '# MikOS (Desktop Studio, Hardware-Regel grafik-nvidia): ohne nouveau in der Initramfs' \
+      printf '%s\n' '# MikOS Cockpit (Hardware-Regel grafik-nvidia): ohne nouveau in der Initramfs' \
         'HOOKS=(${HOOKS[@]/kms/})' > /etc/mkinitcpio.conf.d/10-mikos-nvidia.conf
       echo "Initramfs ohne nouveau: /etc/mkinitcpio.conf.d/10-mikos-nvidia.conf" ;;
     broadcom-wl)
       install -d /etc/modprobe.d
-      printf '%s\n' '# MikOS (Desktop Studio, Hardware-Regel wlan-broadcom-wl): Treiber wl statt der freien' \
+      printf '%s\n' '# MikOS Cockpit (Hardware-Regel wlan-broadcom-wl): Treiber wl statt der freien' \
         blacklist\ b43 blacklist\ b43legacy blacklist\ ssb blacklist\ bcm43xx blacklist\ brcm80211 \
         blacklist\ brcmfmac blacklist\ brcmsmac blacklist\ bcma > /etc/modprobe.d/10-mikos-broadcom-wl.conf
       echo "Freie Broadcom-Treiber gesperrt: /etc/modprobe.d/10-mikos-broadcom-wl.conf" ;;
@@ -738,7 +738,7 @@ aktion_ausfuehren() {  # <Aktion>
         cp -p "$pam" "$STATE_DIR/pam-sudo.vorher" 2> /dev/null || { install -d "$STATE_DIR"; cp -p "$pam" "$STATE_DIR/pam-sudo.vorher"; }
         # timeout=10: Liegt kein Finger auf (Deckel zu, Rechner am Monitor), fragt sudo nach zehn
         # Sekunden nach dem Passwort statt nach dreißig (Vorgabe von pam_fprintd).
-        sed -i '0,/^[[:space:]]*auth[[:space:]]/s//auth      sufficient  pam_fprintd.so timeout=10  # MikOS (Desktop Studio): Fingerabdruck\n&/' "$pam"
+        sed -i '0,/^[[:space:]]*auth[[:space:]]/s//auth      sufficient  pam_fprintd.so timeout=10  # MikOS Cockpit: Fingerabdruck\n&/' "$pam"
         grep -q 'pam_fprintd\.so' "$pam" || fail "pam_fprintd ließ sich nicht in $pam eintragen."
         echo "sudo nimmt jetzt auch den Fingerabdruck an ($pam; vorher: $STATE_DIR/pam-sudo.vorher)."
       fi ;;
