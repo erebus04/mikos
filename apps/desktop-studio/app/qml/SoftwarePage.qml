@@ -55,14 +55,15 @@ Kirigami.Page {
         backend.revision
         return detailId.length > 0 ? JSON.parse(backend.app(detailId)) : ({})
     }
-    // Die Seite setzt ihre Ränder selbst (Main.qml): Inhalt mittig mit Höchstbreite
+    // Die Seite setzt ihre Ränder selbst (wie Main.qml): Der Inhalt wächst mit dem Fenster
     readonly property bool ownMargins: true
-    readonly property real sideMargin: Math.max(Kirigami.Units.largeSpacing * 2, (width - Kirigami.Units.gridUnit * 64) / 2)
-    // Tabelle: Spaltenbreiten; die Kategorie nur, wenn Platz ist
-    readonly property real colSource: Kirigami.Units.gridUnit * 9
-    readonly property real colVersion: Kirigami.Units.gridUnit * 8
-    readonly property real colCategory: Kirigami.Units.gridUnit * 9
-    readonly property real colAction: Kirigami.Units.gridUnit * 9
+    readonly property real sideMargin: Math.max(Kirigami.Units.largeSpacing * 2, Math.round(width * 0.06))
+    // Tabelle: Spaltenbreiten – sie wachsen mit dem Fenster, damit die Spalten bei großem Fenster
+    // nicht alle am rechten Rand kleben; die Kategorie nur, wenn Platz ist
+    readonly property real colSource: Math.max(Kirigami.Units.gridUnit * 9, Math.round(width * 0.11))
+    readonly property real colVersion: Math.max(Kirigami.Units.gridUnit * 8, Math.round(width * 0.09))
+    readonly property real colCategory: Math.max(Kirigami.Units.gridUnit * 9, Math.round(width * 0.11))
+    readonly property real colAction: Math.max(Kirigami.Units.gridUnit * 9, Math.round(width * 0.11))
     readonly property bool showSource: width >= Kirigami.Units.gridUnit * 40
     readonly property bool showVersion: width >= Kirigami.Units.gridUnit * 46
     readonly property bool showCategory: width >= Kirigami.Units.gridUnit * 60

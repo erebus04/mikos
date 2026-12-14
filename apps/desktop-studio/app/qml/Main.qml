@@ -148,9 +148,10 @@ Kirigami.ApplicationWindow {
     // Desktop Studio stellt Plasma ein. In einer anderen Sitzung (etwa Vela) sagt es das deutlich,
     // statt Knöpfe anzubieten, die dort nichts bewirken.
     readonly property var currentPage: pageStack.currentItem
-    // Höchstbreite des Inhalts: Auf breiten Bildschirmen steht er mittig statt über die ganze Breite.
-    readonly property real contentMax: Kirigami.Units.gridUnit * 64
-    readonly property real sideMargin: Math.max(Kirigami.Units.largeSpacing * 2, (width - contentMax) / 2)
+    // Ränder links und rechts: Der Inhalt wächst mit dem Fenster. Eine feste Höchstbreite ließ ihn
+    // bei großem Fenster als schmale Spalte in der Mitte stehen (Mike am Ultrawide, 14.12.2026).
+    // Bis zur gewohnten Fensterbreite ein kleiner Rand, darüber wächst er auf sechs Prozent der Breite.
+    readonly property real sideMargin: Math.max(Kirigami.Units.largeSpacing * 2, Math.round(width * 0.06))
 
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
 

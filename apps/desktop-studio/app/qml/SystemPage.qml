@@ -236,61 +236,93 @@ Kirigami.ScrollablePage {
         }
     }
 
-    // Ein Bereich als Karte: Symbol, Überschrift, darunter der Inhalt
-    component Section: Card {
+    // Ein Bereich (Entwurf F): die Überschrift klein über der Karte, darin der Inhalt in Zeilen
+    component Section: ColumnLayout {
         id: section
 
         property string heading
+        // früher das Symbol neben der Überschrift; die Bereiche nennen es weiter, gezeigt wird es nicht mehr
         property string iconName
-        // falls das Icon-Theme das Symbol nicht hat (die Namen oben bringt Colloid mit)
-        property string iconFallback: "applications-system"
+        property string iconFallback
         default property alias content: body.data
 
         Layout.fillWidth: true
-        Layout.fillHeight: true
         Layout.alignment: Qt.AlignTop
-        // Feste Wunschbreite: Die Breite der Karte darf nicht von ihrem Inhalt abhängen. Ein Flow
-        // meldet als Wunschbreite, was er bei seiner jetzigen Breite belegt – hinge die Karte
+        // Feste Wunschbreite: Die Breite des Bereichs darf nicht von seinem Inhalt abhängen. Ein Flow
+        // meldet als Wunschbreite, was er bei seiner jetzigen Breite belegt – hinge der Bereich
         // daran, schaukelten sich beide auf (breit → eine Zeile → breiter Wunsch → …), und die
         // Seite fror beim Anordnen ein (Mikes Notebook, 12.12.2026: fünf Paket-Felder).
         Layout.preferredWidth: Kirigami.Units.gridUnit * 20
-        // je Unterreiter ein Bereich: auf breiten Bildschirmen nicht über die ganze Breite ziehen
-        Layout.maximumWidth: Kirigami.Units.gridUnit * 52
+        spacing: Kirigami.Units.smallSpacing
 
-        contentItem: ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            elide: Text.ElideRight
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            font.capitalization: Font.AllUppercase
+            font.weight: Font.DemiBold
+            font.letterSpacing: 0.5
+            color: Kirigami.Theme.disabledTextColor
+            text: section.heading
+            Accessible.role: Accessible.Heading
+        }
+        Card {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-
-                Kirigami.Icon {
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
-                    source: section.iconName
-                    fallback: section.iconFallback
-                }
-                Kirigami.Heading {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 0
-                    level: 3
-                    text: section.heading
-                    wrapMode: Text.WordWrap
-                }
-            }
-            ColumnLayout {
+            contentItem: ColumnLayout {
                 id: body
 
-                Layout.fillWidth: true
-                // siehe oben: Der Inhalt bekommt die Breite der Karte, er bestimmt sie nicht
-                Layout.preferredWidth: 0
-                spacing: Kirigami.Units.smallSpacing
+                spacing: Kirigami.Units.smallSpacing * 1.5
             }
-            // Ist die Karte höher als ihr Inhalt (die Nachbarin in derselben Zeile ist länger),
-            // bleibt der Inhalt oben.
-            Item {
-                Layout.fillHeight: true
-            }
+        }
+    }
+
+    // Eine Zeile einer Liste: feine Linie darüber, etwas Luft, der Inhalt nebeneinander
+    component ItemRow: ColumnLayout {
+        default property alias content: rowBody.data
+
+        Layout.fillWidth: true
+        spacing: 0
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
+        }
+        RowLayout {
+            id: rowBody
+
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            Layout.topMargin: Kirigami.Units.smallSpacing * 1.5
+            Layout.bottomMargin: Kirigami.Units.smallSpacing * 0.5
+            spacing: Kirigami.Units.smallSpacing
+        }
+    }
+
+    // Dasselbe für einen Eintrag aus mehreren Zeilen untereinander
+    component ItemBlock: ColumnLayout {
+        default property alias content: blockBody.data
+
+        Layout.fillWidth: true
+        spacing: 0
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
+        }
+        ColumnLayout {
+            id: blockBody
+
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            Layout.topMargin: Kirigami.Units.smallSpacing * 1.5
+            Layout.bottomMargin: Kirigami.Units.smallSpacing * 0.5
+            spacing: Kirigami.Units.smallSpacing
         }
     }
 
@@ -517,13 +549,10 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: page.kernels.installed
 
-                    delegate: RowLayout {
+                    delegate: ItemRow {
                         id: kernelRow
 
                         required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
 
                         QQC2.Label {
                             // so breit wie der Text, in einer schmalen Karte gekürzt
@@ -650,13 +679,10 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: page.can.change ? page.kernels.offer : []
 
-                    delegate: RowLayout {
+                    delegate: ItemRow {
                         id: offerRow
 
                         required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
 
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -722,13 +748,10 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: page.drivers.gpus
 
-                    delegate: ColumnLayout {
+                    delegate: ItemBlock {
                         id: gpu
 
                         required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
 
                         Line {
                             font.weight: Font.DemiBold
@@ -799,13 +822,10 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: page.hardware.items
 
-                    delegate: RowLayout {
+                    delegate: ItemRow {
                         id: hwItem
 
                         required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
 
                         Chip {
                             tone: hwItem.modelData.ok ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
@@ -896,14 +916,10 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: page.sources.offers
 
-                    delegate: ColumnLayout {
+                    delegate: ItemBlock {
                         id: offer
 
                         required property var modelData
-
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 0
-                        spacing: Kirigami.Units.smallSpacing
 
                         RowLayout {
                             Layout.fillWidth: true
@@ -970,13 +986,10 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: page.showAllOrphans ? page.cleanup.orphans : page.cleanup.orphans.slice(0, 6)
 
-                    delegate: RowLayout {
+                    delegate: ItemRow {
                         id: orphanRow
 
                         required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
 
                         QQC2.CheckBox {
                             visible: page.can.change

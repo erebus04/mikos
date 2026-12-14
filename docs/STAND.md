@@ -187,7 +187,11 @@ die CachyOS-Fassung (Mikes Notebook).
   `Kirigami.AbstractCard` und `QQC2.Button` – in allen Seiten ersetzt. Software: Tabelle mit
   sortierbaren Spalten (`sortBy`, `sorted`), Kategorien als Leiste, Warteschlange als Knopf in der
   Kopfzeile (`reviewQueue()`), ohne Auswahl weiter die Empfehlungen (Mikes Wahl „wie bisher“).
-  **Offen:** Schritt 3 – Systembereiche als Zeilen. **Neuer Name für die App:** Mike überlegt,
+  Schritt 3 (14.12., 0.23.1): Systembereiche mit Überschrift über der Karte und Listenzeilen
+  (`Section`, `ItemRow`, `ItemBlock` in `SystemPage.qml`). Breite: keine feste Höchstbreite mehr –
+  Mike am Ultrawide: „bleibt in der Mitte“ sah bei großem Fenster merkwürdig aus; der Rand ist
+  jetzt 6 % der Fensterbreite (`sideMargin`), die Spalten der Software-Tabelle wachsen mit.
+  **Neuer Name für die App:** Mike überlegt,
   bisherige Vorschläge (Basislager, Kompass, MikOS Zentrale, Leitstand, Gipfelbuch) passten nicht;
   erst sichtbarer Name, später Befehl/Paket/Ordner mit Umzug der gespeicherten Profile.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
