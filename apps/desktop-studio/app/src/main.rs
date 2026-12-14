@@ -1,18 +1,23 @@
-//! Desktop Studio: Startpunkt.
+//! MikOS Cockpit: Startpunkt.
 //!
 //! `desktop-studio`             öffnet die Oberfläche
-//! `desktop-studio --print`     gibt die Übersicht als Text aus (ohne Oberfläche)
-//! `desktop-studio --system`    gibt den Stand des Systems aus (Kernel, Treiber, Aufräumen, Updates)
-//! `desktop-studio --drucker`   gibt den Stand der Drucker aus (Druckdienst, eingerichtet, gefunden)
-//! `desktop-studio --vela`      gibt aus, ob Vela installiert ist und ob der Rechner es tragen kann
-//! `desktop-studio --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
+//! `mikos-cockpit --print`     gibt die Übersicht als Text aus (ohne Oberfläche)
+//! `mikos-cockpit --system`    gibt den Stand des Systems aus (Kernel, Treiber, Aufräumen, Updates)
+//! `mikos-cockpit --hardware-fehlt`  nennt die Hardware-Regeln, bei denen etwas fehlt (für mikos-apply)
+//! `mikos-cockpit --drucker`   gibt den Stand der Drucker aus (Druckdienst, eingerichtet, gefunden)
+//! `mikos-cockpit --software [SUCHE]`  Apps: Zahlen und Empfehlungen oder die Treffer einer Suche
+//! `mikos-cockpit --vela`      gibt aus, ob Vela installiert ist und ob der Rechner es tragen kann
+//! `mikos-cockpit --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
 
+mod appimages;
 mod backend;
+mod crash;
 mod imaging;
 mod layouts;
 mod printers;
 mod profiles;
+mod software;
 mod system;
 mod vela;
 mod themes;
@@ -25,16 +30,36 @@ use desktop_studio_core::{Desk, Env, Overview, APP_ID, VERSION};
 
 const MAIN_QML: &str = "qrc:/qt/qml/io/github/erebus04/desktopstudio/qml/Main.qml";
 
-const HELP: &str = "Desktop Studio – Aussehen des Plasma-Desktops verwalten
+const HELP: &str = "MikOS Cockpit – Aussehen, Software und System von MikOS verwalten
 
-Aufruf: desktop-studio [Option]
+Aufruf: mikos-cockpit [Option]
 
   (ohne Option)   Oberfläche öffnen
   --print         Übersicht als Text ausgeben
   --report        Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht)
-  --system        Kernel, Grafik und Treiber, Aufräumen, Stand der Aktualisierungen ausgeben (nur lesend)
+  --system        Kernel, Hardware und Treiber, Aufräumen, Stand der Aktualisierungen ausgeben (nur lesend)
+  --hardware-fehlt
+                  die Kennungen der Hardware-Regeln ausgeben, bei denen etwas fehlt (eine Zeile;
+                  leer, wenn nichts fehlt) – für „system-aendern hardware-einrichten“
   --drucker       Druckdienst, eingerichtete und gefundene Drucker ausgeben (nur lesend, sucht
                   ein paar Sekunden im Netz)
+  --software [SUCHE]
+                  Apps von Arch Linux, MikOS und Flathub: Zahlen und Empfehlungen, oder die
+                  Treffer einer Suche (nur lesend)
+  --appimages [prüfen]
+                  die aufgenommenen AppImages mit Quelle und Stand; mit „prüfen“ vorher bei den
+                  Quellen nach neuen Fassungen fragen (Netz)
+  --appimage DATEI
+                  ein AppImage ansehen, ohne es zu starten: Name, Fassung, eingebettete Quelle
+  --appimage-aufnehmen DATEI
+                  ein AppImage nach ~/Applications kopieren und ins Startmenü aufnehmen
+  --appimage-entfernen KENNUNG
+                  eine aufgenommene App wieder entfernen
+  --appimage-projekt PROJEKT
+                  ein GitHub-Projekt nachschlagen: neuestes Release und die AppImage-Dateien (Netz)
+  --appimage-holen PROJEKT [DATEI]
+                  das AppImage aus dem neuesten Release eines GitHub-Projekts laden, prüfen und
+                  aufnehmen (DATEI nur, wenn das Release mehrere enthält)
   --vela          Vela: installiert?, Voraussetzungen (Prozessor, Grafik, Kernel), was dazukäme
   --crop BILD BxH [LAGE]
                   Bild für einen Bildschirm der Größe BxH zuschneiden (z. B. 5120x1440) und im
@@ -45,6 +70,73 @@ Aufruf: desktop-studio [Option]
   --selftest      Oberfläche laden, jede Seite einmal öffnen, beenden (Prüfung im Paketbau)
 ";
 
+/// Die Befehle rund um AppImages (ohne Oberfläche). `None`: keiner davon war gemeint.
+fn appimage_command(args: &[String]) -> Option<i32> {
+    use desktop_studio_core::appimage::{self, Paths};
+    use desktop_studio_core::run::SystemRunner;
+    let value = |name: &str| args.iter().position(|a| a == name).map(|p| args.get(p + 1).cloned().unwrap_or_default());
+    let paths = Paths::from_env(&Env::from_system());
+    let done = |r: Result<String, String>| match r {
+        Ok(text) => {
+            println!("{text}");
+            Some(0)
+        }
+        Err(text) => {
+            eprintln!("{text}");
+            Some(1)
+        }
+    };
+    if let Some(mode) = value("--appimages") {
+        let state = if mode == "prüfen" { appimage::check(&mut SystemRunner, &paths, true) } else { appimage::read_state(&paths) };
+        print!("{}", appimage::text(&appimage::rows(&paths, &state)));
+        return Some(0);
+    }
+    if let Some(file) = value("--appimage") {
+        return done(appimage::inspect(&mut SystemRunner, &paths, std::path::Path::new(&file)).map(|s| {
+            format!(
+                "Name:      {}\nKennung:   {}\nFassung:   {}\nTyp:       {}\nGelesen:   {}\nSymbol:    {}\nQuelle:    {}\nEingebettet: {}",
+                s.name,
+                s.id,
+                if s.version.is_empty() { "–" } else { &s.version },
+                s.kind,
+                if s.read { "aus dem AppImage (nicht gestartet)" } else { "nur der Dateiname (Inhalt nicht lesbar)" },
+                if s.icon.is_empty() { "–" } else { "ja" },
+                match (&s.source, s.source_note.is_empty()) {
+                    (Some(src), _) => format!("{}{}", src.label(), if src.channel.is_empty() { String::new() } else { format!(" (Release {})", src.channel) }),
+                    (None, false) => s.source_note.clone(),
+                    (None, true) => "keine".to_string(),
+                },
+                if s.update_info.is_empty() { "–" } else { &s.update_info },
+            )
+        }));
+    }
+    if let Some(file) = value("--appimage-aufnehmen") {
+        return done(appimage::add_file(&mut SystemRunner, &paths, std::path::Path::new(&file)).map(|e| format!("{} [{}] aufgenommen: {}", e.name, e.id, e.path)));
+    }
+    if let Some(id) = value("--appimage-entfernen") {
+        return done(appimage::remove(&paths, &id));
+    }
+    if let Some(pos) = args.iter().position(|a| a == "--appimage-holen") {
+        let project = args.get(pos + 1).cloned().unwrap_or_default();
+        let wanted = args.get(pos + 2).cloned().unwrap_or_default();
+        return done(appimage::lookup(&mut SystemRunner, &project).and_then(|f| {
+            let asset = if wanted.is_empty() { f.chosen.clone() } else { wanted.clone() };
+            if asset.is_empty() {
+                return Err(format!("Das Release {} enthält mehrere AppImage-Dateien – bitte eine nennen: {}", f.tag, f.assets.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ")));
+            }
+            let (e, checked) = appimage::install(&mut SystemRunner, &paths, &f.source, &asset)?;
+            Ok(format!("{} [{}] {} aufgenommen: {}\n{checked}", e.name, e.id, e.release_tag, e.path))
+        }));
+    }
+    if let Some(project) = value("--appimage-projekt") {
+        return done(appimage::lookup(&mut SystemRunner, &project).map(|f| {
+            let files: Vec<String> = f.assets.iter().map(|a| format!("  {} ({} MiB{})", a.name, a.size / 1_048_576, if a.digest.is_empty() { ", ohne Prüfsumme" } else { ", mit SHA-256" })).collect();
+            format!("{} – Release {}\n{}", f.source.label(), f.tag, files.join("\n"))
+        }));
+    }
+    None
+}
+
 /// `--crop BILD BxH [LAGE]`: zuschneiden ohne Oberfläche. Gibt den Pfad des Ergebnisses aus.
 fn crop(args: &[String]) -> i32 {
     let parse_size = |s: &str| -> Option<(u32, u32)> {
@@ -52,7 +144,7 @@ fn crop(args: &[String]) -> i32 {
         Some((w.parse().ok().filter(|&v| v > 0)?, h.parse().ok().filter(|&v| v > 0)?))
     };
     let (Some(image), Some(target)) = (args.first(), args.get(1).and_then(|s| parse_size(s))) else {
-        eprintln!("Aufruf: desktop-studio --crop BILD BxH [LAGE]   (Beispiel: --crop foto.jpg 5120x1440 -20)");
+        eprintln!("Aufruf: mikos-cockpit --crop BILD BxH [LAGE]   (Beispiel: --crop foto.jpg 5120x1440 -20)");
         return 2;
     };
     let offset = match args.get(2).map(|s| s.parse::<f64>()) {
@@ -104,6 +196,18 @@ fn main() {
         return;
     }
 
+    if has("--hardware-fehlt") {
+        let defaults = desktop_studio_core::defaults::Defaults::load(&Env::from_system().defaults_file);
+        let tools = desktop_studio_core::system::Tools::find(defaults.as_ref());
+        let state = desktop_studio_core::system::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system(), &tools);
+        if !state.hardware.rules {
+            eprintln!("desktop-studio: Die Hardware-Regeln fehlen (hardware-regeln neben den Werkzeugen).");
+            std::process::exit(2);
+        }
+        println!("{}", state.hardware.missing().join(" "));
+        return;
+    }
+
     if has("--drucker") {
         let defaults = desktop_studio_core::defaults::Defaults::load(&Env::from_system().defaults_file);
         let tools = desktop_studio_core::system::Tools::find(defaults.as_ref());
@@ -121,6 +225,16 @@ fn main() {
         return;
     }
 
+    if let Some(code) = appimage_command(&args) {
+        std::process::exit(code);
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--software") {
+        let catalog = desktop_studio_core::software::Catalog::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system());
+        println!("{}", catalog.text(args.get(pos + 1).map(String::as_str).unwrap_or("")));
+        return;
+    }
+
     if has("--report") {
         print!("{}", report::diagnosis(&Env::from_system(), &Session::from_system()));
         return;
@@ -135,12 +249,21 @@ fn main() {
         std::env::set_var("QT_ASSUME_STDERR_HAS_CONSOLE", "1");
     }
 
+    crash::install();
+
+    // Ordner des Benutzers auf den neuen Namen der App umziehen (einmalig, mit Verweis am alten Ort)
+
+    for line in desktop_studio_core::env::Env::from_system().migrate_app_dirs() {
+
+        desktop_studio_core::run::trace(&format!("Umzug: {line}"));
+
+    }
     let mut app = QApplication::new();
     if let Some(app) = app.as_mut() {
-        app.set_application_name(&QString::from("desktop-studio"));
+        app.set_application_name(&QString::from("mikos-cockpit"));
     }
     if let Some(app) = app.as_mut() {
-        app.set_application_display_name(&QString::from("Desktop Studio"));
+        app.set_application_display_name(&QString::from("MikOS Cockpit"));
     }
     if let Some(app) = app.as_mut() {
         app.set_application_version(&QString::from(VERSION));
@@ -169,5 +292,10 @@ fn main() {
     }
 
     let code = app.as_mut().map(|app| app.exec()).unwrap_or(1);
+    // Erst die Oberfläche abbauen, dann die Anwendung, dann beenden. `process::exit` räumt lokale
+    // Werte nicht ab: Ohne diese Reihenfolge liefen die Abschlussroutinen von Qt, während die
+    // Oberfläche noch bestand, und das Programm stürzte beim Beenden gelegentlich ab (Rückgabe 139).
+    drop(engine);
+    drop(app);
     std::process::exit(code);
 }

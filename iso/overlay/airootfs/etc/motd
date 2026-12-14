@@ -1,0 +1,12 @@
+
+  MikOS – Live- und Installationsmedium (auf Basis von Arch Linux)
+
+  Grafische Oberfläche: startet von selbst (Benutzer liveuser, ohne Passwort)
+  Installieren:       sudo mikos-installieren
+  WLAN verbinden:     nmtui
+  Netz prüfen:        ping -c 3 github.com
+  Tastatur:           deutsch (loadkeys us für US)
+
+  Die Installation löscht die gewählte Platte vollständig.
+  Anleitung: https://github.com/erebus04/mikos/blob/main/iso/README.md
+

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=MikOS Live – Hintergrundbild
+Exec=/usr/local/bin/mikos-live-willkommen --hintergrund
+Terminal=false
+NoDisplay=true

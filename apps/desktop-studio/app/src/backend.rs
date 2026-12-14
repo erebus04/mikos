@@ -46,7 +46,7 @@ pub mod qobject {
         #[qinvokable]
         fn refresh(self: Pin<&mut Self>);
 
-        /// Bericht für die Fehlersuche: was Desktop Studio auf diesem Rechner vorfindet, als Text.
+        /// Bericht für die Fehlersuche: was MikOS Cockpit auf diesem Rechner vorfindet, als Text.
         #[qinvokable]
         fn diagnosis(self: &Studio) -> QString;
 
@@ -58,6 +58,20 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "saveWindow"]
         fn save_window(self: &Studio, width: i32, height: i32, maximized: bool);
+
+        /// Ist ein Vorgang im Hintergrund abgestürzt? Liefert die Meldung einmal (danach leer).
+        #[qinvokable]
+        fn crash(self: &Studio) -> QString;
+
+        /// Die eingerichteten Drucker für die Startseite: ihre Namen, je Zeile einer (leer: keiner).
+        #[qinvokable]
+        #[cxx_name = "printerNames"]
+        fn printer_names(self: &Studio) -> QString;
+
+        /// Anrede für die Startseite: der volle Name des Benutzers, sonst sein Anmeldename.
+        #[qinvokable]
+        #[cxx_name = "userName"]
+        fn user_name(self: &Studio) -> QString;
     }
 }
 
@@ -195,6 +209,28 @@ impl qobject::Studio {
     /// Meldungen ohne Terminal ins Systemprotokoll statt in die Ausgabe schreibt.
     pub fn report(&self, message: &QString) {
         println!("{message}");
+    }
+
+    /// Die Meldung eines abgestürzten Hintergrundvorgangs (siehe `crate::crash`), einmal.
+    pub fn crash(&self) -> QString {
+        QString::from(&crate::crash::take().unwrap_or_default())
+    }
+
+    /// Namen der eingerichteten Drucker (`lpstat -v`), je Zeile einer.
+    pub fn printer_names(&self) -> QString {
+        QString::from(&desktop_studio_core::printers::queue_names(&mut desktop_studio_core::run::SystemRunner).join("\n"))
+    }
+
+    /// Voller Name aus /etc/passwd (erstes Feld der Beschreibung), sonst der Anmeldename.
+    pub fn user_name(&self) -> QString {
+        let login = std::env::var("USER").or_else(|_| std::env::var("LOGNAME")).unwrap_or_default();
+        let full = std::fs::read_to_string("/etc/passwd").ok().and_then(|text| {
+            text.lines().find_map(|line| {
+                let mut fields = line.split(':');
+                (fields.next() == Some(login.as_str())).then(|| fields.nth(3).unwrap_or("").split(',').next().unwrap_or("").trim().to_string())
+            })
+        });
+        QString::from(&full.filter(|name| !name.is_empty()).unwrap_or(login))
     }
 
     /// Fenstergröße merken. Scheitert das, startet das Fenster beim nächsten Mal in der Grundgröße.

@@ -197,7 +197,7 @@ Kirigami.ScrollablePage {
         }
 
         // Das gewählte Bild: große Vorschau, Lage des Ausschnitts, wohin setzen
-        Kirigami.AbstractCard {
+        Card {
             Layout.fillWidth: true
             visible: page.selected !== null
 
@@ -243,7 +243,7 @@ Kirigami.ScrollablePage {
                         enabled: !page.backend.busy
                         onMoved: page.offset = value
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Mittig"
                         enabled: page.offset !== 0 && !page.backend.busy
                         onClicked: page.offset = 0
@@ -313,7 +313,7 @@ Kirigami.ScrollablePage {
                         text: "Anmeldebildschirm: " + (page.login.custom ? "eigenes Bild" : "Hintergrund von MikOS")
                               + (page.login.available ? " – ändern fragt nach dem Passwort." : " (lässt sich hier nicht ändern).")
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.login.available === true
                         text: "Für die Anmeldung übernehmen"
                         icon.name: "system-users"
@@ -321,7 +321,7 @@ Kirigami.ScrollablePage {
                         onClicked: page.backend.applyLogin(page.selected.path, page.selected.name, page.selected.kind === "package",
                                                            page.screen.width, page.screen.height, page.offset)
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.login.available === true && page.login.custom === true
                         text: "Vorgabe"
                         icon.name: "edit-undo"
@@ -348,7 +348,7 @@ Kirigami.ScrollablePage {
             Repeater {
                 model: page.shown
 
-                delegate: Kirigami.AbstractCard {
+                delegate: Card {
                     id: card
 
                     required property var modelData
@@ -421,7 +421,7 @@ Kirigami.ScrollablePage {
             }
         }
 
-        QQC2.Button {
+        PillButton {
             visible: page.hiddenCount > 0 || page.showAll
             text: page.showAll ? "Nur die Auswahl zeigen" : "Alle Bilder zeigen (" + page.hiddenCount + " weitere)"
             icon.name: page.showAll ? "view-list-icons" : "view-list-details"
@@ -429,7 +429,7 @@ Kirigami.ScrollablePage {
         }
 
         // Mehr Auswahl: das Paket mit den dunklen Hintergründen, solange es fehlt
-        Kirigami.AbstractCard {
+        Card {
             Layout.fillWidth: true
             visible: !page.hasRecommended || page.backend.installing
 
@@ -466,7 +466,7 @@ Kirigami.ScrollablePage {
                     running: page.backend.installing
                     visible: running
                 }
-                QQC2.Button {
+                PillButton {
                     text: "Installieren"
                     icon.name: "download"
                     enabled: !page.backend.busy
@@ -556,7 +556,7 @@ Kirigami.ScrollablePage {
                     text: slideDialog.folder.length > 0 ? slideDialog.folder : "Kein Ordner gewählt"
                     font.weight: Font.DemiBold
                 }
-                QQC2.Button {
+                PillButton {
                     text: "Ordner …"
                     icon.name: "folder-open"
                     onClicked: folderDialog.open()

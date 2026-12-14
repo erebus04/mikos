@@ -331,6 +331,15 @@ fn parse_devices(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Die Namen der eingerichteten Drucker (`lpstat -v`) – für die Startseite, ohne die Suche im Netz
+/// und ohne den übrigen Stand. Leer, wenn es keine gibt oder CUPS nicht antwortet.
+pub fn queue_names(runner: &mut dyn Runner) -> Vec<String> {
+    match cups_command(runner, "lpstat", &["-v"]) {
+        Ok(out) if out.code == 0 => parse_devices(&out.text).into_iter().map(|(name, _)| name).collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// `lpoptions -p NAME`: Optionen „name=wert“, Werte mit Leerzeichen in Anführungszeichen.
 fn parse_options(text: &str) -> BTreeMap<String, String> {
     let mut map = BTreeMap::new();
@@ -694,7 +703,7 @@ pub fn valid_queue_name(name: &str) -> bool {
 /// gefundenen Druckers) oder `drucker-entfernen` (Name der Warteschlange).
 pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String> {
     if !state.can.change {
-        return Err("Das Werkzeug für Änderungen fehlt (/usr/lib/desktop-studio/system-aendern) – mikos-desktop-studio neu installieren.".into());
+        return Err("Das Werkzeug für Änderungen fehlt (/usr/lib/mikos-cockpit/system-aendern) – mikos-cockpit neu installieren.".into());
     }
     let one = items.first().map(String::as_str).unwrap_or("");
     let b = &state.base;
@@ -720,7 +729,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
             let note = if !b.missing.is_empty() {
                 format!("{SNAPSHOT_NOTE} Die Pakete gehören zu MikOS (mikos-desktop); sie fehlen nur, wenn sie entfernt wurden.")
             } else if !b.mdns {
-                "Vor dem Ändern von /etc/nsswitch.conf legt Desktop Studio einen Snapshot an; über das Bootmenü lässt sich zu ihm zurückkehren.".to_string()
+                "Vor dem Ändern von /etc/nsswitch.conf legt MikOS Cockpit einen Snapshot an; über das Bootmenü lässt sich zu ihm zurückkehren.".to_string()
             } else {
                 "Ändert keine Pakete, deshalb kein Snapshot.".to_string()
             };
@@ -818,7 +827,7 @@ impl State {
         serde_json::to_string(self).unwrap_or_else(|_| "{}".to_string())
     }
 
-    /// Als Text (`desktop-studio --drucker`).
+    /// Als Text (`mikos-cockpit --drucker`).
     pub fn text(&self) -> String {
         let mut out = vec!["Drucker (nur gelesen, nichts geändert)".to_string()];
         let b = &self.base;
@@ -932,14 +941,19 @@ mod tests {
                            e3248000-80ce-11db-8000-30055c773bcf\t\t";
 
     fn tools() -> Tools {
-        Tools { read: None, change: Some(PathBuf::from("/usr/lib/desktop-studio/system-aendern")), boot: None }
+        Tools { read: None, change: Some(PathBuf::from("/usr/lib/mikos-cockpit/system-aendern")), boot: None, rules: None }
     }
 
     /// Ein Ordner als Wurzel, mit /etc/nsswitch.conf (mit mdns).
     fn empty_root(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("ds-drucker-{}-{name}", std::process::id()));
         let _ = std::fs::create_dir_all(dir.join("etc"));
-        let _ = std::fs::write(dir.join("etc/nsswitch.conf"), NSSWITCH);
+        // Mehrere Tests teilen sich einen Ordner und laufen gleichzeitig. Die Datei wird deshalb unter
+        // anderem Namen geschrieben und dann umbenannt: So liest kein Test eine eben geleerte Datei
+        // (12.12.2026: ein Bau scheiterte daran, weil gerade ein anderer Test sie neu schrieb).
+        let tmp = dir.join(format!("etc/nsswitch.conf.{:?}", std::thread::current().id()));
+        let _ = std::fs::write(&tmp, NSSWITCH);
+        let _ = std::fs::rename(&tmp, dir.join("etc/nsswitch.conf"));
         dir
     }
 

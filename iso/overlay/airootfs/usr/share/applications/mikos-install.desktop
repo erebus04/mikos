@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=MikOS installieren
-Comment=MikOS auf diesem Rechner installieren
-Exec=/usr/local/bin/mikos-live-welcome --install
-Icon=mikos-logo
-Terminal=false
-Categories=System;

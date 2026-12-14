@@ -138,7 +138,7 @@ impl Desk {
         }
     }
 
-    /// Als Text (für `desktop-studio --print`): was die Vorschau und die Kacheln der Übersicht zeigen.
+    /// Als Text (für `mikos-cockpit --print`): was die Vorschau und die Kacheln der Übersicht zeigen.
     pub fn to_text(&self) -> String {
         let or = |text: &str, fallback: &str| if text.is_empty() { fallback.to_string() } else { text.to_string() };
         let backups = match self.layout_backups {

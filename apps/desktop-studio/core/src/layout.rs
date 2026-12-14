@@ -325,11 +325,11 @@ pub(crate) fn shape(panels: &[PanelSketch]) -> Vec<(&'static str, bool, bool, &'
     out
 }
 
-/// Merkzettel: die Kennung des Layouts, das Desktop Studio zuletzt angewendet hat. Zwei Vorlagen
+/// Merkzettel: die Kennung des Layouts, das MikOS Cockpit zuletzt angewendet hat. Zwei Vorlagen
 /// können dieselbe Form haben („MikOS-Standard“ und „Klassisch“); an den Leisten allein ist dann
 /// nicht zu sehen, welche gewählt wurde.
 pub(crate) fn applied_file(env: &Env) -> PathBuf {
-    env.data_home.join("desktop-studio").join("layout-applied")
+    env.app_data().join("layout-applied")
 }
 
 /// Kennung des Eintrags der Auswahl, dem die übergebenen Leisten entsprechen. Verglichen wird die
@@ -371,7 +371,7 @@ pub struct Backup {
 
 /// Ordner, in dem die Sicherungen liegen.
 pub fn backup_dir(env: &Env) -> PathBuf {
-    env.data_home.join("desktop-studio").join("layout-backups")
+    env.app_data().join("layout-backups")
 }
 
 /// Tage seit 1970 für ein Datum (gregorianisch).

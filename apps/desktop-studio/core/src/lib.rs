@@ -1,4 +1,4 @@
-//! Programmlogik von Desktop Studio, ohne Oberfläche und ohne Qt.
+//! Programmlogik von MikOS Cockpit, ohne Oberfläche und ohne Qt.
 //!
 //! Was die Oberfläche anzeigt und was sie am System ändert, wird in diesem Teil ermittelt und
 //! lässt sich deshalb ohne Bildschirm prüfen (`cargo test -p desktop-studio-core`). Befehle, die
@@ -7,13 +7,16 @@
 pub mod accent;
 pub mod bundle;
 pub mod appearance;
+pub mod appimage;
 pub mod defaults;
 pub mod desk;
 pub mod env;
+pub mod hardware;
 pub mod ini;
 pub mod layout;
 pub mod login;
 pub mod overview;
+pub mod power;
 pub mod own_layout;
 pub mod packages;
 pub mod printers;
@@ -21,6 +24,7 @@ pub mod profile;
 pub mod report;
 pub mod run;
 pub mod sketch;
+pub mod software;
 pub mod store;
 pub mod system;
 pub mod vela;
@@ -36,4 +40,4 @@ pub use overview::{Overview, Row, State};
 /// Fassung der Anwendung, wie sie in Cargo.toml steht.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Kennung der Anwendung (Desktop-Datei, QML-Modul).
-pub const APP_ID: &str = "io.github.erebus04.desktopstudio";
+pub const APP_ID: &str = "org.mikos.cockpit";

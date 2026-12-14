@@ -1,0 +1,460 @@
+// Start: die Zentrale. Oben der Zustand des Rechners in vier Kacheln, darunter links der Desktop,
+// wie er eingestellt ist, und rechts, was noch einzurichten wäre. Jede Kachel und jede Zeile führt
+// zu der Seite, auf der sich die Sache ansehen oder ändern lässt. Die Zahlen stammen aus der
+// Systemseite (sie liest im Hintergrund) und aus der Übersicht des Desktops.
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+
+import io.github.erebus04.desktopstudio
+
+Kirigami.ScrollablePage {
+    id: page
+
+    required property Studio studio
+    // die Systemseite (SystemPage); null, solange sie nicht angelegt ist
+    property var sys: null
+    // nur für Adressen von Bilddateien
+    readonly property Themes files: Themes {}
+    readonly property var desk: JSON.parse(studio.deskJson)
+
+    readonly property bool loaded: sys !== null && sys.loaded
+    readonly property var kernels: loaded ? sys.kernels : ({ running: "", installed: [], reboot: false })
+    readonly property var hardwareItems: loaded ? sys.hardware.items : []
+    readonly property var hardwareMissing: loaded ? sys.hardwareMissing : []
+    readonly property var notes: loaded ? (sys.info.notes ?? []) : []
+    readonly property var cleanup: loaded ? sys.cleanup : ({ orphans: [], snapshots: null })
+    readonly property var updates: loaded ? sys.updates : ({ lastUpgrade: 0, lastUpgradeText: "" })
+    readonly property bool checked: sys !== null && sys.backend.checked
+    readonly property int pending: checked ? sys.pending.length : -1
+    readonly property int issues: notes.length + hardwareMissing.length + (kernels.reboot ? 1 : 0)
+    readonly property var extraSources: loaded ? sys.sources.offers.filter(o => o.enabled) : []
+    readonly property string userName: studio.userName()
+    // eingerichtete Drucker (Namen); neu gelesen bei jedem Wiederkommen auf die Seite
+    property int printerTick: 0
+    readonly property var printers: {
+        printerTick
+        const text = studio.printerNames()
+        return text.length > 0 ? text.split("\n") : []
+    }
+
+    // Der Benutzer möchte zu einem Reiter: ("system", "hardware"), ("aussehen", "theme") …
+    signal goRequested(string main, string sub)
+
+    function greeting() {
+        const hour = new Date().getHours()
+        const hello = hour < 11 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend"
+        return userName.length > 0 ? hello + ", " + userName.split(" ")[0] : hello
+    }
+
+    function refreshFromSystem() {
+        studio.refresh()
+        printerTick++
+    }
+
+    title: "Start"
+
+    actions: [
+        Kirigami.Action {
+            text: "Neu einlesen"
+            icon.name: "view-refresh"
+            enabled: page.sys !== null && !page.sys.backend.busy
+            onTriggered: {
+                page.studio.refresh()
+                page.printerTick++
+                page.sys.backend.load()
+            }
+        }
+    ]
+
+    // Eine Kachel: Bezeichnung, große Aussage, Zustand mit Punkt. Führt zu einer Seite.
+    component Tile: Card {
+        id: tile
+
+        property string label
+        property string value
+        property string detail
+        // 0 gut, 1 Hinweis, 2 neutral
+        property int level: 0
+        property string main
+        property string sub
+        property string iconName
+        readonly property color tone: level === 0 ? Kirigami.Theme.positiveTextColor
+                                    : level === 1 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
+
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        // feste Wunschbreite: Die Breite der Karte hängt nicht von ihrem Inhalt ab (siehe SystemPage, Section)
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+        showClickFeedback: true
+        Accessible.name: label + ": " + value + ". " + detail
+        onClicked: page.goRequested(tile.main, tile.sub)
+
+        contentItem: ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    elide: Text.ElideRight
+                    color: Kirigami.Theme.disabledTextColor
+                    text: tile.label
+                }
+                Rectangle {
+                    implicitWidth: Kirigami.Units.iconSizes.medium
+                    implicitHeight: implicitWidth
+                    radius: Kirigami.Units.cornerRadius * 1.5
+                    color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.10)
+
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        width: Kirigami.Units.iconSizes.small
+                        height: width
+                        source: tile.iconName
+                        color: tile.tone
+                        isMask: true
+                    }
+                }
+            }
+            Kirigami.Heading {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                level: 1
+                elide: Text.ElideRight
+                font.weight: Font.Bold
+                text: tile.value
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                Rectangle {
+                    Layout.alignment: Qt.AlignTop
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    implicitWidth: Kirigami.Units.smallSpacing * 2
+                    implicitHeight: implicitWidth
+                    radius: width / 2
+                    color: tile.tone
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    wrapMode: Text.WordWrap
+                    font: Kirigami.Theme.smallFont
+                    color: tile.level === 2 ? Kirigami.Theme.disabledTextColor : tile.tone
+                    text: tile.detail
+                }
+            }
+            Item {
+                Layout.fillHeight: true
+            }
+        }
+    }
+
+    // Eine Zeile der Einrichten-Liste: Zustand, Titel, Erläuterung, Knopf.
+    component Step: RowLayout {
+        id: step
+
+        property string heading
+        property string detail
+        // 0 erledigt, 1 offen, 2 auf Wunsch
+        property int level: 0
+        property string button: "Öffnen"
+        property string main
+        property string sub
+
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.largeSpacing
+
+        Kirigami.Icon {
+            Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+            Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+            source: step.level === 0 ? "emblem-ok-symbolic" : step.level === 1 ? "emblem-important-symbolic" : "list-add-symbolic"
+            color: step.level === 0 ? Kirigami.Theme.positiveTextColor
+                 : step.level === 1 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
+            isMask: true
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            spacing: 0
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                font.weight: Font.DemiBold
+                text: step.heading
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+                text: step.detail
+            }
+        }
+        PillButton {
+            text: step.button
+            Accessible.name: step.button + ": " + step.heading
+            onClicked: page.goRequested(step.main, step.sub)
+        }
+    }
+
+    ColumnLayout {
+        spacing: Kirigami.Units.largeSpacing
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+
+            Kirigami.Heading {
+                Layout.fillWidth: true
+                level: 1
+                wrapMode: Text.WordWrap
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2.2
+                font.weight: Font.Bold
+                text: page.greeting()
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Kirigami.Theme.disabledTextColor
+                text: [page.studio.systemName, page.kernels.running.length > 0 ? "Kernel " + page.kernels.running : "",
+                       "MikOS Cockpit " + page.studio.appVersion].filter(t => t.length > 0).join(" · ")
+            }
+        }
+
+        // --- Zustand in vier Kacheln ------------------------------------------------------------
+        GridLayout {
+            Layout.fillWidth: true
+            columns: page.width >= Kirigami.Units.gridUnit * 44 ? 4 : 2
+            rowSpacing: Kirigami.Units.largeSpacing
+            columnSpacing: Kirigami.Units.largeSpacing
+            uniformCellWidths: true
+
+            Tile {
+                label: "System"
+                iconName: "computer-symbolic"
+                value: !page.loaded ? "Wird gelesen …" : page.issues === 0 ? "In Ordnung" : page.issues === 1 ? "1 Hinweis" : page.issues + " Hinweise"
+                detail: !page.loaded ? "Kernel, Hardware, Bootmenü"
+                      : page.kernels.reboot ? "Neustart nötig: Der Kernel wurde aktualisiert"
+                      : page.hardwareMissing.length > 0 ? "Bei der Hardware fehlt noch etwas"
+                      : page.notes.length > 0 ? page.notes[0]
+                      : page.kernels.installed.length + " Kernel · " + page.hardwareItems.length
+                        + (page.hardwareItems.length === 1 ? " Gerätegruppe" : " Gerätegruppen") + " eingerichtet"
+                level: !page.loaded ? 2 : page.issues === 0 ? 0 : 1
+                main: "system"
+                sub: page.hardwareMissing.length > 0 ? "hardware" : "kernel"
+            }
+            Tile {
+                label: "Aktualisierungen"
+                iconName: "system-software-update-symbolic"
+                value: page.pending > 0 ? page.pending + " bereit" : page.pending === 0 ? "Aktuell"
+                     : page.updates.lastUpgrade > 0 ? page.sys.ago(page.updates.lastUpgrade) : "Unbekannt"
+                detail: page.pending >= 0
+                      ? (page.updates.lastUpgradeText.length > 0 ? "zuletzt aktualisiert am " + page.updates.lastUpgradeText : "gerade geprüft")
+                      : page.updates.lastUpgrade > 0 ? "zuletzt aktualisiert – jetzt prüfen" : "noch nicht geprüft"
+                level: page.pending > 0 ? 1 : page.pending === 0 ? 0 : 2
+                main: "system"
+                sub: "updates"
+            }
+            Tile {
+                readonly property var snaps: page.cleanup.snapshots
+
+                label: "Snapshots"
+                iconName: "document-open-recent-symbolic"
+                value: !page.loaded ? "…" : snaps && snaps.state === "ok" ? (snaps.count === 1 ? "1 vorhanden" : snaps.count + " vorhanden")
+                     : snaps && snaps.state === "missing" ? "Nicht eingerichtet" : "Nicht lesbar"
+                detail: !page.loaded ? "Sicherung vor Änderungen"
+                      : snaps && snaps.state === "ok" ? (snaps.count > 0 ? "jüngster: " + snaps.newest : "noch keiner angelegt")
+                      : snaps && snaps.state === "missing" ? "snapper ist nicht installiert" : "Stand ließ sich nicht lesen"
+                level: !page.loaded ? 2 : snaps && snaps.state === "ok" && snaps.count > 0 ? 0 : 1
+                main: "system"
+                sub: "cleanup"
+            }
+            Tile {
+                label: "Aufräumen"
+                iconName: "edit-clear-all-symbolic"
+                value: !page.loaded ? "…" : page.cleanup.orphans.length === 0 ? "Nichts zu tun"
+                     : page.cleanup.orphans.length === 1 ? "1 Paket verwaist" : page.cleanup.orphans.length + " Pakete verwaist"
+                detail: !page.loaded ? "Verwaiste Pakete, Zwischenspeicher"
+                      : page.cleanup.orphans.length === 0 ? "keine verwaisten Pakete" : "lassen sich entfernen"
+                level: !page.loaded ? 2 : page.cleanup.orphans.length === 0 ? 0 : 1
+                main: "system"
+                sub: "cleanup"
+            }
+        }
+
+        // --- Mein Desktop und Einrichten ----------------------------------------------------------
+        GridLayout {
+            Layout.fillWidth: true
+            columns: page.width >= Kirigami.Units.gridUnit * 44 ? 2 : 1
+            rowSpacing: Kirigami.Units.largeSpacing
+            columnSpacing: Kirigami.Units.largeSpacing
+            uniformCellWidths: true
+
+            Card {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.alignment: Qt.AlignTop
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+
+                contentItem: ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+                            level: 3
+                            text: "Mein Desktop"
+                        }
+                        PillButton {
+                            flat: true
+                            text: "Anpassen"
+                            icon.name: "configure"
+                            onClicked: page.goRequested("aussehen", "desk")
+                        }
+                    }
+                    LayoutSketch {
+                        readonly property var c: page.desk.colors
+                        readonly property bool known: c !== null && c !== undefined
+                        readonly property color cWindow: known ? c.window : Kirigami.Theme.backgroundColor
+                        readonly property color cAccent: known ? c.accent : Kirigami.Theme.highlightColor
+
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        Layout.maximumWidth: Kirigami.Units.gridUnit * 26
+                        Layout.alignment: Qt.AlignHCenter
+                        panels: page.desk.panels
+                        detailed: true
+                        image: page.desk.wallpaperImage.length > 0 ? page.files.fileUrl(page.desk.wallpaperImage) : ""
+                        deskColor: Kirigami.ColorUtils.linearInterpolation(cWindow, cAccent, known ? 0.28 : 0.18)
+                        windowColor: known ? c.view : Kirigami.Theme.backgroundColor
+                        headerColor: known ? c.header : Kirigami.Theme.alternateBackgroundColor
+                        textColor: known ? c.text : Kirigami.Theme.textColor
+                        accentColor: cAccent
+                        panelColor: cWindow
+                        itemColor: known ? c.text : Kirigami.Theme.textColor
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 3
+                        columnSpacing: Kirigami.Units.largeSpacing
+                        uniformCellWidths: true
+
+                        Repeater {
+                            model: [
+                                { label: "Wallpaper", value: page.desk.wallpaperName, sub: "wallpaper" },
+                                { label: "Layout", value: page.desk.layoutName, sub: "layout" },
+                                { label: "Theme", value: page.desk.themeName, sub: "theme" }
+                            ]
+
+                            delegate: ColumnLayout {
+                                id: fact
+
+                                required property var modelData
+
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 0
+                                spacing: 0
+
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    font: Kirigami.Theme.smallFont
+                                    color: Kirigami.Theme.disabledTextColor
+                                    text: fact.modelData.label
+                                }
+                                QQC2.Label {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    font.weight: Font.DemiBold
+                                    text: (fact.modelData.value ?? "").length > 0 ? fact.modelData.value : "–"
+                                }
+                            }
+                        }
+                    }
+                    Item {
+                        Layout.fillHeight: true
+                    }
+                }
+            }
+
+            Card {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.alignment: Qt.AlignTop
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+
+                contentItem: ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        level: 3
+                        text: "Einrichten"
+                    }
+                    Step {
+                        heading: !page.loaded ? "Hardware" : page.hardwareMissing.length === 0 ? "Hardware eingerichtet" : "Hardware: Es fehlt noch etwas"
+                        detail: !page.loaded ? "wird gelesen …"
+                              : page.hardwareMissing.length === 0 ? "Firmware, Treiberpakete und Dienste für die Geräte dieses Rechners sind da."
+                              : page.hardwareMissing.map(i => i.name ?? "").filter(t => t.length > 0).join(", ")
+                        level: !page.loaded ? 2 : page.hardwareMissing.length === 0 ? 0 : 1
+                        button: page.loaded && page.hardwareMissing.length > 0 ? "Einrichten" : "Ansehen"
+                        main: "system"
+                        sub: "hardware"
+                    }
+                    Kirigami.Separator {
+                        Layout.fillWidth: true
+                    }
+                    Step {
+                        heading: page.studio.allMatch ? "Aussehen wie die MikOS-Vorgabe"
+                               : page.studio.deviations === 1 ? "Aussehen: 1 Abweichung von der Vorgabe" : "Aussehen: " + page.studio.deviations + " Abweichungen von der Vorgabe"
+                        detail: page.studio.allMatch ? "Wallpaper, Layout und Theme entsprechen den Vorgaben."
+                              : "Gewollt oder nicht – „Mein Desktop“ zeigt jede einzelne und den Weg zurück."
+                        level: page.studio.allMatch ? 0 : 2
+                        button: "Ansehen"
+                        main: "aussehen"
+                        sub: "desk"
+                    }
+                    Kirigami.Separator {
+                        Layout.fillWidth: true
+                    }
+                    Step {
+                        heading: page.printers.length === 0 ? "Drucker"
+                               : page.printers.length === 1 ? "Drucker eingerichtet" : page.printers.length + " Drucker eingerichtet"
+                        // die Namen, wie CUPS sie führt – Unterstriche als Leerzeichen
+                        detail: page.printers.length === 0 ? "Drucker im Netz oder am USB-Anschluss suchen und einrichten."
+                              : page.printers.map(name => name.replace(/_/g, " ")).join(", ")
+                        level: page.printers.length === 0 ? 2 : 0
+                        button: page.printers.length === 0 ? "Öffnen" : "Ansehen"
+                        main: "drucker"
+                    }
+                    Kirigami.Separator {
+                        Layout.fillWidth: true
+                    }
+                    Step {
+                        heading: "Zusätzliche Paketquellen"
+                        detail: !page.loaded ? "wird gelesen …"
+                              : page.extraSources.length === 0 ? "Chaotic-AUR und multilib sind nicht eingebunden – nur bei Bedarf."
+                              : "Eingebunden: " + page.extraSources.map(o => o.name).join(", ")
+                        level: page.extraSources.length > 0 ? 0 : 2
+                        main: "system"
+                        sub: "sources"
+                    }
+                    Item {
+                        Layout.fillHeight: true
+                    }
+                }
+            }
+        }
+    }
+}

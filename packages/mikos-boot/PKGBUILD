@@ -7,7 +7,9 @@ pkgdesc="MikOS: Snapshots und Limine-Bootmenü (Meta-Paket)"
 arch=('any')
 license=('GPL-3.0-or-later')
 options=('!debug')
-depends=('mikos-settings' 'limine' 'snapper' 'snap-pac' 'limine-snapper-sync' 'btrfs-assistant')
+# limine-mkinitcpio-hook und limine-snapper-sync stammen aus dem AUR und liegen in der MikOS-Paketquelle
+# (mikos-repo, Ordner aur/); unter CachyOS kamen sie aus dessen Paketquellen.
+depends=('mikos-settings' 'limine' 'limine-mkinitcpio-hook' 'snapper' 'snap-pac' 'limine-snapper-sync' 'btrfs-assistant')
 _root="$startdir/../.."
 
 pkgver() {

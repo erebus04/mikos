@@ -107,7 +107,7 @@ pub struct Entry {
 
 /// Ordner der eigenen Themes.
 pub fn themes_dir(env: &Env) -> PathBuf {
-    env.data_home.join("desktop-studio").join("themes")
+    env.app_data().join("themes")
 }
 
 /// Daten-Ordner in der Reihenfolge ihrer Geltung: der des Benutzers zuerst.
@@ -234,7 +234,7 @@ fn entry(env: &Env, id: String, name: String, origin: &'static str, description:
 /// Prüft eine Theme-Datei und räumt sie auf (Name gekürzt, unbekannte Einstellungen verworfen).
 pub fn validate(mut file: ThemeFile) -> Result<ThemeFile, String> {
     if file.format != FORMAT {
-        return Err(format!("Diese Datei hat das Format {}; Desktop Studio kennt nur das Format {FORMAT}.", file.format));
+        return Err(format!("Diese Datei hat das Format {}; MikOS Cockpit kennt nur das Format {FORMAT}.", file.format));
     }
     file.name = file.name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_NAME_CHARS).collect();
     if file.name.is_empty() {
@@ -260,10 +260,10 @@ pub fn validate(mut file: ThemeFile) -> Result<ThemeFile, String> {
 fn read_theme(path: &Path) -> Result<ThemeFile, String> {
     let size = std::fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?.len();
     if size > MAX_FILE_BYTES {
-        return Err("Die Datei ist zu groß für ein Theme von Desktop Studio.".to_string());
+        return Err("Die Datei ist zu groß für ein Theme von MikOS Cockpit.".to_string());
     }
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let file: ThemeFile = serde_json::from_str(&text).map_err(|_| "Das ist keine Theme-Datei von Desktop Studio.".to_string())?;
+    let file: ThemeFile = serde_json::from_str(&text).map_err(|_| "Das ist keine Theme-Datei von MikOS Cockpit.".to_string())?;
     validate(file)
 }
 

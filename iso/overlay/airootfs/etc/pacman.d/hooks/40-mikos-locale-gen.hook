@@ -1,0 +1,12 @@
+# remove from airootfs!
+# MikOS Live: die deutsche Sprachumgebung beim Bau des ISO erzeugen (/etc/locale.gen)
+[Trigger]
+Operation = Install
+Type = Package
+Target = glibc
+
+[Action]
+Description = Sprachumgebungen erzeugen (MikOS Live)...
+When = PostTransaction
+Depends = glibc
+Exec = /usr/bin/locale-gen

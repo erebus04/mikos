@@ -1,10 +1,48 @@
-# Desktop Studio
+# MikOS Cockpit
 
-Die MikOS-App für das Aussehen des Plasma-Desktops: Theme, Wallpaper, Leisten. Geschrieben in
-Rust, Oberfläche mit Kirigami (QML), verbunden über [cxx-qt](https://github.com/KDAB/cxx-qt).
-Löst die erste Fassung in Python ab (Repo `erebus04/Linux`, Branch `app-grundgeruest`).
+Die MikOS-App (Befehl und Paket `mikos-cockpit`; bis 0.23 „Desktop Studio“ – Ordner, Rust-Pakete
+und QML-Modul tragen den alten Namen weiter): Aussehen des Plasma-Desktops, Software (Pakete,
+Flatpak, AppImages), System (Kernel und Bootmenü, Hardware und Energie, Aktualisierungen,
+Paketquellen, Aufräumen), Drucker und Vela. Geschrieben in Rust, Oberfläche mit Kirigami (QML),
+verbunden über [cxx-qt](https://github.com/KDAB/cxx-qt).
 
-## Stand
+| Ordner | Inhalt |
+|---|---|
+| `core/` | Programmlogik ohne Oberfläche, mit Tests (`cargo test -p desktop-studio-core`) |
+| `app/` | Oberfläche (QML unter `app/qml`) und die Brücken dorthin (`app/src`) |
+| `helper/` | Werkzeuge, die mit Verwalterrechten laufen (`system-aendern` über pkexec), und die Hardware-Regeln |
+| `testdata/` | nachgestellte Systeme für Tests und Selbsttest |
+
+Grundsätze für Eingriffe ins System: erst zeigen, dann tun; Snapshot davor; nur fest eingebaute
+Befehle über die Passwortabfrage – siehe [docs/SICHERHEIT.md](../../docs/SICHERHEIT.md). Der
+aktuelle Stand und die Geschichte der Fassungen stehen in [docs/STAND.md](../../docs/STAND.md).
+
+Ohne Oberfläche: `mikos-cockpit --help` nennt die Befehle (`--system`, `--software`, `--appimages`,
+`--drucker`, `--selftest` …).
+
+## Geschichte der Fassungen (bis 0.18)
+
+Fassung 0.18 (Zweig `arch`, MikOS auf reinem Arch Linux):
+
+- **Kernel von Arch:** Die Seite System bietet `linux` (Standard), `linux-lts` (Reserve) und
+  Liquorix (`linux-lqx`, aus dessen Paketquelle) an; BORE und die CachyOS-Kernel entfallen
+  (`KERNELS` in `core/src/system.rs`, `kernel_package` in `helper/system-aendern`).
+- **NVIDIA:** Die fertigen Module heißen bei Arch `nvidia-open` (zu `linux`) und `nvidia-open-lts`
+  (zu `linux-lts`), nicht `<kernel>-nvidia-open` (`nvidia_module`). Für andere Kernel gibt es keins;
+  `nvidia-open-dkms` schließt die fertigen Module aus. Liquorix mit fertigen Modulen lehnen Plan
+  und Werkzeug deshalb ab.
+- **Hardware-Regeln statt chwd** (`core/src/hardware.rs`, `helper/hardware-regeln`): Die
+  Treiber stecken im Kernel; was darüber hinaus gebraucht wird (Firmware, Microcode, Vulkan und
+  Videobeschleunigung, NVIDIA über DKMS, Ton-Firmware, Bluetooth, Broadcom-WLAN, Mobilfunk,
+  Fingerabdruck, Sensoren, Thunderbolt, Gastwerkzeuge in VMs), steht als feste Regeln in einer
+  Datei, die App und Werkzeug beide lesen. Erkannt wird über PCI- und USB-Geräte, geladene Module,
+  Prozessor und Gehäuseart. Die Karte heißt „Hardware und Treiber“: WLAN und Bluetooth, je Regel
+  „eingerichtet“ oder „fehlt: …“, „Einrichten“ (`system-aendern hardware-einrichten`), dazu
+  Firmware, die der Kernel nicht laden konnte (`journalctl -k -b`). `desktop-studio
+  --hardware-fehlt` nennt die Regeln, bei denen etwas fehlt; `mikos-apply` richtet sie damit bei
+  der Installation ein. Ersetzt `treiber` (`chwd -a`) und `treiber-pakete`. Fingerabdruck: fprintd, und
+  sudo nimmt ihn an (Aktion `fprint-sudo`: pam_fprintd vor den übrigen auth-Zeilen in
+  /etc/pam.d/sudo, wie chwd unter CachyOS; Mike, 12.12.).
 
 Fassung 0.17:
 
@@ -61,8 +99,8 @@ Fassung 0.15:
 
 Fassung 0.14:
 
-- **Weitere Kernel:** Neben LTS und Standard bietet die Seite BORE (`linux-cachyos-bore`) und
-  Liquorix (`linux-lqx`) an (Tabelle `KERNELS` in `core/src/system.rs`, Abbildung `kernel_package`
+- **Weitere Kernel:** Neben LTS und Standard bietet die Seite BORE (`linux-cachyos-bore`, bis 0.17)
+  und Liquorix (`linux-lqx`) an (Tabelle `KERNELS` in `core/src/system.rs`, Abbildung `kernel_package`
   in `helper/system-aendern`). Liquorix gibt es nur aus der Paketquelle seines Entwicklers:
   `system-aendern` trägt sie markiert am Ende von `/etc/pacman.conf` ein, holt den Schlüssel nach
   festem Fingerabdruck vom Schlüsselserver, signiert ihn lokal und lädt nur die Paketliste dieser
@@ -72,7 +110,7 @@ Fassung 0.14:
 
 Fassung 0.13:
 
-- **System mit Knöpfen.** Zwei Werkzeuge in `helper/`, installiert unter `/usr/lib/desktop-studio`
+- **System mit Knöpfen.** Zwei Werkzeuge in `helper/`, installiert unter `/usr/lib/mikos-cockpit`
   und über pkexec aufgerufen: `snapshots-lesen` (nur `snapper list`; Polkit erlaubt es dem
   angemeldeten Benutzer ohne Passwort) und `system-aendern` (Passwort eines Verwalters): verwaiste
   Pakete nach Auswahl entfernen, Zwischenspeicher aufräumen (`paccache -rk3`, `-ruk0`),

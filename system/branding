@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Trägt MikOS als Namen des Systems ein. CachyOS macht dasselbe gegenüber Arch Linux (Paket
-# cachyos-hooks): Nach jedem Update der Pakete "filesystem" und "lsb-release" schreibt ein
-# pacman-Hook den eigenen Namen in die Systemkennung. MikOS legt denselben Mechanismus eine
-# Ebene darüber; der Hook dazu ist zz-mikos-branding.hook und läuft nach dem von CachyOS.
+# Trägt MikOS als Namen des Systems ein. Die Pakete "filesystem" und "lsb-release" von Arch Linux
+# bringen bei jedem Update die Systemkennung von Arch mit; danach schreibt ein pacman-Hook
+# (zz-mikos-branding.hook) wieder MikOS hinein – derselbe Mechanismus, mit dem Distributionen auf
+# Arch-Basis ihren Namen eintragen.
 #
 #   branding os      Systemkennung: /etc/os-release, /etc/lsb-release, /etc/issue, Terminal-Logo.
 #                    Rührt das Bootmenü nicht an, sorgt aber dafür, dass die Limine-Werkzeuge
@@ -11,7 +11,7 @@
 #   branding boot    Bootmenü (Limine): Eintrag heißt MikOS, eigener Hintergrund.
 #                    Läuft nur auf ausdrücklichen Aufruf (mikos-apply, Installer).
 #   branding all     beides
-#   branding undo    Systemkennung wieder auf CachyOS (das Bootmenü bleibt, wie es ist)
+#   branding undo    Systemkennung wieder auf Arch Linux (das Bootmenü bleibt, wie es ist)
 set -uo pipefail
 
 NAME="MikOS"
@@ -25,6 +25,9 @@ SPLASH_SRC="$R/usr/share/mikos/branding/limine-splash.png"
 SPLASH_NAME=mikos-splash.png
 FF_SRC="$R/usr/share/mikos/fastfetch/config.jsonc"
 FF_DST="$R/etc/xdg/fastfetch/config.jsonc"
+# Namen, unter denen der Eintrag dieses Systems im Bootmenü vor MikOS stehen kann: "Arch Linux"
+# (so benennen ihn die Limine-Werkzeuge nach os-release von Arch), "CachyOS" (frühere MikOS-Basis)
+OLD_NAMES=("Arch Linux" "CachyOS")
 
 say() { printf '    %s\n' "$*"; }
 [[ $EUID -eq 0 || -n "${MIKOS_TEST_ROOT:-}" ]] || { echo "branding: bitte als root starten." >&2; exit 1; }
@@ -45,6 +48,14 @@ limine_conf() {  # gibt den Pfad der limine.conf aus, falls es eine gibt
 }
 # Name des Limine-Eintrags dieses Systems: die oberste Ebene beginnt mit "/" (aufgeklappt "/+").
 entry_names() { sed -nE 's|^/\+?([^/].*)$|\1|p' "$1"; }
+# Der erste der früheren Namen, der genau einmal im Bootmenü steht
+old_name_in() {  # <Namen, je Zeile einer>
+  local n
+  for n in "${OLD_NAMES[@]}"; do
+    [[ "$(grep -cxF "$n" <<<"$1")" == 1 ]] && { printf '%s\n' "$n"; return 0; }
+  done
+  return 1
+}
 # Setzt TARGET_OS_NAME in den Einstellungen beider Limine-Werkzeuge.
 pin_target() {  # <Name>
   local f
@@ -63,7 +74,7 @@ do_os() {
   local f="$R/etc/os-release"
   # Während einer Installation vom MikOS-ISO richtet der Installer erst später den Bootmanager
   # ein, und zwar unter dem Namen aus os-release. Hieße das System dann schon MikOS, der vom
-  # Installer geschriebene Eintrag aber CachyOS, entstünden zwei Einträge. Deshalb wartet der
+  # Installer geschriebene Eintrag aber anders, entstünden zwei Einträge. Deshalb wartet der
   # Hook, bis der Installer fertig ist; installer-setup entfernt die Marke und stellt dann alles
   # in einem Zug um.
   if [[ "${1:-}" == hook && -e "$R/var/lib/mikos/installing" ]]; then
@@ -76,7 +87,7 @@ do_os() {
     set_key "$f" NAME "\"$NAME\""
     set_key "$f" PRETTY_NAME "\"$NAME\""
     set_key "$f" ID "$ID_NAME"
-    set_key "$f" ID_LIKE "\"cachyos arch\""
+    set_key "$f" ID_LIKE "arch"
     set_key "$f" ANSI_COLOR "\"$ANSI\""
     set_key "$f" HOME_URL "\"$HOME_URL\""
     set_key "$f" DOCUMENTATION_URL "\"$HOME_URL#readme\""
@@ -100,15 +111,15 @@ do_os() {
   # Die Limine-Werkzeuge suchen ihren Eintrag unter dem Namen aus os-release, solange
   # TARGET_OS_NAME nicht gesetzt ist. Heißt der Eintrag im Bootmenü (noch) anders, würden sie
   # beim nächsten Kernel-Update einen zweiten anlegen. Deshalb den vorhandenen Namen festhalten.
-  local conf names
+  local conf names old
   if conf="$(limine_conf)"; then
     names="$(entry_names "$conf")"
     if grep -qxF "$NAME" <<<"$names"; then
       pin_target "$NAME"
-    elif grep -qxF "CachyOS" <<<"$names"; then
-      pin_target "CachyOS"
+    elif old="$(old_name_in "$names")"; then
+      pin_target "$old"
     elif ! grep -q "machine-id=$(cat "$R/etc/machine-id" 2>/dev/null)" "$conf"; then
-      say "Hinweis: Im Bootmenü ($conf) steht weder ein Eintrag 'CachyOS' noch die Kennung dieses"
+      say "Hinweis: Im Bootmenü ($conf) steht weder ein Eintrag '${OLD_NAMES[0]}' noch die Kennung dieses"
       say "Rechners. Bitte vor dem nächsten Kernel-Update 'sudo mikos-apply' ausführen und die Meldung prüfen."
     fi
   fi
@@ -116,18 +127,28 @@ do_os() {
 }
 
 do_undo() {
-  if [[ -z "$R" && -x /usr/share/libalpm/scripts/cachyos-branding ]]; then
-    /usr/share/libalpm/scripts/cachyos-branding && say "Systemkennung wieder CachyOS"
+  local f
+  # os-release ist bei Arch eine Verknüpfung auf die Datei des Pakets "filesystem"
+  if [[ -f "$R/usr/lib/os-release" ]]; then
+    ln -sfn ../usr/lib/os-release "$R/etc/os-release"
+    say "Systemkennung wieder Arch Linux"
   else
-    say "cachyos-branding nicht gefunden – nichts geändert"
+    say "$R/usr/lib/os-release nicht gefunden – Systemkennung unverändert"
   fi
+  if [[ -f "$R/etc/lsb-release" ]]; then
+    set_key "$R/etc/lsb-release" DISTRIB_ID '"Arch"'
+    set_key "$R/etc/lsb-release" DISTRIB_DESCRIPTION '"Arch Linux"'
+  fi
+  for f in "$R/etc/issue" "$R/usr/share/factory/etc/issue"; do
+    [[ -f "$f" ]] && sed -i "s|$NAME|Arch Linux|g" "$f"
+  done
   [[ -f "$FF_DST" ]] && grep -q 'MikOS' "$FF_DST" && rm -f "$FF_DST"
   # Die Limine-Werkzeuge auf den Namen einstellen, den der Eintrag im Bootmenü tatsächlich trägt
-  local conf names
+  local conf names old
   if conf="$(limine_conf)"; then
     names="$(entry_names "$conf")"
     if grep -qxF "$NAME" <<<"$names"; then pin_target "$NAME"
-    elif grep -qxF "CachyOS" <<<"$names"; then pin_target "CachyOS"; fi
+    elif old="$(old_name_in "$names")"; then pin_target "$old"; fi
   fi
   return 0
 }
@@ -141,10 +162,8 @@ do_boot() {
 
   if grep -qxF "$NAME" <<<"$names"; then
     old="$NAME"
-  elif [[ "$(grep -cxF "CachyOS" <<<"$names")" == 1 ]]; then
-    old="CachyOS"
-  else
-    say "Kein eindeutiger Eintrag 'CachyOS' in $conf – Bootmenü unverändert"
+  elif ! old="$(old_name_in "$names")"; then
+    say "Kein eindeutiger Eintrag '${OLD_NAMES[0]}' in $conf – Bootmenü unverändert"
     say "Vorhandene Einträge: $(tr '\n' ',' <<<"$names" | sed 's/,$//; s/,/, /g')"
     return 2
   fi
@@ -152,7 +171,7 @@ do_boot() {
   [[ -e "$conf.vor-mikos" ]] || cp -p "$conf" "$conf.vor-mikos"
 
   if [[ "$old" != "$NAME" ]]; then
-    sed -i -E "s|^/(\+?)CachyOS\$|/\1$NAME|" "$conf"
+    sed -i -E "s|^/(\+?)${old}\$|/\1$NAME|" "$conf"
   fi
   # Die Kennung des Rechners unter dem Eintrag: damit finden die Limine-Werkzeuge ihn unabhängig vom Namen.
   id="$(cat "$R/etc/machine-id" 2>/dev/null)"
@@ -172,7 +191,7 @@ do_boot() {
       n="$(grep -nE '^/' "$conf" | head -n 1 | cut -d: -f1)"
       sed -i "${n}i wallpaper: boot():/$SPLASH_NAME\n" "$conf"
     fi
-    # Der Installer legt denselben Hintergrund zunächst unter dem Namen von CachyOS ab; die Kopie entfernen
+    # Der Installer von CachyOS legte denselben Hintergrund zunächst unter eigenem Namen ab; die Kopie entfernen
     if [[ -f "$dir/limine-splash.png" ]] && cmp -s "$dir/limine-splash.png" "$SPLASH_SRC"; then rm -f "$dir/limine-splash.png"; fi
     sed -i -e 's|^# CachyOS Limine theme$|# MikOS|' -e '/^# Author: diegons490/d' "$conf"
     # Blau der Farbpalette (5. Wert) auf Eisblau

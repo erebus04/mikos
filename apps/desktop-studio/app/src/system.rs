@@ -107,15 +107,27 @@ impl qobject::SystemInfo {
         self.as_mut().set_busy(true);
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
+            use desktop_studio_core::run::trace;
+            trace("System: Einlesen beginnt");
             let tools = tools();
             let state = system::read(&mut SystemRunner, &Places::system(), &tools);
-            let _ = qt_thread.queue(move |mut this| {
+            trace("System: eingelesen, Übergabe an die Oberfläche");
+            let queued = qt_thread.queue(move |mut this| {
                 let json = state.to_json();
+                trace(&format!("System: Oberfläche übernimmt den Stand ({} Zeichen)", json.len()));
                 this.as_mut().rust_mut().last = Some(state);
                 this.as_mut().rust_mut().tools = tools;
-                this.as_mut().set_state_json(QString::from(&json));
+                // Nur bei geändertem Stand: Die Seite liest neu, sobald das Fenster nach vorn kommt;
+                // derselbe Stand soll sie dann nicht neu aufbauen (Flackern, Sprung beim Blättern).
+                if this.state_json().to_string() != json {
+                    this.as_mut().set_state_json(QString::from(&json));
+                }
                 this.as_mut().set_busy(false);
+                trace("System: Seite aufgebaut");
             });
+            if queued.is_err() {
+                trace("System: Übergabe an die Oberfläche gescheitert");
+            }
         });
     }
 

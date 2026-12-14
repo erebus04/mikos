@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Beispieldaten für die Seiten System, Drucker und Vela von Desktop Studio: ein nachgestelltes System
-# unter ZIEL/root und Attrappen für pacman, snapper, checkupdates, systemctl (nur „show“), lpstat,
-# lpoptions, lp, ippfind und vulkaninfo unter ZIEL/stubs. Gebraucht im Paketbau (PKGBUILD, check) und in der
+# Beispieldaten für die Seiten System, Drucker und Vela von MikOS Cockpit: ein nachgestelltes System
+# unter ZIEL/root und Attrappen für pacman, snapper, checkupdates, systemctl (nur „show“), journalctl,
+# lpstat, lpoptions, lp, ippfind und vulkaninfo unter ZIEL/stubs. Gebraucht im Paketbau (PKGBUILD, check) und in der
 # Probe (Bildschirmfotos mit Inhalt).
 #
 #   system-beispiel.sh ZIEL
 #
-# Danach: DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH desktop-studio --system
-#    bzw. DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH desktop-studio --drucker
+# Danach: DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH mikos-cockpit --system
+#    bzw. DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH mikos-cockpit --drucker
 # Die Attrappe für pacman beantwortet nur -Q, -Qdtq, -Qi, -Si mikos-vela, -Sp und -Rsp; alles andere
 # geht an das echte pacman.
 set -euo pipefail
@@ -17,8 +17,8 @@ rm -rf "$root" "$stubs"
 install -d "$root/proc/sys/kernel" "$root/usr/share/hwdata" "$root/etc" "$root/var/log" "$root/var/cache/pacman/pkg" "$stubs"
 
 # Kernel: der laufende und ein LTS-Kernel als Reserve
-echo "6.18.1-2-cachyos" > "$root/proc/sys/kernel/osrelease"
-for k in "6.18.1-2-cachyos linux-cachyos" "6.12.60-1-cachyos-lts linux-cachyos-lts"; do
+echo "6.18.1-arch1-2" > "$root/proc/sys/kernel/osrelease"
+for k in "6.18.1-arch1-2 linux" "6.12.60-1-lts linux-lts"; do
   read -r release base <<< "$k"
   install -d "$root/usr/lib/modules/$release"
   echo "$base" > "$root/usr/lib/modules/$release/pkgbase"
@@ -37,6 +37,16 @@ pci 0000:03:00.0 0x030000 0x1002 0x73bf amdgpu 1
 pci 0000:05:00.0 0x028000 0x8086 0x2725 iwlwifi 0
 pci 0000:06:00.0 0x020000 0x10ec 0x8125 "" 0
 pci 0000:00:00.0 0x060000 0x1022 0x14d8 "" 0
+# Hardware (seit 0.18): Audio mit Sound Open Firmware (Modul snd_sof geladen), ein Bluetooth-Adapter
+# am USB, das WLAN-Gerät als wlan0 – dazu fehlen sof-firmware und bluez; der Kernel fand eine
+# Bluetooth-Firmware nicht (journalctl).
+pci 0000:00:1f.3 0x040100 0x1022 0x15e3 sof-audio-pci-amd 0
+install -d "$root/sys/module/snd_sof" "$root/sys/class/bluetooth/hci0" "$root/sys/class/net/wlan0/wireless" "$root/sys/class/net/lo"
+ln -s ../../../bus/pci/devices/0000:05:00.0 "$root/sys/class/net/wlan0/device"
+install -d "$root/sys/bus/usb/devices/1-4" "$root/sys/bus/usb/devices/1-4:1.0"
+echo 8087 > "$root/sys/bus/usb/devices/1-4/idVendor"; echo 0032 > "$root/sys/bus/usb/devices/1-4/idProduct"
+echo e0 > "$root/sys/bus/usb/devices/1-4:1.0/bInterfaceClass"; echo 01 > "$root/sys/bus/usb/devices/1-4:1.0/bInterfaceSubClass"
+echo 01 > "$root/sys/bus/usb/devices/1-4:1.0/bInterfaceProtocol"
 cat > "$root/usr/share/hwdata/pci.ids" <<'IDS'
 # Auszug aus pci.ids
 1002  Advanced Micro Devices, Inc. [AMD/ATI]
@@ -48,7 +58,7 @@ cat > "$root/usr/share/hwdata/pci.ids" <<'IDS'
 C 00  Unclassified device
 IDS
 # Bootmenü (Limine) wie bei MikOS: Eintrag „MikOS“ mit beiden Kerneln, darunter die Snapshots; Limine
-# startet den zuletzt gewählten Eintrag (Vorgabe von CachyOS). Die Einstellungen der Limine-Werkzeuge.
+# startet den zuletzt gewählten Eintrag. Die Einstellungen der Limine-Werkzeuge.
 install -d "$root/boot" "$root/etc/default" "$root/usr/bin"
 cat > "$root/boot/limine.conf" <<'CONF'
 timeout: 5
@@ -58,23 +68,23 @@ wallpaper: boot():/mikos-splash.png
 
 comment: machine-id=0123456789abcdef0123456789abcdef
 /+MikOS
-  //linux-cachyos
-  comment: Kernel version: 6.18.1-2-cachyos
-  comment: kernel-id=linux-cachyos
+  //linux
+  comment: Kernel version: 6.18.1-arch1-2
+  comment: kernel-id=linux
   protocol: linux
   cmdline: quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=00000000-0000-0000-0000-000000000000
 
-  //linux-cachyos-lts
-  comment: Kernel version: 6.12.60-1-cachyos-lts
-  comment: kernel-id=linux-cachyos-lts
+  //linux-lts
+  comment: Kernel version: 6.12.60-1-lts
+  comment: kernel-id=linux-lts
   protocol: linux
   cmdline: quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=00000000-0000-0000-0000-000000000000
 
     //Snapshots
     comment: 5 / 5 snapshots
     ///15 | 2026-12-11 16:41:14
-    ////linux-cachyos
-    comment: kernel-id=linux-cachyos
+    ////linux
+    comment: kernel-id=linux
 
 /EFI fallback
 comment: Default EFI loader
@@ -84,17 +94,13 @@ printf '%s\n' 'ESP_PATH="/boot"' 'KERNEL_CMDLINE[default]+="quiet nowatchdog spl
   'BOOT_ORDER="*, *lts, *fallback, Snapshots"' 'TARGET_OS_NAME="MikOS"' > "$root/etc/default/limine"
 : > "$root/usr/bin/limine-mkinitcpio"
 
-install -d "$root/var/lib/chwd/local/pci/graphic_drivers"
-printf '[amd]\ndesc = "Mesa open source driver for AMD"\npackages = "mesa lib32-mesa vulkan-radeon"\n' \
-  > "$root/var/lib/chwd/local/pci/graphic_drivers/profiles.toml"
-
 # Paket-Zwischenspeicher: vier Fassungen von mesa (eine überzählig), ein Paket, das nicht mehr
 # installiert ist. Die Dateien sind „leer“ (sparse), haben aber eine Größe.
-printf '[options]\nCacheDir = /var/cache/pacman/pkg/\n' > "$root/etc/pacman.conf"
+printf '[options]\nCacheDir = /var/cache/pacman/pkg/\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n[mikos]\nServer = https://example.invalid/mikos\n' > "$root/etc/pacman.conf"
 # paccache (pacman-contrib) ist da: Die Seite bietet das Aufräumen an
 install -D /dev/null "$root/usr/bin/paccache"
 for f in "mesa-1:25.3.2-1 31M" "mesa-1:25.3.1-1 31M" "mesa-1:25.3.0-1 30M" "mesa-1:25.2.9-1 30M" \
-         "linux-cachyos-6.18.1-2 150M" "linux-cachyos-6.18.0-1 149M" "alte-app-2.0-1 12M"; do
+         "linux-6.18.1.arch1-2 150M" "linux-6.18.0.arch1-1 149M" "alte-app-2.0-1 12M"; do
   read -r file size <<< "$f"
   truncate -s "$size" "$root/var/cache/pacman/pkg/$file-x86_64.pkg.tar.zst"
 done
@@ -105,7 +111,7 @@ then=$(date -d '2 days ago' +%Y-%m-%dT%H:%M:%S%z)
   echo "[$then] [PACMAN] Running 'pacman -Syu'"
   echo "[$then] [PACMAN] synchronizing package lists"
   echo "[$then] [PACMAN] starting full system upgrade"
-  for p in "linux-cachyos (6.18.0-1 -> 6.18.1-2)" "mesa (1:25.3.1-1 -> 1:25.3.2-1)" "plasma-workspace (6.5.3-1 -> 6.5.4-1)"; do
+  for p in "linux (6.18.0.arch1-1 -> 6.18.1.arch1-2)" "mesa (1:25.3.1-1 -> 1:25.3.2-1)" "plasma-workspace (6.5.3-1 -> 6.5.4-1)"; do
     echo "[$then] [ALPM] upgraded $p"
   done
   echo "[$then] [ALPM] transaction completed"
@@ -116,7 +122,8 @@ cat > "$stubs/pacman" <<'STUB'
 #!/bin/sh
 case "$1" in
   -Q) if [ $# -eq 1 ]; then
-        printf '%s\n' 'chwd 1.17.0-1' 'linux-cachyos 6.18.1-2' 'linux-cachyos-lts 6.12.60-1' 'mesa 1:25.3.2-1' \
+        printf '%s\n' 'linux 6.18.1.arch1-2' 'linux-lts 6.12.60-1' 'mesa 1:25.3.2-1' 'linux-firmware 20261124-1' 'wireless-regdb 2026.10.07-1' \
+          'gst-plugin-va 1.28.9-3' 'amd-ucode 20261103-1' \
           'vulkan-radeon 1:25.3.2-1' 'python-alt 3.1-2' 'qt5-alt 5.15.17-1' \
           'cups 2:2.4.21-1' 'cups-filters 2.0.1-3' 'ipp-usb 0.9.34-2' 'nss-mdns 0.15.1-3' 'print-manager 1:6.8.4-1' \
           'system-config-printer 1.5.18-7' 'pipewire 1:1.4.9-1' 'wireplumber 0.5.12-1'
@@ -142,7 +149,7 @@ echo '{"root":[{"number":0,"date":"","description":"current"},{"number":41,"date
 STUB
 cat > "$stubs/checkupdates" <<'STUB'
 #!/bin/sh
-printf '%s\n' 'firefox 146.0-1 -> 146.0.1-1' 'linux-cachyos 6.18.1-2 -> 6.18.2-1' 'mesa 1:25.3.2-1 -> 1:25.3.3-1'
+printf '%s\n' 'firefox 146.0-1 -> 146.0.1-1' 'linux 6.18.1.arch1-2 -> 6.18.2.arch1-1' 'mesa 1:25.3.2-1 -> 1:25.3.3-1'
 STUB
 chmod 755 "$stubs/pacman" "$stubs/snapper" "$stubs/checkupdates"
 
@@ -175,8 +182,17 @@ cat > "$stubs/systemctl" <<'STUB'
 [ "$1" = show ] || exit 0
 printf 'Id=cups.socket\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n\n'
 printf 'Id=cups.service\nLoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\n\n'
-printf 'Id=avahi-daemon.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n'
+printf 'Id=avahi-daemon.service\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n\n'
+# für die Hardware-Regeln (Seite System): Bluetooth ist aus
+printf 'Id=bluetooth.service\nLoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\n'
 STUB
+cat > "$stubs/journalctl" <<'STUB'
+#!/bin/sh
+# nur das Kernel-Protokoll dieses Starts (Seite System, Firmware)
+printf '%s\n' 'Bluetooth: hci0: Direct firmware load for intel/ibt-0041-0041.sfi failed with error -2' \
+  'iwlwifi 0000:05:00.0: loaded firmware version 89.202a2f7b.0 ty-a0-gf-a0-89.ucode'
+STUB
+chmod 755 "$stubs/journalctl"
 cat > "$stubs/lpstat" <<'STUB'
 #!/bin/sh
 case "$1" in

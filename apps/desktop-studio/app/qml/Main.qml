@@ -1,6 +1,9 @@
-// Hauptfenster: Seitenleiste links, Seiten rechts.
+// Die App heißt seit 0.24 „MikOS Cockpit“ (sichtbarer Name und Symbol); Befehl, Paket und Ordner
+// heißen weiter desktop-studio.
+// Hauptfenster: Reiter oben (Start, Aussehen, System, Drucker, Vela, Info), darunter die Seite.
 import QtQuick
 import QtQuick.Window
+import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 
@@ -12,7 +15,7 @@ Kirigami.ApplicationWindow {
     // Die Verbindung zur Programmlogik in Rust (app/src/backend.rs)
     readonly property Studio studio: Studio {}
 
-    title: "Desktop Studio"
+    title: "MikOS Cockpit"
     width: studio.selfTest && studio.selfTestWidth > 0 ? studio.selfTestWidth : Kirigami.Units.gridUnit * 56
     height: studio.selfTest && studio.selfTestHeight > 0 ? studio.selfTestHeight : Kirigami.Units.gridUnit * 38
     minimumWidth: Kirigami.Units.gridUnit * 34
@@ -21,6 +24,11 @@ Kirigami.ApplicationWindow {
     // Die Größe vom letzten Mal (nicht im Selbsttest – dort gilt die verlangte Größe). Unter
     // Wayland legt die Fensterverwaltung die Lage fest; gemerkt wird deshalb nur die Größe.
     Component.onCompleted: {
+        sys = ensurePage(systemPage)
+        show("start", "")
+        // aufgenommene AppImages lesen (ohne Netz); bei den Quellen wird nur gefragt, wenn es
+        // welche gibt und die letzte Abfrage älter als sechs Stunden ist
+        appImages.refresh(false)
         if (studio.selfTest) {
             return
         }
@@ -38,9 +46,50 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Jede Seite wird einmal angelegt und bleibt bestehen: Beim Wechsel gehen Auswahl und
+    // Rollposition nicht verloren, und die Seite muss sich nicht neu aufbauen. Die Seiten hängen
+    // an `pageHolder` – Kirigami löscht beim Leeren der Seitenreihe nur Seiten ohne Elternteil.
+    readonly property var livePages: new Map()  // Komponente → Seite
+    readonly property var readAt: new Map()     // Seite → Zeitpunkt des letzten Einlesens (ms)
+    // Seiten, deren Einlesen etwas kostet (Werkzeuge mit Passwortabfrage, Suche im Netz), lesen
+    // beim Wiederkommen nur neu ein, wenn ihr Stand älter ist als das hier.
+    readonly property int staleAfter: 30000
+
+    Item {
+        id: pageHolder
+
+        visible: false
+    }
+
+    function refreshPage(page) {
+        if (!page || typeof page.refreshFromSystem !== "function") {
+            return
+        }
+        const now = Date.now()
+        if (page.costlyRefresh === true && now - (readAt.get(page) ?? 0) < staleAfter) {
+            return
+        }
+        readAt.set(page, now)
+        page.refreshFromSystem()
+    }
+
     function openPage(component) {
+        const fresh = !livePages.has(component)
+        const page = ensurePage(component)
+        if (!page) {
+            return
+        }
+        if (pageStack.currentItem === page) {
+            return
+        }
         pageStack.clear()
-        pageStack.push(component)
+        pageStack.push(page)
+        // Auf einer anderen Seite kann sich inzwischen etwas geändert haben. Im Selbsttest nicht:
+        // Dort bestimmt der Ablauf, was wann geschieht.
+        if (!fresh && !studio.selfTest) {
+            studio.refresh()
+            refreshPage(page)
+        }
     }
 
     // Text in die Zwischenablage legen (QML kann das nur über ein Textfeld).
@@ -59,9 +108,36 @@ Kirigami.ApplicationWindow {
             return
         }
         studio.refresh()
-        const page = pageStack.currentItem
-        if (page && typeof page.refreshFromSystem === "function") {
-            page.refreshFromSystem()
+        refreshPage(pageStack.currentItem)
+    }
+
+    // Ein Vorgang im Hintergrund ist mit einem Programmfehler abgebrochen: Die Seite, die auf ihn
+    // wartet, bliebe sonst still stehen. Hier steht dann, was geschehen ist und was hilft.
+    property string crashText: ""
+
+    Timer {
+        interval: 2000
+        repeat: true
+        running: !root.studio.selfTest
+        onTriggered: {
+            const why = root.studio.crash()
+            if (why.length > 0) {
+                root.crashText = why
+            }
+        }
+    }
+
+    footer: Kirigami.InlineMessage {
+        visible: root.crashText.length > 0
+        position: Kirigami.InlineMessage.Position.Footer
+        type: Kirigami.MessageType.Error
+        showCloseButton: true
+        text: "Ein Vorgang im Hintergrund ist mit einem Programmfehler abgebrochen – die Anzeige kann unvollständig sein. "
+              + "Bitte MikOS Cockpit neu starten und den Fehler melden: " + root.crashText
+        onVisibleChanged: {
+            if (!visible) {
+                root.crashText = ""
+            }
         }
     }
 
@@ -71,123 +147,375 @@ Kirigami.ApplicationWindow {
         visible: false
     }
 
-    // Desktop Studio stellt Plasma ein. In einer anderen Sitzung (etwa Vela) sagt es das deutlich,
+    // Kopf (Entwurf F): eine schlanke Zeile mit Namen, Hauptreitern, Zustand und Aktualisierungen;
+    // darunter die Zeile zur Seite – Unterreiter links, die Aktionen der Seite rechts. Die Seiten
+    // haben keine eigene Titelzeile mehr.
+    // MikOS Cockpit stellt Plasma ein. In einer anderen Sitzung (etwa Vela) sagt es das deutlich,
     // statt Knöpfe anzubieten, die dort nichts bewirken.
-    header: Kirigami.InlineMessage {
-        visible: !root.studio.plasma
-        position: Kirigami.InlineMessage.Position.Header
-        type: Kirigami.MessageType.Warning
-        text: "Diese Sitzung ist nicht KDE Plasma – erkannt: " + root.studio.sessionName + ". Desktop Studio stellt Plasma ein: "
-              + "Was hier geändert wird, gilt für die Plasma-Sitzung; manches lässt sich nur dort anwenden."
-    }
+    readonly property var currentPage: pageStack.currentItem
+    // Ränder links und rechts: Der Inhalt wächst mit dem Fenster. Eine feste Höchstbreite ließ ihn
+    // bei großem Fenster als schmale Spalte in der Mitte stehen (Mike am Ultrawide, 14.12.2026).
+    // Bis zur gewohnten Fensterbreite ein kleiner Rand, darüber wächst er auf sechs Prozent der Breite.
+    readonly property real sideMargin: Math.max(Kirigami.Units.largeSpacing * 2, Math.round(width * 0.06))
 
-    // Von der Übersicht aus zu einer Seite springen; die Seitenleiste zieht mit.
-    function go(name) {
-        const targets = {
-            "wallpaper": [wallpaperAction, wallpaperPage],
-            "layout": [layoutAction, layoutPage],
-            "theme": [themeAction, themePage],
-            "profile": [profileAction, profilePage]
-        }
-        const target = targets[name]
-        if (target) {
-            target[0].checked = true
-            openPage(target[1])
-        }
-    }
+    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
 
-    QQC2.ActionGroup { id: pageGroup }
+    header: ColumnLayout {
+        id: head
 
-    globalDrawer: Kirigami.GlobalDrawer {
-        isMenu: false
-        modal: false
-        collapsible: true
-        title: "Desktop Studio"
-        titleIcon: "preferences-desktop-theme-global"
+        // Zustand des Systems in einem Wort – aus der Systemseite
+        readonly property bool sysLoaded: root.sys !== null && root.sys.loaded
+        readonly property int sysIssues: !sysLoaded ? 0
+            : (root.sys.info.notes ?? []).length + root.sys.hardwareMissing.length + (root.sys.kernels.reboot ? 1 : 0)
+        // Aktualisierungen des Systems (-1: noch nicht geprüft) und der AppImages
+        readonly property int systemPending: root.sys !== null && root.sys.backend.checked ? root.sys.pending.length : -1
+        readonly property int pendingCount: systemPending < 0 && root.appImages.updateCount === 0 ? -1
+                                            : Math.max(systemPending, 0) + root.appImages.updateCount
+        readonly property var tabs: root.subTabs[root.mainTab] ?? []
+        readonly property var pageActions: root.currentPage && root.currentPage.actions ? root.currentPage.actions : []
+        readonly property int queueLength: root.currentPage && root.currentPage.queue !== undefined ? root.currentPage.queue.length : 0
 
-        actions: [
-            Kirigami.Action {
-                text: "Übersicht"
-                icon.name: "view-list-details"
-                checkable: true
-                checked: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(overviewPage)
-            },
-            Kirigami.Action {
-                id: wallpaperAction
+        spacing: 0
 
-                text: "Wallpaper"
-                icon.name: "preferences-desktop-wallpaper"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(wallpaperPage)
-            },
-            Kirigami.Action {
-                id: layoutAction
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: navRow.implicitHeight + Kirigami.Units.largeSpacing * 2
 
-                text: "Layout"
-                icon.name: "preferences-desktop-plasma"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(layoutPage)
-            },
-            Kirigami.Action {
-                id: themeAction
+            RowLayout {
+                id: navRow
 
-                text: "Theme"
-                icon.name: "preferences-desktop-theme-global"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(themePage)
-            },
-            Kirigami.Action {
-                id: profileAction
+                anchors.fill: parent
+                anchors.leftMargin: root.sideMargin
+                anchors.rightMargin: root.sideMargin
+                spacing: Kirigami.Units.largeSpacing
 
-                text: "Profile"
-                icon.name: "preferences-desktop-activities"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(profilePage)
-            },
-            Kirigami.Action {
-                separator: true
-            },
-            Kirigami.Action {
-                id: systemAction
+                Kirigami.Icon {
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                    source: "mikos-cockpit"
+                    fallback: "mikos-logo"
+                }
+                QQC2.Label {
+                    visible: root.width >= Kirigami.Units.gridUnit * 56
+                    text: "MikOS Cockpit"
+                    font.weight: Font.Bold
+                }
+                Row {
+                    Layout.leftMargin: Kirigami.Units.smallSpacing
+                    spacing: 2
 
-                text: "System"
-                icon.name: "computer"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(systemPage)
-            },
-            Kirigami.Action {
-                text: "Drucker"
-                icon.name: "printer"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(printerPage)
-            },
-            Kirigami.Action {
-                text: "Vela"
-                icon.name: "preferences-desktop-display"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(velaPage)
-            },
-            Kirigami.Action {
-                text: "Info"
-                icon.name: "help-about"
-                checkable: true
-                QQC2.ActionGroup.group: pageGroup
-                onTriggered: root.openPage(infoPage)
+                    Repeater {
+                        model: root.mainTabs
+
+                        delegate: NavPill {
+                            required property var modelData
+
+                            text: modelData.text
+                            current: root.mainTab === modelData.id
+                            onClicked: root.show(modelData.id, "")
+                        }
+                    }
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                QQC2.BusyIndicator {
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                    running: root.sys !== null && root.sys.backend.busy
+                    visible: running
+                }
+                RowLayout {
+                    visible: head.sysLoaded && root.width >= Kirigami.Units.gridUnit * 48
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Icon {
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                        source: head.sysIssues === 0 ? "emblem-ok-symbolic" : "emblem-important-symbolic"
+                        color: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                        isMask: true
+                    }
+                    QQC2.Label {
+                        text: head.sysIssues === 0 ? "In Ordnung" : head.sysIssues === 1 ? "1 Hinweis" : head.sysIssues + " Hinweise"
+                        color: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                        font.weight: Font.DemiBold
+                    }
+                }
+                PillButton {
+                    highlighted: head.pendingCount > 0
+                    icon.name: "system-software-update"
+                    text: head.pendingCount > 0 ? (head.pendingCount === 1 ? "1 Aktualisierung" : head.pendingCount + " Aktualisierungen")
+                        : head.pendingCount === 0 ? "Aktuell" : "Aktualisierungen"
+                    display: root.width >= Kirigami.Units.gridUnit * 42 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+                    // AppImages nur dann zuerst, wenn das System nichts hat
+                    onClicked: head.systemPending <= 0 && root.appImages.updateCount > 0 ? root.show("software", "appimages")
+                                                                                         : root.show("system", "updates")
+                }
             }
-        ]
+        }
+        Item {
+            Layout.fillWidth: true
+            visible: head.tabs.length > 0 || head.pageActions.length > 0
+            implicitHeight: contextRow.implicitHeight + Kirigami.Units.smallSpacing * 2
+
+            RowLayout {
+                id: contextRow
+
+                anchors.fill: parent
+                anchors.leftMargin: root.sideMargin
+                anchors.rightMargin: root.sideMargin
+                spacing: Kirigami.Units.smallSpacing
+
+                Repeater {
+                    model: head.tabs
+
+                    delegate: SubTab {
+                        required property var modelData
+
+                        text: modelData.text
+                        current: root.subTab === modelData.id
+                        onClicked: root.show(root.mainTab, modelData.id)
+                    }
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                // Reiter Software: die Warteschlange, immer im Blick
+                PillButton {
+                    visible: head.queueLength > 0
+                    highlighted: true
+                    icon.name: "download"
+                    text: head.queueLength + " vorgemerkt · Installieren"
+                    onClicked: root.currentPage.reviewQueue()
+                }
+                // die Aktionen der Seite (Neu einlesen, Zurück …)
+                Repeater {
+                    model: head.pageActions
+
+                    delegate: PillButton {
+                        required property var modelData
+
+                        visible: modelData.visible
+                        enabled: modelData.enabled
+                        flat: true
+                        icon.name: modelData.icon.name
+                        text: modelData.text
+                        display: root.width >= Kirigami.Units.gridUnit * 50 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+                        QQC2.ToolTip.visible: hovered && display === QQC2.AbstractButton.IconOnly
+                        QQC2.ToolTip.text: modelData.text
+                        onClicked: modelData.trigger()
+                    }
+                }
+            }
+        }
+        Kirigami.InlineMessage {
+            id: sessionNote
+
+            Layout.fillWidth: true
+            visible: !root.studio.plasma
+            position: Kirigami.InlineMessage.Position.Header
+            type: Kirigami.MessageType.Warning
+            text: "Diese Sitzung ist nicht KDE Plasma – erkannt: " + root.studio.sessionName + ". MikOS Cockpit stellt Plasma ein: "
+                  + "Was hier geändert wird, gilt für die Plasma-Sitzung; manches lässt sich nur dort anwenden."
+        }
     }
 
-    pageStack.initialPage: overviewPage
+    // --- Navigation: Reiter oben (seit 0.21, Entwurf D) ------------------------------------------
+    // Hauptreiter; „Aussehen“ und „System“ haben Unterreiter.
+    readonly property var mainTabs: [
+        { id: "start", text: "Start" },
+        { id: "aussehen", text: "Aussehen" },
+        { id: "software", text: "Software" },
+        { id: "system", text: "System" },
+        { id: "drucker", text: "Drucker" },
+        { id: "vela", text: "Vela" },
+        { id: "info", text: "Info" }
+    ]
+    readonly property var subTabs: ({
+        "aussehen": [
+            { id: "desk", text: "Mein Desktop" },
+            { id: "wallpaper", text: "Wallpaper" },
+            { id: "layout", text: "Layout" },
+            { id: "theme", text: "Theme" },
+            { id: "profile", text: "Profile" }
+        ],
+        "software": [
+            { id: "discover", text: "Entdecken" },
+            { id: "installed", text: "Installiert" },
+            { id: "appimages", text: "AppImages" }
+        ],
+        "system": [
+            { id: "kernel", text: "Kernel & Start" },
+            { id: "hardware", text: "Hardware" },
+            { id: "updates", text: "Aktualisierungen" },
+            { id: "sources", text: "Paketquellen" },
+            { id: "cleanup", text: "Aufräumen" }
+        ]
+    })
+    property string mainTab: "start"
+    // der zuletzt gewählte Unterreiter je Hauptreiter
+    property var subChoice: ({ "aussehen": "desk", "software": "discover", "system": "kernel" })
+    readonly property string subTab: subChoice[mainTab] ?? ""
+    // Die Systemseite gibt es von Anfang an: Startseite und Kopfzeile zeigen ihren Stand.
+    property var sys: null
+    // AppImages (seit 0.28): eine Verbindung für das ganze Fenster – die Kopfzeile zählt ihre
+    // Updates mit, die Seite Software › AppImages zeigt sie.
+    readonly property AppImages appImages: AppImages {}
 
+    // Gibt es ein Programm dieses Namens auch als Paket oder Flatpak? Nur, wenn die App-Daten des
+    // Reiters Software schon gelesen sind – eigens dafür werden sie nicht geladen.
+    function packagedAlternative(name) {
+        const software = livePages.get(softwarePage)
+        if (!software || !software.backend.ready || name.trim().length < 2) {
+            return ""
+        }
+        const wanted = name.trim().toLowerCase()
+        const hit = JSON.parse(software.backend.search(name, "alle", "")).find(a => (a.name ?? "").toLowerCase() === wanted)
+        return hit ? "„" + hit.name + "“ gibt es auch im Reiter Software (Entdecken) – als Paket oder Flatpak, mit Updates über das System."
+                   : ""
+    }
+
+    function ensurePage(component) {
+        let page = livePages.get(component)
+        if (!page) {
+            page = component.createObject(pageHolder)
+            if (!page) {
+                console.error("Seite ließ sich nicht anlegen: " + component.errorString())
+                return null
+            }
+            livePages.set(component, page)
+            readAt.set(page, Date.now())
+            // Inhalt mittig mit Höchstbreite (Seiten, die ihre Ränder selbst setzen, nennen `ownMargins`)
+            if (page.ownMargins !== true) {
+                page.leftPadding = Qt.binding(() => root.sideMargin)
+                page.rightPadding = Qt.binding(() => root.sideMargin)
+            }
+        }
+        return page
+    }
+
+    // Einen Reiter öffnen; ohne Unterreiter den zuletzt gewählten.
+    function show(main, sub) {
+        if (subTabs[main]) {
+            const wanted = sub && subTabs[main].some(t => t.id === sub) ? sub : subChoice[main]
+            const next = Object.assign({}, subChoice)
+            next[main] = wanted
+            subChoice = next
+        }
+        mainTab = main
+        const chosen = subChoice[main] ?? ""
+        switch (main) {
+        case "aussehen":
+            openPage({ "desk": overviewPage, "wallpaper": wallpaperPage, "layout": layoutPage,
+                       "theme": themePage, "profile": profilePage }[chosen])
+            break
+        case "software": {
+            if (chosen === "appimages") {
+                openPage(appImagePage)
+                break
+            }
+            const software = ensurePage(softwarePage)
+            if (software) {
+                software.part = chosen
+            }
+            openPage(softwarePage)
+            break
+        }
+        case "system":
+            if (sys) {
+                sys.part = chosen
+            }
+            openPage(systemPage)
+            break
+        case "drucker":
+            openPage(printerPage)
+            break
+        case "vela":
+            openPage(velaPage)
+            break
+        case "info":
+            openPage(infoPage)
+            break
+        default:
+            openPage(startPage)
+        }
+    }
+
+    // Von der Übersicht aus zu einer Seite springen: "wallpaper", "layout", "theme" oder "profile".
+    function go(name) {
+        show("aussehen", name)
+    }
+
+    // Ein Hauptreiter: abgerundetes Feld; der gewählte liegt auf einer ruhigen Fläche.
+    component NavPill: QQC2.AbstractButton {
+        id: pill
+
+        property bool current: false
+
+        implicitWidth: pillLabel.implicitWidth + Kirigami.Units.largeSpacing * 2.6
+        implicitHeight: pillLabel.implicitHeight + Kirigami.Units.smallSpacing * 3.2
+        Accessible.name: text
+        Accessible.role: Accessible.PageTab
+
+        background: Rectangle {
+            radius: height / 2
+            color: pill.current ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.13)
+                 : pill.hovered || pill.visualFocus ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.07)
+                 : "transparent"
+            border.width: pill.visualFocus ? 2 : 0
+            border.color: Kirigami.Theme.focusColor
+        }
+        contentItem: QQC2.Label {
+            id: pillLabel
+
+            text: pill.text
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.weight: pill.current ? Font.DemiBold : Font.Medium
+            opacity: pill.current || pill.hovered ? 1 : 0.72
+        }
+    }
+
+    // Ein Unterreiter: kleines Feld; der gewählte in der Akzentfarbe auf getönter Fläche.
+    component SubTab: QQC2.AbstractButton {
+        id: tab
+
+        property bool current: false
+
+        implicitWidth: tabLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
+        implicitHeight: tabLabel.implicitHeight + Kirigami.Units.smallSpacing * 2.4
+        Accessible.name: text
+        Accessible.role: Accessible.PageTab
+
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius
+            color: tab.current ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.18)
+                 : tab.hovered || tab.visualFocus ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.07)
+                 : "transparent"
+            border.width: tab.visualFocus ? 2 : 0
+            border.color: Kirigami.Theme.focusColor
+        }
+        contentItem: QQC2.Label {
+            id: tabLabel
+
+            text: tab.text
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.weight: tab.current ? Font.DemiBold : Font.Normal
+            color: tab.current ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.highlightColor, Kirigami.Theme.textColor, 0.25) : Kirigami.Theme.textColor
+            opacity: tab.current || tab.hovered ? 1 : 0.72
+        }
+    }
+
+    Component {
+        id: startPage
+        StartPage {
+            studio: root.studio
+            sys: root.sys
+            onGoRequested: (main, sub) => root.show(main, sub)
+        }
+    }
     Component {
         id: overviewPage
         OverviewPage {
@@ -212,8 +540,22 @@ Kirigami.ApplicationWindow {
         ProfilePage {}
     }
     Component {
+        id: softwarePage
+        SoftwarePage {}
+    }
+    Component {
+        id: appImagePage
+        AppImagePage {
+            backend: root.appImages
+            alternative: root.packagedAlternative
+        }
+    }
+    Component {
         id: systemPage
-        SystemPage {}
+        SystemPage {
+            appImageUpdates: root.appImages.updateCount
+            onOpenAppImages: root.show("software", "appimages")
+        }
     }
     Component {
         id: printerPage
@@ -235,10 +577,10 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // Selbsttest (desktop-studio --selftest): jede Seite einmal öffnen, dann beenden. Lässt sich eine
+    // Selbsttest (mikos-cockpit --selftest): jede Seite einmal öffnen, dann beenden. Lässt sich eine
     // Seite nicht laden, meldet QML das als Fehler und der Paketbau bemerkt es. Ist ein Ordner für
     // Bildschirmfotos genannt (DESKTOP_STUDIO_SHOTS), wird jede Seite vor dem Weiterblättern
-    // festgehalten, am Ende auch die Seitenleiste.
+    // festgehalten, am Ende auch der Kopf mit den Reitern.
     Timer {
         id: selfTest
 
@@ -270,16 +612,27 @@ Kirigami.ApplicationWindow {
         property int printerTicks: 0
         property int velaState: 0 // Vela: 0 Einlesen, 1 Rückfrage, 2 Installieren, 3 Foto, 6 erledigt
         property int velaTicks: 0
-        readonly property var pages: [overviewPage, wallpaperPage, layoutPage, themePage, profilePage, systemPage, printerPage, velaPage, infoPage]
-        readonly property var names: ["uebersicht", "wallpaper", "layout", "theme", "profile", "system", "drucker", "vela", "info"]
+        readonly property var pages: [startPage, overviewPage, wallpaperPage, layoutPage, themePage, profilePage, softwarePage, systemPage, printerPage, velaPage, infoPage, appImagePage]
+        readonly property var names: ["start", "uebersicht", "wallpaper", "layout", "theme", "profile", "software", "system", "drucker", "vela", "info", "appimages"]
+        property int softwareState: 0 // Software: 0 Einlesen, 1 Foto der Startansicht, 2 App-Seite mit Warteschlange, 3 erledigt
+        property int softwareTicks: 0
+        // der Weg zu jeder Seite: Hauptreiter, Unterreiter
+        readonly property var routes: [["start", ""], ["aussehen", "desk"], ["aussehen", "wallpaper"], ["aussehen", "layout"], ["aussehen", "theme"],
+                                       ["aussehen", "profile"], ["software", "discover"], ["system", "kernel"], ["drucker", ""], ["vela", ""], ["info", ""],
+                                       ["software", "appimages"]]
 
         function advance() {
             waiting = 0
             settle = 0
             if (step < pages.length) {
-                root.openPage(pages[step])
+                root.show(routes[step][0], routes[step][1])
                 step++
             } else {
+                // Seiten bleiben bestehen: Ein zweiter Besuch zeigt dieselbe Seite, nicht eine neue.
+                const before = root.livePages.get(systemPage)
+                root.show("system", "cleanup")
+                root.studio.report("Selbsttest Seiten: " + (before && root.pageStack.currentItem === before && root.livePages.size === pages.length
+                    ? "bleiben erhalten (" + root.livePages.size + ")" : "FEHLER – Seite wurde neu angelegt oder fehlt"))
                 root.studio.report("Selbsttest: " + pages.length + " Seiten geöffnet")
                 Qt.exit(0)
             }
@@ -312,13 +665,11 @@ Kirigami.ApplicationWindow {
         function afterPage() {
             if (step === pages.length && !drawerDone) {
                 drawerDone = true
-                shoot(root.globalDrawer.contentItem, "0-seitenleiste", function () {
+                // der Kopf mit Unterreitern: dafür einen Reiter öffnen, der welche hat
+                root.show("system", "hardware")
+                shoot(root.header, "0-kopf", function () {
                     // außerhalb von Plasma auch den Hinweis über den Seiten festhalten
-                    if (!root.studio.plasma && root.header) {
-                        selfTest.shoot(root.header, "0-hinweis", selfTest.advance)
-                    } else {
-                        selfTest.advance()
-                    }
+                    selfTest.advance()
                 })
             } else {
                 advance()
@@ -473,6 +824,35 @@ Kirigami.ApplicationWindow {
                     wallpaperShot = 2
                     return
                 }
+            }
+            if (names[step - 1] === "software" && current && current.backend && softwareState < 3) {
+                if (softwareState === 0) {
+                    // die App-Daten werden im Hintergrund gelesen
+                    if (!current.backend.ready && ++softwareTicks < 120) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Software: " + current.selfTestSummary())
+                    softwareState = 1
+                    settle = 2
+                    return
+                }
+                if (softwareState === 1) {
+                    if (settle > 0) {
+                        settle--
+                        return
+                    }
+                    softwareState = 2
+                    shoot(root.pageStack, step + "-software", function () {
+                        // danach: eine App vormerken und öffnen
+                        if (!current.selfTestOpen()) {
+                            selfTest.softwareState = 3
+                        }
+                    })
+                    return
+                }
+                softwareState = 3
+                settle = 2
+                return
             }
             if (names[step - 1] === "system" && current && current.backend && systemState < 10) {
                 // einlesen abwarten, dann nach Updates suchen (im Paketbau antwortet eine Attrappe);
@@ -844,7 +1224,7 @@ Kirigami.ApplicationWindow {
                 return
             }
             shoot(root.pageStack, step + "-" + names[step - 1] + (names[step - 1] === "uebersicht" ? "-alle"
-                  : names[step - 1] === "wallpaper" || names[step - 1] === "system" || names[step - 1] === "drucker" || names[step - 1] === "vela" ? "-ende" : ""), afterPage)
+                  : names[step - 1] === "wallpaper" || names[step - 1] === "software" || names[step - 1] === "system" || names[step - 1] === "drucker" || names[step - 1] === "vela" ? "-ende" : ""), afterPage)
         }
     }
 }

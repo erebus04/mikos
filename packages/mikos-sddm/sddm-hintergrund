@@ -1,6 +1,6 @@
 #!/bin/bash
 # Hintergrund des Anmeldebildschirms (SilentSDDM mit MikOS-Preset) setzen oder auf die Vorgabe
-# zurücksetzen. Gehört zum Paket mikos-sddm; Desktop Studio ruft es über pkexec auf (Regel
+# zurücksetzen. Gehört zum Paket mikos-sddm; MikOS Cockpit ruft es über pkexec auf (Regel
 # org.mikos.sddm-hintergrund, Anmeldung als Verwalter).
 #
 #   sddm-hintergrund setzen BILD     Bild (PNG, JPEG, WebP, höchstens 50 MB) übernehmen
@@ -61,7 +61,7 @@ case "${1:-}" in
     rm -f -- "$DIR"/hintergrund.*
     mv -- "$tmp" "$DIR/hintergrund.$ext"
     {
-      echo "; Vom Benutzer gewählter Hintergrund (Desktop Studio). Löschen stellt den von MikOS wieder her."
+      echo "; Vom Benutzer gewählter Hintergrund (MikOS Cockpit). Löschen stellt den von MikOS wieder her."
       printf '[LoginScreen]\nbackground = "%s"\n\n[LockScreen]\nbackground = "%s"\n' "$DIR/hintergrund.$ext" "$DIR/hintergrund.$ext"
     } > "$CONF.neu"
     chmod 644 -- "$CONF.neu"

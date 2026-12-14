@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 desktop-studio-core = { path = "../core" }
+serde_json = "1"
 cxx = "1.0"
 cxx-qt = "0.10"
 # qt_full: Qt Gui, Qt Qml und Qt Quick Controls (für die Wahl des Stils)

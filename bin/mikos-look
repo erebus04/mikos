@@ -10,8 +10,9 @@ set -euo pipefail
 FIRST_LOGIN=0
 if [[ "${1:-}" == "--first-login" ]]; then
   FIRST_LOGIN=1; set --
-  # Bringt CachyOS doch eigene Voreinstellungen für neue Benutzer mit, stammt auch die Leiste
-  # von dort; dann einmal das MikOS-Layout herstellen. Beim ersten Anmelden geht dabei nichts verloren.
+  # Bringt ein anderes Paket doch eigene Voreinstellungen für neue Benutzer mit (früher bei CachyOS:
+  # cachyos-kde-settings), stammt auch die Leiste von dort; dann einmal das MikOS-Layout herstellen.
+  # Beim ersten Anmelden geht dabei nichts verloren.
   if pacman -Qq cachyos-kde-settings >/dev/null 2>&1; then set -- --layout; fi
 fi
 case "${1:-}" in

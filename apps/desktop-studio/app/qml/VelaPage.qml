@@ -88,6 +88,10 @@ Kirigami.ScrollablePage {
     }
 
     // Vom Hauptfenster gerufen, wenn es wieder nach vorn kommt.
+    // Das Einlesen kostet hier etwas: Main.qml liest beim Wiederkommen nur neu ein, wenn der
+    // Stand älter als eine halbe Minute ist.
+    readonly property bool costlyRefresh: true
+
     function refreshFromSystem() {
         backend.load()
     }
@@ -126,7 +130,7 @@ Kirigami.ScrollablePage {
     }
 
     // Ein Bereich als Karte: Symbol, Überschrift, darunter der Inhalt
-    component Section: Kirigami.AbstractCard {
+    component Section: Card {
         id: section
 
         property string heading
@@ -350,17 +354,18 @@ Kirigami.ScrollablePage {
                 }
                 Flow {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     spacing: Kirigami.Units.smallSpacing
 
-                    QQC2.Button {
+                    PillButton {
                         visible: !page.installed && page.can.change
                         enabled: page.changeable && page.info.installable === true
                         icon.name: "run-build-install"
                         text: "Vela installieren"
                         onClicked: page.ask("vela-installieren")
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.installed && page.can.logout
                         icon.name: "system-log-out"
                         text: "Abmelden …"
@@ -370,7 +375,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.installed && page.can.change
                         enabled: page.changeable && page.info.running !== true
                         flat: true

@@ -1,6 +1,6 @@
 //! System, nur lesend: Kernel, Grafik und Treiber, Aufräumen, Stand der Aktualisierungen.
 //!
-//! Gelesen wird aus `/proc`, `/sys`, `/usr/lib/modules`, `/var/lib/chwd`, dem Paket-Zwischenspeicher
+//! Gelesen wird aus `/proc`, `/sys`, `/usr/lib/modules`, dem Paket-Zwischenspeicher
 //! und dem Protokoll von pacman, dazu aus der Paketdatenbank (`pacman -Q`, `-Qdtq`, `-Qi`) und – wenn
 //! der Benutzer sie lesen darf – die Liste der Snapshots (`snapper list`). Nichts hier ändert das
 //! System. Die Suche nach Aktualisierungen (`checkupdates`) läuft nur auf Wunsch, weil sie das Netz
@@ -8,7 +8,7 @@
 //!
 //! Seit 0.13 lassen sich von hier aus auch Dinge ändern – nur über zwei fest eingebaute Werkzeuge,
 //! die die App über pkexec aufruft (`helper/` im Quelltext, installiert unter
-//! `/usr/lib/desktop-studio`): `snapshots-lesen` (ohne Passwort, nur lesen) und `system-aendern`
+//! `/usr/lib/mikos-cockpit`): `snapshots-lesen` (ohne Passwort, nur lesen) und `system-aendern`
 //! (Passwort eines Verwalters). Jeder Eingriff wird erst als [`Plan`] gezeigt, dann ausgeführt.
 
 use std::cmp::Ordering;
@@ -53,7 +53,7 @@ impl Places {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Kernel {
-    /// Paketname, etwa `linux-cachyos` (im JSON `name`)
+    /// Paketname, etwa `linux` (im JSON `name`)
     #[serde(rename = "name")]
     pub package: String,
     /// Fassung laut Paketdatenbank, leer wenn unbekannt
@@ -64,7 +64,7 @@ pub struct Kernel {
     pub running: bool,
     /// Ein Kernel mit Langzeitpflege (LTS)?
     pub lts: bool,
-    /// `standard` (linux-cachyos), `lts` (linux-cachyos-lts) oder leer für andere Kernel
+    /// `standard` (linux), `lts` (linux-lts), `lqx` (linux-lqx) oder leer für andere Kernel
     pub kind: String,
     /// Lässt er sich hier entfernen? Nur Standard und LTS, nie der laufende, nie der letzte.
     pub removable: bool,
@@ -86,13 +86,13 @@ pub struct Kernels {
     pub reboot: bool,
     /// Ist ein LTS-Kernel installiert (als Reserve)?
     pub lts: bool,
-    /// Was sich installieren ließe, in dieser Reihenfolge: LTS (Reserve), Standard, BORE, Liquorix
+    /// Was sich installieren ließe, in dieser Reihenfolge: LTS (Reserve), Standard, Liquorix
     pub offer: Vec<KernelOffer>,
     /// Steht die Paketquelle von Liquorix in /etc/pacman.conf?
     pub liquorix_source: bool,
-    /// … und zwar von Desktop Studio eingetragen (nur dann trägt die Seite sie auch wieder aus)
+    /// … und zwar von MikOS Cockpit eingetragen (nur dann trägt die Seite sie auch wieder aus)
     pub liquorix_ours: bool,
-    /// Von Desktop Studio eingetragen, aber kein Liquorix-Kernel mehr da: austragen anbieten
+    /// Von MikOS Cockpit eingetragen, aber kein Liquorix-Kernel mehr da: austragen anbieten
     pub liquorix_leftover: bool,
 }
 
@@ -100,7 +100,7 @@ pub struct Kernels {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KernelOffer {
-    /// `standard`, `lts`, `bore` oder `lqx`
+    /// `standard`, `lts` oder `lqx`
     pub kind: String,
     /// Paketname
     pub package: String,
@@ -135,11 +135,12 @@ pub struct Gpu {
     pub driver: String,
     /// die Karte, mit der der Rechner startet
     pub primary: bool,
-    /// das Treiberprofil von CachyOS (chwd), das zu ihr passt
+    /// die Hardware-Regel, nach der sich die Pakete richten (`grafik-intel`, `grafik-nvidia`,
+    /// `vm-vmware` …; leer, wenn keine passt)
     pub profile: String,
-    /// Ist dieses Profil eingerichtet?
+    /// Sind alle Pakete dafür installiert?
     pub profile_installed: bool,
-    /// die wichtigsten Pakete des Profils und ob sie installiert sind
+    /// die wichtigsten Pakete für diese Karte und ob sie installiert sind
     pub packages: Vec<Package>,
 }
 
@@ -157,36 +158,19 @@ pub struct Device {
     pub ids: String,
 }
 
-/// Ein eingerichtetes Treiberprofil von chwd.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Profile {
-    /// Name des Profils
-    pub name: String,
-    /// Beschreibung (englisch, wie chwd sie mitbringt)
-    pub description: String,
-}
-
 /// Grafik und Treiber.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Drivers {
-    /// Fassung von chwd, leer wenn nicht installiert
-    pub chwd: String,
-    /// eingerichtete Treiberprofile
-    pub profiles: Vec<Profile>,
     /// Grafikkarten
     pub gpus: Vec<Gpu>,
     /// Netzwerk-, Grafik-, WLAN- und Audiogeräte ohne Treiber
     pub unbound: Vec<Device>,
-    /// Kernel, zu denen das NVIDIA-Modul fehlt
+    /// Kernel, zu denen das NVIDIA-Modul fehlt (nur, wenn das System die fertigen Module je Kernel
+    /// nutzt; mit DKMS gibt es das nicht)
     pub nvidia_missing: Vec<String>,
-    /// Was sich beheben ließe: `chwd` (ein Treiberprofil fehlt, chwd richtet es ein), `pakete`
-    /// (Pakete eines Profils fehlen) oder leer
-    pub fix: String,
-    /// die fehlenden Pakete bei `pakete`
-    pub fix_packages: Vec<String>,
-    /// Kernel (`standard`/`lts`), zu denen sich das NVIDIA-Modul nachinstallieren ließe
+    /// Kernel (`standard`/`lts`), zu denen sich das NVIDIA-Modul nachinstallieren ließe (für
+    /// Liquorix gibt es keins – dort geht NVIDIA nur über DKMS)
     pub nvidia_fix: Vec<String>,
 }
 
@@ -294,6 +278,38 @@ pub struct Boot {
     pub boot_order: String,
 }
 
+/// Eine zusätzliche Paketquelle, die sich über die Seite einbinden lässt (feste Liste, seit 0.19).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceOffer {
+    /// Kennung und Name des Abschnitts in pacman.conf (`chaotic-aur`)
+    pub id: String,
+    /// Name für die Anzeige
+    pub name: String,
+    /// was die Quelle ist
+    pub about: String,
+    /// was man vorher wissen sollte
+    pub warning: String,
+    /// Seite der Quelle
+    pub url: String,
+    /// steht in /etc/pacman.conf
+    pub enabled: bool,
+    /// von MikOS Cockpit eingetragen (dann lässt sie sich hier auch wieder austragen)
+    pub ours: bool,
+    /// Quelle von Arch Linux selbst (multilib) – keine fremde
+    pub official: bool,
+}
+
+/// Paketquellen: was pacman kennt und was sich dazunehmen lässt.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sources {
+    /// die Abschnitte in /etc/pacman.conf, in der Reihenfolge der Datei (vorn gewinnt)
+    pub active: Vec<String>,
+    /// die Quellen, die die Seite anbietet
+    pub offers: Vec<SourceOffer>,
+}
+
 /// Alles zusammen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -304,8 +320,14 @@ pub struct State {
     pub boot: Boot,
     /// Grafik und Treiber
     pub drivers: Drivers,
+    /// Hardware: was für die Geräte zusätzlich gebraucht wird (Regeln, seit 0.18)
+    pub hardware: crate::hardware::Hardware,
     /// Aufräumen
     pub cleanup: Cleanup,
+    /// Paketquellen
+    pub sources: Sources,
+    /// Energie und Akku (seit 0.27)
+    pub power: crate::power::Power,
     /// Aktualisierungen
     pub updates: Updates,
     /// Was sich nicht lesen ließ
@@ -321,7 +343,7 @@ pub struct State {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Abilities {
-    /// Das Werkzeug für Änderungen ist da (`/usr/lib/desktop-studio/system-aendern`).
+    /// Das Werkzeug für Änderungen ist da (`/usr/lib/mikos-cockpit/system-aendern`).
     pub change: bool,
     /// `paccache` ist da (pacman-contrib) – für das Aufräumen des Zwischenspeichers.
     pub paccache: bool,
@@ -329,7 +351,7 @@ pub struct Abilities {
     pub flatpak: bool,
 }
 
-/// Die beiden Werkzeuge, die über pkexec laufen. Sie gehören zum Paket mikos-desktop-studio;
+/// Die beiden Werkzeuge, die über pkexec laufen. Sie gehören zum Paket mikos-cockpit;
 /// zum Testen nennen die Vorgaben einen anderen Ordner (`SYSTEM_TOOL_DIR`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tools {
@@ -339,17 +361,19 @@ pub struct Tools {
     pub change: Option<PathBuf>,
     /// `bootmenue-lesen`
     pub boot: Option<PathBuf>,
+    /// die Hardware-Regeln neben den Werkzeugen (`hardware-regeln`, seit 0.18)
+    pub rules: Option<PathBuf>,
 }
 
 /// Wo die Werkzeuge liegen.
-pub const TOOL_DIR: &str = "/usr/lib/desktop-studio";
+pub const TOOL_DIR: &str = "/usr/lib/mikos-cockpit";
 
 impl Tools {
     /// Die Werkzeuge, wenn sie da sind und sicher aussehen (nur für ihren Besitzer schreibbar).
     pub fn find(defaults: Option<&Defaults>) -> Self {
         let dir = PathBuf::from(defaults.and_then(|d| d.get("SYSTEM_TOOL_DIR")).unwrap_or(TOOL_DIR));
         let at = |name: &str| Some(dir.join(name)).filter(|p| trusted_tool(p));
-        Self { read: at("snapshots-lesen"), change: at("system-aendern"), boot: at("bootmenue-lesen") }
+        Self { read: at("snapshots-lesen"), change: at("system-aendern"), boot: at("bootmenue-lesen"), rules: at(crate::hardware::RULES_FILE) }
     }
 }
 
@@ -384,7 +408,17 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     let conf = std::fs::read_to_string(places.at("/etc/pacman.conf")).unwrap_or_default();
     kernels.liquorix_source = conf.lines().any(|l| l.trim() == "[liquorix]");
     kernels.liquorix_ours = conf.lines().any(|l| l.starts_with(LIQUORIX_MARK));
-    let drivers = read_drivers(places, &installed, &kernels);
+    let rules = match tools.rules.as_ref().map(|p| std::fs::read_to_string(p).map_err(|e| e.to_string()).and_then(|t| crate::hardware::parse_rules(&t))) {
+        Some(Ok(rules)) => Some(rules),
+        Some(Err(e)) => {
+            notes.push(format!("Die Hardware-Regeln ließen sich nicht lesen: {e}"));
+            None
+        }
+        None => None,
+    };
+    let drivers = read_drivers(places, &installed, &kernels, rules.as_deref().unwrap_or_default());
+    let kernel_names: Vec<String> = kernels.installed.iter().map(|k| k.package.clone()).collect();
+    let hardware = crate::hardware::read(runner, places, rules.as_deref(), &installed, &kernel_names);
     let orphans = read_orphans(runner, &mut notes);
     let cleanup = Cleanup {
         orphans_bytes: orphans.iter().map(|o| o.size).sum(),
@@ -399,7 +433,9 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
         flatpak: places.at("/usr/bin/flatpak").is_file(),
     };
     let boot = read_boot(runner, places, tools);
-    let mut state = State { kernels, boot, drivers, cleanup, updates, notes, can, installed };
+    let sources = read_sources(&conf);
+    let power = crate::power::read(places, &installed);
+    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, notes, can, installed };
     offers(&mut state);
     state
 }
@@ -459,7 +495,7 @@ pub fn parse_boot(text: &str, target: Option<&str>) -> Boot {
         .or_else(|| entries.iter().find(|e| e.0 == 2 && !e.3.is_empty()).map(|e| e.2.clone()))
         .unwrap_or_default();
     let kernels: Vec<String> = entries.iter().filter(|e| e.0 == 2 && e.2 == os && !e.3.is_empty()).map(|e| e.3.clone()).collect();
-    // ohne Wahl: default_entry als Nummer (gezählt über alle Einträge) oder als Pfad „MikOS/linux-cachyos“
+    // ohne Wahl: default_entry als Nummer (gezählt über alle Einträge) oder als Pfad „MikOS/linux“
     let pointed = if let Ok(n) = default_entry.parse::<usize>() {
         entries.get(n.saturating_sub(1))
     } else if let Some((dir, name)) = default_entry.split_once('/') {
@@ -589,16 +625,14 @@ fn offers(state: &mut State) {
     }
     k.liquorix_leftover = k.liquorix_ours && !installed.is_empty() && !installed.contains_key("linux-lqx");
     let d = &mut state.drivers;
-    if !d.chwd.is_empty() && d.gpus.iter().any(|g| !g.profile_installed) {
-        d.fix = "chwd".to_string();
-    } else {
-        let missing: BTreeSet<String> = d.gpus.iter().flat_map(|g| g.packages.iter()).filter(|p| p.version.is_empty()).map(|p| p.name.clone()).collect();
-        if !missing.is_empty() {
-            d.fix = "pakete".to_string();
-            d.fix_packages = missing.into_iter().collect();
-        }
-    }
-    d.nvidia_fix = d.nvidia_missing.iter().map(|p| kernel_kind(p)).filter(|k| !k.is_empty()).map(str::to_string).collect();
+    d.nvidia_fix = d
+        .nvidia_missing
+        .iter()
+        .filter(|p| nvidia_module(p).is_some())
+        .map(|p| kernel_kind(p))
+        .filter(|k| !k.is_empty())
+        .map(str::to_string)
+        .collect();
 }
 
 /// `pacman -Q`: Paketname → Fassung.
@@ -618,21 +652,31 @@ pub(crate) fn read_trimmed(path: &Path) -> String {
     std::fs::read_to_string(path).map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
-/// Die Kernel, die die Seite anbietet (Mike, 10.12.: Standard und LTS, dazu BORE und Liquorix):
-/// Art, Paket, Bezeichnung, Beschreibung – in der Reihenfolge der Anzeige.
-const KERNELS: [(&str, &str, &str, &str); 4] = [
-    ("lts", "linux-cachyos-lts", "Reserve-Kernel (LTS)", "Langzeitpflege, wenige Änderungen – zum Ausweichen, wenn ein neuer Kernel nicht startet."),
-    ("standard", "linux-cachyos", "Standard-Kernel", "Der Kernel von CachyOS, mit dem MikOS kommt."),
-    ("bore", "linux-cachyos-bore", "BORE-Kernel", "CachyOS mit dem BORE-Scheduler: auf schnelle Reaktion am Desktop und beim Spielen ausgelegt."),
+/// Die Kernel, die die Seite anbietet (Mike, 12.12.: auf Arch der Kernel von Arch und der LTS-Kernel,
+/// dazu Liquorix zum Installieren): Art, Paket, Bezeichnung, Beschreibung – in der Reihenfolge der Anzeige.
+const KERNELS: [(&str, &str, &str, &str); 3] = [
+    ("lts", "linux-lts", "Reserve-Kernel (LTS)", "Langzeitpflege, wenige Änderungen – zum Ausweichen, wenn ein neuer Kernel nicht startet."),
+    ("standard", "linux", "Standard-Kernel", "Der Kernel von Arch Linux, mit dem MikOS kommt."),
     ("lqx", "linux-lqx", "Liquorix-Kernel", "Desktop-Kernel auf Zen-Basis aus der eigenen Paketquelle von Liquorix (liquorix.net)."),
 ];
+
+/// Das fertige NVIDIA-Modul zu einem Kernel aus den Paketquellen von Arch (je Kernel ein Paket).
+/// Für andere Kernel gibt es keins; dort geht NVIDIA nur über DKMS (`nvidia-open-dkms`, das sich
+/// mit den fertigen Modulen ausschließt).
+fn nvidia_module(kernel: &str) -> Option<&'static str> {
+    match kernel {
+        "linux" => Some("nvidia-open"),
+        "linux-lts" => Some("nvidia-open-lts"),
+        _ => None,
+    }
+}
 
 /// Fingerabdruck des Schlüssels von Liquorix (Steven Barrett) – derselbe wie im Werkzeug.
 pub const LIQUORIX_KEY: &str = "C5ADB4F3FEBBCE27A3E54D7D9AE4078033F8024D";
 /// So beginnt der Abschnitt, den das Werkzeug in /etc/pacman.conf einträgt.
-const LIQUORIX_MARK: &str = "# >>> Liquorix – von Desktop Studio eingetragen";
+const LIQUORIX_MARK: &str = "# >>> Liquorix – von MikOS Cockpit eingetragen";
 
-/// `standard`, `lts`, `bore`, `lqx` oder leer.
+/// `standard`, `lts`, `lqx` oder leer.
 fn kernel_kind(package: &str) -> &'static str {
     KERNELS.iter().find(|(_, p, _, _)| *p == package).map_or("", |(k, _, _, _)| k)
 }
@@ -778,69 +822,12 @@ fn vendor_name(id: u16, from_ids: Option<&String>) -> String {
     from_ids.cloned().unwrap_or_else(|| format!("{id:04x}"))
 }
 
-/// Das Treiberprofil von chwd, das zu einer Grafikkarte passt, und seine wichtigsten Pakete.
-fn gpu_profile(vendor: u16, driver: &str, installed: &BTreeMap<String, String>) -> (&'static str, &'static [&'static str]) {
-    match vendor {
-        0x1002 => ("amd", &["mesa", "vulkan-radeon"]),
-        0x8086 => ("intel", &["mesa", "vulkan-intel"]),
-        0x10de if driver == "nvidia" || (driver != "nouveau" && installed.contains_key("nvidia-utils")) => ("nvidia", &["nvidia-utils"]),
-        0x10de => ("nouveau", &["mesa"]),
-        0x80ee => ("virtualbox", &["virtualbox-guest-utils"]),
-        0x15ad => ("vmware", &["open-vm-tools"]),
-        0x1af4 | 0x1b36 | 0x1013 | 0x1234 => ("qemu", &["vulkan-virtio", "spice-vdagent", "qemu-guest-agent"]),
-        _ => ("fallback", &["mesa", "vulkan-swrast"]),
-    }
-}
-
-/// Eingerichtete Profile: `/var/lib/chwd/local/{pci,usb}/<ordner>/profiles.toml`.
-fn read_chwd_profiles(places: &Places) -> Vec<Profile> {
-    let mut out = Vec::new();
-    for bus in ["pci", "usb"] {
-        let Ok(dir) = std::fs::read_dir(places.at(&format!("/var/lib/chwd/local/{bus}"))) else { continue };
-        let mut files: Vec<PathBuf> = dir.flatten().map(|e| e.path().join("profiles.toml")).filter(|p| p.is_file()).collect();
-        files.sort();
-        for file in files {
-            out.extend(parse_profiles(&std::fs::read_to_string(&file).unwrap_or_default()));
-        }
-    }
-    out
-}
-
-/// Abschnitte (`[name]`) und ihre Beschreibung (`desc = …`) aus einer Profildatei von chwd.
-/// Mehrzeilige Zeichenketten (`"""…"""`, darin Shell-Code) werden übersprungen.
-fn parse_profiles(text: &str) -> Vec<Profile> {
-    let mut out: Vec<Profile> = Vec::new();
-    let mut in_block = false;
-    for line in text.lines() {
-        let quotes = line.matches("\"\"\"").count() + line.matches("'''").count();
-        if in_block {
-            in_block = quotes % 2 == 0;
-            continue;
-        }
-        let t = line.trim();
-        if t.starts_with('[') && !t.starts_with("[[") && t.ends_with(']') {
-            let name = t[1..t.len() - 1].trim().trim_matches(|c| c == '"' || c == '\'').to_string();
-            out.push(Profile { name, description: String::new() });
-        } else if let Some(value) = t.strip_prefix("desc").map(str::trim_start).and_then(|v| v.strip_prefix('=')) {
-            if let Some(last) = out.last_mut() {
-                last.description = value.trim().trim_matches(|c| c == '"' || c == '\'').to_string();
-            }
-        }
-        if quotes % 2 == 1 {
-            in_block = true;
-        }
-    }
-    out.retain(|p| !p.name.is_empty());
-    out
-}
-
-fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: &Kernels) -> Drivers {
+fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: &Kernels, rules: &[crate::hardware::Rule]) -> Drivers {
     let devices = read_pci(places);
     let gpu = |d: &PciDevice| d.class >> 16 == 0x03;
     let checked = |d: &PciDevice| matches!(d.class >> 16, 0x02 | 0x03 | 0x0d) || d.class >> 8 == 0x0403;
     let wanted: BTreeSet<(u16, u16)> = devices.iter().filter(|d| gpu(d) || (checked(d) && d.driver.is_empty())).map(|d| (d.vendor, d.device)).collect();
     let (vendors, names) = pci_names(&places.at("/usr/share/hwdata/pci.ids"), &wanted);
-    let profiles = read_chwd_profiles(places);
     let label = |d: &PciDevice| {
         let vendor = vendor_name(d.vendor, vendors.get(&d.vendor));
         let name = names.get(&(d.vendor, d.device)).cloned().unwrap_or_else(|| format!("Gerät {:04x}", d.device));
@@ -851,8 +838,20 @@ fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: 
     for d in &devices {
         if gpu(d) {
             let (vendor, name, ids) = label(d);
-            let (profile, packages) = gpu_profile(d.vendor, &d.driver, installed);
-            let profile_installed = profiles.iter().any(|p| if profile == "nvidia" { p.name.starts_with("nvidia") } else { p.name == profile });
+            // die erste Regel (Grafik oder virtuelle Maschine), die zu dieser Karte passt
+            let rule = rules.iter().find(|r| r.matches_pci(d.vendor, d.device, d.class, &d.driver));
+            let packages: Vec<Package> = rule
+                .map(|r| {
+                    r.packages
+                        .iter()
+                        .map(|alts| {
+                            let have = alts.iter().find(|a| installed.contains_key(*a)).unwrap_or(&alts[0]);
+                            Package { name: have.clone(), version: installed.get(have).cloned().unwrap_or_default() }
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let profile_installed = packages.iter().all(|p| !p.version.is_empty());
             gpus.push(Gpu {
                 slot: d.slot.clone(),
                 vendor,
@@ -860,12 +859,9 @@ fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: 
                 ids,
                 driver: d.driver.clone(),
                 primary: d.primary,
-                profile: profile.to_string(),
+                profile: rule.map(|r| r.id.clone()).unwrap_or_default(),
                 profile_installed,
-                packages: packages
-                    .iter()
-                    .map(|p| Package { name: (*p).to_string(), version: installed.get(*p).cloned().unwrap_or_default() })
-                    .collect(),
+                packages,
             });
         }
         if checked(d) && d.driver.is_empty() {
@@ -879,14 +875,16 @@ fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: 
             unbound.push(Device { slot: d.slot.clone(), kind: kind.to_string(), name: format!("{vendor} {name}"), ids });
         }
     }
-    // NVIDIA: Zu jedem Kernel gehört ein passendes Modul (bei CachyOS je Kernel ein Paket, sonst DKMS).
-    let nvidia = gpus.iter().any(|g| g.profile == "nvidia");
+    // NVIDIA: Zu jedem Kernel gehört ein passendes Modul – mit DKMS für alle, sonst je Kernel ein
+    // Paket. Ist noch gar keins da, übernimmt das die Hardware-Regel (DKMS).
+    let nvidia = gpus.iter().any(|g| g.profile == "grafik-nvidia");
     let dkms = installed.keys().any(|p| p.contains("nvidia") && p.ends_with("-dkms"));
-    let nvidia_missing = if nvidia && !dkms {
+    let modules = KERNELS.iter().any(|(_, k, _, _)| nvidia_module(k).is_some_and(|m| installed.contains_key(m)));
+    let nvidia_missing = if nvidia && !dkms && modules {
         kernels
             .installed
             .iter()
-            .filter(|k| !installed.contains_key(&format!("{}-nvidia-open", k.package)) && !installed.contains_key(&format!("{}-nvidia", k.package)))
+            .filter(|k| !nvidia_module(&k.package).is_some_and(|m| installed.contains_key(m)))
             .map(|k| k.package.clone())
             .collect::<BTreeSet<_>>()
             .into_iter()
@@ -895,8 +893,6 @@ fn read_drivers(places: &Places, installed: &BTreeMap<String, String>, kernels: 
         Vec::new()
     };
     Drivers {
-        chwd: installed.get("chwd").cloned().unwrap_or_default(),
-        profiles,
         gpus,
         unbound,
         nvidia_missing,
@@ -1235,6 +1231,58 @@ pub fn pending_json(list: &[Pending]) -> String {
 
 // --- Ändern: erst zeigen, dann tun -----------------------------------------------------------
 
+// --- Zusätzliche Paketquellen ------------------------------------------------------------------
+
+/// Primärschlüssel von Chaotic-AUR (Pedro Henrique Lara Campos), wie ihn aur.chaotic.cx nennt
+/// (3056513887B78AEB); mit ihm sind chaotic-keyring und chaotic-mirrorlist signiert.
+pub const CHAOTIC_KEY: &str = "EF925EA60F33D0CB85C44AD13056513887B78AEB";
+
+/// Die Quellen, die die Seite anbietet: Kennung, Name, Beschreibung, Hinweis, Seite, Anfang der
+/// Markierung in pacman.conf (dieselbe wie im Werkzeug `helper/system-aendern`). Quellen von
+/// Arch Linux selbst stehen in `OFFICIAL`.
+const SOURCES: [(&str, &str, &str, &str, &str, &str); 2] = [(
+    "chaotic-aur",
+    "Chaotic-AUR",
+    "Fertig gebaute Pakete aus dem AUR (dem Sammelbecken der Arch-Nutzer) – vieles, was es bei Arch Linux nicht gibt, ohne selbst zu bauen.",
+    "Inoffizielle Quelle: Die Pakete baut ein Automat aus Bauanleitungen von Nutzern; weder Arch Linux noch MikOS prüfen sie. \
+     Wer die Quelle kontrolliert, kann Programme auf diesen Rechner bringen – nur einbinden, wenn daraus wirklich etwas gebraucht wird.",
+    "https://aur.chaotic.cx",
+    "# >>> Chaotic-AUR – von MikOS Cockpit eingetragen",
+), (
+    "multilib",
+    "multilib",
+    "32-Bit-Programme und -Bibliotheken von Arch Linux – gebraucht vor allem für Steam, Wine und ältere Spiele.",
+    "Offizielle Quelle von Arch Linux, mit denselben Schlüsseln geprüft wie core und extra.",
+    "https://wiki.archlinux.org/title/Official_repositories#multilib",
+    "# >>> multilib – von MikOS Cockpit eingetragen",
+)];
+
+/// Quellen aus `SOURCES`, die von Arch Linux selbst stammen.
+const OFFICIAL: [&str; 1] = ["multilib"];
+
+/// Die Paketquellen aus dem Text von /etc/pacman.conf.
+fn read_sources(conf: &str) -> Sources {
+    let active: Vec<String> = conf
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix('[')?.strip_suffix(']').map(str::to_string))
+        .filter(|name| name != "options")
+        .collect();
+    let offers = SOURCES
+        .iter()
+        .map(|(id, name, about, warning, url, mark)| SourceOffer {
+            id: id.to_string(),
+            name: name.to_string(),
+            about: about.to_string(),
+            warning: warning.to_string(),
+            url: url.to_string(),
+            enabled: active.iter().any(|a| a == id),
+            ours: conf.lines().any(|l| l.starts_with(mark)),
+            official: OFFICIAL.contains(id),
+        })
+        .collect();
+    Sources { active, offers }
+}
+
 /// Was ein Eingriff tun würde, in Worten – für die Rückfrage vor dem Ausführen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1259,8 +1307,8 @@ pub(crate) const SNAPSHOT_NOTE: &str = "Vorher entsteht ein Snapshot (snap-pac);
 /// Die Pakete, die beim Installieren eines Kernels dazukommen – dieselbe Regel wie im Werkzeug
 /// (`helper/system-aendern`): Kopfdateien, wenn schon welche da sind oder ein DKMS-Modul sie braucht;
 /// bei NVIDIA das Modul in derselben Art wie beim vorhandenen Kernel.
-/// Für linux-lqx gibt es kein fertiges NVIDIA-Modul: Nutzt das System die Modul-Pakete von
-/// CachyOS (statt DKMS), ist das ein Fehler.
+/// Für linux-lqx gibt es kein fertiges NVIDIA-Modul: Nutzt das System die fertigen Module von Arch
+/// (`nvidia-open`, `nvidia-open-lts`) statt DKMS, ist das ein Fehler.
 fn kernel_packages(kernel: &str, installed: &BTreeMap<String, String>) -> Result<Vec<String>, String> {
     let mut list = vec![kernel.to_string()];
     let has = |p: &str| installed.contains_key(p);
@@ -1268,19 +1316,15 @@ fn kernel_packages(kernel: &str, installed: &BTreeMap<String, String>) -> Result
     if headers {
         list.push(format!("{kernel}-headers"));
     }
-    let cachyos = KERNELS.iter().filter(|(_, k, _, _)| k.starts_with("linux-cachyos"));
-    let nvidia = if cachyos.clone().any(|(_, k, _, _)| has(&format!("{k}-nvidia-open"))) {
-        "-nvidia-open"
-    } else if cachyos.clone().any(|(_, k, _, _)| has(&format!("{k}-nvidia"))) {
-        "-nvidia"
-    } else {
-        ""
-    };
-    if !nvidia.is_empty() {
-        if !kernel.starts_with("linux-cachyos") {
-            return Err(format!("Für {kernel} gibt es kein fertiges NVIDIA-Modul (nur über DKMS) – mit diesem Kernel liefe die Grafik nicht."));
-        }
-        list.push(format!("{kernel}{nvidia}"));
+    let modules = KERNELS.iter().any(|(_, k, _, _)| nvidia_module(k).is_some_and(has));
+    if modules {
+        let Some(module) = nvidia_module(kernel) else {
+            return Err(format!(
+                "Für {kernel} gibt es kein fertiges NVIDIA-Modul – mit diesem Kernel liefe die Grafik nicht. Das ginge nur, \
+                 wenn der NVIDIA-Treiber auf DKMS umgestellt wird (nvidia-open-dkms statt nvidia-open und nvidia-open-lts)."
+            ));
+        };
+        list.push(module.to_string());
     }
     Ok(list)
 }
@@ -1289,7 +1333,7 @@ fn kernel_packages(kernel: &str, installed: &BTreeMap<String, String>) -> Result
 /// den gelesenen Stand (und im Werkzeug noch einmal gegen das System).
 pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String> {
     if !state.can.change {
-        return Err("Das Werkzeug für Änderungen fehlt (/usr/lib/desktop-studio/system-aendern) – mikos-desktop-studio neu installieren.".into());
+        return Err("Das Werkzeug für Änderungen fehlt (/usr/lib/mikos-cockpit/system-aendern) – mikos-cockpit neu installieren.".into());
     }
     let one = || items.first().map(String::as_str).unwrap_or("");
     match kind {
@@ -1387,7 +1431,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 lines.push("Paketquelle liquorix.net am Ende von /etc/pacman.conf eintragen".to_string());
                 lines.push(format!("ihrem Schlüssel vertrauen: {} (Steven Barrett, Liquorix)", spaced(LIQUORIX_KEY)));
             }
-            let from = if lqx { "aus der Paketquelle von Liquorix" } else { "aus den Paketquellen von CachyOS" };
+            let from = if lqx { "aus der Paketquelle von Liquorix" } else { "aus den Paketquellen von Arch Linux" };
             lines.extend(packages.iter().map(|p| format!("{p} ({from})")));
             Ok(Plan {
                 title,
@@ -1426,9 +1470,9 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                     format!("{} ist der letzte Kernel und bleibt.", kernel.package)
                 });
             }
-            let packages: Vec<String> = ["", "-headers", "-nvidia-open", "-nvidia"]
-                .iter()
-                .map(|suffix| format!("{}{suffix}", kernel.package))
+            let packages: Vec<String> = [kernel.package.clone(), format!("{}-headers", kernel.package)]
+                .into_iter()
+                .chain(nvidia_module(&kernel.package).map(str::to_string))
                 .filter(|p| state.installed.contains_key(p))
                 .collect();
             let mut lines: Vec<String> = packages.iter().map(|p| format!("{p} {}", state.installed.get(p).map_or("", String::as_str))).collect();
@@ -1458,7 +1502,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 return Err("linux-lqx ist noch installiert – erst den Kernel entfernen.".into());
             }
             if !state.kernels.liquorix_ours {
-                return Err("Die Paketquelle von Liquorix wurde nicht von Desktop Studio eingetragen – sie bleibt, wie sie ist.".into());
+                return Err("Die Paketquelle von Liquorix wurde nicht von MikOS Cockpit eingetragen – sie bleibt, wie sie ist.".into());
             }
             Ok(Plan {
                 title: "Paketquelle von Liquorix austragen?".into(),
@@ -1472,40 +1516,122 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 args: vec!["liquorix-entfernen".into()],
             })
         }
-        "treiber" => {
-            if state.drivers.fix != "chwd" {
-                return Err("Die Treiberprofile sind schon eingerichtet.".into());
+        "quelle-einbinden" | "quelle-entfernen" => {
+            let offer = state.sources.offers.iter().find(|o| o.id == one()).ok_or_else(|| format!("Unbekannte Paketquelle: {}", one()))?;
+            let (id, name) = (&offer.id, &offer.name);
+            if kind == "quelle-einbinden" {
+                if offer.enabled {
+                    return Err(format!("{name} ist schon eingebunden."));
+                }
+                if offer.official {
+                    return Ok(Plan {
+                        title: format!("Paketquelle {name} einbinden?"),
+                        lines: vec![
+                            format!("Paketliste von [{id}] laden (Server wie bei core und extra)"),
+                            format!("Abschnitt [{id}] am Ende von /etc/pacman.conf eintragen"),
+                        ],
+                        note: format!("{} Vorher entsteht ein Snapshot.", offer.warning),
+                        confirm: "Einbinden".into(),
+                        done: format!(
+                            "{name} ist eingebunden. Vor dem ersten Installieren daraus bitte das System aktualisieren, \
+                             damit 32-Bit- und 64-Bit-Pakete zueinander passen."
+                        ),
+                        args: vec!["quelle-einbinden".into(), id.clone()],
+                    });
+                }
+                return Ok(Plan {
+                    title: format!("Paketquelle {name} einbinden?"),
+                    lines: vec![
+                        format!("dem Schlüssel von {name} vertrauen: {}", spaced(CHAOTIC_KEY)),
+                        "chaotic-keyring und chaotic-mirrorlist installieren (weitere Schlüssel der Quelle, Liste ihrer Server)".into(),
+                        format!("Abschnitt [{id}] am Ende von /etc/pacman.conf eintragen"),
+                    ],
+                    note: format!(
+                        "{} Die Quelle steht am Ende: Gibt es ein Paket auch bei Arch Linux oder MikOS, gilt weiter deren Fassung. \
+                         Vorher entsteht ein Snapshot.",
+                        offer.warning
+                    ),
+                    confirm: "Einbinden".into(),
+                    done: format!("{name} ist eingebunden. Pakete daraus installiert „sudo pacman -S <Name>“; sie werden mit dem System aktualisiert."),
+                    args: vec!["quelle-einbinden".into(), id.clone()],
+                });
+            }
+            if !offer.enabled {
+                return Err(format!("{name} ist nicht eingebunden."));
+            }
+            if !offer.ours {
+                return Err(format!("{name} wurde nicht von MikOS Cockpit eingetragen – die Quelle bleibt, wie sie ist."));
+            }
+            if offer.official {
+                return Ok(Plan {
+                    title: format!("Paketquelle {name} austragen?"),
+                    lines: vec![format!("Abschnitt [{id}] aus /etc/pacman.conf entfernen")],
+                    note: "Pakete, die aus dieser Quelle installiert sind, bleiben – sie bekommen dann aber keine Aktualisierungen mehr. \
+                           Das Werkzeug nennt sie am Ende."
+                        .into(),
+                    confirm: "Austragen".into(),
+                    done: format!("{name} ist ausgetragen."),
+                    args: vec!["quelle-entfernen".into(), id.clone()],
+                });
             }
             Ok(Plan {
-                title: "Treiber einrichten?".into(),
-                lines: state
-                    .drivers
-                    .gpus
-                    .iter()
-                    .filter(|g| !g.profile_installed)
-                    .map(|g| format!("{} {}: Profil „{}“ erwartet", g.vendor, g.name, g.profile))
-                    .collect(),
-                note: format!(
-                    "Das übernimmt chwd von CachyOS (chwd -a): Es wählt für jedes Gerät das passende Profil und installiert \
-                     dessen Pakete. Danach neu starten. {SNAPSHOT_NOTE}"
-                ),
-                confirm: "Einrichten".into(),
-                done: "Die Treiber sind eingerichtet. Bitte neu starten.".into(),
-                args: vec!["treiber".into()],
+                title: format!("Paketquelle {name} austragen?"),
+                lines: vec![
+                    format!("Abschnitt [{id}] aus /etc/pacman.conf entfernen"),
+                    "chaotic-keyring und chaotic-mirrorlist entfernen".into(),
+                    format!("Schlüssel {} wieder herausnehmen (wenn die Seite ihn eingetragen hat)", spaced(CHAOTIC_KEY)),
+                ],
+                note: "Pakete, die aus dieser Quelle installiert sind, bleiben – sie bekommen dann aber keine Aktualisierungen mehr. \
+                       Das Werkzeug nennt sie am Ende."
+                    .into(),
+                confirm: "Austragen".into(),
+                done: format!("{name} ist ausgetragen."),
+                args: vec!["quelle-entfernen".into(), id.clone()],
             })
         }
-        "treiber-pakete" => {
-            if state.drivers.fix != "pakete" || state.drivers.fix_packages.is_empty() {
-                return Err("Es fehlen keine Grafikpakete.".into());
+        "hardware-einrichten" => {
+            let hw = &state.hardware;
+            if !hw.rules {
+                return Err("Die Hardware-Regeln fehlen (/usr/lib/mikos-cockpit/hardware-regeln) – mikos-cockpit neu installieren.".into());
             }
-            let packages = &state.drivers.fix_packages;
+            // ohne Auswahl: alles, was fehlt
+            let wanted: Vec<&crate::hardware::Item> = if items.is_empty() {
+                hw.items.iter().filter(|i| !i.ok).collect()
+            } else {
+                let mut out = Vec::new();
+                for id in items {
+                    let item = hw.items.iter().find(|i| i.id == *id).ok_or_else(|| format!("„{id}“ trifft auf diesen Rechner nicht zu."))?;
+                    if item.ok {
+                        return Err(format!("{} ist schon eingerichtet.", item.name));
+                    }
+                    out.push(item);
+                }
+                out
+            };
+            if wanted.is_empty() {
+                return Err("Für die Hardware fehlt nichts.".into());
+            }
+            let mut lines = Vec::new();
+            let mut hints = Vec::new();
+            for item in &wanted {
+                let parts = item.todo();
+                lines.push(format!("{} – {}: {}", item.area, item.name, parts.join("; ")));
+                if !item.hint.is_empty() {
+                    hints.push(item.hint.clone());
+                }
+            }
+            hints.dedup();
             Ok(Plan {
-                title: "Fehlende Grafikpakete installieren?".into(),
-                lines: packages.iter().map(|p| format!("{p} (aus den Paketquellen)")).collect(),
-                note: format!("Sie gehören zum Treiberprofil der Grafikkarte. {SNAPSHOT_NOTE}"),
-                confirm: "Installieren".into(),
-                done: format!("Installiert: {}.", packages.join(", ")),
-                args: std::iter::once("treiber-pakete".to_string()).chain(packages.iter().cloned()).collect(),
+                title: if wanted.len() == 1 { format!("{} einrichten?", wanted[0].name) } else { format!("Hardware einrichten ({} Punkte)?", wanted.len()) },
+                lines,
+                note: format!(
+                    "Die Pakete kommen aus den Paketquellen von Arch Linux. {}{SNAPSHOT_NOTE} Ist das System nicht aktuell, lädt pacman die \
+                     Pakete nicht – dann erst aktualisieren (sudo pacman -Syu) und noch einmal versuchen.",
+                    hints.iter().map(|h| format!("{h} ")).collect::<String>()
+                ),
+                confirm: "Einrichten".into(),
+                done: format!("Eingerichtet: {}.", wanted.iter().map(|i| i.name.as_str()).collect::<Vec<_>>().join(", ")),
+                args: std::iter::once("hardware-einrichten".to_string()).chain(wanted.iter().map(|i| i.id.clone())).collect(),
             })
         }
         "standard-kernel" => {
@@ -1610,6 +1736,111 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 args: vec!["aktualisieren".into()],
             })
         }
+        // --- Energie und Akku (seit 0.27) ---
+        "energie" => {
+            let p = &state.power;
+            if !p.battery {
+                return Err("Dieser Rechner hat keinen Akku – die Energieverwaltung bleibt, wie sie ist.".into());
+            }
+            match one() {
+                "tlp" => {
+                    if p.manager == "tlp" && !p.switcher_missing {
+                        return Err("TLP ist schon eingerichtet.".into());
+                    }
+                    let mut lines = Vec::new();
+                    if state.installed.contains_key("power-profiles-daemon") {
+                        lines.push("power-profiles-daemon ausschalten und entfernen (beide zugleich vertragen sich nicht)".into());
+                    }
+                    lines.push("tlp und tlp-pd installieren".into());
+                    lines.push("tlp.service und tlp-pd.service einschalten".into());
+                    Ok(Plan {
+                        title: "Energieverwaltung auf TLP umstellen?".into(),
+                        lines,
+                        note: format!(
+                            "{SNAPSHOT_NOTE} TLP spart auch im Leerlauf und wechselt je nach Netz- oder Akkubetrieb selbst das Profil; \
+                             die Auswahl im Akku-Symbol von Plasma bleibt (über tlp-pd). TLP schaltet USB-Geräte und Geräte im Rechner \
+                             sparsamer – zeigt sich danach etwas Ungewohntes (Dock, Ruhezustand), führt „Zurück zum Standard“ hierher zurück."
+                        ),
+                        confirm: "Umstellen".into(),
+                        done: "TLP verwaltet jetzt die Energie. Die Energieprofile stehen weiter im Akku-Symbol.".into(),
+                        args: vec!["energie".into(), "tlp".into()],
+                    })
+                }
+                "standard" => {
+                    if p.manager != "tlp" {
+                        return Err("TLP ist nicht installiert – es gilt schon der Standard.".into());
+                    }
+                    let mut lines = Vec::new();
+                    if p.limit {
+                        lines.push("Ladegrenze aufheben".into());
+                    }
+                    lines.push("tlp.service und tlp-pd.service ausschalten, tlp und tlp-pd entfernen".into());
+                    lines.push("power-profiles-daemon installieren und einschalten".into());
+                    Ok(Plan {
+                        title: "Zurück zu den Energieprofilen von Plasma?".into(),
+                        lines,
+                        note: SNAPSHOT_NOTE.into(),
+                        confirm: "Zurückstellen".into(),
+                        done: "Die Energieprofile von Plasma (power-profiles-daemon) verwalten wieder die Energie.".into(),
+                        args: vec!["energie".into(), "standard".into()],
+                    })
+                }
+                other => Err(format!("Unbekannte Energieverwaltung: {other}")),
+            }
+        }
+        "ladegrenze" => {
+            let p = &state.power;
+            let Some(bat) = p.batteries.first().filter(|b| b.limit) else {
+                return Err(if p.limit_note.is_empty() { "Dieser Rechner hat keinen Akku.".to_string() } else { p.limit_note.clone() });
+            };
+            if p.manager != "tlp" {
+                return Err("Die Ladegrenze setzt TLP – erst die Energieverwaltung auf TLP umstellen.".into());
+            }
+            let stop: u32 = one().parse().map_err(|_| format!("Unerwartete Ladegrenze: {}", one()))?;
+            if !crate::power::LIMITS.contains(&stop) {
+                return Err(format!("Unerwartete Ladegrenze: {stop}"));
+            }
+            if stop == 100 {
+                return Ok(Plan {
+                    title: "Ladegrenze aufheben?".into(),
+                    lines: vec![format!("{} entfernen", crate::power::TLP_CONF), "den Akku wieder bis 100 % laden".into()],
+                    note: "Vorher entsteht ein Snapshot.".into(),
+                    confirm: "Aufheben".into(),
+                    done: "Der Akku lädt wieder voll.".into(),
+                    args: vec!["ladegrenze".into(), "aus".into()],
+                });
+            }
+            let start = crate::power::start_for(stop, bat.limit_start);
+            let mut lines = vec![format!("Laden endet bei {stop} %")];
+            if start > 0 {
+                lines.push(format!("geladen wird erst wieder unter {start} %"));
+            }
+            lines.push(format!("eingetragen in {} – TLP setzt die Grenze bei jedem Start neu", crate::power::TLP_CONF));
+            Ok(Plan {
+                title: format!("Akku nur bis {stop} % laden?"),
+                lines,
+                note: "Das schont den Akku, wenn das Notebook meist am Netz hängt. Nicht jedes Gerät nimmt jeden Wert an – \
+                       das Werkzeug zeigt am Ende, was nun gilt. Für unterwegs: „Einmal voll laden“. Vorher entsteht ein Snapshot."
+                    .into(),
+                confirm: "Einstellen".into(),
+                done: format!("Die Ladegrenze steht auf {stop} %."),
+                args: vec!["ladegrenze".into(), start.to_string(), stop.to_string()],
+            })
+        }
+        "vollladen" => {
+            let p = &state.power;
+            if !p.limit || p.manager != "tlp" {
+                return Err("Einmal voll laden gibt es nur mit TLP und einer Ladegrenze.".into());
+            }
+            Ok(Plan {
+                title: "Den Akku einmal voll laden?".into(),
+                lines: vec!["Die Ladegrenze wird ausgesetzt, bis das Notebook neu startet oder vom Netz geht (tlp fullcharge)".into()],
+                note: "Das Netzteil muss angeschlossen sein. Auf der Platte ändert sich nichts.".into(),
+                confirm: "Voll laden".into(),
+                done: "Der Akku lädt jetzt bis 100 %.".into(),
+                args: vec!["vollladen".into()],
+            })
+        }
         _ => Err(format!("Unbekannter Eingriff: {kind}")),
     }
 }
@@ -1635,7 +1866,7 @@ pub fn apply(runner: &mut dyn Runner, tools: &Tools, plan: &Plan) -> Result<Stri
 
 /// Wie [`apply`]; jede Zeile, die das Werkzeug schreibt, geht schon während des Laufs an `on_line`.
 pub fn apply_lines(runner: &mut dyn Runner, tools: &Tools, plan: &Plan, on_line: &mut dyn FnMut(&str)) -> Result<String, String> {
-    let tool = tools.change.as_ref().ok_or("Das Werkzeug für Änderungen fehlt – mikos-desktop-studio neu installieren.")?;
+    let tool = tools.change.as_ref().ok_or("Das Werkzeug für Änderungen fehlt – mikos-cockpit neu installieren.")?;
     let mut args = vec![tool.to_string_lossy().into_owned()];
     args.extend(plan.args.iter().cloned());
     match runner.run_lines("pkexec", &args, on_line) {
@@ -1802,7 +2033,7 @@ impl State {
         serde_json::to_string(self).unwrap_or_else(|_| "{}".to_string())
     }
 
-    /// Als Text (`desktop-studio --system`). `now`: Sekunden seit 1970.
+    /// Als Text (`mikos-cockpit --system`). `now`: Sekunden seit 1970.
     pub fn text(&self, now: u64) -> String {
         let mut out = vec!["System (nur gelesen, nichts geändert)".to_string()];
         let k = &self.kernels;
@@ -1828,7 +2059,7 @@ impl State {
             out.push("Reserve-Kernel:  keiner (kein LTS-Kernel installiert)".to_string());
         }
         if k.liquorix_source {
-            out.push(format!("Liquorix-Quelle: eingetragen ({})", if k.liquorix_ours { "von Desktop Studio" } else { "von Hand" }));
+            out.push(format!("Liquorix-Quelle: eingetragen ({})", if k.liquorix_ours { "von MikOS Cockpit" } else { "von Hand" }));
         }
         let b = &self.boot;
         match b.state.as_str() {
@@ -1864,23 +2095,50 @@ impl State {
             let packages: Vec<String> =
                 g.packages.iter().map(|p| if p.version.is_empty() { format!("{} fehlt", p.name) } else { format!("{} {}", p.name, p.version) }).collect();
             out.push(format!("  Pakete:        {}", packages.join(", ")));
-            out.push(format!("  Profil (chwd): {} – {}", g.profile, if g.profile_installed { "eingerichtet" } else { "nicht eingerichtet" }));
+            if !g.profile.is_empty() {
+                out.push(format!("  Regel:         {} – {}", g.profile, if g.profile_installed { "Pakete vollständig" } else { "Pakete fehlen" }));
+            }
         }
         if !d.nvidia_missing.is_empty() {
             out.push(format!("NVIDIA-Modul fehlt für: {}", d.nvidia_missing.join(", ")));
         }
-        out.push(format!(
-            "chwd:            {}",
-            if d.chwd.is_empty() {
-                "nicht installiert".to_string()
-            } else if d.profiles.is_empty() {
-                format!("{}, kein Profil eingerichtet", d.chwd)
-            } else {
-                format!("{}, Profile: {}", d.chwd, d.profiles.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", "))
-            }
-        ));
         for u in &d.unbound {
             out.push(format!("Ohne Treiber:    {} – {} ({}, {})", u.kind, u.name, u.ids, u.slot));
+        }
+        let h = &self.hardware;
+        if !h.rules {
+            out.push("Hardware:        keine Regeln (hardware-regeln fehlt)".to_string());
+        }
+        for i in &h.items {
+            out.push(format!(
+                "Hardware:        {} – {}: {}",
+                i.area,
+                i.name,
+                if i.ok { "eingerichtet".to_string() } else { format!("fehlt ({})", i.todo().join("; ")) }
+            ));
+        }
+        let radios = |list: &[crate::hardware::Radio]| {
+            list.iter().map(|r| if r.driver.is_empty() { r.name.clone() } else { format!("{} ({})", r.name, r.driver) }).collect::<Vec<_>>().join(", ")
+        };
+        out.push(format!("WLAN:            {}", if h.wifi.is_empty() { "keins gefunden".to_string() } else { radios(&h.wifi) }));
+        out.push(format!("Bluetooth:       {}", if h.bluetooth.is_empty() { "keins gefunden".to_string() } else { radios(&h.bluetooth) }));
+        if !h.journal {
+            out.push("Firmware:        Kernel-Protokoll nicht lesbar".to_string());
+        } else if h.firmware_missing.is_empty() {
+            out.push("Firmware:        alles geladen".to_string());
+        } else {
+            out.push(format!("Firmware fehlt:  {}", h.firmware_missing.join(", ")));
+        }
+        out.push("Energie und Akku:".to_string());
+        out.extend(self.power.text());
+        out.push(format!("Paketquellen:    {}", if self.sources.active.is_empty() { "keine gefunden".to_string() } else { self.sources.active.join(", ") }));
+        for o in &self.sources.offers {
+            let state = match (o.enabled, o.ours) {
+                (true, true) => "eingebunden (von MikOS Cockpit)",
+                (true, false) => "eingebunden (von Hand)",
+                _ => "nicht eingebunden",
+            };
+            out.push(format!("  zusätzlich:    {} – {state}", o.name));
         }
         let c = &self.cleanup;
         out.push(format!(
@@ -1927,6 +2185,66 @@ impl State {
             out.push(format!("Hinweis:         {n}"));
         }
         out.join("\n")
+    }
+}
+
+#[cfg(test)]
+mod energie {
+    use super::*;
+    use crate::power::{Battery, Power};
+
+    fn state(manager: &str, limit: bool, start: bool) -> State {
+        let mut s = State { can: Abilities { change: true, ..Abilities::default() }, ..State::default() };
+        s.power = Power {
+            battery: true,
+            manager: manager.into(),
+            limit,
+            batteries: vec![Battery { name: "BAT0".into(), limit, limit_start: start, ..Battery::default() }],
+            limit_note: if limit { String::new() } else { "Für dieses Gerät bietet der Kernel keine Ladegrenze an.".into() },
+            ..Power::default()
+        };
+        if manager == "standard" {
+            s.installed.insert("power-profiles-daemon".into(), "0.30-1".into());
+        }
+        s
+    }
+    fn one(v: &str) -> Vec<String> {
+        vec![v.to_string()]
+    }
+
+    #[test]
+    fn umstellen_und_zurueck() {
+        let p = plan(&state("standard", false, false), "energie", &one("tlp")).unwrap();
+        assert_eq!(p.args, ["energie", "tlp"]);
+        assert_eq!(p.lines.len(), 3);
+        assert!(p.lines[0].starts_with("power-profiles-daemon ausschalten") && p.note.contains("Snapshot"));
+        assert_eq!(plan(&state("tlp", false, false), "energie", &one("tlp")).unwrap_err(), "TLP ist schon eingerichtet.");
+        // TLP von Hand ohne tlp-pd: der Plan ergänzt den Schalter
+        let mut half = state("tlp", false, false);
+        half.power.switcher_missing = true;
+        assert_eq!(plan(&half, "energie", &one("tlp")).unwrap().lines.len(), 2);
+        assert_eq!(plan(&state("tlp", true, true), "energie", &one("standard")).unwrap().lines[0], "Ladegrenze aufheben");
+        assert!(plan(&state("standard", false, false), "energie", &one("standard")).is_err());
+        assert!(plan(&state("standard", false, false), "energie", &one("tuned")).is_err());
+        let mut desk = state("standard", false, false);
+        desk.power.battery = false;
+        assert!(plan(&desk, "energie", &one("tlp")).unwrap_err().contains("keinen Akku"));
+    }
+
+    #[test]
+    fn ladegrenze() {
+        let p = plan(&state("tlp", true, true), "ladegrenze", &one("80")).unwrap();
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("Akku nur bis 80 % laden?", ["ladegrenze".to_string(), "75".into(), "80".into()].as_slice()));
+        // nur obere Grenze (ASUS, MSI): Start 0
+        assert_eq!(plan(&state("tlp", true, false), "ladegrenze", &one("60")).unwrap().args, ["ladegrenze", "0", "60"]);
+        assert_eq!(plan(&state("tlp", true, true), "ladegrenze", &one("100")).unwrap().args, ["ladegrenze", "aus"]);
+        assert!(plan(&state("tlp", true, true), "ladegrenze", &one("85")).is_err());
+        assert!(plan(&state("tlp", true, true), "ladegrenze", &one("80; rm")).is_err());
+        assert!(plan(&state("standard", true, true), "ladegrenze", &one("80")).unwrap_err().contains("erst die Energieverwaltung"));
+        // Gerät ohne Grenze (HP): der Satz, warum
+        assert!(plan(&state("tlp", false, false), "ladegrenze", &one("80")).unwrap_err().contains("keine Ladegrenze"));
+        assert_eq!(plan(&state("tlp", true, true), "vollladen", &[]).unwrap().args, ["vollladen"]);
+        assert!(plan(&state("tlp", false, false), "vollladen", &[]).is_err());
     }
 }
 
@@ -2011,7 +2329,7 @@ mod tests {
 
     #[test]
     fn package_files_and_sizes() {
-        assert_eq!(split_package_file("linux-cachyos-lts-6.12.60-1-x86_64.pkg.tar.zst"), Some(("linux-cachyos-lts".into(), "6.12.60-1".into())));
+        assert_eq!(split_package_file("linux-lts-6.12.60-1-x86_64.pkg.tar.zst"), Some(("linux-lts".into(), "6.12.60-1".into())));
         assert_eq!(split_package_file("python-foo-1:2.3-1-any.pkg.tar.zst"), Some(("python-foo".into(), "1:2.3-1".into())));
         assert_eq!(split_package_file("kaputt.pkg.tar.zst"), None);
         assert_eq!(parse_size("1.50 MiB"), 1_572_864);
@@ -2024,15 +2342,6 @@ mod tests {
     }
 
     #[test]
-    fn chwd_profiles_skip_shell_code() {
-        let text = "[nvidia-open-dkms]\ndesc = 'Open NVIDIA'\nconditional_packages = \"\"\"\n    [ -z \"$m\" ] && m=x\n    [kein-abschnitt]\n\"\"\"\n[\"nvidia-open-dkms.prime\"]\ndesc = \"Prime\"\n";
-        let p = parse_profiles(text);
-        assert_eq!(p.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["nvidia-open-dkms", "nvidia-open-dkms.prime"]);
-        assert_eq!(p[0].description, "Open NVIDIA");
-        assert_eq!(p[1].description, "Prime");
-    }
-
-    #[test]
     fn log_and_stamps() {
         let log = "[2026-12-01T09:00:00+0100] [PACMAN] Running 'pacman -Syu'\n\
                    [2026-12-01T09:00:00+0100] [PACMAN] synchronizing package lists\n\
@@ -2041,7 +2350,7 @@ mod tests {
                    [2026-12-01T09:01:00+0100] [ALPM] transaction completed\n\
                    [2026-12-09T20:15:30+0100] [PACMAN] Running 'pacman -Syu'\n\
                    [2026-12-09T20:15:31+0100] [PACMAN] starting full system upgrade\n\
-                   [2026-12-09T20:16:00+0100] [ALPM] upgraded linux-cachyos (6.18.0-1 -> 6.18.1-2)\n\
+                   [2026-12-09T20:16:00+0100] [ALPM] upgraded linux (6.18.0-1 -> 6.18.1-2)\n\
                    [2026-12-09T20:16:01+0100] [ALPM] upgraded mesa (25.3.1-1 -> 25.3.2-1)\n\
                    [2026-12-09T20:17:00+0100] [ALPM] transaction completed\n\
                    [2026-12-10T08:00:00+0100] [PACMAN] Running 'pacman -S foo'\n\
@@ -2059,16 +2368,15 @@ mod tests {
     #[test]
     fn reads_a_system() {
         let root = tmp("lesen");
-        write(&root, "proc/sys/kernel/osrelease", "6.18.1-2-cachyos\n");
-        write(&root, "usr/lib/modules/6.18.1-2-cachyos/pkgbase", "linux-cachyos\n");
-        write(&root, "usr/lib/modules/6.12.60-1-cachyos-lts/pkgbase", "linux-cachyos-lts\n");
-        fs::create_dir_all(root.join("usr/lib/modules/6.17.9-1-cachyos/updates")).unwrap(); // Rest von DKMS
+        write(&root, "proc/sys/kernel/osrelease", "6.18.1-arch1-2\n");
+        write(&root, "usr/lib/modules/6.18.1-arch1-2/pkgbase", "linux\n");
+        write(&root, "usr/lib/modules/6.12.60-1-lts/pkgbase", "linux-lts\n");
+        fs::create_dir_all(root.join("usr/lib/modules/6.17.9-arch1-1/updates")).unwrap(); // Rest von DKMS
         pci(&root, "0000:03:00.0", "0x030000", "0x1002", "0x73bf", Some("amdgpu"), true);
         pci(&root, "0000:05:00.0", "0x028000", "0x8086", "0x2725", None, false);
         pci(&root, "0000:00:1f.3", "0x040300", "0x8086", "0x7a50", Some("snd_hda_intel"), false);
         pci(&root, "0000:00:00.0", "0x060000", "0x8086", "0x4660", None, false); // Brücke: nicht geprüft
         write(&root, "usr/share/hwdata/pci.ids", "# Kommentar\n1002  Advanced Micro Devices, Inc. [AMD/ATI]\n\t73bf  Navi 21 [Radeon RX 6800/6800 XT / 6900 XT]\n\t\t1002 0e3a  Untergerät\n8086  Intel Corporation\n\t2725  Wi-Fi 6E(802.11ax) AX210/AX1675* 2x2 [Typhoon Peak]\nC 00  Unclassified device\n");
-        write(&root, "var/lib/chwd/local/pci/graphic_drivers/profiles.toml", "[amd]\ndesc = \"Mesa open source driver for AMD\"\npackages = 'mesa'\n");
         write(&root, "etc/pacman.conf", "[options]\nCacheDir = /var/cache/pacman/pkg/\n");
         for (file, size) in [
             ("mesa-25.3.2-1-x86_64.pkg.tar.zst", 100),
@@ -2084,29 +2392,33 @@ mod tests {
         fs::create_dir_all(root.join("var/cache/pacman/pkg/download-abc")).unwrap();
         write(&root, "var/log/pacman.log", "[2026-12-09T20:15:31+0100] [PACMAN] starting full system upgrade\n[2026-12-09T20:16:00+0100] [ALPM] upgraded mesa (1 -> 2)\n");
         let mut runner = Scripted::default()
-            .answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nlinux-cachyos-lts 6.12.60-1\nmesa 25.10.0-1\nchwd 1.17.0-1\n")
+            .answer("pacman -Q", 0, "linux 6.18.1-2\nlinux-lts 6.12.60-1\nmesa 25.10.0-1\n")
             .answer("pacman -Qdtq", 0, "alt-lib\nnoch-eins\n")
             .answer("env LC_ALL=C pacman -Qi alt-lib noch-eins", 0, "Name            : alt-lib\nVersion         : 1.2-3\nDescription     : Eine alte Bibliothek\nInstalled Size  : 1.50 MiB\n\nName            : noch-eins\nVersion         : 0.1-1\nDescription     : Noch eins\nInstalled Size  : 512.00 KiB\n")
             .answer("snapper", 1, "No permissions.");
         // pacman -Q und pacman -Qdtq beginnen gleich: das längere zuerst prüfen
         runner.answers.sort_by_key(|(start, _)| std::cmp::Reverse(start.len()));
-        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        let state = read(&mut runner, &Places::under(&root), &with_rules(&root));
 
         let k = &state.kernels;
-        assert_eq!(k.running, "6.18.1-2-cachyos");
+        assert_eq!(k.running, "6.18.1-arch1-2");
         assert_eq!(k.installed.iter().map(|x| (x.package.as_str(), x.running, x.lts)).collect::<Vec<_>>(),
-                   [("linux-cachyos", true, false), ("linux-cachyos-lts", false, true)]);
+                   [("linux", true, false), ("linux-lts", false, true)]);
         assert_eq!(k.installed[1].version, "6.12.60-1");
         assert!(!k.reboot && k.lts);
 
         let d = &state.drivers;
-        assert_eq!(d.chwd, "1.17.0-1");
-        assert_eq!(d.profiles, [Profile { name: "amd".into(), description: "Mesa open source driver for AMD".into() }]);
         assert_eq!(d.gpus.len(), 1);
         let g = &d.gpus[0];
         assert_eq!((g.vendor.as_str(), g.name.as_str(), g.ids.as_str(), g.driver.as_str()), ("AMD", "Navi 21 [Radeon RX 6800/6800 XT / 6900 XT]", "1002:73bf", "amdgpu"));
-        assert!(g.primary && g.profile_installed);
-        assert_eq!(g.packages, [Package { name: "mesa".into(), version: "25.10.0-1".into() }, Package { name: "vulkan-radeon".into(), version: String::new() }]);
+        assert!(g.primary && !g.profile_installed, "vulkan-radeon fehlt");
+        assert_eq!(g.profile, "grafik-amd");
+        assert_eq!(g.packages, [
+            Package { name: "mesa".into(), version: "25.10.0-1".into() },
+            Package { name: "vulkan-radeon".into(), version: String::new() },
+            Package { name: "gst-plugin-va".into(), version: String::new() },
+        ]);
+        assert_eq!(state.hardware.missing(), ["firmware", "grafik-amd", "wlan-funkregeln"], "linux-firmware fehlt hier auch");
         assert_eq!(d.unbound.len(), 1, "nur das WLAN-Gerät, nicht die Brücke");
         assert_eq!((d.unbound[0].kind.as_str(), d.unbound[0].name.as_str()), ("Netzwerk", "Intel Wi-Fi 6E(802.11ax) AX210/AX1675* 2x2 [Typhoon Peak]"));
         assert!(d.nvidia_missing.is_empty());
@@ -2125,8 +2437,10 @@ mod tests {
         assert!(state.notes.is_empty(), "{:?}", state.notes);
 
         let text = state.text(1_796_843_731 + 3 * 86_400);
-        assert!(text.contains("Kernel:          linux-cachyos 6.18.1-2 (läuft) · linux-cachyos-lts 6.12.60-1 (LTS)"), "{text}");
-        assert!(text.contains("  Pakete:        mesa 25.10.0-1, vulkan-radeon fehlt"), "{text}");
+        assert!(text.contains("Kernel:          linux 6.18.1-2 (läuft) · linux-lts 6.12.60-1 (LTS)"), "{text}");
+        assert!(text.contains("  Pakete:        mesa 25.10.0-1, vulkan-radeon fehlt, gst-plugin-va fehlt"), "{text}");
+        assert!(text.contains("Hardware:        Grafik – AMD-Grafik: Vulkan und Videobeschleunigung: fehlt (vulkan-radeon, gst-plugin-va installieren)"), "{text}");
+        assert!(text.contains("WLAN:            keins gefunden") && text.contains("Firmware:        Kernel-Protokoll nicht lesbar"), "{text}");
         assert!(text.contains("Verwaist:        2 Pakete, 2,0 MiB (alt-lib, noch-eins)"), "{text}");
         assert!(text.contains("Letzte Aktualisierung: 09.12.2026, 20:15 Uhr (1 Pakete, vor 3 Tagen)"), "{text}");
         assert!(text.contains("Snapshots:       nur mit Verwalterrechten lesbar"), "{text}");
@@ -2136,22 +2450,24 @@ mod tests {
     #[test]
     fn reboot_nvidia_and_snapshots() {
         let root = tmp("neustart");
-        write(&root, "proc/sys/kernel/osrelease", "6.18.0-1-cachyos\n");
-        write(&root, "usr/lib/modules/6.18.1-2-cachyos/pkgbase", "linux-cachyos\n");
-        write(&root, "usr/lib/modules/6.12.60-1-cachyos-lts/pkgbase", "linux-cachyos-lts\n");
+        write(&root, "proc/sys/kernel/osrelease", "6.18.0-arch1-1\n");
+        write(&root, "usr/lib/modules/6.18.1-arch1-2/pkgbase", "linux\n");
+        write(&root, "usr/lib/modules/6.12.60-1-lts/pkgbase", "linux-lts\n");
         pci(&root, "0000:01:00.0", "0x030000", "0x10de", "0x2684", Some("nvidia"), true);
         write(&root, "etc/systemd/system/timers.target.wants/paccache.timer", "");
         let mut runner = Scripted::default()
             .answer("pacman -Qdtq", 1, "")
-            .answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nlinux-cachyos-lts 6.12.60-1\nlinux-cachyos-nvidia-open 6.18.1-2\nnvidia-utils 580.1-1\n")
+            .answer("pacman -Q", 0, "linux 6.18.1-2\nlinux-lts 6.12.60-1\nnvidia-open 6.18.1-2\nnvidia-utils 580.1-1\n")
             .answer("snapper", 0, r#"{"root":[{"number":0,"date":"","description":"current"},{"number":12,"date":"2026-12-09 20:15:30","description":"pacman"},{"number":3,"date":"2026-12-01 09:00:00","description":"pacman"}]}"#);
-        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        let state = read(&mut runner, &Places::under(&root), &with_rules(&root));
         assert!(state.kernels.reboot, "der laufende Kernel ist nicht mehr installiert");
         assert!(state.kernels.installed.iter().all(|k| !k.running));
         let g = &state.drivers.gpus[0];
-        assert_eq!((g.vendor.as_str(), g.name.as_str(), g.profile.as_str()), ("NVIDIA", "Gerät 2684", "nvidia"));
-        assert!(!g.profile_installed);
-        assert_eq!(state.drivers.nvidia_missing, ["linux-cachyos-lts"], "dem LTS-Kernel fehlt das Modul");
+        assert_eq!((g.vendor.as_str(), g.name.as_str(), g.profile.as_str()), ("NVIDIA", "Gerät 2684", "grafik-nvidia"));
+        assert!(!g.profile_installed, "nvidia-settings, libva-nvidia-driver und egl-wayland fehlen");
+        assert_eq!(g.packages[0], Package { name: "nvidia-open".into(), version: "6.18.1-2".into() }, "fertiges Modul statt DKMS genügt");
+        assert_eq!(state.drivers.nvidia_missing, ["linux-lts"], "dem LTS-Kernel fehlt das Modul (nvidia-open-lts)");
+        assert_eq!(state.drivers.nvidia_fix, ["lts"]);
         assert!(state.cleanup.orphans.is_empty() && state.notes.is_empty(), "{:?}", state.notes);
         assert!(state.cleanup.cache.timer);
         let s = &state.cleanup.snapshots;
@@ -2159,22 +2475,32 @@ mod tests {
         assert!(!runner.calls.iter().any(|c| c[0] == "env"), "ohne verwaiste Pakete kein pacman -Qi");
         let text = state.text(0);
         assert!(text.contains("Neustart nötig:  ja"), "{text}");
-        assert!(text.contains("NVIDIA-Modul fehlt für: linux-cachyos-lts"), "{text}");
+        assert!(text.contains("NVIDIA-Modul fehlt für: linux-lts"), "{text}");
         let _ = fs::remove_dir_all(&root);
     }
 
     /// Ein Werkzeug zum Testen: ausführbare Datei, nur für den Besitzer schreibbar.
+    /// Nur die Hardware-Regeln (die Datei aus helper/) – für Tests, die nichts ändern.
+    fn with_rules(root: &Path) -> Tools {
+        let path = root.join("werkzeuge/hardware-regeln");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, include_str!("../../helper/hardware-regeln")).unwrap();
+        Tools { rules: Some(path), ..Tools::default() }
+    }
+
     fn tool_dir(root: &Path) -> Tools {
         use std::os::unix::fs::PermissionsExt;
         let dir = root.join("werkzeuge");
         fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(crate::hardware::RULES_FILE), include_str!("../../helper/hardware-regeln")).unwrap();
+        fs::set_permissions(dir.join(crate::hardware::RULES_FILE), fs::Permissions::from_mode(0o644)).unwrap();
         for name in ["snapshots-lesen", "system-aendern", "bootmenue-lesen"] {
             fs::write(dir.join(name), "#!/bin/sh\n").unwrap();
             fs::set_permissions(dir.join(name), fs::Permissions::from_mode(0o755)).unwrap();
         }
         let defaults = Defaults::parse(&format!("SYSTEM_TOOL_DIR=\"{}\"\n", dir.display()));
         let tools = Tools::find(Some(&defaults));
-        assert!(tools.read.is_some() && tools.change.is_some());
+        assert!(tools.read.is_some() && tools.change.is_some() && tools.rules.is_some());
         // für andere schreibbar: wird nicht genommen
         fs::set_permissions(dir.join("system-aendern"), fs::Permissions::from_mode(0o777)).unwrap();
         assert!(Tools::find(Some(&defaults)).change.is_none());
@@ -2186,11 +2512,10 @@ mod tests {
     /// vulkan-radeon, zwei verwaisten Paketen und Altem im Zwischenspeicher.
     fn sample(name: &str, extra_installed: &str) -> (PathBuf, State, Tools) {
         let root = tmp(name);
-        write(&root, "proc/sys/kernel/osrelease", "6.18.1-2-cachyos\n");
-        write(&root, "usr/lib/modules/6.18.1-2-cachyos/pkgbase", "linux-cachyos\n");
-        write(&root, "usr/lib/modules/6.12.60-1-cachyos-lts/pkgbase", "linux-cachyos-lts\n");
+        write(&root, "proc/sys/kernel/osrelease", "6.18.1-arch1-2\n");
+        write(&root, "usr/lib/modules/6.18.1-arch1-2/pkgbase", "linux\n");
+        write(&root, "usr/lib/modules/6.12.60-1-lts/pkgbase", "linux-lts\n");
         pci(&root, "0000:03:00.0", "0x030000", "0x1002", "0x73bf", Some("amdgpu"), true);
-        write(&root, "var/lib/chwd/local/pci/graphic_drivers/profiles.toml", "[amd]\ndesc = 'AMD'\n");
         write(&root, "usr/bin/paccache", "");
         for (file, size) in [("a-1-1-x86_64.pkg.tar.zst", 10), ("a-2-1-x86_64.pkg.tar.zst", 10), ("a-3-1-x86_64.pkg.tar.zst", 10), ("a-4-1-x86_64.pkg.tar.zst", 10)] {
             write(&root, &format!("var/cache/pacman/pkg/{file}"), &"x".repeat(size));
@@ -2199,7 +2524,7 @@ mod tests {
         let mut runner = Scripted::default()
             .answer("pacman -Qdtq", 0, "alt\nnoch\n")
             .answer("env LC_ALL=C pacman -Qi alt noch", 0, "Name : alt\nVersion : 1-1\nInstalled Size : 2.00 MiB\n\nName : noch\nVersion : 2-1\nInstalled Size : 1.00 MiB\n")
-            .answer("pacman -Q", 0, &format!("a 4-1\nchwd 1.17-1\nlinux-cachyos 6.18.1-2\nlinux-cachyos-lts 6.12.60-1\nlinux-cachyos-headers 6.18.1-2\nmesa 25.3-1\nalt 1-1\nnoch 2-1\n{extra_installed}"))
+            .answer("pacman -Q", 0, &format!("a 4-1\nlinux 6.18.1-2\nlinux-lts 6.12.60-1\nlinux-headers 6.18.1-2\nmesa 25.3-1\nalt 1-1\nnoch 2-1\n{extra_installed}"))
             .answer("snapper", 1, "Keine Berechtigungen.")
             .answer(&format!("pkexec {}", tools.read.as_ref().unwrap().display()), 0, r#"{"root":[{"number":0},{"number":7,"date":"2026-12-10 17:03:00"}]}"#);
         let state = read(&mut runner, &Places::under(&root), &tools);
@@ -2208,24 +2533,24 @@ mod tests {
 
     /// limine.conf wie auf Mikes Rechner (gekürzt): drei Kernel, darunter die Snapshots, unten EFI fallback.
     const LIMINE: &str = "timeout: 5\ndefault_entry: 2\nremember_last_entry: yes\nwallpaper: boot():/mikos-splash.png\n\n\
-comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos\n  comment: Kernel version: 7.3.8-1-cachyos\n\
-  comment: kernel-id=linux-cachyos \n  protocol: linux\n  cmdline: quiet root=UUID=1\n\n  //linux-lqx\n  comment: kernel-id=linux-lqx \n\
-  //linux-cachyos-lts\n  comment: kernel-id=linux-cachyos-lts \n    //Snapshots\n    comment: 5 / 5 snapshots\n\
-    ///15 | 2026-12-11 16:41:14\n    ////linux-cachyos\n    comment: kernel-id=linux-cachyos\n\
+comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comment: Kernel version: 7.3.8-arch1-1\n\
+  comment: kernel-id=linux \n  protocol: linux\n  cmdline: quiet root=UUID=1\n\n  //linux-lqx\n  comment: kernel-id=linux-lqx \n\
+  //linux-lts\n  comment: kernel-id=linux-lts \n    //Snapshots\n    comment: 5 / 5 snapshots\n\
+    ///15 | 2026-12-11 16:41:14\n    ////linux\n    comment: kernel-id=linux\n\
 /EFI fallback\ncomment: Default EFI loader\ncomment: order-priority=10\n";
 
     #[test]
     fn boot_menu_of_limine() {
         let b = parse_boot(LIMINE, Some("MikOS"));
-        assert_eq!(b.kernels, ["linux-cachyos", "linux-lqx", "linux-cachyos-lts"]);
+        assert_eq!(b.kernels, ["linux", "linux-lqx", "linux-lts"]);
         assert_eq!((b.os.as_str(), b.timeout.as_str(), b.remember_last, b.default_kernel.as_str(), b.settable), ("MikOS", "5", true, "", true));
         assert!(b.note.is_empty(), "{}", b.note);
         // ohne TARGET_OS_NAME: der Eintrag oben mit Kerneln darunter
         assert_eq!(parse_boot(LIMINE, None).os, "MikOS");
         // fester Standard: Eintrag 2 ist der erste Kernel, 4 (gezählt über alle Einträge) der dritte, ein Pfad geht auch
         let fixed = LIMINE.replace("remember_last_entry: yes", "remember_last_entry: no");
-        assert_eq!(parse_boot(&fixed, Some("MikOS")).default_kernel, "linux-cachyos");
-        assert_eq!(parse_boot(&fixed.replace("default_entry: 2", "default_entry: 4"), Some("MikOS")).default_kernel, "linux-cachyos-lts");
+        assert_eq!(parse_boot(&fixed, Some("MikOS")).default_kernel, "linux");
+        assert_eq!(parse_boot(&fixed.replace("default_entry: 2", "default_entry: 4"), Some("MikOS")).default_kernel, "linux-lts");
         assert_eq!(parse_boot(&fixed.replace("default_entry: 2", "default_entry: MikOS/linux-lqx"), Some("MikOS")).default_kernel, "linux-lqx");
         // Eintrag 1 ist das Verzeichnis: kein Kernel startet von selbst – Festlegen geht trotzdem
         let b = parse_boot(&fixed.replace("default_entry: 2", "default_entry: 1"), Some("MikOS"));
@@ -2246,35 +2571,35 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos
         write(&root, "usr/bin/limine-mkinitcpio", "");
         let places = Places::under(&root);
         let read_with = |runner: &mut Scripted| read(runner, &places, &tools);
-        let mut runner = Scripted::default().answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nlinux-cachyos-lts 6.12.60-1\n");
+        let mut runner = Scripted::default().answer("pacman -Q", 0, "linux 6.18.1-2\nlinux-lts 6.12.60-1\n");
         let state = read_with(&mut runner);
         let b = &state.boot;
         assert_eq!((b.state.as_str(), b.conf.as_str(), b.settable, b.boot_order.as_str()), ("ok", "/boot/limine.conf", true, "*, *lts, *fallback, Snapshots"));
         assert!(state.kernels.installed.iter().all(|k| k.in_boot_menu && !k.boot_default));
         // Standard festlegen: LTS
         let p = plan(&state, "standard-kernel", &["lts".into()]).unwrap();
-        assert_eq!((p.title.as_str(), p.args.as_slice()), ("linux-cachyos-lts als Standard-Kernel?", &["standard-kernel".to_string(), "lts".to_string()][..]));
-        assert_eq!(p.lines[0], "Limine startet ohne Wahl nach 5 Sekunden: linux-cachyos-lts");
-        assert!(p.lines[1].contains("zuletzt gewählte") && p.lines[2] == "Reihenfolge im Bootmenü danach: linux-cachyos-lts, linux-cachyos");
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("linux-lts als Standard-Kernel?", &["standard-kernel".to_string(), "lts".to_string()][..]));
+        assert_eq!(p.lines[0], "Limine startet ohne Wahl nach 5 Sekunden: linux-lts");
+        assert!(p.lines[1].contains("zuletzt gewählte") && p.lines[2] == "Reihenfolge im Bootmenü danach: linux-lts, linux");
         assert!(p.note.contains("Snapshot") && p.note.contains("EFI-Partition"));
         assert!(plan(&state, "standard-kernel", &["bore".into()]).is_err());
-        assert_eq!(plan(&state, "bootmenue-eintragen", &["lts".into()]).unwrap_err(), "linux-cachyos-lts steht schon im Bootmenü.");
+        assert_eq!(plan(&state, "bootmenue-eintragen", &["lts".into()]).unwrap_err(), "linux-lts steht schon im Bootmenü.");
         // fester Standard LTS: schon gesetzt; Entfernen nennt den Nachfolger; neuer Kernel: „weiter LTS“
-        write(&root, "boot/limine.conf", "timeout: 5\ndefault_entry: 2\nremember_last_entry: no\n/+MikOS\n  //linux-cachyos-lts\n  comment: kernel-id=linux-cachyos-lts\n  //linux-cachyos\n  comment: kernel-id=linux-cachyos\n  //linux-lqx\n  comment: kernel-id=linux-lqx\n    //Snapshots\n/EFI fallback\n");
+        write(&root, "boot/limine.conf", "timeout: 5\ndefault_entry: 2\nremember_last_entry: no\n/+MikOS\n  //linux-lts\n  comment: kernel-id=linux-lts\n  //linux\n  comment: kernel-id=linux\n  //linux-lqx\n  comment: kernel-id=linux-lqx\n    //Snapshots\n/EFI fallback\n");
         let state = read_with(&mut runner);
-        assert_eq!(state.boot.kernels, ["linux-cachyos-lts", "linux-cachyos", "linux-lqx"]);
-        assert_eq!(state.boot.default_kernel, "linux-cachyos-lts");
+        assert_eq!(state.boot.kernels, ["linux-lts", "linux", "linux-lqx"]);
+        assert_eq!(state.boot.default_kernel, "linux-lts");
         assert!(state.kernels.installed.iter().find(|k| k.kind == "lts").unwrap().boot_default);
-        assert_eq!(plan(&state, "standard-kernel", &["lts".into()]).unwrap_err(), "linux-cachyos-lts ist schon der Standard-Kernel.");
-        assert!(plan(&state, "kernel-entfernen", &["lts".into()]).unwrap().note.contains("Er ist der Standard-Kernel; danach startet linux-cachyos ohne Wahl."));
-        assert!(plan(&state, "kernel-installieren", &["bore".into()]).unwrap().note.contains("ohne Wahl startet weiter linux-cachyos-lts"));
+        assert_eq!(plan(&state, "standard-kernel", &["lts".into()]).unwrap_err(), "linux-lts ist schon der Standard-Kernel.");
+        assert!(plan(&state, "kernel-entfernen", &["lts".into()]).unwrap().note.contains("Er ist der Standard-Kernel; danach startet linux ohne Wahl."));
+        assert!(plan(&state, "kernel-installieren", &["lqx".into()]).unwrap().note.contains("ohne Wahl startet weiter linux-lts"));
         // ein Kernel fehlt im Bootmenü
-        write(&root, "boot/limine.conf", "timeout: 5\ndefault_entry: 2\nremember_last_entry: no\n/+MikOS\n  //linux-cachyos\n  comment: kernel-id=linux-cachyos\n");
+        write(&root, "boot/limine.conf", "timeout: 5\ndefault_entry: 2\nremember_last_entry: no\n/+MikOS\n  //linux\n  comment: kernel-id=linux\n");
         let state = read_with(&mut runner);
         assert!(!state.kernels.installed.iter().find(|k| k.kind == "lts").unwrap().in_boot_menu);
-        assert_eq!(plan(&state, "standard-kernel", &["lts".into()]).unwrap_err(), "linux-cachyos-lts steht nicht im Bootmenü – erst „Ins Bootmenü“ eintragen.");
+        assert_eq!(plan(&state, "standard-kernel", &["lts".into()]).unwrap_err(), "linux-lts steht nicht im Bootmenü – erst „Ins Bootmenü“ eintragen.");
         let p = plan(&state, "bootmenue-eintragen", &["lts".into()]).unwrap();
-        assert_eq!((p.title.as_str(), p.args.as_slice()), ("linux-cachyos-lts ins Bootmenü eintragen?", &["bootmenue-eintragen".to_string(), "lts".to_string()][..]));
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("linux-lts ins Bootmenü eintragen?", &["bootmenue-eintragen".to_string(), "lts".to_string()][..]));
         // Prüfsumme eingetragen oder Werkzeuge fehlen: nicht festlegen
         write(&root, "etc/default/limine", "ESP_PATH=\"/boot\"\nENABLE_ENROLL_LIMINE_CONFIG=yes\n");
         let state = read_with(&mut runner);
@@ -2310,7 +2635,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos
         let mut runner = Scripted::default().answer("snapper", 1, "Keine Berechtigungen.");
         assert_eq!(read_snapshots(&mut runner, &Tools::default()).state, "denied");
         // das Werkzeug verweigert (etwa in einer entfernten Sitzung): ebenso
-        let tools = Tools { read: Some(PathBuf::from("/x/snapshots-lesen")), change: None, boot: None };
+        let tools = Tools { read: Some(PathBuf::from("/x/snapshots-lesen")), change: None, boot: None, rules: None };
         let mut runner = Scripted::default().answer("snapper", 1, "No permissions.").answer("pkexec", 127, "Not authorized");
         assert_eq!(read_snapshots(&mut runner, &tools).state, "denied");
         let _ = fs::remove_dir_all(&root);
@@ -2321,27 +2646,28 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos
         let (root, state, _) = sample("angebote", "");
         let k = &state.kernels;
         assert!(state.can.change && state.can.paccache);
-        assert_eq!(k.offer.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>(), ["bore", "lqx"], "Standard und LTS sind da");
-        assert_eq!(k.offer[1].package, "linux-lqx");
+        assert_eq!(k.offer.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>(), ["lqx"], "Standard und LTS sind da");
+        assert_eq!(k.offer[0].package, "linux-lqx");
         assert!(!k.liquorix_source && !k.liquorix_leftover);
         assert_eq!(k.installed.iter().map(|x| (x.kind.as_str(), x.running, x.removable)).collect::<Vec<_>>(),
                    [("standard", true, false), ("lts", false, true)], "nie der laufende");
-        // vulkan-radeon fehlt, das Profil ist eingerichtet: Pakete nachinstallieren
-        assert_eq!((state.drivers.fix.as_str(), state.drivers.fix_packages.as_slice()), ("pakete", &["vulkan-radeon".to_string()][..]));
+        // vulkan-radeon fehlt: die Hardware-Regel bietet Einrichten an
+        assert_eq!(state.hardware.missing(), ["firmware", "grafik-amd"]);
         let json = state.to_json();
         assert!(json.contains("\"can\":{\"change\":true,\"paccache\":true,\"flatpak\":false}") && !json.contains("installed\":{"), "{json}");
         let _ = fs::remove_dir_all(&root);
 
-        // nur ein Kernel: Er bleibt, LTS wird angeboten; ohne Profil richtet chwd ein
+        // nur ein Kernel: Er bleibt, LTS wird angeboten; die Intel-Grafikpakete fehlen
         let root = tmp("angebote-eins");
-        write(&root, "proc/sys/kernel/osrelease", "6.18.1-2-cachyos\n");
-        write(&root, "usr/lib/modules/6.18.1-2-cachyos/pkgbase", "linux-cachyos\n");
+        write(&root, "proc/sys/kernel/osrelease", "6.18.1-arch1-2\n");
+        write(&root, "usr/lib/modules/6.18.1-arch1-2/pkgbase", "linux\n");
         pci(&root, "0000:03:00.0", "0x030000", "0x8086", "0x9a49", Some("i915"), true);
-        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nchwd 1.17-1\n");
-        let state = read(&mut runner, &Places::under(&root), &Tools::default());
-        assert_eq!(state.kernels.offer.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>(), ["lts", "bore", "lqx"]);
+        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux 6.18.1-2\n");
+        let state = read(&mut runner, &Places::under(&root), &with_rules(&root));
+        assert_eq!(state.kernels.offer.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>(), ["lts", "lqx"]);
         assert!(!state.kernels.installed[0].removable, "der letzte bleibt");
-        assert_eq!(state.drivers.fix, "chwd");
+        assert_eq!(state.drivers.gpus[0].profile, "grafik-intel");
+        assert!(state.hardware.missing().contains(&"grafik-intel".to_string()));
         assert!(!state.can.change);
         assert!(plan(&state, "kernel-installieren", &["lts".into()]).unwrap_err().contains("Werkzeug"), "ohne Werkzeug kein Plan");
         let mut with_tool = state.clone();
@@ -2353,11 +2679,11 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos
 
         // Neustart ausstehend: nichts entfernen
         let root = tmp("angebote-neustart");
-        write(&root, "proc/sys/kernel/osrelease", "6.18.0-1-cachyos\n");
-        write(&root, "usr/lib/modules/6.18.1-2-cachyos/pkgbase", "linux-cachyos\n");
-        write(&root, "usr/lib/modules/6.12.60-1-cachyos-lts/pkgbase", "linux-cachyos-lts\n");
-        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nlinux-cachyos-lts 6.12.60-1\n");
-        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        write(&root, "proc/sys/kernel/osrelease", "6.18.0-arch1-1\n");
+        write(&root, "usr/lib/modules/6.18.1-arch1-2/pkgbase", "linux\n");
+        write(&root, "usr/lib/modules/6.12.60-1-lts/pkgbase", "linux-lts\n");
+        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux 6.18.1-2\nlinux-lts 6.12.60-1\n");
+        let state = read(&mut runner, &Places::under(&root), &with_rules(&root));
         assert!(state.kernels.reboot && state.kernels.installed.iter().all(|k| !k.removable));
         let _ = fs::remove_dir_all(&root);
     }
@@ -2378,25 +2704,35 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos
         assert_eq!(plan(&state, "timer", &["an".into()]).unwrap().args, ["aufraeumen-timer", "an"]);
         assert!(plan(&state, "timer", &["vielleicht".into()]).is_err());
         // Kernel: LTS ist da – nichts zu installieren; entfernen samt Kopfdateien? (hier keine für LTS)
-        assert_eq!(plan(&state, "kernel-installieren", &["lts".into()]).unwrap_err(), "linux-cachyos-lts ist schon installiert.");
+        assert_eq!(plan(&state, "kernel-installieren", &["lts".into()]).unwrap_err(), "linux-lts ist schon installiert.");
         let p = plan(&state, "kernel-entfernen", &["lts".into()]).unwrap();
-        assert_eq!((p.title.as_str(), p.lines.as_slice()), ("linux-cachyos-lts entfernen?", &["linux-cachyos-lts 6.12.60-1".to_string()][..]));
-        assert_eq!(plan(&state, "kernel-entfernen", &["standard".into()]).unwrap_err(), "linux-cachyos läuft gerade und bleibt.");
+        assert_eq!((p.title.as_str(), p.lines.as_slice()), ("linux-lts entfernen?", &["linux-lts 6.12.60-1".to_string()][..]));
+        assert_eq!(plan(&state, "kernel-entfernen", &["standard".into()]).unwrap_err(), "linux läuft gerade und bleibt.");
         assert!(plan(&state, "kernel-entfernen", &["bore".into()]).is_err());
         // Pakete fürs Installieren: Kopfdateien (vorhanden bzw. DKMS), NVIDIA-Modul nur, wenn es eins gibt
-        let installed: BTreeMap<String, String> = [("linux-cachyos", "1"), ("linux-cachyos-headers", "1"), ("linux-cachyos-nvidia-open", "1")]
+        let installed: BTreeMap<String, String> = [("linux", "1"), ("linux-headers", "1"), ("nvidia-open", "1")]
             .iter().map(|(a, b)| ((*a).to_string(), (*b).to_string())).collect();
-        assert_eq!(kernel_packages("linux-cachyos-lts", &installed).unwrap(), ["linux-cachyos-lts", "linux-cachyos-lts-headers", "linux-cachyos-lts-nvidia-open"]);
-        assert_eq!(kernel_packages("linux-cachyos-bore", &installed).unwrap(), ["linux-cachyos-bore", "linux-cachyos-bore-headers", "linux-cachyos-bore-nvidia-open"]);
+        assert_eq!(kernel_packages("linux-lts", &installed).unwrap(), ["linux-lts", "linux-lts-headers", "nvidia-open-lts"]);
+        assert_eq!(kernel_packages("linux", &installed).unwrap(), ["linux", "linux-headers", "nvidia-open"]);
         assert!(kernel_packages("linux-lqx", &installed).unwrap_err().contains("kein fertiges NVIDIA-Modul"), "lqx mit Modul-Paketen");
-        assert_eq!(kernel_packages("linux-cachyos-lts", &BTreeMap::new()).unwrap(), ["linux-cachyos-lts"]);
+        assert_eq!(kernel_packages("linux-lts", &BTreeMap::new()).unwrap(), ["linux-lts"]);
         // mit DKMS: Kopfdateien, kein Modul-Paket – auch für lqx
         let dkms: BTreeMap<String, String> = [("nvidia-open-dkms", "1")].iter().map(|(a, b)| ((*a).to_string(), (*b).to_string())).collect();
         assert_eq!(kernel_packages("linux-lqx", &dkms).unwrap(), ["linux-lqx", "linux-lqx-headers"]);
         // Grafik: die fehlenden Pakete
-        let p = plan(&state, "treiber-pakete", &[]).unwrap();
-        assert_eq!(p.args, ["treiber-pakete", "vulkan-radeon"]);
-        assert!(plan(&state, "treiber", &[]).is_err(), "das Profil ist eingerichtet");
+        let p = plan(&state, "hardware-einrichten", &[]).unwrap();
+        assert_eq!(p.args, ["hardware-einrichten", "firmware", "grafik-amd"]);
+        assert_eq!(p.title, "Hardware einrichten (2 Punkte)?");
+        assert_eq!(p.lines, [
+            "Firmware – Firmware für Grafik, WLAN, Bluetooth und Ton: linux-firmware installieren",
+            "Grafik – AMD-Grafik: Vulkan und Videobeschleunigung: vulkan-radeon, gst-plugin-va installieren",
+        ]);
+        assert!(p.note.contains("Paketquellen von Arch") && p.note.contains("Snapshot"));
+        let p = plan(&state, "hardware-einrichten", &["grafik-amd".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("AMD-Grafik: Vulkan und Videobeschleunigung einrichten?", &["hardware-einrichten".to_string(), "grafik-amd".to_string()][..]));
+        assert_eq!(plan(&state, "hardware-einrichten", &["grafik-nvidia".into()]).unwrap_err(), "„grafik-nvidia“ trifft auf diesen Rechner nicht zu.");
+        assert!(plan(&state, "treiber-pakete", &[]).is_err(), "abgelöst durch hardware-einrichten");
+        assert!(plan(&state, "treiber", &[]).is_err(), "Treiberprofile (chwd) gibt es auf Arch nicht");
         assert!(plan(&state, "quatsch", &[]).is_err());
         // Aktualisieren: nur nach einer Suche; Liste gekürzt; Kernel dabei → Neustart
         assert!(plan(&state, "aktualisieren", &[]).unwrap_err().starts_with("Erst nach Updates suchen"));
@@ -2406,10 +2742,66 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos
         assert_eq!((p.title.as_str(), p.args.as_slice()), ("System aktualisieren?", &["aktualisieren".to_string()][..]));
         assert_eq!(p.lines[0], "8 Pakete aus den Paketquellen (pacman -Syu): mesa, firefox, a, b, c, d und 2 weitere");
         assert!(!p.note.contains("neu starten") && p.done == "Das System ist aktualisiert.");
-        let p = plan(&state, "aktualisieren", &["linux-cachyos".into()]).unwrap();
+        let p = plan(&state, "aktualisieren", &["linux".into()]).unwrap();
         assert!(p.lines[0].starts_with("1 Paket aus") && p.note.contains("danach neu starten") && p.done.contains("neu starten"));
-        assert!(plan(&state, "aktualisieren", &["linux-cachyos-lts-headers".into()]).unwrap().note.contains("danach neu starten"));
+        assert!(plan(&state, "aktualisieren", &["linux-lts-headers".into()]).unwrap().note.contains("danach neu starten"));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn zusaetzliche_paketquellen() {
+        // nicht eingebunden: Angebot mit Plan; Austragen geht nicht
+        let (root, state, _) = sample("quellen", "");
+        assert!(state.sources.active.is_empty());
+        let o = &state.sources.offers[0];
+        assert_eq!((o.id.as_str(), o.enabled, o.ours), ("chaotic-aur", false, false));
+        let p = plan(&state, "quelle-einbinden", &["chaotic-aur".into()]).unwrap();
+        assert_eq!(p.title, "Paketquelle Chaotic-AUR einbinden?");
+        assert_eq!(p.args, ["quelle-einbinden", "chaotic-aur"]);
+        assert!(p.lines[0].ends_with("EF92 5EA6 0F33 D0CB 85C4 4AD1 3056 5138 87B7 8AEB"), "{:?}", p.lines);
+        assert!(p.note.starts_with("Inoffizielle Quelle") && p.note.ends_with("Vorher entsteht ein Snapshot."), "{}", p.note);
+        assert_eq!(plan(&state, "quelle-entfernen", &["chaotic-aur".into()]).unwrap_err(), "Chaotic-AUR ist nicht eingebunden.");
+        assert_eq!(plan(&state, "quelle-einbinden", &["irgendwas".into()]).unwrap_err(), "Unbekannte Paketquelle: irgendwas");
+        assert_eq!(plan(&state, "quelle-einbinden", &[]).unwrap_err(), "Unbekannte Paketquelle: ");
+        assert!(state.text(0).contains("  zusätzlich:    Chaotic-AUR – nicht eingebunden"));
+        let _ = fs::remove_dir_all(&root);
+
+        // von MikOS Cockpit eingetragen: Austragen geht, Einbinden nicht; auskommentierte Abschnitte zählen nicht
+        let conf = "[options]\nArchitecture = auto\n#[core-testing]\n[core]\nInclude = /etc/pacman.d/mirrorlist\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n[mikos]\nServer = x\n";
+        let ours = format!("{conf}\n# >>> Chaotic-AUR – von MikOS Cockpit eingetragen; entfernen über MikOS Cockpit (Seite System)\n[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist\n# <<< Chaotic-AUR\n");
+        let s = read_sources(&ours);
+        assert_eq!(s.active, ["core", "extra", "mikos", "chaotic-aur"]);
+        assert!(s.offers[0].enabled && s.offers[0].ours);
+        let mut with = state.clone();
+        with.sources = s;
+        assert_eq!(plan(&with, "quelle-einbinden", &["chaotic-aur".into()]).unwrap_err(), "Chaotic-AUR ist schon eingebunden.");
+        let p = plan(&with, "quelle-entfernen", &["chaotic-aur".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.confirm.as_str()), ("Paketquelle Chaotic-AUR austragen?", "Austragen"));
+        assert_eq!(p.args, ["quelle-entfernen", "chaotic-aur"]);
+        assert!(with.text(0).contains("Paketquellen:    core, extra, mikos, chaotic-aur\n  zusätzlich:    Chaotic-AUR – eingebunden (von MikOS Cockpit)"));
+
+        // von Hand eingetragen: bleibt, wie es ist
+        let by_hand = read_sources(&format!("{conf}[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist\n"));
+        assert!(by_hand.offers[0].enabled && !by_hand.offers[0].ours);
+        with.sources = by_hand;
+        assert!(plan(&with, "quelle-entfernen", &["chaotic-aur".into()]).unwrap_err().starts_with("Chaotic-AUR wurde nicht von MikOS Cockpit eingetragen"));
+
+        // multilib: Quelle von Arch selbst – kein Schlüssel, keine Zusatzpakete
+        let m = &state.sources.offers[1];
+        assert_eq!((m.id.as_str(), m.enabled, m.official), ("multilib", false, true));
+        assert!(!state.sources.offers[0].official);
+        let p = plan(&state, "quelle-einbinden", &["multilib".into()]).unwrap();
+        assert_eq!(p.lines, ["Paketliste von [multilib] laden (Server wie bei core und extra)", "Abschnitt [multilib] am Ende von /etc/pacman.conf eintragen"]);
+        assert_eq!(p.args, ["quelle-einbinden", "multilib"]);
+        assert!(state.text(0).contains("  zusätzlich:    multilib – nicht eingebunden"));
+        // auskommentiert (wie Arch es ausliefert) zählt nicht; von MikOS Cockpit eingetragen lässt sich austragen
+        let stock = format!("{conf}#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n");
+        assert!(!read_sources(&stock).offers[1].enabled);
+        let s = read_sources(&format!("{stock}\n# >>> multilib – von MikOS Cockpit eingetragen; entfernen über MikOS Cockpit (Seite System)\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n# <<< multilib\n"));
+        assert!(s.offers[1].enabled && s.offers[1].ours && !s.offers[0].enabled);
+        with.sources = s;
+        let p = plan(&with, "quelle-entfernen", &["multilib".into()]).unwrap();
+        assert_eq!(p.lines, ["Abschnitt [multilib] aus /etc/pacman.conf entfernen"]);
     }
 
     #[test]
@@ -2426,19 +2818,19 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos
         ]);
         assert!(p.note.contains("für Pakete aus allen Quellen"));
         assert_eq!(p.args, ["kernel-installieren", "lqx"]);
-        assert_eq!(plan(&state, "kernel-installieren", &["bore".into()]).unwrap().title, "BORE-Kernel installieren?");
+        assert!(plan(&state, "kernel-installieren", &["bore".into()]).is_err(), "BORE gibt es auf Arch nicht");
         assert!(plan(&state, "kernel-installieren", &["mainline".into()]).is_err());
         assert_eq!(plan(&state, "liquorix-entfernen", &[]).unwrap_err(), "Die Paketquelle von Liquorix ist nicht eingetragen.");
         let _ = fs::remove_dir_all(&root);
 
-        // von Desktop Studio eingetragen, Kernel installiert: Entfernen nimmt die Quelle mit
+        // von MikOS Cockpit eingetragen, Kernel installiert: Entfernen nimmt die Quelle mit
         let root = tmp("liquorix-da");
-        write(&root, "proc/sys/kernel/osrelease", "6.18.1-2-cachyos\n");
-        write(&root, "usr/lib/modules/6.18.1-2-cachyos/pkgbase", "linux-cachyos\n");
+        write(&root, "proc/sys/kernel/osrelease", "6.18.1-arch1-2\n");
+        write(&root, "usr/lib/modules/6.18.1-arch1-2/pkgbase", "linux\n");
         write(&root, "usr/lib/modules/6.18.9-lqx1-1-lqx/pkgbase", "linux-lqx\n");
-        write(&root, "etc/pacman.conf", &format!("[options]\n\n[mikos]\nServer = x\n\n{LIQUORIX_MARK}; entfernen über Desktop Studio (Seite System)\n[liquorix]\nServer = y\n# <<< Liquorix\n"));
+        write(&root, "etc/pacman.conf", &format!("[options]\n\n[mikos]\nServer = x\n\n{LIQUORIX_MARK}; entfernen über MikOS Cockpit (Seite System)\n[liquorix]\nServer = y\n# <<< Liquorix\n"));
         let tools = tool_dir(&root);
-        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\nlinux-lqx 6.18.9.lqx1-1\n");
+        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux 6.18.1-2\nlinux-lqx 6.18.9.lqx1-1\n");
         let state = read(&mut runner, &Places::under(&root), &tools);
         assert!(state.kernels.liquorix_source && state.kernels.liquorix_ours && !state.kernels.liquorix_leftover);
         let lqx = state.kernels.installed.iter().find(|k| k.kind == "lqx").unwrap();
@@ -2448,17 +2840,17 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos
         assert!(plan(&state, "liquorix-entfernen", &[]).unwrap_err().starts_with("linux-lqx ist noch installiert"));
         assert!(!state.kernels.offer.iter().any(|o| o.kind == "lqx"));
         // ohne den Kernel: austragen anbieten
-        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\n");
+        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux 6.18.1-2\n");
         fs::remove_dir_all(root.join("usr/lib/modules/6.18.9-lqx1-1-lqx")).unwrap();
         let state = read(&mut runner, &Places::under(&root), &tools);
         assert!(state.kernels.liquorix_leftover);
         assert_eq!(plan(&state, "liquorix-entfernen", &[]).unwrap().args, ["liquorix-entfernen"]);
         // eine Quelle, die nicht von uns stammt, bleibt
         write(&root, "etc/pacman.conf", "[options]\n[liquorix]\nServer = y\n");
-        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux-cachyos 6.18.1-2\n");
+        let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux 6.18.1-2\n");
         let state = read(&mut runner, &Places::under(&root), &tools);
         assert!(state.kernels.liquorix_source && !state.kernels.liquorix_ours && !state.kernels.liquorix_leftover);
-        assert!(plan(&state, "liquorix-entfernen", &[]).unwrap_err().contains("nicht von Desktop Studio"));
+        assert!(plan(&state, "liquorix-entfernen", &[]).unwrap_err().contains("nicht von MikOS Cockpit"));
         // mit Quelle (fremd) braucht lqx keine neue Quelle
         let p = plan(&state, "kernel-installieren", &["lqx".into()]).unwrap();
         assert_eq!(p.lines, ["linux-lqx (aus der Paketquelle von Liquorix)"]);
@@ -2530,15 +2922,15 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux-cachyos
         let root = tmp("leer");
         write(&root, "proc/sys/kernel/osrelease", "6.8.0-1017-azure\n");
         let mut runner = Scripted::default();
-        let state = read(&mut runner, &Places::under(&root), &Tools::default());
+        let state = read(&mut runner, &Places::under(&root), &with_rules(&root));
         assert!(!state.kernels.reboot, "ohne installierte Kernel kein Neustart-Hinweis");
         assert_eq!(state.cleanup.snapshots.state, "missing");
         assert_eq!(state.notes.len(), 2, "{:?}", state.notes);
         assert_eq!(check_updates(&mut runner), Err("Für die Suche fehlt das Programm „checkupdates“ (Paket pacman-contrib).".to_string()));
-        let mut runner = Scripted::default().answer("checkupdates", 0, "mesa 25.3.1-1 -> 25.3.2-1\nlinux-cachyos 6.18.1-2 -> 6.18.2-1 [ignored]\nMüll\n");
+        let mut runner = Scripted::default().answer("checkupdates", 0, "mesa 25.3.1-1 -> 25.3.2-1\nlinux 6.18.1-2 -> 6.18.2-1 [ignored]\nMüll\n");
         assert_eq!(check_updates(&mut runner).unwrap(), [
             Pending { name: "mesa".into(), from: "25.3.1-1".into(), to: "25.3.2-1".into() },
-            Pending { name: "linux-cachyos".into(), from: "6.18.1-2".into(), to: "6.18.2-1".into() },
+            Pending { name: "linux".into(), from: "6.18.1-2".into(), to: "6.18.2-1".into() },
         ]);
         let mut runner = Scripted::default().answer("checkupdates", 2, "");
         assert_eq!(check_updates(&mut runner), Ok(Vec::new()));

@@ -1,0 +1,69 @@
+// Ein Knopf im Stil von MikOS (Entwurf F): abgerundet, ruhig; nur mit `highlighted` in der
+// Akzentfarbe – das ist die wichtigste Aktion einer Ansicht. `flat`: ohne Fläche, bis der Zeiger
+// darüber steht. Ersetzt QQC2.Button mit denselben Eigenschaften (text, icon.name, display, flat,
+// highlighted, checkable, checked, enabled).
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+
+QQC2.Button {
+    id: control
+
+    readonly property bool strong: highlighted || checked
+    readonly property bool iconOnly: display === QQC2.AbstractButton.IconOnly || text.length === 0
+    readonly property color ink: strong ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+
+    leftPadding: iconOnly ? Kirigami.Units.smallSpacing * 2 : Kirigami.Units.largeSpacing * 1.6
+    rightPadding: leftPadding
+    topPadding: Kirigami.Units.smallSpacing * 1.6
+    bottomPadding: topPadding
+    implicitWidth: Math.max(implicitContentWidth + leftPadding + rightPadding, implicitHeight)
+    implicitHeight: implicitContentHeight + topPadding + bottomPadding
+    opacity: enabled ? 1 : 0.45
+    Accessible.name: text
+
+    background: Rectangle {
+        radius: height / 2
+        color: {
+            const base = Kirigami.Theme.backgroundColor
+            const text = Kirigami.Theme.textColor
+            if (control.strong) {
+                return control.down ? Qt.darker(Kirigami.Theme.highlightColor, 1.15)
+                     : control.hovered ? Qt.lighter(Kirigami.Theme.highlightColor, 1.08) : Kirigami.Theme.highlightColor
+            }
+            if (control.flat) {
+                return control.down ? Kirigami.ColorUtils.linearInterpolation(base, text, 0.16)
+                     : control.hovered ? Kirigami.ColorUtils.linearInterpolation(base, text, 0.10) : "transparent"
+            }
+            return Kirigami.ColorUtils.linearInterpolation(base, text, control.down ? 0.24 : control.hovered ? 0.18 : 0.12)
+        }
+        border.width: control.visualFocus ? 2 : 0
+        border.color: Kirigami.Theme.focusColor
+    }
+    contentItem: RowLayout {
+        spacing: Kirigami.Units.smallSpacing
+
+        Item {
+            Layout.fillWidth: true
+        }
+        Kirigami.Icon {
+            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+            visible: control.icon.name.length > 0 && control.display !== QQC2.AbstractButton.TextOnly
+            source: control.icon.name
+            color: control.ink
+            isMask: true
+        }
+        QQC2.Label {
+            visible: !control.iconOnly
+            text: control.text.replace(/&(?!&)/g, "")
+            color: control.ink
+            font.weight: control.strong ? Font.DemiBold : Font.Medium
+            elide: Text.ElideRight
+        }
+        Item {
+            Layout.fillWidth: true
+        }
+    }
+}

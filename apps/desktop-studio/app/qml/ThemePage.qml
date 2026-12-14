@@ -164,7 +164,7 @@ Kirigami.ScrollablePage {
 
         // Darstellung: hell oder dunkel (nur auf MikOS), dazu die Akzentfarbe – beides unabhängig
         // vom Theme. Das erste Farbfeld ist die Farbe der Vorgaben für die geltende Darstellung.
-        Kirigami.AbstractCard {
+        Card {
             Layout.fillWidth: true
             visible: page.accentPresets.length > 0 || page.appearance.available === true
 
@@ -182,7 +182,7 @@ Kirigami.ScrollablePage {
                         level: 4
                         text: "Darstellung"
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Dunkel"
                         icon.name: "weather-clear-night"
                         checkable: true
@@ -199,7 +199,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Hell"
                         icon.name: "weather-clear"
                         checkable: true
@@ -233,6 +233,7 @@ Kirigami.ScrollablePage {
                 }
                 Flow {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                     spacing: Kirigami.Units.smallSpacing
 
                     Repeater {
@@ -263,7 +264,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Eigene …"
                         icon.name: "color-picker"
                         enabled: !page.backend.busy
@@ -285,7 +286,7 @@ Kirigami.ScrollablePage {
         }
 
         // Das gewählte Theme: woraus es besteht, was damit geht
-        Kirigami.AbstractCard {
+        Card {
             Layout.fillWidth: true
             visible: page.selected !== null
 
@@ -302,13 +303,13 @@ Kirigami.ScrollablePage {
                         text: page.selected ? page.selected.name : ""
                         elide: Text.ElideRight
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Exportieren …"
                         icon.name: "document-export"
                         enabled: !page.backend.busy
                         onClicked: exportChoice.open()
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.selected !== null && page.selected.origin === "saved"
                         text: "Löschen"
                         icon.name: "edit-delete"
@@ -371,7 +372,7 @@ Kirigami.ScrollablePage {
                               ? "Was nicht installiert ist, wird beim Anwenden übersprungen – oder hier nachinstalliert."
                               : "Fehlende Bestandteile lassen sich nachinstallieren."
                     }
-                    QQC2.Button {
+                    PillButton {
                         text: "Installieren …"
                         icon.name: "download"
                         enabled: !page.backend.busy
@@ -422,7 +423,7 @@ Kirigami.ScrollablePage {
                     Repeater {
                         model: group.shown
 
-                        delegate: Kirigami.AbstractCard {
+                        delegate: Card {
                             id: card
 
                             required property var modelData
@@ -430,6 +431,8 @@ Kirigami.ScrollablePage {
 
                             Layout.fillWidth: true
                             Layout.fillHeight: true
+                            // feste Wunschbreite: Die Breite der Karte hängt nicht von ihrem Inhalt ab (siehe SystemPage, Section)
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 12
                             showClickFeedback: true
                             enabled: !page.backend.busy
                             onClicked: {
@@ -586,7 +589,7 @@ Kirigami.ScrollablePage {
         id: deleteDialog
 
         title: page.selected ? "„" + page.selected.name + "“ löschen?" : ""
-        subtitle: "Gelöscht wird nur der Eintrag in Desktop Studio. Am eingestellten Aussehen ändert das nichts."
+        subtitle: "Gelöscht wird nur der Eintrag in MikOS Cockpit. Am eingestellten Aussehen ändert das nichts."
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [
             Kirigami.Action {
@@ -613,7 +616,7 @@ Kirigami.ScrollablePage {
         id: importDialog
 
         title: "Theme importieren"
-        nameFilters: ["Themes von Desktop Studio (*.json *.tar.gz *.tgz)", "Alle Dateien (*)"]
+        nameFilters: ["Themes von MikOS Cockpit (*.json *.tar.gz *.tgz)", "Alle Dateien (*)"]
         onAccepted: page.backend.importFrom(selectedFile)
     }
 
@@ -626,7 +629,7 @@ Kirigami.ScrollablePage {
         title: withFiles ? "Theme samt Dateien exportieren" : "Theme exportieren"
         fileMode: FileDialog.SaveFile
         defaultSuffix: withFiles ? "tar.gz" : "json"
-        nameFilters: withFiles ? ["Archiv samt Dateien (*.tar.gz)"] : ["Themes von Desktop Studio (*.json)"]
+        nameFilters: withFiles ? ["Archiv samt Dateien (*.tar.gz)"] : ["Themes von MikOS Cockpit (*.json)"]
         onAccepted: {
             if (page.selected) {
                 page.backend.exportTo(page.selected.id, selectedFile, withFiles)

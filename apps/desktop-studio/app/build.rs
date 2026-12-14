@@ -8,6 +8,11 @@ fn main() {
         // Dieselbe Kennung wie desktop_studio_core::APP_ID; QML importiert sie unter diesem Namen.
         QmlModule::new("io.github.erebus04.desktopstudio").qml_files([
             "qml/Main.qml",
+            "qml/Card.qml",
+            "qml/PillButton.qml",
+            "qml/StartPage.qml",
+            "qml/SoftwarePage.qml",
+            "qml/AppImagePage.qml",
             "qml/OverviewPage.qml",
             "qml/WallpaperPage.qml",
             "qml/CropPreview.qml",
@@ -23,7 +28,7 @@ fn main() {
             "qml/VelaPage.qml",
         ]),
     )
-    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs"])
+    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/software.rs", "src/appimages.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs"])
     // Bildverarbeitung mit Qt (lesen, zuschneiden, speichern)
     .include_dir("cpp")
     .cpp_files(["cpp/imaging.cpp", "cpp/imaging.h"])

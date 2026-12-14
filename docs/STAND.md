@@ -3,7 +3,7 @@
 Kurzfassung für alle, die hier weiterarbeiten – Mensch oder KI. Diese Datei wird bei jeder
 größeren Änderung nachgeführt. Einzelheiten stehen in den verlinkten Dokumenten.
 
-Zuletzt nachgeführt: 11.12.2026
+Zuletzt nachgeführt: 12.12.2026 (Zweig `arch`)
 
 ## Was MikOS ist
 
@@ -12,6 +12,319 @@ Btrfs mit Snapper, die letzten 5 Snapshots im Bootmenü, eigenes Design (Colloid
 Eisblau `#6CB4EE`, Fensterdekoration Plastik, Gipfel-Logo), SDDM mit SilentSDDM.
 Vorinstalliert: OnlyOffice, Helium, FreeCAD, Flatpak, Orca Slicer; seit 11.12. auch das Drucken
 (CUPS, ipp-usb, Druckereinstellungen von KDE – ohne Treiberpakete).
+
+## Umstellung auf reines Arch Linux (Zweig `arch`, seit 12.12.2026)
+
+Mike hat am 12.12. entschieden: MikOS kommt auf reines Arch Linux statt CachyOS. Gearbeitet wird
+in den Zweigen `arch` von `mikos` und `mikos-repo`, bis alles sauber läuft; `main` bleibt bis dahin
+die CachyOS-Fassung (Mikes Notebook).
+
+- **Warum:** Die Markenrichtlinie von CachyOS verlangt von Ableitungen, Name und Logo zu
+  entfernen; die Richtlinie für ihre Paketquellen erlaubt die Weitergabe ihrer Pakete in einem
+  verteilten System-Abbild (ISO) nur dem CachyOS-Team. Ein öffentliches MikOS-ISO auf
+  CachyOS-Basis verträgt sich damit nicht. Arch erlaubt „based on Arch Linux“; zur Weitergabe der
+  Arch-Pakete sagt seine Markenrichtlinie nichts. Geprüft im Wiki-Repo von CachyOS
+  (`src/content/docs/policy/`) und auf terms.archlinux.org.
+- **Kernel:** `linux` (Standard), `linux-lts` (Reserve), Liquorix zum Installieren (Mike, 12.12.).
+  Es entfallen BORE und die CachyOS-Kernel, chwd, die Optimierung auf x86-64-v3 (außer Vela, das
+  sie selbst verlangt) und die CachyOS-Werkzeuge.
+- **Paketquelle:** Release `x86_64-arch` in `mikos-repo` (gebaut gegen `core`/`extra`; Ablauf
+  „Pakete bauen“ von Hand mit Zweig `arch`, Zeitpläne laufen nur im Hauptzweig). `defaults.conf`
+  und `mikos-update` zeigen im Zweig `arch` dorthin; `mikos-update` lehnt Systeme mit
+  CachyOS-Paketquellen ab.
+- **AUR:** Was MikOS braucht und Arch nicht hat (`limine-mkinitcpio-hook`, `limine-snapper-sync`,
+  `onlyoffice-bin`, `helium-browser-bin`), baut `mikos-repo` aus geprüften, festgehaltenen
+  Kopien der AUR-Bauanleitungen (`mikos-repo/aur/`, Herkunft und Durchsicht in `aur/README.md`).
+  **Nicht Chaotic-AUR:** Dessen Betreiber hat die Nutzung durch eine Distribution 2021 als seine
+  ausdrückliche Erlaubnis für Garuda beschrieben; eine Regel für andere Distributionen nennt die
+  Seite nicht. Dazu kamen 2026 mehrere Angriffswellen auf das AUR. Für eigene Extras der Nutzer
+  bleibt Chaotic-AUR möglich.
+- **Systemkennung:** `ID_LIKE=arch`; der Hook hört auf `filesystem` und `lsb-release`; der
+  frühere Name des Bootmenü-Eintrags kann „Arch Linux“ oder „CachyOS“ sein; `branding undo`
+  stellt die Kennung von Arch wieder her.
+- **zram:** kam bei CachyOS aus `cachyos-settings`; jetzt `mikos-settings`
+  (`/usr/lib/systemd/zram-generator.conf`, halber Arbeitsspeicher, zstd; sysctl nach dem Arch-Wiki).
+- **Desktop Studio 0.18:** Kernel und NVIDIA-Module von Arch (`nvidia-open`, `nvidia-open-lts`;
+  Liquorix mit NVIDIA nur über DKMS), Treiber ohne chwd.
+- **Hardware-Regeln statt chwd** (Mike, 12.12.: „das machen wir so“): Die Treiber für WLAN,
+  Bluetooth, Grafik, Ton usw. stecken im Kernel; chwd hat vor allem Grafikpakete und ein paar
+  Sonderfälle eingerichtet. Jetzt: feste Regeln in `apps/desktop-studio/helper/hardware-regeln`
+  (→ `/usr/lib/desktop-studio/hardware-regeln`), gelesen von Desktop Studio (Karte „Hardware und
+  Treiber“, Knopf „Einrichten“) und vom Werkzeug (`system-aendern hardware-einrichten`);
+  `mikos-apply` richtet bei der Installation ein, was fehlt (`desktop-studio --hardware-fehlt`).
+  Entscheidungen: NVIDIA ab Turing über `nvidia-open-dkms` (so geht auch Liquorix), ältere Karten
+  mit nouveau; keine 32-Bit-Pakete (multilib bleibt aus; Steam bei Bedarf als Flatpak);
+  Fingerabdruck: fprintd, und sudo nimmt ihn an (pam_fprintd in /etc/pam.d/sudo wie bei chwd;
+  Mike, 12.12.).
+- **Mikes Notebook** (HP, Subsystem 8720; `lspci -k` vom 12.12.): Intel Tiger Lake mit Iris Xe
+  (i915), Wi-Fi 6 AX201 (iwlwifi, Bluetooth am USB), Audio mit Sound Open Firmware
+  (sof-audio-pci-intel-tgl → `sof-firmware`), LTE-Modem Intel XMM7360 (iosm), Sensor-Hub
+  (intel_ish_ipc), Thunderbolt 4, NVMe hinter Intel VMD (RAID-Modus, Modul vmd), Fingerabdruck-Leser
+  (chwd-Profil fprint). Bei der Neuinstallation prüfen: dass der Installer die NVMe hinter VMD
+  sieht, und ob das XMM7360 mit ModemManager Verbindungen aufbaut.
+- **Geprüft (12.12., Paketbau und Probe der Paketquelle in reinen Arch-Containern):** alle
+  MikOS-Pakete und die vier AUR-Pakete bauen und installieren sich; Desktop Studio 0.18 besteht
+  Tests und Selbsttest; Vela installiert sich (Qt 6.12.1, ohne AVX-512); die Systemkennung
+  heißt nach einem Update von `filesystem` weiter MikOS (`ID_LIKE=arch`).
+- **Gefunden:** Auf Arch bringen die Limine-Werkzeuge nur `/etc/limine-entry-tool.conf` mit
+  (`BOOT_ORDER="*, *fallback, Snapshots"`). `/etc/default/limine` (ESP_PATH, Kernel-Zeile,
+  BOOT_ORDER, TARGET_OS_NAME) hatte bei CachyOS der Installer angelegt – das muss jetzt der
+  MikOS-Installer tun, sonst kann Desktop Studio keinen Standard-Kernel festlegen.
+- **ISO und Installer (12.12., auf Mikes Wunsch gebaut):** Profil `releng` von archiso mit
+  geprüften Änderungen (`iso/lib/prepare-profile.sh`: Name, Bootmenü „MikOS“ statt „Arch Linux“,
+  Startbild, deutsche Tastatur, Begrüßung); Release `iso-arch`. Statt archinstall ein eigener
+  Installer `mikos-installieren` (Konsole): archinstall richtet Limine selbst ein (eigener Ordner
+  `EFI/arch-limine`, eigene Einträge „Arch Linux …“) und passt nicht zu den Limine-Werkzeugen, die
+  MikOS nutzt (`$ESP_PATH/limine.conf`, Einträge je Kernel, Snapshots). Der Installer macht es wie
+  CachyOS: EFI 2 GiB unter /boot, Btrfs-Subvolumes, `/etc/default/limine` vor dem ersten Kernel,
+  `limine-install --fallback`, Kernel-Hooks; danach `installer-setup`. Geprüft wird er auf GitHub
+  (*Installation prüfen*): Installation auf ein Platten-Abbild, Start in QEMU mit UEFI, Anmeldung,
+  SDDM, Journal. Test in VMware: Firmware-Typ UEFI. Checkliste: Issue-Vorlage „ISO-Test (Arch)“
+  (liegt auch im Hauptzweig, weil GitHub Vorlagen nur dort liest).
+  Ergebnis 12.12. (*Installation prüfen*, KVM): Installation in 4 Minuten, Limine mit
+  Gipfel-Hintergrund, Anmeldung nach 15 Sekunden, SilentSDDM auf Deutsch, Eintrag „MikOS“ mit
+  linux und linux-lts, ein Snapshot im Bootmenü, `ID_LIKE=arch`, im Journal nur zwei harmlose
+  Meldungen. Unterwegs behoben: fstab ohne udev mit Gerätenamen, Plymouth fehlte in den HOOKS,
+  /mnt ließ sich wegen gpg-agent nicht aushängen. Hinweis aus dem Container: limine-install meldet
+  dort „Limine EFI install failed“ (kein UEFI-Eintrag möglich); auf echter Hardware legt es den
+  Eintrag „Limine“ an, dazu immer den Standardpfad EFI/BOOT/BOOTX64.EFI.
+- **Live-System mit Oberfläche (12.12., Mikes Wunsch):** Das ISO startet über SDDM ohne Anmeldung
+  in Plasma (Benutzer `liveuser`, kein Passwort, sudo ohne Passwort), deutsch, NetworkManager statt
+  systemd-networkd/iwd (WLAN über das Symbol in der Leiste), MikOS-Hintergrundbild. Ein Fenster
+  (`mikos-live-willkommen`, Autostart und Symbol „MikOS installieren“) prüft das Netz, fragt und
+  startet denselben Installer über sudo. Zusätzliche Pakete: `iso/live-pakete.txt` (bewusst
+  schlank, ISO 1,8 GB – Grenze bei GitHub 2 GiB je Datei). Schlichtes Plasma, nicht das
+  MikOS-Design. Energieverwaltung des Live-Benutzers ohne Abdunkeln/Bereitschaft, dazu
+  `systemd-inhibit` während der Installation (sonst wäre ein Notebook im Akkubetrieb mittendrin
+  eingeschlafen). Der ISO-Bau probt jetzt die ganze Kette in QEMU über die Tastatur
+  (`scripts/build-iso.sh` in mikos-repo): Live-System, Installation auf eine leere NVMe-Platte
+  mit UEFI-Eintrag, Neustart von der Platte. Ergebnis 12.12.: Installation 9 Minuten, Neustart
+  über den UEFI-Eintrag (`EFI/limine/limine_x64.efi`), SilentSDDM erscheint.
+- **Notebook-Test 12.12.:** Installation vom ISO lief; alle neun Hardware-Regeln eingerichtet.
+  Desktop Studio fror auf der Seite System ein: Endlosschleife beim Anordnen – ein Flow meldet
+  als Wunschbreite, was er gerade belegt, die Karte (Kirigami.AbstractCard) übernahm das, das
+  Raster gab ihr die Breite (738 ↔ 488 Pixel, Layout-Protokoll in Issue 1 von mikos-repo). Seit
+  0.18.2 feste Wunschbreite der Karten und `Layout.preferredWidth: 0` an jedem Flow. Lehre: Der
+  Selbsttest mit Beispieldaten zeigte es nicht (drei statt fünf Paket-Felder); Notebook-Daten:
+  `testdata/system-notebook.sh`. Fehlersuche: `DESKTOP_STUDIO_DEBUG=1`, `hilfe/layout.sh`.
+  Seit 0.18.1 wartet die App auf das Ende eines Befehls, nicht auf das Ende seiner Leitung.
+  Offen daraus: „Bootmenü: linux, linux-lts, linux“ (Snapshot-Eintrag mitgezählt?),
+  `wireless-regdb` in die Hardware-Regeln (Meldung „Firmware fehlt: regulatory.db“), Abstürze
+  (Rückgabe 139) am Ende mancher Selbsttest-Läufe bei Skalierung über 1.
+- **Zusätzliche Paketquellen (13.12., Mikes Wunsch, Desktop Studio 0.19):** Karte „Paketquellen“
+  auf der Seite System: zeigt die Abschnitte aus pacman.conf und bietet feste zusätzliche Quellen
+  an – als erste Chaotic-AUR (als Vorgabe weiterhin verworfen, jetzt auf Wunsch einzubinden).
+  `system-aendern quelle-einbinden|quelle-entfernen chaotic-aur`: Snapshot, Primärschlüssel nach
+  festem Fingerabdruck, chaotic-keyring und chaotic-mirrorlist (Signatur verlangt), Abschnitt
+  zwischen Markierungen am Ende von pacman.conf (Arch und MikOS behalten Vorrang); Austragen nur,
+  wenn hier eingetragen. Weitere Quellen: Eintrag in `SOURCES` (core/src/system.rs) und ein
+  Funktionspaar im Werkzeug. Der Paketquellen-Test bindet Chaotic-AUR wirklich ein und trägt es
+  wieder aus.
+- **fish mit fastfetch (13.12.):** `system/fish/mikos.fish` → `/usr/share/fish/vendor_conf.d/`
+  (mikos-settings): Begrüßung ist fastfetch mit dem MikOS-Logo, wie zuvor unter CachyOS;
+  abschaltbar über `set -U fish_greeting ""`. fish und fastfetch hängen an mikos-desktop.
+  Die Kürzel von CachyOS (ls über eza usw.) sind nicht übernommen.
+- **Shelly als Softwareverwaltung (13.12., Mikes Wunsch):** `shelly-bin` und
+  `shelly-flatpak-backend-bin` (GPL-3.0-only, Seafoam Labs; bei CachyOS seit April 2026 Standard)
+  als geprüfte AUR-Kopie in mikos-repo/aur, Abhängigkeit von mikos-desktop – kommt also bei jeder
+  Installation mit. Der Benachrichtigungsdienst von Shelly ist nicht von uns eingeschaltet.
+- **Discover wird nicht mehr installiert (13.12., Mikes Wunsch – für Arch nicht zu gebrauchen):**
+  mikos-desktop nennt die Plasma-Pakete jetzt einzeln statt über `plasma-meta` (nur das verlangt
+  Discover); der Installer fordert `plasma-meta` nicht mehr an. Auf bestehenden Rechnern entfernt
+  `mikos-apply` (Schritt „Softwareverwaltung“) `plasma-meta` und `discover`, wenn nichts anderes
+  sie braucht. Kommt in Plasma ein Paket neu zu plasma-meta, muss es hier von Hand nachgetragen
+  werden. Paketquellen-Test und ISO-Probe melden Discover als unerwünscht.
+  **Das ISO vom 13.12. (sha256 c550ea…) installiert Discover noch** – sein Installer ist der alte.
+  Neues ISO erst auf Mikes Wort.
+- **Durchsicht des Codes (13.12., Desktop Studio 0.19.4):** Befunde, Behobenes und offene
+  Vorschläge in `docs/DESKTOP-STUDIO-PRUEFUNG.md`. Wichtigster Fund: Absturz beim Beenden
+  (Abbau-Reihenfolge in `main`). Designvorschläge für die App: Design-Artefakt
+  „Desktop Studio – Designvorschläge“ (Mike wählt).
+- **Bestandsprüfung (13.12.):** Die ISO-Probe prüft nach der Installation die Platte: Pakete,
+  Dateien, Dienste, Benutzer – samt Shelly, fish/fastfetch, Paketquellen, neuen Hardware-Regeln
+  (`scripts/build-iso.sh`, „Bestand der Installation“). Neue Regel `notebook-energie`
+  (power-profiles-daemon; fehlte auf Notebooks, plasma-meta bringt es nicht mit).
+  Nicht aufgenommen, als Vorschläge an Mike: Firewall (CachyOS hatte ufw), fwupd, 7zip für Ark,
+  multilib als weitere Paketquelle in Desktop Studio.
+- **Desktop Studio 0.20.0 und Grundausstattung (13.12., Mikes Wort „so umsetzen“):** Seiten bleiben
+  beim Wechsel bestehen; teure Seiten lesen höchstens alle 30 s neu ein; multilib als Paketquelle;
+  `pam_fprintd.so timeout=10`; mikos-desktop bringt `ufw`, `fwupd`, `7zip`. `mikos-apply`: Schritte
+  „Fingerabdruck für sudo: Zeitgrenze“ und „Firewall (ufw)“ – die Firewall wird einmal eingeschaltet
+  (Merker `/var/lib/mikos/firewall-eingerichtet`), danach nicht mehr angefasst; KDE Connect bekommt
+  seine Ports nur, wenn es installiert ist. Wer per SSH auf den Rechner will: `sudo ufw allow ssh`.
+- **Design der App (13.12.):** Mike wählt die Mischung aus A und B – Zentrale (Startseite mit Zustand,
+  „Mein Desktop“, Einrichten) mit Reitern oben statt Seitenleiste, Listen statt Karten auf den
+  Systemseiten. Entwurf D auf der Design-Fläche.
+- **Entwurf D umgesetzt, Stufe 1 (13.12., Desktop Studio 0.21.0):** `Main.qml` hat Reiter statt
+  Seitenleiste (`mainTabs`, `subTabs`, `show(main, sub)`); neue `StartPage.qml` (Zustand in vier
+  Kacheln, Mein Desktop, Einrichten) liest aus der Systemseite, die es von Programmstart an gibt
+  (`root.sys`). Die Systemseite zeigt je Unterreiter einen Bereich (`part`). Die alte Übersicht ist
+  „Aussehen › Mein Desktop“. Selbsttest: 10 Seiten, Bild `0-kopf` statt `0-seitenleiste`, die
+  Nummern der Bilder sind um eins verschoben (System jetzt 7).
+  **Offen (Stufe 2):** Inhalte der Systembereiche als Zeilen statt als Karte wie im Entwurf;
+  Titelzeile der Seiten unter den Reitern verschlanken. Erst nach Mikes Test am Notebook.
+- **Reiter „Software“ (13.12., Desktop Studio 0.22.0; Mike: „Shelly gefällt mir noch nicht“, Entwurf E
+  freigegeben, beide Stufen, mit Flathub):** `core/src/software.rs` liest die App-Daten (AppStream)
+  von Arch (`archlinux-appstream-data`, Symbole als JPEG XL → `kimageformats` + `libjxl`) und von
+  Flathub (`/var/lib/flatpak/appstream/flathub/…`), führt dieselbe App aus beiden Quellen zusammen
+  und sucht nach Name, Paket und Aufgabe (`core/data/software-stichworte.txt`). Empfehlungen in
+  `core/data/software-empfohlen.txt` (MikOS-Pakete ohne App-Daten stehen dort mit Name und
+  Beschreibung). Chaotic-AUR- und MikOS-Pakete ohne App-Daten findet die Suche nur über den
+  Paketnamen. Oberfläche: `SoftwarePage.qml` (Entdecken, Installiert, App-Seite, Warteschlange).
+  Werkzeug: `software-installieren`, `software-entfernen` (nur `paket:`/`flatpak:`, Namen geprüft,
+  Systemteile geschützt). `desktop-studio --software [SUCHE]` für Tests. Kein AUR, kein GitHub.
+  Vorbilder: CachyOS Package Installer 2.0, ArchEasy (MIT; nur Ideen: eine Suche über alle Quellen,
+  Warteschlange, Suche nach Aufgabe). **Shelly bleibt installiert**, bis Mike den Reiter getestet
+  hat; dann aus mikos-desktop nehmen. Technisch: flate2 mit zlib des Systems und `crc32fast =1.4.2`,
+  weil der Paketbau keine AVX-512-Befehle im Programm zulässt.
+  Offen: Flatpaks nur systemweit; Aktualisierungen bleiben unter System; keine Größenangaben.
+- **Entwurf F umgesetzt, Schritte 1 und 2 (13.12., Desktop Studio 0.23.0; Design-Review auf Mikes
+  Wunsch „moderner“):** eine schlanke Kopfzeile (Reiter, Zustand, Aktualisierungen), darunter die
+  Zeile zur Seite (Unterreiter links, Aktionen der Seite und Warteschlange rechts);
+  `pageStack.globalToolBar.style: None` – die Seiten haben keine Titelzeile mehr, ihre `actions`
+  zeigt `Main.qml`. Inhalt mittig mit Höchstbreite (`root.sideMargin`; Seiten mit `ownMargins`
+  setzen die Ränder selbst). Eigene Bausteine `Card.qml` und `PillButton.qml` statt
+  `Kirigami.AbstractCard` und `QQC2.Button` – in allen Seiten ersetzt. Software: Tabelle mit
+  sortierbaren Spalten (`sortBy`, `sorted`), Kategorien als Leiste, Warteschlange als Knopf in der
+  Kopfzeile (`reviewQueue()`), ohne Auswahl weiter die Empfehlungen (Mikes Wahl „wie bisher“).
+  Schritt 3 (14.12., 0.23.1): Systembereiche mit Überschrift über der Karte und Listenzeilen
+  (`Section`, `ItemRow`, `ItemBlock` in `SystemPage.qml`). Breite: keine feste Höchstbreite mehr –
+  Mike am Ultrawide: „bleibt in der Mitte“ sah bei großem Fenster merkwürdig aus; der Rand ist
+  jetzt 6 % der Fensterbreite (`sideMargin`), die Spalten der Software-Tabelle wachsen mit.
+  **Neuer Name für die App:** Mike überlegt,
+  bisherige Vorschläge (Basislager, Kompass, MikOS Zentrale, Leitstand, Gipfelbuch) passten nicht;
+  erst sichtbarer Name, später Befehl/Paket/Ordner mit Umzug der gespeicherten Profile.
+- **Die App heißt „MikOS Cockpit“ (14.12., Mikes Wahl; Desktop Studio 0.24.0):** Logo „Schalttafel“
+  (Gipfel über drei Anzeigen, `apps/desktop-studio/data/mikos-cockpit.svg`, Symbolname
+  `mikos-cockpit`). Stufe 1 ist umgesetzt: sichtbarer Name in Fenster, Kopfzeile, Startmenü
+  (`.desktop`), Info-Seite und allen Texten der Oberfläche. **Unverändert** (Stufe 2, mit Umzug der
+  gespeicherten Profile/Themes): Befehl `desktop-studio`, Paket `mikos-desktop-studio`, Ordner
+  `/usr/lib/desktop-studio` und `~/.local/share/desktop-studio`, die Kennung
+  `io.github.erebus04.desktopstudio`, die Texte der Befehlszeile und der Programmlogik (auch die
+  Markierungen „von Desktop Studio eingetragen“ in pacman.conf – die dürfen sich nicht ändern, sonst
+  erkennt das Werkzeug alte Einträge nicht). Achtung beim späteren Umbenennen: „Cockpit“ gibt es
+  schon – die Web-Verwaltung von Red Hat, bei Arch als Paket `cockpit`. Unser Paket und Befehl
+  müssen deshalb `mikos-cockpit` heißen, nie `cockpit`.
+  Dazu 0.23.2: Die Startseite zeigt eingerichtete Drucker mit Haken und Namen (`lpstat -v`).
+- **Umbenennung Stufe 2 (14.12., Fassung 0.25.0; Mike: „passt ja auch zu unseren anderen Befehlen“):**
+  Befehl `mikos-cockpit` (`desktop-studio` bleibt als Verweis), Paket `mikos-cockpit` im Ordner
+  `packages/mikos-cockpit` (`replaces`/`provides`/`conflicts` mikos-desktop-studio – pacman fragt
+  bei der Aktualisierung nach dem Ersetzen), Werkzeuge unter `/usr/lib/mikos-cockpit` (alter Pfad
+  als Verweis), Texte der Befehlszeile und der Programmlogik. Ordner des Benutzers:
+  `~/.local/share/mikos-cockpit` und `~/.local/share/wallpapers/mikos-cockpit`; beim ersten Start
+  der Oberfläche zieht `Env::migrate_app_dirs` die alten Ordner um und lässt am alten Ort einen
+  Verweis (Plasma merkt sich das Wallpaper mit vollem Pfad). Scheitert der Umzug, gilt der alte
+  Ordner weiter (`Env::app_data`).
+  **Bewusst unverändert:** Quellordner `apps/desktop-studio` und die Rust-Pakete
+  (`desktop-studio-core`), die Kennung `io.github.erebus04.desktopstudio` (Starter-Datei – sonst
+  gingen angeheftete Starter verloren – und QML-Modul), der Anwendungsname `desktop-studio` für Qt,
+  die Polkit-Kennungen `org.mikos.desktop-studio.*`, die Umgebungsvariablen `DESKTOP_STUDIO_*` und
+  alle Markierungen in Systemdateien („von Desktop Studio eingetragen“ in pacman.conf,
+  „# MikOS (Desktop Studio)“ in PAM/modprobe) – an denen erkennt das Werkzeug seine Einträge.
+- **Umbenennung Stufe 3 (14.12., Fassung 0.26.0; Mike setzt das System ohnehin neu auf – „dann wäre
+  alles sauber“):** auch die Markierungen in Systemdateien heißen jetzt nach der App
+  („# >>> … – von MikOS Cockpit eingetragen“ in pacman.conf, „# MikOS Cockpit: Fingerabdruck“ in
+  /etc/pam.d/sudo, „# MikOS Cockpit (Hardware-Regel …)“), die Starter-Datei ist
+  `org.mikos.cockpit.desktop` (`APP_ID`), die Polkit-Regeln `org.mikos.cockpit.*` in
+  `org.mikos.cockpit.policy`, der Anwendungsname für Qt `mikos-cockpit`.
+  **Folge für Rechner mit älterem Stand:** Einträge mit der alten Markierung („von Desktop Studio
+  eingetragen“) erkennt das Werkzeug nicht mehr als eigene – es lässt sie stehen und meldet „nicht
+  von MikOS Cockpit eingetragen“; angeheftete Starter der alten Kennung zeigen ins Leere. Gewollt:
+  Neuinstallation. Weiter unverändert (nur im Quelltext sichtbar): Ordner `apps/desktop-studio`,
+  Rust-Pakete `desktop-studio*`, QML-Modul `io.github.erebus04.desktopstudio`, Umgebungsvariablen
+  `DESKTOP_STUDIO_*`; die Verweise `desktop-studio` (Befehl, Werkzeugordner) bleiben vorerst.
+- **ISO vom 14.12.2026** (`mikos-2026.12.14-x86_64.iso`, 1784 MiB, sha256 `b90670f5…ebc1db`, Release
+  `iso-arch`): mit MikOS Cockpit 0.26.0, ohne Discover/plasma-meta, mit Firewall. Probe in QEMU
+  (Installation, erster Start): „Bestand: vollständig“. Auf echter Hardware noch nicht geprüft.
+- **Energie und Akku (14.12., Fassung 0.27.0; Mike: „das machen wir so wie du vorgeschlagen hast“):**
+  TLP (https://linrunner.de/tlp) als **umschaltbare Option**, nicht als Standard. Seite System ›
+  Hardware, Abschnitt „Energie und Akku“: Akkus (Ladestand, Zustand, Zyklen), wer die Energie
+  verwaltet, Knöpfe „Auf TLP umstellen“ / „Zurück zum Standard“, Ladegrenze (60/80/90 %/voll) und
+  „Einmal voll laden“ – die Ladegrenze nur, wo der Kernel sie am Akku anbietet
+  (`charge_control_end_threshold`) **und** TLP aktiv ist. Kern: `core/src/power.rs` (liest nur
+  Dateien, kein Befehl – die Zahl der Aufrufe im Selbsttest bleibt 65), Pläne `energie`,
+  `ladegrenze`, `vollladen` in `system.rs`; Werkzeug: `system-aendern energie tlp|standard`,
+  `ladegrenze START STOP|aus`, `vollladen`. Die Grenze steht in `/etc/tlp.d/50-mikos-cockpit.conf`
+  (an `/etc/tlp.conf` ändern wir nichts). `tlp-pd` ersetzt power-profiles-daemon (gleiche
+  Schnittstelle fürs Akku-Symbol, Pakete schließen sich aus); die Regel `notebook-energie` nimmt
+  deshalb „power-profiles-daemon|tlp-pd“ – dafür können `dienste` in den Regeln jetzt auch „a|b“.
+  `tlp-rdw` bewusst nicht dabei (würde das Maskieren von systemd-rfkill verlangen).
+  **Mikes Notebook (HP EliteBook x360 1040 G8): keine Ladegrenze unter Linux** – am Akku fehlt der
+  Eintrag, HP steht nicht in TLPs Herstellerliste; bei HP regelt das die Firmware (BIOS: Battery
+  Health Manager). Die Seite sagt das und zeigt die BIOS-Einstellung, falls der Kernel sie unter
+  `/sys/class/firmware-attributes` anbietet (ungeprüft, ob das bei ihm lesbar ist). Idee für
+  später: diese BIOS-Einstellung über die App setzen – erst, wenn Mikes Ausgabe vorliegt.
+  **Geprüft:** Kern-Tests (144), Umstellen und Zurückstellen wirklich im Arch-Container
+  (`test-repo.sh`, mit TLP 1.11.0-1; Paket 0.27.0.r108). **Falle:** `pacman -Q power-profiles-daemon`
+  nennt auch tlp-pd (stellt den Namen bereit) – im Werkzeug deshalb `ppd_da` (prüft den Paketnamen genau). **Nicht geprüft:** TLP auf echter Hardware (Dock, Ruhezustand, Akku-Symbol von
+  Plasma mit tlp-pd), das Setzen einer Ladegrenze (kein Gerät mit Grenze zur Hand).
+- **AppImages (14.12., Fassung 0.28.0; Mike: „starte mit GitHub und der eingebetteten Quelle …
+  die Geschwindigkeit der App nicht außer Betracht lassen“):** dritter Unterreiter Software ›
+  AppImages. Vorbild: CachyOS Package Installer 2.0 (Datei oder GitHub-Projekt, Starter als
+  Verzeichnis) – mit drei Unterschieden: (1) die im AppImage **eingebettete Quelle** wird gelesen
+  (ELF-Abschnitt `.upd_info`, `gh-releases-zsync|…`), (2) das AppImage wird zum Ansehen **nicht
+  gestartet** (`unsquashfs` ab dem Ende des ELF-Kopfteils, nur Starter und Symbol), (3) jede Zeile
+  zeigt die Quelle, sie lässt sich nachtragen und ändern. Kern: `core/src/appimage.rs`; Brücke:
+  `app/src/appimages.rs` (ein Objekt fürs ganze Fenster, `root.appImages`); Seite:
+  `app/qml/AppImagePage.qml`. Ablage `~/Applications`, Starter
+  `~/.local/share/applications/mikos-appimage-<kennung>.desktop` mit `X-MikOS-*`-Zeilen (das
+  einzige Verzeichnis), Symbole unter `~/.local/share/mikos-cockpit/appimage-icons`, Stand der
+  Abfragen in `~/.cache/mikos-cockpit/appimage-updates.json`. **Ohne Verwalterrechte**, kein
+  pkexec. Updates: Abfrage bei GitHub höchstens alle 6 h (oder „Nach Updates suchen“), Download
+  über `curl` nur https, geprüft gegen Größe und – wo GitHub sie nennt – SHA-256; die vorige Datei
+  bleibt als „Vorige Fassung“ bis zum nächsten Update (abweichend vom Vorschlag „bis die neue
+  einmal gestartet wurde“ – ob sie gestartet wurde, erfährt die App nicht verlässlich). Die
+  Kopfzeile zählt AppImage-Updates mit; System › Aktualisierungen verweist darauf. Nichts läuft
+  automatisch im Hintergrund außer der Abfrage. **Geschwindigkeit:** alles, was Platte oder Netz
+  anfasst, läuft in eigenen Threads; beim Start nur das Lesen der Starter, das Netz nur, wenn es
+  Apps mit Quelle gibt und die letzte Abfrage alt ist; die App-Daten des Software-Reiters werden
+  für den Hinweis „gibt es auch als Paket“ nicht eigens geladen. Noch nicht: GitLab, Codeberg,
+  zsync-Adressen (werden erkannt und benannt), Delta-Updates, Signaturen (GitHub-Releases sind
+  nicht signiert). Befehle zum Prüfen: `mikos-cockpit --appimage DATEI`, `--appimage-aufnehmen`,
+  `--appimage-entfernen`, `--appimages [prüfen]`, `--appimage-projekt`, `--appimage-holen`.
+  Neue Abhängigkeiten von mikos-cockpit: squashfs-tools, curl. Selbsttest: jetzt 12 Seiten.
+- **Shelly entfernt (14.12., Mike: „Software hat soweit funktioniert“):** nicht mehr in
+  mikos-desktop, `aur/shelly-bin` aus mikos-repo gelöscht. Auf einem vorhandenen System wird es
+  dadurch zum verwaisten Paket (Cockpit › System › Aufräumen). Neu in mikos-desktop: `fuse2`
+  (ältere AppImages starten nur damit).
+- **Grenze dieser Arbeitsumgebung:** api.github.com antwortet hier nur für Mikes eigene Repos –
+  das Holen eines fremden Projekts ist deshalb nur in der GitHub-Aktion geprüft (`test-repo.sh`,
+  localsend/localsend; fällt dort die Abfrage aus, steht ein Hinweis im Protokoll).
+- **Ohne AUR (14.12., Mike: „Ich möchte, wenn es geht, auf das AUR verzichten“ … „setz das so
+  um“):** Geprüft auf einem echten Arch (Probe): Bei Arch selbst gibt es keines der Pakete; im
+  Chaotic-AUR alle (das sind aber dieselben AUR-Bauanleitungen, fertig gebaut von Dritten – nicht
+  ab Werk einbinden); bei Flathub nur OnlyOffice (vom Hersteller, bestätigt). FlatPark
+  (flatpark.org, Community-Flatpak-Quelle, sehr jung, Betreiber nicht genannt) hätte Helium als
+  inoffizielles Flatpak – der Hersteller lehnt Flatpak wegen der Chromium-Sandbox ab; nicht
+  genommen. **Umgesetzt:** OnlyOffice kommt von Flathub (`org.onlyoffice.desktopeditors`,
+  mikos-apply lädt es wie Orca Slicer beim ersten Start; nicht mehr in mikos-desktop). Helium und
+  die beiden Limine-Werkzeuge haben **eigene Bauanleitungen** in `mikos-repo/pakete/` (früher
+  `aur/`), die direkt beim Hersteller laden – Helium mit Signaturprüfung und eigenem Startbefehl
+  `helium-browser` (statt gepatchtem Startskript), nur x86-64. Paketnamen unverändert.
+- **Aktuell halten:** `mikos-repo/scripts/fassungen.sh` + Aktion „Fassungen prüfen“ (täglich
+  05:23 UTC; Datei in `main` und `arch`, weil Zeitpläne nur aus dem Hauptzweig laufen). Helium
+  wird von selbst übernommen und gebaut (Signatur geprüft); die Limine-Werkzeuge werden als Issue
+  gemeldet und mit einem Klick übernommen (Aktion von Hand, Paket wählen) – sie schreiben das
+  Bootmenü. Arch-Pakete und Flatpaks kommen ohnehin über „System aktualisieren“; AppImages über
+  ihre Quelle. Schwäche: Der Paketbau veröffentlicht vor der Prüfung der Paketquelle.
+- **Aufgeräumt (14.12., Mike: „Die alte auf Cachy basierte Version könnten wir löschen“; Antworten
+  auf die Rückfragen: main = Arch, alte Releases löschen und umbenennen, Repo Linux mit Hinweis,
+  Vela-Fork behalten):** Der Arch-Stand ist jetzt `main` in `mikos` und `mikos-repo`
+  (Zusammenführung, bei der der Inhalt von `arch` gilt – nichts überschrieben; die CachyOS-Fassung
+  steht in der Geschichte). Die Releases heißen `x86_64` und `iso` (vorher `x86_64-arch`,
+  `iso-arch`); die alten CachyOS-Releases dieses Namens sind gelöscht. Entfernt: `docs/TESTEN.md`,
+  `docs/ISO-TEST.md`, die CachyOS-Testvorlage, in mikos-repo `lib-cachyos.sh` und die alten
+  Proben. Beschreibungen (README beider Repos, App, ISO, Lizenzen) auf dem Stand. Der Paketbau
+  läuft wieder nach Zeitplan (zweimal je Stunde, nur bei geänderten Quellen). **Gearbeitet wird ab
+  jetzt auf `main`.** Vela: Mikes Übersetzung ist im Original (#377), der Fork-`main` ist auf dem
+  Stand des Originals – am Paket war nichts zu ändern. Zweige, die Mike löschen kann: mikos
+  `arch`, `drucker`, `system-0.17`, `vela-seite`, `erebus04-errorinstall`; mikos-repo `arch`,
+  `probe-drucker`, `probe-limine` (`probe-arch` bleibt – dort liegen die Proben); vela `i18n-de`,
+  `i18n-de-notes`.
+- **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
+  vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
+  Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch
+  unter X11.
 
 ## Repos
 

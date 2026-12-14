@@ -1,4 +1,4 @@
-# Sicherheit von Desktop Studio
+# Sicherheit von MikOS Cockpit
 
 Stand: 11.12.2026, Fassung 0.17. Durchgesehen wurden der ganze Quelltext der App
 (`apps/desktop-studio`), das Werkzeug für den Anmeldebildschirm (`packages/mikos-sddm`) und die
@@ -8,7 +8,7 @@ fremden Dateien wird sie fortgeschrieben.
 
 ## Annahmen
 
-- Desktop Studio läuft als der angemeldete Benutzer, ohne setuid, ohne Hintergrunddienst, ohne
+- MikOS Cockpit läuft als der angemeldete Benutzer, ohne setuid, ohne Hintergrunddienst, ohne
   eigene Netzverbindung. Was die App im Benutzerordner ändert, könnte der Benutzer auch selbst
   ändern – dort ist sie keine zusätzliche Angriffsfläche.
 - Ein Programm, das schon als dieser Benutzer läuft, kann ohnehin alles, was die App kann
@@ -27,9 +27,9 @@ Werkzeug, das nur die Liste der Snapshots liest.
 |---|---|---|
 | Wallpaper: Zusatzpaket | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar archlinux-wallpaper` | fester Paketname |
 | Theme/Profil: Fehlendes nachinstallieren | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar <Pakete>` | Pakete kommen aus einer festen Liste oder aus `pacman -Fqx` zu Dateinamen; jeder Name muss wie ein Paketname aussehen (Kleinbuchstaben, Ziffern, `@._+-`, nicht mit `-` oder `.` am Anfang) – Optionen lassen sich so nicht einschleusen |
-| System: Snapshots lesen (0.13) | `pkexec /usr/lib/desktop-studio/snapshots-lesen` | nimmt keine Argumente, führt nur `snapper --jsonout -c root list` aus. Polkit-Regel `org.mikos.desktop-studio.snapshots`: ohne Passwort, aber nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`, sonst `no`) – die Liste nennt Zeitpunkte und Paketbefehle, nichts Vertrauliches |
-| System: Bootmenü lesen (0.17) | `pkexec /usr/lib/desktop-studio/bootmenue-lesen` | nur, wenn der Benutzer limine.conf nicht selbst lesen darf (EFI-Partition meist nur für root). Nimmt keine Argumente; gibt nur die Einstellungen oben (`timeout`, `default_entry`, `remember_last_entry`), die Namen der Einträge der ersten beiden Ebenen und die Kennungen der Kernel aus – keine Kernel-Parameter, keine Pfade. Polkit-Regel `org.mikos.desktop-studio.bootmenue`: ohne Passwort, nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`) |
-| System: ändern (0.13) | `pkexec /usr/lib/desktop-studio/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.desktop-studio.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts`/`bore`/`lqx` (fest auf linux-cachyos, -lts, -bore bzw. linux-lqx abgebildet; Liquorix siehe unten), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Grafikpakete nur aus einer festen Liste; Druckpakete nur aus einer festen Liste (0.15); Drucker einrichten nur mit `dnssd://…._ipp(s)._tcp.local/?uuid=<UUID>` (wie die Suche im Netz sie liefert) und `lpadmin -m everywhere` (ohne Treiber), Druckernamen nur aus Buchstaben, Ziffern, `-` und `_`, nicht mit `-` am Anfang, kein Überschreiben eines vorhandenen Druckers; Vela nur das feste Paket `mikos-vela`, ohne Argumente, Entfernen nicht, solange `vela-compositor` läuft (0.16); Aktualisieren nur `pacman -Syu` und `flatpak --system update`, ohne Argumente (0.17); Bootmenü nur für die vier bekannten Kernel, nur mit den Limine-Werkzeugen, nicht bei eingetragener Prüfsumme der limine.conf (0.17); Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Pakete ohne `-y` (keine halbe Aktualisierung) |
+| System: Snapshots lesen (0.13) | `pkexec /usr/lib/mikos-cockpit/snapshots-lesen` | nimmt keine Argumente, führt nur `snapper --jsonout -c root list` aus. Polkit-Regel `org.mikos.cockpit.snapshots`: ohne Passwort, aber nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`, sonst `no`) – die Liste nennt Zeitpunkte und Paketbefehle, nichts Vertrauliches |
+| System: Bootmenü lesen (0.17) | `pkexec /usr/lib/mikos-cockpit/bootmenue-lesen` | nur, wenn der Benutzer limine.conf nicht selbst lesen darf (EFI-Partition meist nur für root). Nimmt keine Argumente; gibt nur die Einstellungen oben (`timeout`, `default_entry`, `remember_last_entry`), die Namen der Einträge der ersten beiden Ebenen und die Kennungen der Kernel aus – keine Kernel-Parameter, keine Pfade. Polkit-Regel `org.mikos.cockpit.bootmenue`: ohne Passwort, nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`) |
+| System: ändern (0.13) | `pkexec /usr/lib/mikos-cockpit/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.cockpit.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts`/`lqx` (fest auf linux, linux-lts bzw. linux-lqx abgebildet – Arch, 0.18; Liquorix siehe unten), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Hardware (0.18, statt der festen Liste der Grafikpakete) nur Regeln aus `hardware-regeln` neben dem Werkzeug – die Datei muss dem ausführenden Benutzer (root) gehören und darf für andere nicht schreibbar sein; Paketnamen und Dienste daraus werden noch einmal geprüft; feste Aktionen nur `nvidia-kms`, `broadcom-wl` und `fprint-sudo` (pam_fprintd als `sufficient` vor den übrigen auth-Zeilen von /etc/pam.d/sudo, Kopie davor unter /var/lib/desktop-studio; erst nach dem Installieren von fprintd); Druckpakete nur aus einer festen Liste (0.15); Drucker einrichten nur mit `dnssd://…._ipp(s)._tcp.local/?uuid=<UUID>` (wie die Suche im Netz sie liefert) und `lpadmin -m everywhere` (ohne Treiber), Druckernamen nur aus Buchstaben, Ziffern, `-` und `_`, nicht mit `-` am Anfang, kein Überschreiben eines vorhandenen Druckers; Vela nur das feste Paket `mikos-vela`, ohne Argumente, Entfernen nicht, solange `vela-compositor` läuft (0.16); Aktualisieren nur `pacman -Syu` und `flatpak --system update`, ohne Argumente (0.17); Bootmenü nur für die drei bekannten Kernel, nur mit den Limine-Werkzeugen, nicht bei eingetragener Prüfsumme der limine.conf (0.17); Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Energie (0.27): `energie` nur `tlp` oder `standard` (feste Pakete tlp, tlp-pd, power-profiles-daemon); `ladegrenze` nur Zahlen (Stopp 50–99, Start darunter) oder `aus`, nur wenn der Kernel am Akku eine Grenze anbietet, geschrieben wird allein `/etc/tlp.d/50-mikos-cockpit.conf` (eine fremde Datei dieses Namens bleibt unangetastet); `vollladen` ohne Argumente. Pakete ohne `-y` (keine halbe Aktualisierung) |
 | Anmeldebildschirm | `pkexec /usr/lib/mikos/sddm-hintergrund setzen BILD` bzw. `zuruecksetzen` | Pfad des Werkzeugs aus den Vorgaben von MikOS; die App nimmt es nur, wenn es ein absoluter Pfad zu einer Datei ist, die nur ihr Besitzer ändern darf. Die Polkit-Regel `org.mikos.sddm-hintergrund` gilt nur für genau dieses Programm (`auth_admin_keep`) |
 
 `pacman` wird nie über die Shell aufgerufen; alle Befehle laufen mit getrennten Argumenten
@@ -85,7 +85,7 @@ eingebaut; das Symbol des Starters aus den Vorgaben darf nur Buchstaben, Ziffern
 
 ## Kleinere Punkte
 
-- Die Seite **System** (0.12) liest nur: `/proc`, `/sys`, `/usr/lib/modules`, `/var/lib/chwd`,
+- Die Seite **System** (0.12) liest nur: `/proc`, `/sys` (seit 0.18 auch USB-Geräte, geladene Module, Gehäuseart), `/usr/lib/modules`, (bis 0.17 `/var/lib/chwd`), das Kernel-Protokoll dieses Starts (`journalctl -k -b`, nur wenn der Benutzer es lesen darf; seit 0.18),
   den Paket-Zwischenspeicher, `/var/log/pacman.log` (vom Ende höchstens 8 MB), dazu `pacman -Q`,
   `-Qdtq`, `-Qi` und `snapper list` (nur wenn der Benutzer darf). `checkupdates` läuft nur auf
   Knopfdruck; es lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System.
@@ -126,6 +126,51 @@ Aktualisierungen vor ([DEPENDABOT.md](DEPENDABOT.md)); beim Paketbau sind die Fa
 - **`LAYOUT_COMMAND` und `APPLY_COMMAND`** aus den Vorgaben werden ausgeführt. Die Vorgaben-Datei
   gehört root (`/usr/share/mikos/defaults.conf`); eine andere über `DESKTOP_STUDIO_DEFAULTS`
   betrifft nur den, der sie setzt.
+
+## Chaotic-AUR: zusätzliche Paketquelle auf Wunsch (0.19)
+
+Als Vorgabe hat MikOS Chaotic-AUR verworfen (12.12.); seit dem 13.12. lässt es sich auf Mikes
+Wunsch über die Seite System einbinden. Es gilt dasselbe wie bei Liquorix unten, mit diesen
+Unterschieden:
+
+- **Mehr Vertrauen nötig:** Die Pakete baut ein Automat aus Bauanleitungen des AUR, die jeder
+  Nutzer einstellen kann. Das Paket chaotic-keyring bringt die Schlüssel mehrerer Betreuer mit;
+  pacman vertraut ihnen danach für Pakete aller Quellen. Das steht in der Rückfrage.
+- **Fester Fingerabdruck** des Primärschlüssels `EF925EA60F33D0CB85C44AD13056513887B78AEB`
+  (`3056513887B78AEB`, wie aur.chaotic.cx ihn nennt). Mit ihm müssen chaotic-keyring und
+  chaotic-mirrorlist signiert sein – das Werkzeug installiert sie mit einer eigenen kurzen
+  pacman-Konfiguration, die Signaturen auch für geladene Paketdateien verlangt.
+- **Erst prüfen, dann eintragen:** Der Abschnitt kommt erst in pacman.conf, wenn sich die
+  Paketliste der Quelle laden ließ – eine tote Quelle bräche sonst jede Aktualisierung ab.
+- **Rückweg:** „Austragen“ entfernt Abschnitt, Paketliste, die beiden Pakete und den selbst
+  geholten Schlüssel. Daraus installierte Pakete bleiben und veralten; das Werkzeug nennt sie.
+  Die übrigen Schlüssel aus chaotic-keyring bleiben im Schlüsselbund von pacman, ohne die Quelle
+  haben sie nichts mehr zu beglaubigen.
+
+## multilib und Firewall (0.20, 13.12.)
+
+- **multilib** ist eine Quelle von Arch Linux selbst (32-Bit-Pakete), mit den Schlüsseln von Arch
+  geprüft – kein neuer Schlüssel, kein fremder Anbieter. Das Werkzeug trägt einen markierten
+  Abschnitt am Ende von pacman.conf ein und lädt vorher nur diese eine Paketliste.
+- **Firewall:** `ufw`, einmal von `mikos-apply` eingeschaltet – eingehend gesperrt, ausgehend
+  erlaubt (Vorgabe von ufw). mDNS (Drucker- und Gerätesuche) lässt ufw durch. Danach fasst MikOS
+  die Einstellung nicht mehr an; abschalten: `sudo ufw disable`.
+- **Fingerabdruck für sudo:** `timeout=10` verkürzt nur die Wartezeit bis zur Passwortfrage.
+
+## Reiter Software (0.22, 13.12.)
+
+- **Gelesen** wird ohne Sonderrechte: App-Daten aus Dateien, `pacman -Sl`, `flatpak list`.
+  Bildschirmfotos lädt die App-Seite von den Adressen in den App-Daten (nur `https://`), erst
+  wenn eine App geöffnet wird.
+- **Geändert** wird nur über `system-aendern software-installieren|software-entfernen`. Das
+  Werkzeug nimmt ausschließlich `paket:NAME` und `flatpak:KENNUNG` an, prüft die Schreibweise,
+  verlangt, dass ein Paket in einer eingebundenen Paketquelle steht, und installiert Flatpaks nur
+  von der Quelle `flathub` des Systems. Vor Paketen entsteht ein Snapshot.
+- **Entfernen:** Nähme `pacman -Rs` ein Paket aus der Schutzliste mit (Kernel, Grundsystem,
+  Plasma-Kern, alles `mikos-*`), lehnt das Werkzeug ab.
+- **Nicht dabei:** AUR (Bauanleitungen von Nutzern als root bauen), Installieren von GitHub.
+  Chaotic-AUR erscheint nur, wenn es unter Paketquellen eingebunden wurde, und ist als inoffiziell
+  markiert – auch im Plan vor dem Installieren.
 
 ## Liquorix: eine fremde Paketquelle (0.14)
 
@@ -218,8 +263,9 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   steht; geänderte Einstellungsdateien bleiben als `.pacsave`.
 - **Kernel mit `pacman -S --needed`**, ohne `-y`: Sind die Paketlisten veraltet, schlägt das Laden
   fehl, statt eine halbe Aktualisierung zu machen.
-- **Treiber über chwd**: Welches Profil passt (etwa bei NVIDIA welche Treiberfassung), entscheidet
-  chwd von CachyOS, nicht die App.
+- **Treiber ohne chwd** (Arch, 0.18): Die App nennt je Grafikkarte feste Pakete aus den
+  Paketquellen von Arch; das Werkzeug installiert nur Pakete aus derselben festen Liste. Ein
+  Treiber wird nicht gewechselt (etwa NVIDIA von fertigen Modulen auf DKMS) – das bleibt Handarbeit.
 
 ## Geändert bei dieser Durchsicht (vor 0.12)
 
@@ -236,3 +282,23 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   „LAGEPLAN“), wurde mitten in die Zeichenkette ein Stück Code eingesetzt und das Skript
   zerbrach. Ausführen ließ sich so nichts Fremdes (eingesetzt wurden nur Zahlen), aber das
   Setzen schlug fehl. Jetzt kommen die Pfade als Letztes; ein Test prüft es.
+
+## AppImages (seit 0.28)
+
+- **Keine Verwalterrechte.** Alles liegt im Ordner des Benutzers (`~/Applications`, Starter unter
+  `~/.local/share/applications`); `pkexec` und `system-aendern` kommen nicht vor.
+- **Ansehen ohne Starten.** Name, Symbol und Fassung liest `unsquashfs` aus dem AppImage (nur
+  Starter und Bilder, in einen eigenen Ordner unter `~/.cache`); Verweise, die aus diesem Ordner
+  hinauszeigen, und Dateien über 4 MiB werden nicht angefasst. Das AppImage selbst wird dabei
+  nicht ausgeführt.
+- **Herkunft.** Geladen wird nur von `https://github.com/<besitzer>/<projekt>/releases/download/…`
+  des eingetragenen Projekts, über `curl` mit `--proto =https --proto-redir =https`. Geprüft
+  werden die Größe und, wo GitHub sie nennt, die SHA-256-Summe laut Release sowie dass es eine
+  ELF-Datei ist. **Der Inhalt wird nicht geprüft:** GitHub-Releases sind nicht signiert, und ein
+  AppImage läuft ohne Sandbox mit den Rechten des Benutzers. Die Seite sagt das.
+- **Starter.** Werte aus dem AppImage kommen einzeilig und ohne Steuerzeichen in den Starter; die
+  Zeile `Exec=` enthält nur den Pfad der Datei (maskiert nach der Desktop-Entry-Spezifikation),
+  nie etwas aus dem AppImage. Dateinamen in `~/Applications` bestehen aus Buchstaben, Ziffern und
+  `._-+`.
+- **Löschen.** Entfernt werden nur Dateien, die unmittelbar in `~/Applications` liegen und keine
+  Verweise sind; alles andere bleibt und wird genannt.

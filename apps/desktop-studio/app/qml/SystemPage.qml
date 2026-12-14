@@ -25,14 +25,25 @@ Kirigami.ScrollablePage {
                                                         .map(k => ({ text: k.name + (k.bootDefault ? " (jetzt Standard)" : ""),
                                                                      kind: k.kind, current: k.bootDefault }))
     readonly property int bootChoiceIndex: bootChoices.findIndex(c => c.current)
-    readonly property var drivers: info.drivers ?? ({ chwd: "", profiles: [], gpus: [], unbound: [], nvidiaMissing: [],
-                                                     fix: "", fixPackages: [], nvidiaFix: [] })
+    readonly property var drivers: info.drivers ?? ({ gpus: [], unbound: [], nvidiaMissing: [], nvidiaFix: [] })
+    readonly property var hardware: info.hardware ?? ({ rules: false, items: [], wifi: [], bluetooth: [], firmwareMissing: [], journal: false })
+    readonly property var hardwareMissing: hardware.items.filter(i => !i.ok)
     readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false })
     // Knöpfe, die etwas ändern: nur mit Werkzeug, nicht während etwas läuft
     readonly property bool changeable: can.change && !backend.working && !backend.busy
+    // AppImages mit neuerer Fassung (Main.qml setzt die Zahl) und der Weg zu ihrer Seite
+    property int appImageUpdates: 0
+    signal openAppImages()
+    readonly property var sources: info.sources ?? ({ active: [], offers: [] })
+    readonly property var power: info.power ?? ({ battery: false, batteries: [], manager: "", version: "", switcherMissing: false, limit: false,
+                                                   savedStart: -1, savedStop: -1, vendor: "", limitNote: "", firmwareSetting: "", firmwareValue: "" })
     readonly property var cleanup: info.cleanup ?? ({ orphans: [], orphansBytes: 0, cache: null, snapshots: null })
     readonly property var updates: info.updates ?? ({ lastUpgrade: 0, lastUpgradeText: "", lastUpgradePackages: 0 })
     readonly property var pending: JSON.parse(backend.updatesJson.length > 0 ? backend.updatesJson : "[]")
+
+    // Welcher Teil zu sehen ist – die Unterreiter des Hauptfensters setzen ihn:
+    // "kernel", "hardware", "updates", "sources" oder "cleanup"
+    property string part: "kernel"
 
     property bool showAllOrphans: false
     property bool showAllPending: false
@@ -93,10 +104,11 @@ Kirigami.ScrollablePage {
     // Überschrift oder warum es keine gibt.
     function selfTestPlans() {
         const kinds = [["zwischenspeicher", []], ["timer", [cleanup.cache && cleanup.cache.timer ? "aus" : "an"]],
-                       ["kernel-installieren", ["lts"]], ["kernel-installieren", ["bore"]], ["kernel-installieren", ["lqx"]],
+                       ["kernel-installieren", ["lts"]], ["kernel-installieren", ["lqx"]],
                        ["kernel-entfernen", ["lts"]], ["kernel-entfernen", ["standard"]], ["liquorix-entfernen", []],
-                       ["treiber", []], ["treiber-pakete", []],
-                       ["standard-kernel", ["lts"]], ["bootmenue-eintragen", ["lts"]], ["aktualisieren", pending.map(p => p.name)]]
+                       ["hardware-einrichten", []],
+                       ["standard-kernel", ["lts"]], ["bootmenue-eintragen", ["lts"]], ["aktualisieren", pending.map(p => p.name)],
+                       ["quelle-einbinden", ["chaotic-aur"]], ["quelle-entfernen", ["chaotic-aur"]]]
         return kinds.map(k => {
             const plan = JSON.parse(backend.planFor(k[0], JSON.stringify(k[1])))
             return k[0] + (k[1].length > 0 ? " " + k[1][0] : "") + ": " + (plan.ok ? plan.title : plan.error)
@@ -188,6 +200,10 @@ Kirigami.ScrollablePage {
     }
 
     // Vom Hauptfenster gerufen, wenn es wieder nach vorn kommt.
+    // Das Einlesen kostet hier etwas: Main.qml liest beim Wiederkommen nur neu ein, wenn der
+    // Stand älter als eine halbe Minute ist.
+    readonly property bool costlyRefresh: true
+
     function refreshFromSystem() {
         backend.load()
     }
@@ -225,51 +241,93 @@ Kirigami.ScrollablePage {
         }
     }
 
-    // Ein Bereich als Karte: Symbol, Überschrift, darunter der Inhalt
-    component Section: Kirigami.AbstractCard {
+    // Ein Bereich (Entwurf F): die Überschrift klein über der Karte, darin der Inhalt in Zeilen
+    component Section: ColumnLayout {
         id: section
 
         property string heading
+        // früher das Symbol neben der Überschrift; die Bereiche nennen es weiter, gezeigt wird es nicht mehr
         property string iconName
-        // falls das Icon-Theme das Symbol nicht hat (die Namen oben bringt Colloid mit)
-        property string iconFallback: "applications-system"
+        property string iconFallback
         default property alias content: body.data
 
         Layout.fillWidth: true
-        Layout.fillHeight: true
         Layout.alignment: Qt.AlignTop
+        // Feste Wunschbreite: Die Breite des Bereichs darf nicht von seinem Inhalt abhängen. Ein Flow
+        // meldet als Wunschbreite, was er bei seiner jetzigen Breite belegt – hinge der Bereich
+        // daran, schaukelten sich beide auf (breit → eine Zeile → breiter Wunsch → …), und die
+        // Seite fror beim Anordnen ein (Mikes Notebook, 12.12.2026: fünf Paket-Felder).
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+        spacing: Kirigami.Units.smallSpacing
 
-        contentItem: ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            Layout.leftMargin: Kirigami.Units.smallSpacing
+            elide: Text.ElideRight
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            font.capitalization: Font.AllUppercase
+            font.weight: Font.DemiBold
+            font.letterSpacing: 0.5
+            color: Kirigami.Theme.disabledTextColor
+            text: section.heading
+            Accessible.role: Accessible.Heading
+        }
+        Card {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-
-                Kirigami.Icon {
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
-                    source: section.iconName
-                    fallback: section.iconFallback
-                }
-                Kirigami.Heading {
-                    Layout.fillWidth: true
-                    level: 3
-                    text: section.heading
-                    wrapMode: Text.WordWrap
-                }
-            }
-            ColumnLayout {
+            contentItem: ColumnLayout {
                 id: body
 
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
+                spacing: Kirigami.Units.smallSpacing * 1.5
             }
-            // Ist die Karte höher als ihr Inhalt (die Nachbarin in derselben Zeile ist länger),
-            // bleibt der Inhalt oben.
-            Item {
-                Layout.fillHeight: true
-            }
+        }
+    }
+
+    // Eine Zeile einer Liste: feine Linie darüber, etwas Luft, der Inhalt nebeneinander
+    component ItemRow: ColumnLayout {
+        default property alias content: rowBody.data
+
+        Layout.fillWidth: true
+        spacing: 0
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
+        }
+        RowLayout {
+            id: rowBody
+
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            Layout.topMargin: Kirigami.Units.smallSpacing * 1.5
+            Layout.bottomMargin: Kirigami.Units.smallSpacing * 0.5
+            spacing: Kirigami.Units.smallSpacing
+        }
+    }
+
+    // Dasselbe für einen Eintrag aus mehreren Zeilen untereinander
+    component ItemBlock: ColumnLayout {
+        default property alias content: blockBody.data
+
+        Layout.fillWidth: true
+        spacing: 0
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
+        }
+        ColumnLayout {
+            id: blockBody
+
+            Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            Layout.topMargin: Kirigami.Units.smallSpacing * 1.5
+            Layout.bottomMargin: Kirigami.Units.smallSpacing * 0.5
+            spacing: Kirigami.Units.smallSpacing
         }
     }
 
@@ -293,7 +351,7 @@ Kirigami.ScrollablePage {
                 text: "Der Stand des Systems: Aktualisierungen, Kernel, Treiber und was sich aufräumen ließe. "
                       + (page.can.change
                          ? "Jeder Knopf, der etwas ändert, zeigt vorher, was geschieht, und fragt nach dem Passwort eines Verwalters."
-                         : "Zum Ändern fehlt das Werkzeug von Desktop Studio (mikos-desktop-studio neu installieren) – die Seite zeigt nur an.")
+                         : "Zum Ändern fehlt das Werkzeug von MikOS Cockpit (mikos-cockpit neu installieren) – die Seite zeigt nur an.")
             }
             QQC2.BusyIndicator {
                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium
@@ -403,16 +461,34 @@ Kirigami.ScrollablePage {
         GridLayout {
             Layout.fillWidth: true
             visible: page.loaded
-            columns: page.width >= Kirigami.Units.gridUnit * 46 ? 2 : 1
+            columns: 1
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true
 
             // --- Aktualisierungen ---------------------------------------------------------------
             Section {
+                visible: page.part === "updates"
                 heading: "Aktualisierungen"
                 iconName: "system-software-update"
                 iconFallback: "update-none"
+
+                // AppImages aktualisieren sich nicht mit dem System – der Weg dorthin
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.appImageUpdates > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Line {
+                        text: (page.appImageUpdates === 1 ? "Für 1 AppImage gibt es eine neuere Fassung" : "Für " + page.appImageUpdates + " AppImages gibt es neuere Fassungen")
+                              + " – sie werden unter Software › AppImages eingespielt."
+                    }
+                    PillButton {
+                        icon.name: "go-next"
+                        text: "AppImages öffnen"
+                        onClicked: page.openAppImages()
+                    }
+                }
 
                 Line {
                     text: page.updates.lastUpgradeText.length > 0
@@ -425,7 +501,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
 
-                    QQC2.Button {
+                    PillButton {
                         text: page.backend.checking ? "Suche läuft …" : "Nach Updates suchen"
                         icon.name: "system-software-update"
                         QQC2.ToolTip.text: "Die Paketlisten in einen eigenen Ordner laden und vergleichen – braucht das Netz, ändert nichts am System"
@@ -461,13 +537,13 @@ Kirigami.ScrollablePage {
                         wrapMode: Text.NoWrap
                     }
                 }
-                QQC2.Button {
+                PillButton {
                     visible: page.pending.length > 8
                     flat: true
                     text: page.showAllPending ? "Weniger zeigen" : "Alle " + page.pending.length + " zeigen"
                     onClicked: page.showAllPending = !page.showAllPending
                 }
-                QQC2.Button {
+                PillButton {
                     visible: page.pending.length > 0 && page.can.change
                     enabled: page.changeable
                     icon.name: "system-software-update"
@@ -484,6 +560,7 @@ Kirigami.ScrollablePage {
 
             // --- Kernel -------------------------------------------------------------------------
             Section {
+                visible: page.part === "kernel"
                 heading: "Kernel"
                 iconName: "preferences-system-linux"
                 iconFallback: "preferences-system"
@@ -494,13 +571,10 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: page.kernels.installed
 
-                    delegate: RowLayout {
+                    delegate: ItemRow {
                         id: kernelRow
 
                         required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
 
                         QQC2.Label {
                             // so breit wie der Text, in einer schmalen Karte gekürzt
@@ -533,7 +607,7 @@ Kirigami.ScrollablePage {
                         Item {
                             Layout.fillWidth: true
                         }
-                        QQC2.Button {
+                        PillButton {
                             visible: page.boot.state === "ok" && !kernelRow.modelData.inBootMenu && kernelRow.modelData.kind.length > 0
                                      && page.can.change
                             enabled: page.changeable
@@ -542,7 +616,7 @@ Kirigami.ScrollablePage {
                             text: "Ins Bootmenü"
                             onClicked: page.ask("bootmenue-eintragen", [kernelRow.modelData.kind])
                         }
-                        QQC2.Button {
+                        PillButton {
                             visible: kernelRow.modelData.removable && page.can.change
                             enabled: page.changeable
                             flat: true
@@ -592,7 +666,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                     }
-                    QQC2.Button {
+                    PillButton {
                         enabled: page.changeable && defaultBox.currentIndex >= 0
                                  && !page.bootChoices[defaultBox.currentIndex].current
                         icon.name: "dialog-ok-apply"
@@ -611,7 +685,7 @@ Kirigami.ScrollablePage {
                 Line {
                     visible: page.kernels.installed.length > 0 && !page.kernels.lts
                     color: Kirigami.Theme.neutralTextColor
-                    text: "Kein Reserve-Kernel installiert. Ein zweiter Kernel mit Langzeitpflege (bei CachyOS linux-cachyos-lts) "
+                    text: "Kein Reserve-Kernel installiert. Ein zweiter Kernel mit Langzeitpflege (linux-lts) "
                           + "steht im Bootmenü zur Wahl, falls nach einem Update der neue Kernel nicht startet."
                 }
                 // Weitere Kernel: je eine Zeile mit Bezeichnung, einem Satz dazu und dem Knopf
@@ -627,13 +701,10 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: page.can.change ? page.kernels.offer : []
 
-                    delegate: RowLayout {
+                    delegate: ItemRow {
                         id: offerRow
 
                         required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
 
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -652,7 +723,7 @@ Kirigami.ScrollablePage {
                                 text: offerRow.modelData.hint
                             }
                         }
-                        QQC2.Button {
+                        PillButton {
                             Layout.alignment: Qt.AlignVCenter
                             enabled: page.changeable
                             icon.name: "list-add"
@@ -670,7 +741,7 @@ Kirigami.ScrollablePage {
                         color: Kirigami.Theme.neutralTextColor
                         text: "Die Paketquelle von Liquorix ist noch eingetragen, aber kein Liquorix-Kernel installiert."
                     }
-                    QQC2.Button {
+                    PillButton {
                         enabled: page.changeable
                         icon.name: "edit-delete-remove"
                         text: "Austragen"
@@ -686,7 +757,8 @@ Kirigami.ScrollablePage {
 
             // --- Grafik und Treiber -------------------------------------------------------------
             Section {
-                heading: "Grafik und Treiber"
+                visible: page.part === "hardware"
+                heading: "Hardware und Treiber"
                 iconName: "cs-drivers"
                 iconFallback: "video-display"
 
@@ -698,13 +770,10 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: page.drivers.gpus
 
-                    delegate: ColumnLayout {
+                    delegate: ItemBlock {
                         id: gpu
 
                         required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
 
                         Line {
                             font.weight: Font.DemiBold
@@ -717,6 +786,7 @@ Kirigami.ScrollablePage {
                         }
                         Flow {
                             Layout.fillWidth: true
+                            Layout.preferredWidth: 0
                             spacing: Kirigami.Units.smallSpacing
 
                             Repeater {
@@ -730,13 +800,6 @@ Kirigami.ScrollablePage {
                                 }
                             }
                         }
-                        Line {
-                            color: Kirigami.Theme.disabledTextColor
-                            text: page.drivers.chwd.length === 0
-                                ? "Passendes Treiberprofil von CachyOS: „" + gpu.modelData.profile + "“ (chwd ist nicht installiert)"
-                                : "Treiberprofil von CachyOS (chwd): „" + gpu.modelData.profile + "“ – "
-                                  + (gpu.modelData.profileInstalled ? "eingerichtet" : "nicht eingerichtet")
-                        }
                     }
                 }
                 Kirigami.InlineMessage {
@@ -745,6 +808,10 @@ Kirigami.ScrollablePage {
                     type: Kirigami.MessageType.Warning
                     text: "Zum NVIDIA-Treiber fehlt das Kernel-Modul für: " + page.drivers.nvidiaMissing.join(", ")
                           + ". Mit diesem Kernel startet die grafische Oberfläche dann ohne NVIDIA-Treiber."
+                          + (page.drivers.nvidiaMissing.length > page.drivers.nvidiaFix.length
+                             ? " Für Kernel außer linux und linux-lts gibt es kein fertiges Modul; dort ginge NVIDIA nur über DKMS "
+                               + "(nvidia-open-dkms statt nvidia-open und nvidia-open-lts)."
+                             : "")
                     actions: page.can.change && page.drivers.nvidiaFix.length > 0 ? [nvidiaAction] : []
 
                     Kirigami.Action {
@@ -756,13 +823,61 @@ Kirigami.ScrollablePage {
                         onTriggered: page.ask("kernel-installieren", [page.drivers.nvidiaFix[0]])
                     }
                 }
-                QQC2.Button {
-                    visible: page.can.change && page.drivers.fix.length > 0
+                // WLAN und Bluetooth: die Geräte und ihr Treiber im Kernel
+                Line {
+                    visible: page.loaded
+                    text: "WLAN: " + (page.hardware.wifi.length === 0 ? "keins gefunden"
+                          : page.hardware.wifi.map(r => r.name + (r.driver.length > 0 ? " (" + r.driver + ")" : "")).join(", "))
+                          + " · Bluetooth: " + (page.hardware.bluetooth.length === 0 ? "keins gefunden"
+                          : page.hardware.bluetooth.map(r => r.name + (r.driver.length > 0 ? " (" + r.driver + ")" : "")).join(", "))
+                }
+                // Was für die Geräte zusätzlich gebraucht wird (Hardware-Regeln): je Regel eine Zeile
+                Kirigami.Separator {
+                    Layout.fillWidth: true
+                    visible: page.hardware.items.length > 0
+                }
+                Line {
+                    visible: page.hardware.items.length > 0
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Erkannt (Firmware, Pakete und Dienste zur Hardware):"
+                }
+                Repeater {
+                    model: page.hardware.items
+
+                    delegate: ItemRow {
+                        id: hwItem
+
+                        required property var modelData
+
+                        Chip {
+                            tone: hwItem.modelData.ok ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                            text: hwItem.modelData.ok ? "eingerichtet" : "fehlt"
+                        }
+                        Line {
+                            Layout.fillWidth: true
+                            text: hwItem.modelData.area + " – " + hwItem.modelData.name
+                                  + (hwItem.modelData.ok ? "" : ": " + hwItem.modelData.missing.join("; "))
+                        }
+                    }
+                }
+                PillButton {
+                    visible: page.can.change && page.hardwareMissing.length > 0
                     enabled: page.changeable
                     icon.name: "list-add"
-                    text: page.drivers.fix === "chwd" ? "Treiber einrichten (chwd)"
-                        : "Fehlende Pakete installieren (" + page.drivers.fixPackages.join(", ") + ")"
-                    onClicked: page.ask(page.drivers.fix === "chwd" ? "treiber" : "treiber-pakete", [])
+                    text: page.hardwareMissing.length === 1 ? "Einrichten" : "Alles einrichten (" + page.hardwareMissing.length + ")"
+                    onClicked: page.ask("hardware-einrichten", [])
+                }
+                Line {
+                    visible: page.loaded && !page.hardware.rules
+                    color: Kirigami.Theme.neutralTextColor
+                    text: "Die Hardware-Regeln fehlen (/usr/lib/mikos-cockpit/hardware-regeln) – mikos-cockpit neu installieren."
+                }
+                Kirigami.InlineMessage {
+                    Layout.fillWidth: true
+                    visible: page.hardware.firmwareMissing.length > 0
+                    type: Kirigami.MessageType.Warning
+                    text: "Der Kernel konnte diese Firmware beim Start nicht laden: " + page.hardware.firmwareMissing.join(", ")
+                          + ". Meist hilft „System aktualisieren“ (linux-firmware); fehlt sie danach weiter, gibt es sie in Arch nicht."
                 }
                 Repeater {
                     model: page.drivers.unbound
@@ -776,17 +891,269 @@ Kirigami.ScrollablePage {
                         text: "Ohne Treiber: " + modelData.kind + " – " + modelData.name + " (" + modelData.ids + ")"
                     }
                 }
+            }
+
+            // --- Energie und Akku (seit 0.27) ---------------------------------------------------
+            Section {
+                visible: page.part === "hardware" && page.power.battery
+                heading: "Energie und Akku"
+                iconName: "battery-good"
+                iconFallback: "battery"
+
+                Repeater {
+                    model: page.power.batteries
+
+                    delegate: ColumnLayout {
+                        id: bat
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            QQC2.Label {
+                                font.weight: Font.DemiBold
+                                text: "Akku" + (page.power.batteries.length > 1 ? " " + bat.modelData.name : "")
+                                      + (bat.modelData.percent >= 0 ? ": " + bat.modelData.percent + " %" : "")
+                            }
+                            Chip {
+                                visible: bat.modelData.status.length > 0
+                                text: bat.modelData.status
+                                tone: Kirigami.Theme.disabledTextColor
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                            }
+                        }
+                        Line {
+                            visible: text.length > 0
+                            color: Kirigami.Theme.disabledTextColor
+                            text: [bat.modelData.health >= 0 ? "Zustand " + bat.modelData.health + " % der Kapazität im Neuzustand"
+                                       + (bat.modelData.full.length > 0 && bat.modelData.design.length > 0
+                                          ? " (" + bat.modelData.full + " von " + bat.modelData.design + " Wh)" : "") : "",
+                                   bat.modelData.cycles > 0 ? bat.modelData.cycles + " Ladezyklen" : "",
+                                   (bat.modelData.maker + " " + bat.modelData.model).trim()].filter(t => t.length > 0).join(" · ")
+                        }
+                    }
+                }
+
+                // Wer die Energie verwaltet
+                ItemBlock {
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        QQC2.Label {
+                            font.weight: Font.DemiBold
+                            text: "Energieverwaltung"
+                        }
+                        Chip {
+                            text: page.power.manager === "tlp" ? "TLP " + page.power.version
+                                  : page.power.manager === "standard" ? "Standard" : "keine"
+                            tone: page.power.manager.length > 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                        PillButton {
+                            visible: page.can.change && (page.power.manager !== "tlp" || page.power.switcherMissing)
+                            enabled: page.changeable
+                            icon.name: "battery-profile-powersave"
+                            text: page.power.switcherMissing ? "TLP vervollständigen" : "Auf TLP umstellen"
+                            onClicked: page.ask("energie", ["tlp"])
+                        }
+                        PillButton {
+                            visible: page.can.change && page.power.manager === "tlp"
+                            enabled: page.changeable
+                            icon.name: "edit-undo"
+                            text: "Zurück zum Standard"
+                            onClicked: page.ask("energie", ["standard"])
+                        }
+                    }
+                    Line {
+                        text: page.power.manager === "tlp"
+                            ? "TLP spart auch im Leerlauf und wechselt je nach Netz- oder Akkubetrieb selbst das Profil. Die Energieprofile stehen weiter im Akku-Symbol."
+                            : page.power.manager === "standard"
+                              ? "Die Energieprofile von Plasma (power-profiles-daemon): Sparsam, Ausgeglichen, Leistung – im Akku-Symbol."
+                              : "Weder power-profiles-daemon noch TLP sind installiert – im Akku-Symbol fehlt die Auswahl der Energieprofile."
+                    }
+                    Line {
+                        visible: page.power.manager !== "tlp"
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Auf Wunsch: TLP. Es stellt mehr ein (auch USB und Geräte im Rechner) und kann die Ladegrenze setzen, wo das Gerät sie anbietet."
+                    }
+                    Line {
+                        visible: page.power.switcherMissing
+                        color: Kirigami.Theme.neutralTextColor
+                        text: "TLP ist installiert, aber tlp-pd fehlt – im Akku-Symbol gibt es keine Energieprofile."
+                    }
+                }
+
+                // Ladegrenze
+                ItemBlock {
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        QQC2.Label {
+                            font.weight: Font.DemiBold
+                            text: "Ladegrenze"
+                        }
+                        Chip {
+                            readonly property int stop: page.power.batteries.length > 0 ? page.power.batteries[0].stop : -1
+
+                            text: !page.power.limit ? "nicht möglich" : stop > 0 && stop < 100 ? "bis " + stop + " %" : "keine"
+                            tone: !page.power.limit ? Kirigami.Theme.disabledTextColor
+                                  : stop > 0 && stop < 100 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                    }
+                    Line {
+                        visible: page.power.limitNote.length > 0
+                        text: page.power.limitNote
+                    }
+                    Line {
+                        visible: page.power.firmwareSetting.length > 0
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Im BIOS: " + page.power.firmwareSetting
+                              + (page.power.firmwareValue.length > 0 ? " = " + page.power.firmwareValue : "")
+                    }
+                    Line {
+                        visible: page.power.limit && page.power.manager === "tlp"
+                        text: "Wer meist am Netz arbeitet, schont den Akku mit einer Grenze. Nicht jedes Gerät nimmt jeden Wert an."
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        visible: page.power.limit && page.power.manager === "tlp" && page.can.change
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Repeater {
+                            model: [60, 80, 90, 100]
+
+                            delegate: PillButton {
+                                required property int modelData
+                                readonly property int saved: page.power.savedStop > 0 ? page.power.savedStop : 100
+
+                                enabled: page.changeable && saved !== modelData
+                                highlighted: saved === modelData
+                                text: modelData === 100 ? "Voll laden (keine Grenze)" : "Bis " + modelData + " %"
+                                onClicked: page.ask("ladegrenze", [String(modelData)])
+                            }
+                        }
+                        PillButton {
+                            visible: page.power.savedStop > 0 && page.power.savedStop < 100
+                            enabled: page.changeable
+                            icon.name: "battery-full-charging"
+                            text: "Einmal voll laden"
+                            onClicked: page.ask("vollladen", [])
+                        }
+                    }
+                }
+            }
+
+            // --- Paketquellen -------------------------------------------------------------------
+            Section {
+                visible: page.part === "sources"
+                heading: "Paketquellen"
+                iconName: "folder-download"
+                iconFallback: "package-x-generic"
+
                 Line {
+                    font.weight: Font.DemiBold
+                    text: page.sources.active.length === 0 ? "Keine Paketquellen gefunden" : "Woher pacman Pakete holt"
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    visible: page.sources.active.length > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Repeater {
+                        model: page.sources.active
+
+                        delegate: Chip {
+                            required property string modelData
+
+                            text: modelData
+                            tone: page.sources.offers.some(o => o.id === modelData && !o.official) ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.positiveTextColor
+                        }
+                    }
+                }
+                Line {
+                    visible: page.sources.active.length > 1
                     color: Kirigami.Theme.disabledTextColor
-                    text: page.drivers.chwd.length === 0 ? ""
-                        : page.drivers.profiles.length === 0 ? "chwd " + page.drivers.chwd + ": noch kein Profil eingerichtet."
-                        : "chwd " + page.drivers.chwd + ", eingerichtet: " + page.drivers.profiles.map(p => p.name).join(", ")
-                    visible: text.length > 0
+                    text: "In dieser Reihenfolge: Gibt es ein Paket in mehreren Quellen, gilt die Fassung der vorderen."
+                }
+                Kirigami.Separator {
+                    Layout.fillWidth: true
+                    visible: page.sources.offers.length > 0
+                }
+                Line {
+                    visible: page.sources.offers.length > 0
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Zusätzliche Quellen (auf Wunsch):"
+                }
+                Repeater {
+                    model: page.sources.offers
+
+                    delegate: ItemBlock {
+                        id: offer
+
+                        required property var modelData
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            QQC2.Label {
+                                font.weight: Font.DemiBold
+                                text: offer.modelData.name
+                            }
+                            Chip {
+                                text: offer.modelData.enabled ? "eingebunden" : "aus"
+                                tone: offer.modelData.enabled ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                            }
+                            PillButton {
+                                visible: page.can.change && !offer.modelData.enabled
+                                enabled: page.changeable
+                                icon.name: "list-add"
+                                text: "Einbinden"
+                                onClicked: page.ask("quelle-einbinden", [offer.modelData.id])
+                            }
+                            PillButton {
+                                visible: page.can.change && offer.modelData.enabled && offer.modelData.ours
+                                enabled: page.changeable
+                                icon.name: "list-remove"
+                                text: "Austragen"
+                                onClicked: page.ask("quelle-entfernen", [offer.modelData.id])
+                            }
+                        }
+                        Line {
+                            text: offer.modelData.about
+                        }
+                        Line {
+                            color: Kirigami.Theme.disabledTextColor
+                            text: offer.modelData.enabled && !offer.modelData.ours
+                                ? "Von Hand in /etc/pacman.conf eingetragen – das bleibt, wie es ist."
+                                : offer.modelData.warning
+                        }
+                    }
                 }
             }
 
             // --- Aufräumen ----------------------------------------------------------------------
             Section {
+                visible: page.part === "cleanup"
                 heading: "Aufräumen"
                 iconName: "user-trash-full"
                 iconFallback: "edit-clear-all"
@@ -806,13 +1173,10 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: page.showAllOrphans ? page.cleanup.orphans : page.cleanup.orphans.slice(0, 6)
 
-                    delegate: RowLayout {
+                    delegate: ItemRow {
                         id: orphanRow
 
                         required property var modelData
-
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
 
                         QQC2.CheckBox {
                             visible: page.can.change
@@ -840,7 +1204,7 @@ Kirigami.ScrollablePage {
                     visible: page.cleanup.orphans.length > 0
                     spacing: Kirigami.Units.smallSpacing
 
-                    QQC2.Button {
+                    PillButton {
                         visible: page.can.change
                         enabled: page.changeable && page.selectedOrphans.length > 0
                         icon.name: "edit-delete-remove"
@@ -848,7 +1212,7 @@ Kirigami.ScrollablePage {
                             : "Ausgewählte entfernen (" + page.selectedOrphans.length + ")"
                         onClicked: page.ask("verwaiste", page.selectedOrphans)
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.can.change
                         enabled: page.changeable
                         flat: true
@@ -859,7 +1223,7 @@ Kirigami.ScrollablePage {
                     Item {
                         Layout.fillWidth: true
                     }
-                    QQC2.Button {
+                    PillButton {
                         visible: page.cleanup.orphans.length > 6
                         flat: true
                         text: page.showAllOrphans ? "Weniger zeigen" : "Alle " + page.cleanup.orphans.length + " zeigen"
@@ -889,17 +1253,18 @@ Kirigami.ScrollablePage {
                 }
                 Flow {
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                     visible: page.can.change && !!page.cleanup.cache
                     spacing: Kirigami.Units.smallSpacing
 
-                    QQC2.Button {
+                    PillButton {
                         enabled: page.changeable && page.can.paccache && !!page.cleanup.cache
                                  && page.cleanup.cache.oldBytes + page.cleanup.cache.goneBytes > 0
                         icon.name: "edit-clear-all"
                         text: "Zwischenspeicher aufräumen"
                         onClicked: page.ask("zwischenspeicher", [])
                     }
-                    QQC2.Button {
+                    PillButton {
                         enabled: page.changeable && page.can.paccache
                         flat: true
                         icon.name: "chronometer"
@@ -928,7 +1293,7 @@ Kirigami.ScrollablePage {
                     text: !snap ? ""
                         : snap.state === "ok" && snap.count > 0 ? "Ältester vom " + snap.oldest + " Uhr, jüngster vom " + snap.newest + " Uhr"
                         : snap.state === "denied" ? "Die Liste zeigt „sudo snapper list“; die Snapshots stehen auch im Bootmenü."
-                          + (page.can.change ? "" : " Mit dem Werkzeug von Desktop Studio zeigt sie auch diese Seite.")
+                          + (page.can.change ? "" : " Mit dem Werkzeug von MikOS Cockpit zeigt sie auch diese Seite.")
                         : snap.state === "error" ? snap.note
                         : ""
                 }

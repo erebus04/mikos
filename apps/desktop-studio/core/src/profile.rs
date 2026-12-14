@@ -106,7 +106,7 @@ pub struct State {
 
 /// Ordner der Profile.
 pub fn dir(env: &Env) -> PathBuf {
-    env.data_home.join("desktop-studio").join("profiles")
+    env.app_data().join("profiles")
 }
 
 fn clean_value(value: &str) -> bool {
@@ -116,7 +116,7 @@ fn clean_value(value: &str) -> bool {
 /// Prüft ein Profil und räumt es auf.
 pub fn validate(mut file: ProfileFile) -> Result<ProfileFile, String> {
     if file.format != FORMAT {
-        return Err(format!("Dieses Profil hat das Format {}; Desktop Studio kennt nur das Format {FORMAT}.", file.format));
+        return Err(format!("Dieses Profil hat das Format {}; MikOS Cockpit kennt nur das Format {FORMAT}.", file.format));
     }
     file.name = store::clean_name(&file.name, "das Profil")?;
     if !file.components.is_empty() {

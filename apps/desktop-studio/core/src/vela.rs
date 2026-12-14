@@ -374,7 +374,7 @@ fn mib(bytes: u64) -> String {
 /// Was ein Eingriff tun würde: `vela-installieren` oder `vela-entfernen`.
 pub fn plan(state: &State, kind: &str) -> Result<Plan, String> {
     if !state.can.change {
-        return Err("Das Werkzeug für Änderungen fehlt (/usr/lib/desktop-studio/system-aendern) – mikos-desktop-studio neu installieren.".into());
+        return Err("Das Werkzeug für Änderungen fehlt (/usr/lib/mikos-cockpit/system-aendern) – mikos-cockpit neu installieren.".into());
     }
     match kind {
         "vela-installieren" => {
@@ -448,7 +448,7 @@ impl State {
         serde_json::to_string(self).unwrap_or_else(|_| "{}".to_string())
     }
 
-    /// Als Text (`desktop-studio --vela`).
+    /// Als Text (`mikos-cockpit --vela`).
     pub fn text(&self) -> String {
         let mut out = vec!["Vela (nur gelesen, nichts geändert)".to_string()];
         out.push(format!(
@@ -543,7 +543,7 @@ mod tests {
     }
 
     fn tools(change: bool) -> Tools {
-        Tools { read: None, change: change.then(|| PathBuf::from("/usr/lib/desktop-studio/system-aendern")), boot: None }
+        Tools { read: None, change: change.then(|| PathBuf::from("/usr/lib/mikos-cockpit/system-aendern")), boot: None, rules: None }
     }
 
     fn runner(installed: &str) -> Fake {
