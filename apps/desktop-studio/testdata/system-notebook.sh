@@ -20,6 +20,24 @@ done
 printf 'processor\t: 0\nvendor_id\t: GenuineIntel\n' > "$root/proc/cpuinfo"
 install -d "$root/sys/class/dmi/id"; echo 10 > "$root/sys/class/dmi/id/chassis_type"
 
+# Akku wie am EliteBook: Ladung statt Energie, keine Ladegrenze im Kernel; Netzteil
+echo HP > "$root/sys/class/dmi/id/sys_vendor"
+bat="$root/sys/class/power_supply/BAT0"
+install -d "$bat" "$root/sys/class/power_supply/AC"
+echo Mains > "$root/sys/class/power_supply/AC/type"
+while read -r f v; do echo "$v" > "$bat/$f"; done << 'AKKU'
+type Battery
+present 1
+status Not charging
+capacity 99
+cycle_count 212
+charge_full 5343000
+charge_full_design 7030000
+voltage_min_design 7700000
+manufacturer 333-AC-13-A
+model_name HK04054XL
+AKKU
+
 # PCI und USB: Intel-Grafik, WLAN, Ton (SOF), Mobilfunk, Sensor-Hub, Thunderbolt; Fingerabdruck-Leser
 rm -r "$root/sys/bus/pci/devices" "$root/sys/bus/usb/devices" "$root/sys/class/net/wlan0"
 pci() {

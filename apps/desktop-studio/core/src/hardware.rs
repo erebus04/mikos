@@ -195,7 +195,7 @@ pub fn parse_rules(text: &str) -> Result<Vec<Rule>, String> {
             }
             "dienste" => {
                 for word in rest {
-                    if !valid_service(word) {
+                    if !word.split('|').all(valid_service) {
                         return Err(err(format!("Dienst {word}")));
                     }
                     rule.services.push((*word).to_string());
@@ -512,7 +512,7 @@ pub fn read(runner: &mut dyn Runner, places: &Places, rules: Option<&[Rule]>, in
     let applying: Vec<&Rule> = rules.iter().filter(|r| r.applies(&machine)).collect();
 
     // Dienste der zutreffenden Regeln auf einmal abfragen
-    let services: BTreeSet<&str> = applying.iter().flat_map(|r| r.services.iter().map(String::as_str)).collect();
+    let services: BTreeSet<&str> = applying.iter().flat_map(|r| r.services.iter().flat_map(|s| s.split('|'))).collect();
     let mut units: BTreeMap<String, (String, bool)> = BTreeMap::new();
     if !services.is_empty() {
         let mut args = vec!["show".to_string(), "-p".into(), "Id".into(), "-p".into(), "UnitFileState".into(), "-p".into(), "ActiveState".into()];
@@ -543,8 +543,16 @@ pub fn read(runner: &mut dyn Runner, places: &Places, rules: Option<&[Rule]>, in
             .services
             .iter()
             .map(|s| {
-                let (state, active) = units.get(s).cloned().unwrap_or_default();
-                Service { name: s.clone(), state, active }
+                // „a|b“: einer genügt – der eingeschaltete, sonst der vorhandene, sonst der erste
+                let alts: Vec<&str> = s.split('|').collect();
+                let state_of = |a: &str| units.get(a).map(|u| u.0.as_str()).unwrap_or("");
+                let name = alts
+                    .iter()
+                    .find(|a| !state_of(a).is_empty() && service_ok(state_of(a)))
+                    .or_else(|| alts.iter().find(|a| !state_of(a).is_empty()))
+                    .unwrap_or(&alts[0]);
+                let (state, active) = units.get(*name).cloned().unwrap_or_default();
+                Service { name: (*name).to_string(), state, active }
             })
             .collect();
         let headers: Vec<String> = if rule.headers {

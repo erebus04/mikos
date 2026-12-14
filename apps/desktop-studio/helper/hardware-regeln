@@ -15,7 +15,8 @@
 #   name         Bezeichnung für die Anzeige
 #   wenn         Bedingung; mehrere wenn-Zeilen müssen alle zutreffen (siehe unten)
 #   pakete       Pakete aus den Paketquellen; "a|b": eines von beiden genügt, installiert wird a
-#   dienste      systemd-Dienste, die eingeschaltet sein sollen
+#   dienste      systemd-Dienste, die eingeschaltet sein sollen; "a|b": einer von beiden genügt,
+#                eingeschaltet wird der, dessen Paket installiert ist
 #   kopfdateien  ja: dazu die Kopfdateien aller installierten Kernel (für DKMS-Module)
 #   aktion       feste Aktion des Werkzeugs: nvidia-kms (Initramfs ohne nouveau),
 #                broadcom-wl (andere Broadcom-Treiber sperren), fprint-sudo (sudo nimmt
@@ -214,10 +215,12 @@ regel thunderbolt
   pakete       bolt
 
 # Notebooks: Energieprofile (Sparsam, Ausgeglichen, Leistung) im Akku-Symbol von Plasma. Ohne den
-# Dienst fehlt dort die Auswahl.
+# Dienst fehlt dort die Auswahl. Ab Werk power-profiles-daemon; wer in MikOS Cockpit auf TLP
+# umstellt (system-aendern energie tlp), bekommt dieselbe Auswahl über tlp-pd – beides zugleich
+# geht nicht, die Pakete schließen sich aus.
 regel notebook-energie
   bereich      Energie
-  name         Energieprofile für Notebooks (power-profiles-daemon)
+  name         Energieprofile für Notebooks
   wenn         notebook
-  pakete       power-profiles-daemon
-  dienste      power-profiles-daemon.service
+  pakete       power-profiles-daemon|tlp-pd
+  dienste      power-profiles-daemon.service|tlp-pd.service

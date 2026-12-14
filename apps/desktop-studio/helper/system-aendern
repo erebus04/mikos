@@ -24,6 +24,11 @@
 #   system-aendern vela-installieren              Vela (Paket mikos-vela) installieren
 #   system-aendern vela-entfernen                 Vela samt Abhängigkeiten, die sonst keiner braucht,
 #                                                 entfernen – nicht, solange eine Vela-Sitzung läuft
+#   system-aendern energie tlp|standard           Energieverwaltung für Notebooks: TLP (mit tlp-pd) statt
+#                                                 power-profiles-daemon – oder wieder zurück
+#   system-aendern ladegrenze START STOP|aus      Ladegrenze des Akkus für TLP eintragen und setzen
+#                                                 (nur wo der Kernel sie für das Gerät anbietet)
+#   system-aendern vollladen                      Ladegrenze einmal aussetzen (tlp fullcharge)
 #   system-aendern aktualisieren                  das ganze System aktualisieren (pacman -Syu), danach
 #                                                 die Flatpak-Apps des Systems (flatpak update)
 #   system-aendern standard-kernel standard|lts|lqx
@@ -778,7 +783,11 @@ hardware_einrichten() {
       done
     fi
     for p in "${RULE_SERVICES[@]}"; do
-      [[ $p =~ ^[A-Za-z0-9@._-]+\.service$ ]] || fail "Ungültiger Dienst in der Regel $id: $p"
+      # „a|b“: einer genügt – der, dessen Paket installiert ist (entschieden nach dem Installieren)
+      IFS='|' read -ra alt <<< "$p"
+      for a in "${alt[@]}"; do
+        [[ $a =~ ^[A-Za-z0-9@._-]+\.service$ ]] || fail "Ungültiger Dienst in der Regel $id: $a"
+      done
       services+=("$p")
     done
     case $RULE_ACTION in
@@ -799,6 +808,13 @@ hardware_einrichten() {
   fi
   for a in "${later[@]}"; do aktion_ausfuehren "$a"; done
   for p in "${services[@]}"; do
+    if [[ $p == *'|'* ]]; then
+      IFS='|' read -ra alt <<< "$p"
+      p=${alt[0]}
+      for a in "${alt[@]}"; do
+        if [[ -e /usr/lib/systemd/system/$a ]]; then p=$a; break; fi
+      done
+    fi
     systemctl enable "$p"
     # im laufenden System gleich starten (in der Installationsumgebung gibt es kein laufendes systemd)
     if [[ -d /run/systemd/system ]] && ! systemctl start "$p"; then
@@ -916,6 +932,146 @@ vela_entfernen() {
   echo "Vela entfernt."
 }
 
+# --- Energie und Akku (seit 0.27) ----------------------------------------------------------------
+# TLP (https://linrunner.de/tlp) statt power-profiles-daemon. Beide zugleich gehen nicht: tlp-pd
+# bietet dieselbe Schnittstelle für die Energieprofile (Akku-Symbol von Plasma) und schließt
+# power-profiles-daemon als Paket aus. Die Ladegrenze steht in einer eigenen Datei unter /etc/tlp.d;
+# an /etc/tlp.conf ändert das Werkzeug nichts.
+readonly TLP_CONF=/etc/tlp.d/50-mikos-cockpit.conf
+readonly TLP_MARK='# MikOS Cockpit: Ladegrenze'
+
+dienst_an() {  # <Dienst> – einschalten und, im laufenden System, starten
+  systemctl enable "$1"
+  if [[ -d /run/systemd/system ]] && ! systemctl start "$1"; then
+    echo "Hinweis: $1 ließ sich nicht starten (siehe journalctl -u $1); er startet beim nächsten Hochfahren."
+  fi
+}
+
+dienst_aus() {  # <Dienst> – anhalten und ausschalten (fehlt er, ist das kein Fehler)
+  [[ -e /usr/lib/systemd/system/$1 ]] || return 0
+  [[ ! -d /run/systemd/system ]] || systemctl stop "$1" || true
+  systemctl disable "$1" || true
+}
+
+# Der Akku, an dem der Kernel eine obere Ladegrenze anbietet (Ordner unter /sys), sonst nichts.
+akku_mit_grenze() {
+  local d
+  for d in /sys/class/power_supply/BAT*; do
+    if [[ -e $d/charge_control_end_threshold || -e $d/charge_stop_threshold ]]; then
+      echo "$d"
+      return 0
+    fi
+  done
+  return 1
+}
+
+grenzen_zeigen() {  # <Akku-Ordner>
+  local f v out=()
+  for f in charge_control_start_threshold charge_start_threshold charge_control_end_threshold charge_stop_threshold; do
+    [[ -r $1/$f ]] && v=$(< "$1/$f") && out+=("$f=$v")
+  done
+  echo "Am Akku gilt jetzt: ${out[*]:-(nicht lesbar)}"
+}
+
+# Grenzen am Akku auf „voll laden“ zurück (ohne TLP; Fehler zählen nicht – manche Geräte nehmen nur feste Werte)
+grenzen_zuruecksetzen() {  # <Akku-Ordner>
+  local f
+  for f in charge_control_start_threshold charge_start_threshold; do
+    [[ -w $1/$f ]] && { echo 0 > "$1/$f"; } 2> /dev/null || true
+  done
+  for f in charge_control_end_threshold charge_stop_threshold; do
+    [[ -w $1/$f ]] && { echo 100 > "$1/$f"; } 2> /dev/null || true
+  done
+}
+
+energie() {  # tlp|standard
+  local bat
+  case $1 in
+    tlp)
+      if installed tlp && installed tlp-pd && ! installed power-profiles-daemon; then
+        fail "TLP ist schon eingerichtet."
+      fi
+      snapshot_before "dem Umstellen der Energieverwaltung auf TLP"
+      if installed power-profiles-daemon; then
+        dienst_aus power-profiles-daemon.service
+        "${PACMAN[@]}" -R power-profiles-daemon \
+          || fail "power-profiles-daemon ließ sich nicht entfernen (ein anderes Paket braucht es) – nichts umgestellt."
+      fi
+      if ! "${PACMAN[@]}" -S --needed tlp tlp-pd; then
+        # nicht ohne Energieprofile zurücklassen
+        "${PACMAN[@]}" -S --needed power-profiles-daemon && dienst_an power-profiles-daemon.service || true
+        fail "tlp und tlp-pd ließen sich nicht installieren – es bleibt beim Standard."
+      fi
+      dienst_an tlp.service
+      dienst_an tlp-pd.service
+      echo "Energieverwaltung: TLP ($(pacman -Q tlp | cut -d' ' -f2))."
+      ;;
+    standard)
+      installed tlp || installed tlp-pd || fail "TLP ist nicht installiert – es gilt schon der Standard."
+      snapshot_before "dem Zurückstellen der Energieverwaltung"
+      if bat=$(akku_mit_grenze); then
+        grenzen_zuruecksetzen "$bat"
+      fi
+      dienst_aus tlp-pd.service
+      dienst_aus tlp.service
+      local weg=()
+      installed tlp-pd && weg+=(tlp-pd)
+      installed tlp && weg+=(tlp)
+      "${PACMAN[@]}" -R "${weg[@]}" \
+        || fail "TLP ließ sich nicht entfernen (ein anderes Paket braucht es, etwa tlpui oder tlp-rdw) – erst dieses entfernen."
+      if [[ -f $TLP_CONF ]] && head -n 1 "$TLP_CONF" | grep -qF "$TLP_MARK"; then
+        rm -f "$TLP_CONF"
+      fi
+      "${PACMAN[@]}" -S --needed power-profiles-daemon
+      dienst_an power-profiles-daemon.service
+      echo "Energieverwaltung: Energieprofile von Plasma (power-profiles-daemon)."
+      ;;
+    *) fail "energie tlp|standard" ;;
+  esac
+}
+
+ladegrenze() {  # <Start> <Stopp> | aus
+  local bat start stop
+  installed tlp || fail "Die Ladegrenze setzt TLP – TLP ist nicht installiert."
+  bat=$(akku_mit_grenze) || fail "Für dieses Gerät bietet der Kernel keine Ladegrenze an."
+  if [[ $1 == aus ]]; then
+    (( $# == 1 )) || fail "ladegrenze START STOP|aus"
+    if [[ -f $TLP_CONF ]]; then
+      head -n 1 "$TLP_CONF" | grep -qF "$TLP_MARK" || fail "$TLP_CONF stammt nicht von MikOS Cockpit – das bleibt, wie es ist."
+      snapshot_before "dem Aufheben der Ladegrenze" selbst
+      rm -f "$TLP_CONF"
+    fi
+    grenzen_zuruecksetzen "$bat"
+    grenzen_zeigen "$bat"
+    echo "Ladegrenze aufgehoben."
+    return 0
+  fi
+  (( $# == 2 )) || fail "ladegrenze START STOP|aus"
+  start=$1 stop=$2
+  [[ $start =~ ^[0-9]{1,2}$ && $stop =~ ^[0-9]{2}$ ]] || fail "Ungültige Ladegrenze: $start $stop"
+  (( stop >= 50 && stop <= 99 && start < stop )) || fail "Ungültige Ladegrenze: $start $stop (Stopp 50 bis 99, Start darunter)"
+  if [[ -f $TLP_CONF ]]; then
+    head -n 1 "$TLP_CONF" | grep -qF "$TLP_MARK" || fail "$TLP_CONF stammt nicht von MikOS Cockpit – das bleibt, wie es ist."
+  fi
+  snapshot_before "dem Eintragen der Ladegrenze" selbst
+  install -d -m 755 /etc/tlp.d
+  printf '%s (Seite System › Hardware); ändern und aufheben über MikOS Cockpit\nSTART_CHARGE_THRESH_BAT0=%s\nSTOP_CHARGE_THRESH_BAT0=%s\n' \
+    "$TLP_MARK" "$start" "$stop" > "$TLP_CONF"
+  chmod 644 "$TLP_CONF"
+  echo "Ladegrenze in $TLP_CONF eingetragen (Start $start, Stopp $stop)."
+  # jetzt setzen: ohne Werte nimmt tlp die eingetragenen
+  if ! tlp setcharge; then
+    echo "Hinweis: TLP konnte die Grenze nicht sofort setzen (siehe Ausgabe); sie gilt, wenn das Gerät sie annimmt, ab dem nächsten Start."
+  fi
+  grenzen_zeigen "$bat"
+}
+
+vollladen() {
+  installed tlp || fail "Einmal voll laden gibt es nur mit TLP."
+  akku_mit_grenze > /dev/null || fail "Für dieses Gerät bietet der Kernel keine Ladegrenze an."
+  tlp fullcharge || fail "TLP konnte die Ladegrenze nicht aussetzen (ist das Netzteil angeschlossen?)."
+}
+
 aktualisieren() {
   # snap-pac legt den Snapshot vor der Aktualisierung an (sonst dieses Werkzeug selbst)
   snapshot_before "der Aktualisierung"
@@ -954,6 +1110,9 @@ case $command in
   drucker-entfernen) (( $# == 1 )) || fail "drucker-entfernen NAME"; drucker_entfernen "$1" ;;
   vela-installieren) (( $# == 0 )) || fail "vela-installieren nimmt keine Argumente."; vela_installieren ;;
   vela-entfernen) (( $# == 0 )) || fail "vela-entfernen nimmt keine Argumente."; vela_entfernen ;;
+  energie) (( $# == 1 )) || fail "energie tlp|standard"; energie "$1" ;;
+  ladegrenze) (( $# >= 1 && $# <= 2 )) || fail "ladegrenze START STOP|aus"; ladegrenze "$@" ;;
+  vollladen) (( $# == 0 )) || fail "vollladen nimmt keine Argumente."; vollladen ;;
   aktualisieren) (( $# == 0 )) || fail "aktualisieren nimmt keine Argumente."; aktualisieren ;;
   standard-kernel) (( $# == 1 )) || fail "standard-kernel standard|lts|lqx"; standard_kernel "$1" ;;
   bootmenue-eintragen) (( $# == 1 )) || fail "bootmenue-eintragen standard|lts|lqx"; bootmenue_eintragen "$1" ;;

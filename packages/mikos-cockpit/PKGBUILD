@@ -321,6 +321,10 @@ JSON
   [[ $(grep -c '^Hardware: .*: eingerichtet$' <<< "$printed") == 11 ]] && ! grep -q '^Hardware: .*fehlt' <<< "$printed" \
     && grep -qxF 'Bootmenü:        MikOS (/boot/limine.conf): linux, linux-lts' <<< "$printed" \
     && grep -qxF 'Verwaist:        keine Pakete' <<< "$printed" \
+    && grep -qxF 'Hardware:        Energie – Energieprofile für Notebooks: eingerichtet' <<< "$printed" \
+    && grep -qxF '  Verwaltung:    Energieprofile von Plasma (power-profiles-daemon 0.30-1)' <<< "$printed" \
+    && grep -qxF '  BAT0:          99 %, lädt nicht, Zustand 76 %, 212 Ladezyklen' <<< "$printed" \
+    && grep -qxF '  Ladegrenze:    bietet das Gerät nicht an' <<< "$printed" \
     || { echo "$printed"; echo "mikos-cockpit: Die Notebook-Daten ergeben nicht den erwarteten Stand." >&2; return 1; }
   mkdir -p "$srcdir/home-nb" "$srcdir/run"
   if ! HOME="$srcdir/home-nb" XDG_DATA_HOME="$srcdir/home-nb/.local/share" XDG_CONFIG_HOME="$srcdir/home-nb/.config" \

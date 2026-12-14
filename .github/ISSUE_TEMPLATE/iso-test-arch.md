@@ -58,6 +58,11 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] Shelly (Softwareverwaltung) steht im Startmenü und startet; ein Paket suchen geht
 - [ ] Seite System, Karte „Paketquellen“: core, extra, mikos; Chaotic-AUR als „aus“ mit Knopf „Einbinden“
 - [ ] Notebook: Akku-Symbol bietet die Energieprofile (Sparsam, Ausgeglichen, Leistung)
+- [ ] MikOS Cockpit › System › Hardware zeigt „Energie und Akku“: Ladestand, Zustand, Ladezyklen stimmen ungefähr
+- [ ] dort „Ladegrenze“: am HP EliteBook steht „nicht möglich“ mit dem Hinweis aufs BIOS (falls eine Zeile „Im BIOS: …“ erscheint, bitte abfotografieren)
+- [ ] (auf Wunsch) „Auf TLP umstellen“: läuft durch; danach bietet das Akku-Symbol weiter die drei Energieprofile
+- [ ] mit TLP: Dock ab- und anstecken, Maus/Tastatur/Monitor am Dock arbeiten weiter; Ruhezustand und Aufwachen klappen
+- [ ] „Zurück zum Standard“ stellt wieder um, Energieprofile im Akku-Symbol sind da
 
 ### F. Auffälligkeiten
 (alles, was komisch aussieht oder hakt – mit Foto, wenn möglich)

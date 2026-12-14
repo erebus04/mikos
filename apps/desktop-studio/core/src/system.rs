@@ -326,6 +326,8 @@ pub struct State {
     pub cleanup: Cleanup,
     /// Paketquellen
     pub sources: Sources,
+    /// Energie und Akku (seit 0.27)
+    pub power: crate::power::Power,
     /// Aktualisierungen
     pub updates: Updates,
     /// Was sich nicht lesen ließ
@@ -432,7 +434,8 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     };
     let boot = read_boot(runner, places, tools);
     let sources = read_sources(&conf);
-    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, updates, notes, can, installed };
+    let power = crate::power::read(places, &installed);
+    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, notes, can, installed };
     offers(&mut state);
     state
 }
@@ -1733,6 +1736,111 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 args: vec!["aktualisieren".into()],
             })
         }
+        // --- Energie und Akku (seit 0.27) ---
+        "energie" => {
+            let p = &state.power;
+            if !p.battery {
+                return Err("Dieser Rechner hat keinen Akku – die Energieverwaltung bleibt, wie sie ist.".into());
+            }
+            match one() {
+                "tlp" => {
+                    if p.manager == "tlp" && !p.switcher_missing {
+                        return Err("TLP ist schon eingerichtet.".into());
+                    }
+                    let mut lines = Vec::new();
+                    if state.installed.contains_key("power-profiles-daemon") {
+                        lines.push("power-profiles-daemon ausschalten und entfernen (beide zugleich vertragen sich nicht)".into());
+                    }
+                    lines.push("tlp und tlp-pd installieren".into());
+                    lines.push("tlp.service und tlp-pd.service einschalten".into());
+                    Ok(Plan {
+                        title: "Energieverwaltung auf TLP umstellen?".into(),
+                        lines,
+                        note: format!(
+                            "{SNAPSHOT_NOTE} TLP spart auch im Leerlauf und wechselt je nach Netz- oder Akkubetrieb selbst das Profil; \
+                             die Auswahl im Akku-Symbol von Plasma bleibt (über tlp-pd). TLP schaltet USB-Geräte und Geräte im Rechner \
+                             sparsamer – zeigt sich danach etwas Ungewohntes (Dock, Ruhezustand), führt „Zurück zum Standard“ hierher zurück."
+                        ),
+                        confirm: "Umstellen".into(),
+                        done: "TLP verwaltet jetzt die Energie. Die Energieprofile stehen weiter im Akku-Symbol.".into(),
+                        args: vec!["energie".into(), "tlp".into()],
+                    })
+                }
+                "standard" => {
+                    if p.manager != "tlp" {
+                        return Err("TLP ist nicht installiert – es gilt schon der Standard.".into());
+                    }
+                    let mut lines = Vec::new();
+                    if p.limit {
+                        lines.push("Ladegrenze aufheben".into());
+                    }
+                    lines.push("tlp.service und tlp-pd.service ausschalten, tlp und tlp-pd entfernen".into());
+                    lines.push("power-profiles-daemon installieren und einschalten".into());
+                    Ok(Plan {
+                        title: "Zurück zu den Energieprofilen von Plasma?".into(),
+                        lines,
+                        note: SNAPSHOT_NOTE.into(),
+                        confirm: "Zurückstellen".into(),
+                        done: "Die Energieprofile von Plasma (power-profiles-daemon) verwalten wieder die Energie.".into(),
+                        args: vec!["energie".into(), "standard".into()],
+                    })
+                }
+                other => Err(format!("Unbekannte Energieverwaltung: {other}")),
+            }
+        }
+        "ladegrenze" => {
+            let p = &state.power;
+            let Some(bat) = p.batteries.first().filter(|b| b.limit) else {
+                return Err(if p.limit_note.is_empty() { "Dieser Rechner hat keinen Akku.".to_string() } else { p.limit_note.clone() });
+            };
+            if p.manager != "tlp" {
+                return Err("Die Ladegrenze setzt TLP – erst die Energieverwaltung auf TLP umstellen.".into());
+            }
+            let stop: u32 = one().parse().map_err(|_| format!("Unerwartete Ladegrenze: {}", one()))?;
+            if !crate::power::LIMITS.contains(&stop) {
+                return Err(format!("Unerwartete Ladegrenze: {stop}"));
+            }
+            if stop == 100 {
+                return Ok(Plan {
+                    title: "Ladegrenze aufheben?".into(),
+                    lines: vec![format!("{} entfernen", crate::power::TLP_CONF), "den Akku wieder bis 100 % laden".into()],
+                    note: "Vorher entsteht ein Snapshot.".into(),
+                    confirm: "Aufheben".into(),
+                    done: "Der Akku lädt wieder voll.".into(),
+                    args: vec!["ladegrenze".into(), "aus".into()],
+                });
+            }
+            let start = crate::power::start_for(stop, bat.limit_start);
+            let mut lines = vec![format!("Laden endet bei {stop} %")];
+            if start > 0 {
+                lines.push(format!("geladen wird erst wieder unter {start} %"));
+            }
+            lines.push(format!("eingetragen in {} – TLP setzt die Grenze bei jedem Start neu", crate::power::TLP_CONF));
+            Ok(Plan {
+                title: format!("Akku nur bis {stop} % laden?"),
+                lines,
+                note: "Das schont den Akku, wenn das Notebook meist am Netz hängt. Nicht jedes Gerät nimmt jeden Wert an – \
+                       das Werkzeug zeigt am Ende, was nun gilt. Für unterwegs: „Einmal voll laden“. Vorher entsteht ein Snapshot."
+                    .into(),
+                confirm: "Einstellen".into(),
+                done: format!("Die Ladegrenze steht auf {stop} %."),
+                args: vec!["ladegrenze".into(), start.to_string(), stop.to_string()],
+            })
+        }
+        "vollladen" => {
+            let p = &state.power;
+            if !p.limit || p.manager != "tlp" {
+                return Err("Einmal voll laden gibt es nur mit TLP und einer Ladegrenze.".into());
+            }
+            Ok(Plan {
+                title: "Den Akku einmal voll laden?".into(),
+                lines: vec!["Die Ladegrenze wird ausgesetzt, bis das Notebook neu startet oder vom Netz geht (tlp fullcharge)".into()],
+                note: "Das Netzteil muss angeschlossen sein. Auf der Platte ändert sich nichts.".into(),
+                confirm: "Voll laden".into(),
+                done: "Der Akku lädt jetzt bis 100 %.".into(),
+                args: vec!["vollladen".into()],
+            })
+        }
         _ => Err(format!("Unbekannter Eingriff: {kind}")),
     }
 }
@@ -2021,6 +2129,8 @@ impl State {
         } else {
             out.push(format!("Firmware fehlt:  {}", h.firmware_missing.join(", ")));
         }
+        out.push("Energie und Akku:".to_string());
+        out.extend(self.power.text());
         out.push(format!("Paketquellen:    {}", if self.sources.active.is_empty() { "keine gefunden".to_string() } else { self.sources.active.join(", ") }));
         for o in &self.sources.offers {
             let state = match (o.enabled, o.ours) {
@@ -2075,6 +2185,66 @@ impl State {
             out.push(format!("Hinweis:         {n}"));
         }
         out.join("\n")
+    }
+}
+
+#[cfg(test)]
+mod energie {
+    use super::*;
+    use crate::power::{Battery, Power};
+
+    fn state(manager: &str, limit: bool, start: bool) -> State {
+        let mut s = State { can: Abilities { change: true, ..Abilities::default() }, ..State::default() };
+        s.power = Power {
+            battery: true,
+            manager: manager.into(),
+            limit,
+            batteries: vec![Battery { name: "BAT0".into(), limit, limit_start: start, ..Battery::default() }],
+            limit_note: if limit { String::new() } else { "Für dieses Gerät bietet der Kernel keine Ladegrenze an.".into() },
+            ..Power::default()
+        };
+        if manager == "standard" {
+            s.installed.insert("power-profiles-daemon".into(), "0.30-1".into());
+        }
+        s
+    }
+    fn one(v: &str) -> Vec<String> {
+        vec![v.to_string()]
+    }
+
+    #[test]
+    fn umstellen_und_zurueck() {
+        let p = plan(&state("standard", false, false), "energie", &one("tlp")).unwrap();
+        assert_eq!(p.args, ["energie", "tlp"]);
+        assert_eq!(p.lines.len(), 3);
+        assert!(p.lines[0].starts_with("power-profiles-daemon ausschalten") && p.note.contains("Snapshot"));
+        assert_eq!(plan(&state("tlp", false, false), "energie", &one("tlp")).unwrap_err(), "TLP ist schon eingerichtet.");
+        // TLP von Hand ohne tlp-pd: der Plan ergänzt den Schalter
+        let mut half = state("tlp", false, false);
+        half.power.switcher_missing = true;
+        assert_eq!(plan(&half, "energie", &one("tlp")).unwrap().lines.len(), 2);
+        assert_eq!(plan(&state("tlp", true, true), "energie", &one("standard")).unwrap().lines[0], "Ladegrenze aufheben");
+        assert!(plan(&state("standard", false, false), "energie", &one("standard")).is_err());
+        assert!(plan(&state("standard", false, false), "energie", &one("tuned")).is_err());
+        let mut desk = state("standard", false, false);
+        desk.power.battery = false;
+        assert!(plan(&desk, "energie", &one("tlp")).unwrap_err().contains("keinen Akku"));
+    }
+
+    #[test]
+    fn ladegrenze() {
+        let p = plan(&state("tlp", true, true), "ladegrenze", &one("80")).unwrap();
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("Akku nur bis 80 % laden?", ["ladegrenze".to_string(), "75".into(), "80".into()].as_slice()));
+        // nur obere Grenze (ASUS, MSI): Start 0
+        assert_eq!(plan(&state("tlp", true, false), "ladegrenze", &one("60")).unwrap().args, ["ladegrenze", "0", "60"]);
+        assert_eq!(plan(&state("tlp", true, true), "ladegrenze", &one("100")).unwrap().args, ["ladegrenze", "aus"]);
+        assert!(plan(&state("tlp", true, true), "ladegrenze", &one("85")).is_err());
+        assert!(plan(&state("tlp", true, true), "ladegrenze", &one("80; rm")).is_err());
+        assert!(plan(&state("standard", true, true), "ladegrenze", &one("80")).unwrap_err().contains("erst die Energieverwaltung"));
+        // Gerät ohne Grenze (HP): der Satz, warum
+        assert!(plan(&state("tlp", false, false), "ladegrenze", &one("80")).unwrap_err().contains("keine Ladegrenze"));
+        assert_eq!(plan(&state("tlp", true, true), "vollladen", &[]).unwrap().args, ["vollladen"]);
+        assert!(plan(&state("tlp", false, false), "vollladen", &[]).is_err());
     }
 }
 

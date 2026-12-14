@@ -236,6 +236,27 @@ die CachyOS-Fassung (Mikes Notebook).
 - **ISO vom 14.12.2026** (`mikos-2026.12.14-x86_64.iso`, 1784 MiB, sha256 `b90670f5…ebc1db`, Release
   `iso-arch`): mit MikOS Cockpit 0.26.0, ohne Discover/plasma-meta, mit Firewall. Probe in QEMU
   (Installation, erster Start): „Bestand: vollständig“. Auf echter Hardware noch nicht geprüft.
+- **Energie und Akku (14.12., Fassung 0.27.0; Mike: „das machen wir so wie du vorgeschlagen hast“):**
+  TLP (https://linrunner.de/tlp) als **umschaltbare Option**, nicht als Standard. Seite System ›
+  Hardware, Abschnitt „Energie und Akku“: Akkus (Ladestand, Zustand, Zyklen), wer die Energie
+  verwaltet, Knöpfe „Auf TLP umstellen“ / „Zurück zum Standard“, Ladegrenze (60/80/90 %/voll) und
+  „Einmal voll laden“ – die Ladegrenze nur, wo der Kernel sie am Akku anbietet
+  (`charge_control_end_threshold`) **und** TLP aktiv ist. Kern: `core/src/power.rs` (liest nur
+  Dateien, kein Befehl – die Zahl der Aufrufe im Selbsttest bleibt 65), Pläne `energie`,
+  `ladegrenze`, `vollladen` in `system.rs`; Werkzeug: `system-aendern energie tlp|standard`,
+  `ladegrenze START STOP|aus`, `vollladen`. Die Grenze steht in `/etc/tlp.d/50-mikos-cockpit.conf`
+  (an `/etc/tlp.conf` ändern wir nichts). `tlp-pd` ersetzt power-profiles-daemon (gleiche
+  Schnittstelle fürs Akku-Symbol, Pakete schließen sich aus); die Regel `notebook-energie` nimmt
+  deshalb „power-profiles-daemon|tlp-pd“ – dafür können `dienste` in den Regeln jetzt auch „a|b“.
+  `tlp-rdw` bewusst nicht dabei (würde das Maskieren von systemd-rfkill verlangen).
+  **Mikes Notebook (HP EliteBook x360 1040 G8): keine Ladegrenze unter Linux** – am Akku fehlt der
+  Eintrag, HP steht nicht in TLPs Herstellerliste; bei HP regelt das die Firmware (BIOS: Battery
+  Health Manager). Die Seite sagt das und zeigt die BIOS-Einstellung, falls der Kernel sie unter
+  `/sys/class/firmware-attributes` anbietet (ungeprüft, ob das bei ihm lesbar ist). Idee für
+  später: diese BIOS-Einstellung über die App setzen – erst, wenn Mikes Ausgabe vorliegt.
+  **Geprüft:** Kern-Tests (144), Umstellen und Zurückstellen wirklich im Arch-Container
+  (`test-repo.sh`). **Nicht geprüft:** TLP auf echter Hardware (Dock, Ruhezustand, Akku-Symbol von
+  Plasma mit tlp-pd), das Setzen einer Ladegrenze (kein Gerät mit Grenze zur Hand).
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch
