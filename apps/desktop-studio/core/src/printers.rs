@@ -331,6 +331,15 @@ fn parse_devices(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Die Namen der eingerichteten Drucker (`lpstat -v`) – für die Startseite, ohne die Suche im Netz
+/// und ohne den übrigen Stand. Leer, wenn es keine gibt oder CUPS nicht antwortet.
+pub fn queue_names(runner: &mut dyn Runner) -> Vec<String> {
+    match cups_command(runner, "lpstat", &["-v"]) {
+        Ok(out) if out.code == 0 => parse_devices(&out.text).into_iter().map(|(name, _)| name).collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// `lpoptions -p NAME`: Optionen „name=wert“, Werte mit Leerzeichen in Anführungszeichen.
 fn parse_options(text: &str) -> BTreeMap<String, String> {
     let mut map = BTreeMap::new();

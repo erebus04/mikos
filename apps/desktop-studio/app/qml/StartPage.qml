@@ -31,6 +31,13 @@ Kirigami.ScrollablePage {
     readonly property int issues: notes.length + hardwareMissing.length + (kernels.reboot ? 1 : 0)
     readonly property var extraSources: loaded ? sys.sources.offers.filter(o => o.enabled) : []
     readonly property string userName: studio.userName()
+    // eingerichtete Drucker (Namen); neu gelesen bei jedem Wiederkommen auf die Seite
+    property int printerTick: 0
+    readonly property var printers: {
+        printerTick
+        const text = studio.printerNames()
+        return text.length > 0 ? text.split("\n") : []
+    }
 
     // Der Benutzer möchte zu einem Reiter: ("system", "hardware"), ("aussehen", "theme") …
     signal goRequested(string main, string sub)
@@ -43,6 +50,7 @@ Kirigami.ScrollablePage {
 
     function refreshFromSystem() {
         studio.refresh()
+        printerTick++
     }
 
     title: "Start"
@@ -54,6 +62,7 @@ Kirigami.ScrollablePage {
             enabled: page.sys !== null && !page.sys.backend.busy
             onTriggered: {
                 page.studio.refresh()
+                page.printerTick++
                 page.sys.backend.load()
             }
         }
@@ -420,9 +429,13 @@ Kirigami.ScrollablePage {
                         Layout.fillWidth: true
                     }
                     Step {
-                        heading: "Drucker"
-                        detail: "Drucker im Netz oder am USB-Anschluss suchen und einrichten."
-                        level: 2
+                        heading: page.printers.length === 0 ? "Drucker"
+                               : page.printers.length === 1 ? "Drucker eingerichtet" : page.printers.length + " Drucker eingerichtet"
+                        // die Namen, wie CUPS sie führt – Unterstriche als Leerzeichen
+                        detail: page.printers.length === 0 ? "Drucker im Netz oder am USB-Anschluss suchen und einrichten."
+                              : page.printers.map(name => name.replace(/_/g, " ")).join(", ")
+                        level: page.printers.length === 0 ? 2 : 0
+                        button: page.printers.length === 0 ? "Öffnen" : "Ansehen"
                         main: "drucker"
                     }
                     Kirigami.Separator {

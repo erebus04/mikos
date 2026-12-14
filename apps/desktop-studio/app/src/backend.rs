@@ -63,6 +63,11 @@ pub mod qobject {
         #[qinvokable]
         fn crash(self: &Studio) -> QString;
 
+        /// Die eingerichteten Drucker für die Startseite: ihre Namen, je Zeile einer (leer: keiner).
+        #[qinvokable]
+        #[cxx_name = "printerNames"]
+        fn printer_names(self: &Studio) -> QString;
+
         /// Anrede für die Startseite: der volle Name des Benutzers, sonst sein Anmeldename.
         #[qinvokable]
         #[cxx_name = "userName"]
@@ -209,6 +214,11 @@ impl qobject::Studio {
     /// Die Meldung eines abgestürzten Hintergrundvorgangs (siehe `crate::crash`), einmal.
     pub fn crash(&self) -> QString {
         QString::from(&crate::crash::take().unwrap_or_default())
+    }
+
+    /// Namen der eingerichteten Drucker (`lpstat -v`), je Zeile einer.
+    pub fn printer_names(&self) -> QString {
+        QString::from(&desktop_studio_core::printers::queue_names(&mut desktop_studio_core::run::SystemRunner).join("\n"))
     }
 
     /// Voller Name aus /etc/passwd (erstes Feld der Beschreibung), sonst der Anmeldename.
