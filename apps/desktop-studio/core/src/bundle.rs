@@ -197,7 +197,7 @@ pub fn export(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, i
     if let Some(dir) = target.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    let staging = env.data_home.join("desktop-studio").join(format!(".export-{}-{now}", std::process::id()));
+    let staging = env.app_data().join(format!(".export-{}-{now}", std::process::id()));
     let _ = std::fs::remove_dir_all(&staging);
     let result = (|| {
         std::fs::create_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
@@ -297,7 +297,7 @@ fn check_listing(text: &str, env: &Env) -> Result<(usize, u64), String> {
         };
         let name = name.strip_prefix("./").unwrap_or(name);
         if !allowed_name(name, env) {
-            return Err(format!("Das Archiv enthält „{name}“ – das gehört nicht zu einem Theme von Desktop Studio."));
+            return Err(format!("Das Archiv enthält „{name}“ – das gehört nicht zu einem Theme von MikOS Cockpit."));
         }
         if let Some(target) = link {
             if !link_ok(name, Path::new(target), env) {
@@ -320,7 +320,7 @@ fn check_tree(root: &Path, dir: &Path, env: &Env) -> Result<(), String> {
         let path = entry.path();
         let rel = path.strip_prefix(root).map_err(|e| e.to_string())?.to_string_lossy().into_owned();
         if !allowed_name(&rel, env) {
-            return Err(format!("Das Archiv enthält „{rel}“ – das gehört nicht zu einem Theme von Desktop Studio."));
+            return Err(format!("Das Archiv enthält „{rel}“ – das gehört nicht zu einem Theme von MikOS Cockpit."));
         }
         let kind = entry.file_type().map_err(|e| e.to_string())?;
         if kind.is_symlink() {
@@ -375,7 +375,7 @@ pub fn import(runner: &mut dyn Runner, env: &Env, source: &Path, now: u64) -> Re
         Ok(out) => out.text,
     };
     check_listing(&listing, env)?;
-    let staging = env.data_home.join("desktop-studio").join(format!(".import-{}-{now}", std::process::id()));
+    let staging = env.app_data().join(format!(".import-{}-{now}", std::process::id()));
     let _ = std::fs::remove_dir_all(&staging);
     let result = (|| {
         std::fs::create_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
@@ -503,7 +503,7 @@ mod tests {
         let (archive, text) = export(&mut SystemRunner, &env, None, &id, &root.join("export/winter"), 2).unwrap();
         assert!(archive.ends_with("export/winter.tar.gz"), "{archive:?}");
         assert!(text.contains("samt Dateien") && text.contains("Icons „Eis“") && text.contains("Nur beim Namen genannt"), "{text}");
-        assert!(!env.data_home.join("desktop-studio").read_dir().unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(".export")));
+        assert!(!env.app_data().read_dir().unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(".export")));
 
         // ein anderer Rechner: nichts davon installiert
         let (other, other_root) = system("anderer");
@@ -569,7 +569,7 @@ mod tests {
         fs::write(root.join("kaputt.tar.gz"), "kein archiv").unwrap();
         assert!(import(&mut SystemRunner, &env, &root.join("kaputt.tar.gz"), 4).is_err());
         assert!(!env.data_home.join("icons/X").exists(), "nichts eingerichtet");
-        assert!(!env.data_home.join("desktop-studio").exists() || !env.data_home.join("desktop-studio").read_dir().unwrap().flatten()
+        assert!(!env.app_data().exists() || !env.app_data().read_dir().unwrap().flatten()
             .any(|e| e.file_name().to_string_lossy().starts_with(".import")), "nichts liegen geblieben");
         let _ = fs::remove_dir_all(root);
     }

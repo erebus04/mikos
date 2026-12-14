@@ -209,7 +209,7 @@ impl Overview {
         serde_json::to_string(&self.rows).unwrap_or_else(|_| "[]".to_string())
     }
 
-    /// Die Übersicht als Text (für `desktop-studio --print`).
+    /// Die Übersicht als Text (für `mikos-cockpit --print`).
     pub fn to_text(&self) -> String {
         let mut out = format!("System: {}\n", self.system_name);
         if self.mikos {

@@ -103,7 +103,7 @@ pub fn missing(runner: &mut dyn Runner, env: &Env, components: &BTreeMap<String,
     let labels = overview::setting_labels();
     let mut out = Missing::default();
     for (id, value) in components {
-        // die Kvantum-Fassung in der eigenen Akzentfarbe erzeugt Desktop Studio selbst
+        // die Kvantum-Fassung in der eigenen Akzentfarbe erzeugt MikOS Cockpit selbst
         if value.is_empty() || theme::is_installed(env, id, value) || (id == "kvantum" && value.starts_with(crate::accent::GENERATED)) {
             continue;
         }

@@ -206,6 +206,21 @@ die CachyOS-Fassung (Mikes Notebook).
   schon – die Web-Verwaltung von Red Hat, bei Arch als Paket `cockpit`. Unser Paket und Befehl
   müssen deshalb `mikos-cockpit` heißen, nie `cockpit`.
   Dazu 0.23.2: Die Startseite zeigt eingerichtete Drucker mit Haken und Namen (`lpstat -v`).
+- **Umbenennung Stufe 2 (14.12., Fassung 0.25.0; Mike: „passt ja auch zu unseren anderen Befehlen“):**
+  Befehl `mikos-cockpit` (`desktop-studio` bleibt als Verweis), Paket `mikos-cockpit` im Ordner
+  `packages/mikos-cockpit` (`replaces`/`provides`/`conflicts` mikos-desktop-studio – pacman fragt
+  bei der Aktualisierung nach dem Ersetzen), Werkzeuge unter `/usr/lib/mikos-cockpit` (alter Pfad
+  als Verweis), Texte der Befehlszeile und der Programmlogik. Ordner des Benutzers:
+  `~/.local/share/mikos-cockpit` und `~/.local/share/wallpapers/mikos-cockpit`; beim ersten Start
+  der Oberfläche zieht `Env::migrate_app_dirs` die alten Ordner um und lässt am alten Ort einen
+  Verweis (Plasma merkt sich das Wallpaper mit vollem Pfad). Scheitert der Umzug, gilt der alte
+  Ordner weiter (`Env::app_data`).
+  **Bewusst unverändert:** Quellordner `apps/desktop-studio` und die Rust-Pakete
+  (`desktop-studio-core`), die Kennung `io.github.erebus04.desktopstudio` (Starter-Datei – sonst
+  gingen angeheftete Starter verloren – und QML-Modul), der Anwendungsname `desktop-studio` für Qt,
+  die Polkit-Kennungen `org.mikos.desktop-studio.*`, die Umgebungsvariablen `DESKTOP_STUDIO_*` und
+  alle Markierungen in Systemdateien („von Desktop Studio eingetragen“ in pacman.conf,
+  „# MikOS (Desktop Studio)“ in PAM/modprobe) – an denen erkennt das Werkzeug seine Einträge.
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch

@@ -46,7 +46,7 @@ pub mod qobject {
         #[qinvokable]
         fn refresh(self: Pin<&mut Self>);
 
-        /// Bericht für die Fehlersuche: was Desktop Studio auf diesem Rechner vorfindet, als Text.
+        /// Bericht für die Fehlersuche: was MikOS Cockpit auf diesem Rechner vorfindet, als Text.
         #[qinvokable]
         fn diagnosis(self: &Studio) -> QString;
 

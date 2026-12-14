@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Beispieldaten für die Seiten System, Drucker und Vela von Desktop Studio: ein nachgestelltes System
+# Beispieldaten für die Seiten System, Drucker und Vela von MikOS Cockpit: ein nachgestelltes System
 # unter ZIEL/root und Attrappen für pacman, snapper, checkupdates, systemctl (nur „show“), journalctl,
 # lpstat, lpoptions, lp, ippfind und vulkaninfo unter ZIEL/stubs. Gebraucht im Paketbau (PKGBUILD, check) und in der
 # Probe (Bildschirmfotos mit Inhalt).
 #
 #   system-beispiel.sh ZIEL
 #
-# Danach: DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH desktop-studio --system
-#    bzw. DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH desktop-studio --drucker
+# Danach: DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH mikos-cockpit --system
+#    bzw. DESKTOP_STUDIO_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH mikos-cockpit --drucker
 # Die Attrappe für pacman beantwortet nur -Q, -Qdtq, -Qi, -Si mikos-vela, -Sp und -Rsp; alles andere
 # geht an das echte pacman.
 set -euo pipefail

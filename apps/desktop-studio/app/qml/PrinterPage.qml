@@ -268,7 +268,7 @@ Kirigami.ScrollablePage {
                       + "oder am USB-Kabel. Solche Drucker richtet diese Seite selbst ein. Braucht einer doch einen "
                       + "Treiber, geht es in den Druckereinstellungen weiter. "
                       + (page.can.change ? "Jeder Knopf, der etwas ändert, zeigt vorher, was geschieht."
-                                         : "Zum Ändern fehlt das Werkzeug von MikOS Cockpit (mikos-desktop-studio neu installieren).")
+                                         : "Zum Ändern fehlt das Werkzeug von MikOS Cockpit (mikos-cockpit neu installieren).")
             }
             QQC2.BusyIndicator {
                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium

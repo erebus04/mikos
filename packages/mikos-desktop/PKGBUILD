@@ -40,7 +40,7 @@ depends=(
   # Studio (Seite Drucker) zeigt, wenn doch.
   'cups' 'cups-filters' 'ipp-usb' 'nss-mdns' 'print-manager' 'system-config-printer'
   # Desktop Studio: Wallpaper, Layout und Theme einstellen
-  'mikos-desktop-studio'
+  'mikos-cockpit'
 )
 _root="$startdir/../.."
 

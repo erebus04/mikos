@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Desktop Studio, Seite „System“: liest das Bootmenü von Limine – nur die Zeilen, die die Seite
+# MikOS Cockpit, Seite „System“: liest das Bootmenü von Limine – nur die Zeilen, die die Seite
 # braucht: die Einstellungen oben (Wartezeit, Standard-Eintrag, „zuletzt gewählten merken“), die
 # Namen der Einträge und die Kennungen der Kernel. Keine Kernel-Parameter, keine Pfade.
 # Die Einträge in jeder Tiefe, auch die der Snapshots: Sonst hinge die Kennung des ersten

@@ -94,7 +94,7 @@ Fassung 0.14:
 
 Fassung 0.13:
 
-- **System mit Knöpfen.** Zwei Werkzeuge in `helper/`, installiert unter `/usr/lib/desktop-studio`
+- **System mit Knöpfen.** Zwei Werkzeuge in `helper/`, installiert unter `/usr/lib/mikos-cockpit`
   und über pkexec aufgerufen: `snapshots-lesen` (nur `snapper list`; Polkit erlaubt es dem
   angemeldeten Benutzer ohne Passwort) und `system-aendern` (Passwort eines Verwalters): verwaiste
   Pakete nach Auswahl entfernen, Zwischenspeicher aufräumen (`paccache -rk3`, `-ruk0`),

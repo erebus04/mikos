@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-/// Orte, an denen Desktop Studio liest.
+/// Orte, an denen MikOS Cockpit liest.
 #[derive(Debug, Clone)]
 pub struct Env {
     /// Einstellungen des Benutzers (`$XDG_CONFIG_HOME`, sonst `~/.config`).
@@ -29,6 +29,10 @@ pub struct Env {
 /// Wo Plasma sein Hilfsprogramm zum Wechseln der Icons ablegt.
 const CHANGE_ICONS: [&str; 3] = ["/usr/lib/plasma-changeicons", "/usr/libexec/plasma-changeicons",
                                  "/usr/lib/x86_64-linux-gnu/libexec/plasma-changeicons"];
+
+/// Name der Ordner der App unter `~/.local/share` (seit 0.25) und der frühere Name.
+pub const APP_DIR: &str = "mikos-cockpit";
+pub const OLD_APP_DIR: &str = "desktop-studio";
 
 impl Env {
     /// Die Orte des laufenden Systems.
@@ -82,10 +86,48 @@ impl Env {
                change_icons: None }
     }
 
-    /// Ordner, in den Desktop Studio zugeschnittene Wallpaper legt. Plasma zeigt Bilder von dort
+    /// Neuer oder alter Name eines Ordners der App: Bis 0.24 hieß sie Desktop Studio und ihre Ordner
+    /// `desktop-studio`. Gibt es nur den alten (der Umzug steht noch aus oder ist gescheitert),
+    /// gilt er weiter – so geht nichts verloren.
+    fn named(parent: PathBuf) -> PathBuf {
+        let (new, old) = (parent.join(APP_DIR), parent.join(OLD_APP_DIR));
+        if !new.exists() && old.is_dir() { old } else { new }
+    }
+
+    /// Ordner mit dem, was der Benutzer in der App angelegt hat: Themes, Layouts, Profile, Sicherungen.
+    pub fn app_data(&self) -> PathBuf {
+        Self::named(self.data_home.clone())
+    }
+
+    /// Ordner, in den MikOS Cockpit zugeschnittene Wallpaper legt. Plasma zeigt Bilder von dort
     /// auch in seiner eigenen Wallpaper-Auswahl an.
     pub fn wallpaper_output_dir(&self) -> PathBuf {
-        self.data_home.join("wallpapers").join("desktop-studio")
+        Self::named(self.data_home.join("wallpapers"))
+    }
+
+    /// Umzug der Ordner des Benutzers auf den neuen Namen: umbenennen und am alten Ort einen Verweis
+    /// lassen – Plasma und gesicherte Layouts nennen Dateien (etwa das Wallpaper) mit vollem Pfad,
+    /// die alten Pfade müssen weiter stimmen. Tut nichts, wenn es nichts umzuziehen gibt; scheitert
+    /// ein Schritt, bleibt alles beim Alten (siehe `named`). Liefert, was umgezogen wurde.
+    pub fn migrate_app_dirs(&self) -> Vec<String> {
+        let mut moved = Vec::new();
+        for parent in [self.data_home.clone(), self.data_home.join("wallpapers")] {
+            let (new, old) = (parent.join(APP_DIR), parent.join(OLD_APP_DIR));
+            let old_is_real_dir = std::fs::symlink_metadata(&old).map(|m| m.is_dir()).unwrap_or(false);
+            if !old_is_real_dir || std::fs::symlink_metadata(&new).is_ok() {
+                continue;
+            }
+            if std::fs::rename(&old, &new).is_err() {
+                continue;
+            }
+            // ohne den Verweis stimmten alte Pfade nicht mehr: dann lieber zurück
+            if std::os::unix::fs::symlink(APP_DIR, &old).is_err() {
+                let _ = std::fs::rename(&new, &old);
+                continue;
+            }
+            moved.push(format!("{} → {}", old.display(), new.display()));
+        }
+        moved
     }
 
     /// Alle Fundstellen einer Einstellungsdatei, die wichtigste zuerst.
@@ -98,4 +140,35 @@ impl Env {
 
 fn absolute_var(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute())
+}
+
+#[cfg(test)]
+mod umzug {
+    use super::*;
+
+    #[test]
+    fn ordner_ziehen_um_und_alte_pfade_stimmen_weiter() {
+        let root = std::env::temp_dir().join(format!("ds-umzug-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let env = Env::with_dirs(root.join("home/.config"), Vec::new(), root.join("defaults.conf"), root.join("os-release"));
+        let share = root.join("home/.local/share");
+        // nichts da: neuer Name, nichts umzuziehen
+        assert!(env.app_data().ends_with("mikos-cockpit") && env.wallpaper_output_dir().ends_with("wallpapers/mikos-cockpit"));
+        assert!(env.migrate_app_dirs().is_empty());
+        // nur der alte Ordner: gilt weiter, bis er umgezogen ist
+        std::fs::create_dir_all(share.join("desktop-studio/themes")).unwrap();
+        std::fs::write(share.join("desktop-studio/themes/mein.json"), "{}").unwrap();
+        std::fs::create_dir_all(share.join("wallpapers/desktop-studio")).unwrap();
+        std::fs::write(share.join("wallpapers/desktop-studio/bild.png"), "x").unwrap();
+        assert!(env.app_data().ends_with("desktop-studio"));
+        assert_eq!(env.migrate_app_dirs().len(), 2);
+        assert!(env.app_data().ends_with("mikos-cockpit") && env.wallpaper_output_dir().ends_with("wallpapers/mikos-cockpit"));
+        assert!(share.join("mikos-cockpit/themes/mein.json").is_file());
+        // am alten Ort steht ein Verweis: Pfade, die Plasma sich gemerkt hat, stimmen weiter
+        assert!(std::fs::symlink_metadata(share.join("wallpapers/desktop-studio")).unwrap().file_type().is_symlink());
+        assert_eq!(std::fs::read_to_string(share.join("wallpapers/desktop-studio/bild.png")).unwrap(), "x");
+        // ein zweiter Lauf tut nichts
+        assert!(env.migrate_app_dirs().is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

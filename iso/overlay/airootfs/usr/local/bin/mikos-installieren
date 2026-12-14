@@ -244,7 +244,7 @@ echo "$cmdline" > "$TARGET/etc/kernel/cmdline"
 install -d "$TARGET/etc/default"
 cat > "$TARGET/etc/default/limine" <<EOF
 # MikOS (mikos-installieren): Einstellungen der Limine-Werkzeuge; die Vorgaben stehen in
-# /etc/limine-entry-tool.conf. Den Standard-Kernel stellt Desktop Studio (Seite System) ein.
+# /etc/limine-entry-tool.conf. Den Standard-Kernel stellt MikOS Cockpit (Seite System) ein.
 ESP_PATH="/boot"
 KERNEL_CMDLINE[default]+="$cmdline"
 BOOT_ORDER="*, *lts, *fallback, Snapshots"

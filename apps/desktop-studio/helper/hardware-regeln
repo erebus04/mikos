@@ -1,12 +1,12 @@
-# Hardware-Regeln von MikOS (seit Desktop Studio 0.18, Zweig arch)
+# Hardware-Regeln von MikOS (seit MikOS Cockpit 0.18, Zweig arch)
 #
 # Was ein MikOS-Rechner für seine Hardware zusätzlich braucht. Die meisten Treiber (Grafik, WLAN,
 # Bluetooth, Netzwerk, Ton) stecken im Kernel; dazu kommen Firmware, Pakete für die Programme und
 # Dienste. Unter CachyOS hat das chwd erledigt; diese Regeln übernehmen die Fälle, die MikOS
 # braucht, für die Paketquellen von Arch (ohne 32-Bit-Pakete aus multilib).
 #
-# Gelesen von Desktop Studio (Seite System: was zutrifft und was fehlt) und von
-# /usr/lib/desktop-studio/system-aendern (Befehl hardware-einrichten: installiert die Pakete einer
+# Gelesen von MikOS Cockpit (Seite System: was zutrifft und was fehlt) und von
+# /usr/lib/mikos-cockpit/system-aendern (Befehl hardware-einrichten: installiert die Pakete einer
 # Regel, schaltet ihre Dienste ein, führt ihre feste Aktion aus). Die Datei gehört root und liegt
 # neben dem Werkzeug; das Werkzeug nimmt nur Regeln aus ihr.
 #

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Desktop Studio, Seite „System“: liest die Liste der Snapshots (snapper, Konfiguration „root“) –
+# MikOS Cockpit, Seite „System“: liest die Liste der Snapshots (snapper, Konfiguration „root“) –
 # sonst nichts. Die Liste darf nur root lesen; die App ruft dieses Werkzeug deshalb über pkexec auf.
 # Die Polkit-Regel (org.mikos.desktop-studio.snapshots) erlaubt es dem angemeldeten Benutzer ohne
 # Passwort, weil es nichts ändert und keine Eingaben nimmt.

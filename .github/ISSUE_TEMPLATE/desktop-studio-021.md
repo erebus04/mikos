@@ -5,7 +5,7 @@ title: "Test Desktop Studio 0.21"
 labels: test
 ---
 
-Vorher: `sudo pacman -Syu`, dann `sudo mikos-apply`. Fassung prüfen: `desktop-studio --version` → 0.21.x
+Vorher: `sudo pacman -Syu`, dann `sudo mikos-apply`. Fassung prüfen: `mikos-cockpit --version` → 0.21.x
 
 ## mikos-apply
 - [ ] Schritt „Softwareverwaltung“: Discover und plasma-meta entfernt (oder schon weg)
@@ -52,7 +52,7 @@ Vorher einmal `sudo mikos-apply` (lädt die App-Daten von Flathub).
 - [ ] Zwei Apps vormerken (eine von Arch, eine von Flathub): Warteschlange zeigt, was geschieht
 - [ ] „Installieren“: eine Passwortabfrage, Ausgabe läuft mit, am Ende Erfolgsmeldung; beide Apps im Startmenü
 - [ ] Unterreiter „Installiert“ zeigt die Apps; eine davon entfernen klappt
-- [ ] `desktop-studio --software steam` nennt „braucht multilib“ bzw. nach dem Einbinden „Arch“
+- [ ] `mikos-cockpit --software steam` nennt „braucht multilib“ bzw. nach dem Einbinden „Arch“
 
 ## Was auffällt
 <!-- Fotos oder Text -->

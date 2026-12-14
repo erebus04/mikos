@@ -1,4 +1,4 @@
-//! Bericht für die Fehlersuche: was Desktop Studio auf diesem Rechner vorfindet, als Text zum
+//! Bericht für die Fehlersuche: was MikOS Cockpit auf diesem Rechner vorfindet, als Text zum
 //! Weitergeben. Enthält Namen von Einstellungen, Themes und des Wallpapers, aber keine Pfade aus
 //! dem Benutzerordner und nichts, was über das Aussehen des Desktops hinausgeht.
 
@@ -57,7 +57,7 @@ pub fn diagnosis(env: &Env, session: &Session) -> String {
     };
     let own_themes = theme::saved(env).len();
     let extra = wallpaper::catalog(env, defaults.as_ref(), (1920, 1080)).iter().any(|e| e.recommended);
-    format!("Desktop Studio {VERSION}\n\
+    format!("MikOS Cockpit {VERSION}\n\
              System:    {system}\n\
              Sitzung:   {}{}\n\
              Leisten:   {panels}\n\
@@ -96,7 +96,7 @@ mod tests {
         fs::write(config.join("plasma-org.kde.plasma.desktop-appletsrc"), "[Containments][2]\nplugin=org.kde.panel\nlocation=3\n").unwrap();
         let env = Env::with_dirs(config, Vec::new(), root.join("defaults.conf"), root.join("os-release"));
         let text = diagnosis(&env, &Session { desktop: "Vela".into(), kind: "wayland".into() });
-        assert!(text.starts_with(&format!("Desktop Studio {VERSION}\nSystem:    MikOS (MikOS-Vorgaben, Fassung 1)\nSitzung:   Vela (wayland) – keine Plasma-Sitzung\n")), "{text}");
+        assert!(text.starts_with(&format!("MikOS Cockpit {VERSION}\nSystem:    MikOS (MikOS-Vorgaben, Fassung 1)\nSitzung:   Vela (wayland) – keine Plasma-Sitzung\n")), "{text}");
         assert!(text.contains("Leisten:   top · volle Breite · Höhe 44 · schwebend · Ausblenden: none · Inhalt 0/0/0"), "{text}");
         assert!(text.contains("Paket archlinux-wallpaper: fehlt"), "{text}");
         assert!(text.contains("Farbschema") && text.contains("Anders") && text.contains("Nordlicht"), "{text}");

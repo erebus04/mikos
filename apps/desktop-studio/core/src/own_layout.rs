@@ -52,7 +52,7 @@ pub struct OwnLayout {
 
 /// Ordner der eigenen Layouts.
 pub fn dir(env: &Env) -> PathBuf {
-    env.data_home.join("desktop-studio").join("layouts")
+    env.app_data().join("layouts")
 }
 
 fn entry_dir(env: &Env, slug: &str) -> Option<PathBuf> {

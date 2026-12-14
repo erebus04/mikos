@@ -346,7 +346,7 @@ Kirigami.ScrollablePage {
                 text: "Der Stand des Systems: Aktualisierungen, Kernel, Treiber und was sich aufräumen ließe. "
                       + (page.can.change
                          ? "Jeder Knopf, der etwas ändert, zeigt vorher, was geschieht, und fragt nach dem Passwort eines Verwalters."
-                         : "Zum Ändern fehlt das Werkzeug von MikOS Cockpit (mikos-desktop-studio neu installieren) – die Seite zeigt nur an.")
+                         : "Zum Ändern fehlt das Werkzeug von MikOS Cockpit (mikos-cockpit neu installieren) – die Seite zeigt nur an.")
             }
             QQC2.BusyIndicator {
                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium
@@ -848,7 +848,7 @@ Kirigami.ScrollablePage {
                 Line {
                     visible: page.loaded && !page.hardware.rules
                     color: Kirigami.Theme.neutralTextColor
-                    text: "Die Hardware-Regeln fehlen (/usr/lib/desktop-studio/hardware-regeln) – mikos-desktop-studio neu installieren."
+                    text: "Die Hardware-Regeln fehlen (/usr/lib/mikos-cockpit/hardware-regeln) – mikos-cockpit neu installieren."
                 }
                 Kirigami.InlineMessage {
                     Layout.fillWidth: true

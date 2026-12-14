@@ -794,7 +794,7 @@ impl Catalog {
         out
     }
 
-    /// Der Stand als Text (`desktop-studio --software [SUCHE]`): Zahlen, Empfehlungen oder Treffer.
+    /// Der Stand als Text (`mikos-cockpit --software [SUCHE]`): Zahlen, Empfehlungen oder Treffer.
     pub fn text(&self, query: &str) -> String {
         let home = self.home();
         let yes = |b: bool| if b { "ja" } else { "nein" };

@@ -1,10 +1,10 @@
-# Desktop Studio – die MikOS-App für das Aussehen des Desktops (Rust, Oberfläche mit Kirigami).
+# MikOS Cockpit – die MikOS-App für das Aussehen des Desktops (Rust, Oberfläche mit Kirigami).
 # Baut direkt aus dem Repo-Klon: apps/desktop-studio (keine Downloads außer den Rust-Bausteinen
 # von crates.io, deren Versionen in Cargo.lock festgeschrieben sind).
 #
 # Die Version ist die der App (Cargo.toml) plus die Zahl der Commits, die die App oder dieses
 # Paket geändert haben. Andere Änderungen im Repo ergeben keine neue Version und keinen Neubau.
-pkgname=mikos-desktop-studio
+pkgname=mikos-cockpit
 pkgver=0.1.0.r0
 pkgrel=1
 pkgdesc="MikOS Cockpit (desktop-studio) – Aussehen, Software und System von MikOS verwalten"
@@ -17,6 +17,10 @@ license=('GPL-3.0-or-later' 'MIT' 'Apache-2.0' 'Zlib' 'Unicode-3.0')
 # archlinux-appstream-data: App-Daten für den Reiter Software; kimageformats und libjxl: deren Symbole (JPEG XL)
 depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'pacman-contrib' 'polkit' 'vulkan-tools'
          'archlinux-appstream-data' 'kimageformats' 'libjxl')
+# Das Paket hieß bis 0.24 mikos-desktop-studio; pacman ersetzt es bei der nächsten Aktualisierung.
+provides=('mikos-desktop-studio')
+conflicts=('mikos-desktop-studio')
+replaces=('mikos-desktop-studio')
 optdepends=(
   'plasma-workspace: Wallpaper als Desktop-Hintergrund setzen (plasma-apply-wallpaperimage)'
   'kconfig: Wallpaper als Sperrbildschirm setzen (kwriteconfig6)'
@@ -38,8 +42,8 @@ _app="$_root/apps/desktop-studio"
 pkgver() {
   local version count
   version=$(sed -nE '/^\[workspace\.package\]/,/^\[/ s/^version[[:space:]]*=[[:space:]]*"([0-9]+(\.[0-9]+)+)".*/\1/p' "$_app/Cargo.toml" | head -n 1)
-  [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "mikos-desktop-studio: Version in Cargo.toml nicht gefunden" >&2; return 1; }
-  count=$(git -C "$_root" rev-list --count HEAD -- apps/desktop-studio packages/mikos-desktop-studio) || return 1
+  [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "mikos-cockpit: Version in Cargo.toml nicht gefunden" >&2; return 1; }
+  count=$(git -C "$_root" rev-list --count HEAD -- apps/desktop-studio packages/mikos-cockpit) || return 1
   printf '%s.r%s' "$version" "$count"
 }
 
@@ -58,7 +62,7 @@ check() {
   # Programm keine AVX-512-Befehle stehen.
   if [[ " $CFLAGS $CXXFLAGS $RUSTFLAGS " != *native* ]] && command -v objdump > /dev/null; then
     if objdump -d "$srcdir/target/release/desktop-studio" | grep -q '%zmm'; then
-      echo "mikos-desktop-studio: Das Programm enthält AVX-512-Befehle, obwohl nicht für den eigenen Rechner gebaut wird." >&2
+      echo "mikos-cockpit: Das Programm enthält AVX-512-Befehle, obwohl nicht für den eigenen Rechner gebaut wird." >&2
       return 1
     fi
   fi
@@ -74,10 +78,10 @@ check() {
   # Zuschneiden ohne Oberfläche: 16:9 auf 32:9
   local image="$_root/branding/wallpaper/MikOS/contents/images/3840x2160.png" cropped
   cropped=$(HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" "$app" --crop "$image" 5120x1440 -20)
-  [[ $cropped == */wallpapers/desktop-studio/3840x2160-5120x1440-m020.png ]] \
-    || { echo "mikos-desktop-studio: unerwarteter Pfad des Zuschnitts: $cropped" >&2; return 1; }
+  [[ $cropped == */wallpapers/mikos-cockpit/3840x2160-5120x1440-m020.png ]] \
+    || { echo "mikos-cockpit: unerwarteter Pfad des Zuschnitts: $cropped" >&2; return 1; }
   file "$cropped" | grep -q 'PNG image data, 5120 x 1440' \
-    || { file "$cropped"; echo "mikos-desktop-studio: Der Zuschnitt hat nicht die verlangte Größe." >&2; return 1; }
+    || { file "$cropped"; echo "mikos-cockpit: Der Zuschnitt hat nicht die verlangte Größe." >&2; return 1; }
 
   # Oberfläche: ohne Bildschirm laden, jede Seite einmal öffnen, auf der Übersicht eine Einstellung
   # auf die Vorgabe setzen, auf der Wallpaper-Seite ein eigenes Bild zuschneiden, setzen und zurücknehmen, eine Diashow einstellen,
@@ -156,14 +160,14 @@ STUB
   printf '/* hell, GTK 3 */\n' > "$share/themes/Colloid-Light-Nord/gtk-3.0/gtk.css"
   # Profil-Seite: ein vorbereitetes Profil „Abend“ – helle Darstellung, Akzentfarbe Grün, ein anderer
   # Sperrbildschirm und die Leiste oben. Der Selbsttest wendet es an und nimmt den Wechsel zurück.
-  local profile="$data/desktop-studio/profiles/abend"
+  local profile="$data/mikos-cockpit/profiles/abend"
   install -dm755 "$profile"
   printf '{"format":1,"name":"Abend","created":1700000000,"components":{"color-scheme":"ColloidLightNord","plasma-theme":"Colloid-light-nord","icons":"Colloid-Nord-Light","kvantum":"MikOSAkzent","gtk-theme":"Colloid-Light-Nord","widget-style":"kvantum"},"accent":"#a3be8c","lock":{"plugin":"org.kde.image","image":"file:///abend.png"},"layout":""}\n' \
     > "$profile/profil.json"
   sed 's/^location=4$/location=3/' "$before" > "$profile/plasma-org.kde.plasma.desktop-appletsrc"
   # Ein eigenes Theme, dessen Icons hier fehlen: Die Theme-Seite ermittelt das Paket dazu und
   # „installiert“ es (pkexec ist eine Attrappe).
-  install -Dm644 /dev/stdin "$data/desktop-studio/themes/fehlt.json" <<'JSON'
+  install -Dm644 /dev/stdin "$data/mikos-cockpit/themes/fehlt.json" <<'JSON'
 {"format":1,"name":"Fehlt","components":{"icons":"Colloid-Nord-Fehlt","color-scheme":"Probe"}}
 JSON
   # Anmeldebildschirm: Vorgaben, die auf ein Werkzeug „von mikos-sddm“ zeigen (eine Attrappe,
@@ -177,7 +181,7 @@ JSON
       -e "s|^SDDM_BACKGROUND_TOOL=.*|SDDM_BACKGROUND_TOOL=\"$srcdir/stubs/sddm-hintergrund\"|" \
       "$_root/branding/defaults.conf" > "$probe_defaults"
   grep -qxF "SDDM_BACKGROUND_TOOL=\"$srcdir/stubs/sddm-hintergrund\"" "$probe_defaults" \
-    || { echo "mikos-desktop-studio: Die Vorgaben für den Selbsttest ließen sich nicht anlegen." >&2; return 1; }
+    || { echo "mikos-cockpit: Die Vorgaben für den Selbsttest ließen sich nicht anlegen." >&2; return 1; }
   # System-Seite: die Werkzeuge (system-aendern, snapshots-lesen) als Attrappen; aufgerufen werden
   # sie über die Attrappe für pkexec, die nur mitschreibt
   install -d "$srcdir/werkzeuge"
@@ -195,20 +199,20 @@ JSON
             DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" "$app" --print)
   grep -qxF 'Wallpaper: 3840x2160' <<< "$printed" && grep -qxF 'Layout:    MikOS-Standard (Leiste unten, schwebend)' <<< "$printed" \
     && grep -qxF 'Theme:     Eigene Zusammenstellung' <<< "$printed" \
-    || { echo "$printed"; echo "mikos-desktop-studio: Die Übersicht erkennt Wallpaper, Leisten oder Theme nicht wie erwartet." >&2; return 1; }
+    || { echo "$printed"; echo "mikos-cockpit: Die Übersicht erkennt Wallpaper, Leisten oder Theme nicht wie erwartet." >&2; return 1; }
   # Der Bericht für die Fehlersuche: Fassung, Sitzung (im Bau keine), die erkannte Leiste – und kein Pfad aus dem Benutzerordner.
   printed=$(HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
             XDG_CURRENT_DESKTOP= DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" "$app" --report)
-  grep -q '^Desktop Studio [0-9]' <<< "$printed" && grep -q 'keine Plasma-Sitzung$' <<< "$printed" \
+  grep -q '^MikOS Cockpit [0-9]' <<< "$printed" && grep -q 'keine Plasma-Sitzung$' <<< "$printed" \
     && grep -qxF 'Leisten:   bottom · volle Breite · Höhe 44 · schwebend · Ausblenden: none · Inhalt 2/0/2' <<< "$printed" \
     && ! grep -qF "$srcdir" <<< "$printed" \
-    || { echo "$printed"; echo "mikos-desktop-studio: Der Bericht für die Fehlersuche sieht nicht aus wie erwartet." >&2; return 1; }
+    || { echo "$printed"; echo "mikos-cockpit: Der Bericht für die Fehlersuche sieht nicht aus wie erwartet." >&2; return 1; }
   # Die Werkzeuge der System-Seite: Syntax, und dass sie Unbekanntes ablehnen, ohne etwas zu tun
   bash -n "$_app/helper/system-aendern" && bash -n "$_app/helper/snapshots-lesen" && bash -n "$_app/helper/bootmenue-lesen" \
-    || { echo "mikos-desktop-studio: Die Werkzeuge der System-Seite haben Syntaxfehler." >&2; return 1; }
+    || { echo "mikos-cockpit: Die Werkzeuge der System-Seite haben Syntaxfehler." >&2; return 1; }
   if bash "$_app/helper/system-aendern" quatsch 2> /dev/null || bash "$_app/helper/snapshots-lesen" egal 2> /dev/null \
      || bash "$_app/helper/bootmenue-lesen" egal 2> /dev/null; then
-    echo "mikos-desktop-studio: Die Werkzeuge nehmen unbekannte Befehle an." >&2; return 1
+    echo "mikos-cockpit: Die Werkzeuge nehmen unbekannte Befehle an." >&2; return 1
   fi
   # Aktualisieren und Bootmenü: feste Befehle, nur bekannte Kernel
   if bash "$_app/helper/system-aendern" aktualisieren --dbonly 2> /dev/null \
@@ -216,25 +220,25 @@ JSON
      || bash "$_app/helper/system-aendern" standard-kernel mainline 2> /dev/null \
      || bash "$_app/helper/system-aendern" standard-kernel lts extra 2> /dev/null \
      || bash "$_app/helper/system-aendern" bootmenue-eintragen /boot 2> /dev/null; then
-    echo "mikos-desktop-studio: Das Werkzeug nimmt beim Aktualisieren oder beim Bootmenü Angaben an, die es ablehnen soll." >&2; return 1
+    echo "mikos-cockpit: Das Werkzeug nimmt beim Aktualisieren oder beim Bootmenü Angaben an, die es ablehnen soll." >&2; return 1
   fi
   # Drucker: nur dnssd-Adressen mit UUID, keine Namen, die wie Optionen aussehen
   if bash "$_app/helper/system-aendern" drucker-einrichten ipp://192.168.1.2/ipp/print Drucker 2> /dev/null \
      || bash "$_app/helper/system-aendern" drucker-einrichten 'dnssd://X._ipp._tcp.local/?uuid=e3248000-80ce-11db-8000-30055c773bcf' -x 2> /dev/null \
      || bash "$_app/helper/system-aendern" drucker-entfernen -x 2> /dev/null; then
-    echo "mikos-desktop-studio: Das Werkzeug nimmt Drucker-Angaben an, die es ablehnen soll." >&2; return 1
+    echo "mikos-cockpit: Das Werkzeug nimmt Drucker-Angaben an, die es ablehnen soll." >&2; return 1
   fi
   # Vela: nur das feste Paket, keine Argumente
   if bash "$_app/helper/system-aendern" vela-installieren firefox 2> /dev/null \
      || bash "$_app/helper/system-aendern" vela-entfernen linux 2> /dev/null; then
-    echo "mikos-desktop-studio: Das Werkzeug nimmt bei Vela Argumente an." >&2; return 1
+    echo "mikos-cockpit: Das Werkzeug nimmt bei Vela Argumente an." >&2; return 1
   fi
   # Hardware (0.18): nur Regeln aus der Regeldatei, keine Paketnamen oder Optionen
   if bash "$_app/helper/system-aendern" hardware-einrichten 2> /dev/null \
      || bash "$_app/helper/system-aendern" hardware-einrichten gibtsnicht 2> /dev/null \
      || bash "$_app/helper/system-aendern" hardware-einrichten -Syu 2> /dev/null \
      || bash "$_app/helper/system-aendern" treiber-pakete mesa 2> /dev/null; then
-    echo "mikos-desktop-studio: Das Werkzeug nimmt bei der Hardware Angaben an, die es ablehnen soll." >&2; return 1
+    echo "mikos-cockpit: Das Werkzeug nimmt bei der Hardware Angaben an, die es ablehnen soll." >&2; return 1
   fi
   # System (nur lesend): einmal mit nachgestellten Daten und Attrappen für pacman, snapper und
   # checkupdates (testdata/system-beispiel.sh), einmal mit dem, was die Bauumgebung hergibt
@@ -248,7 +252,7 @@ JSON
     && grep -qxF '  OnlyOffice – Büropaket für Texte, Tabellen und Präsentationen [MikOS (installiert)]' <<< "$printed" \
     && grep -qxF '  Kdenlive – Video-Editor [Arch]' <<< "$printed" \
     && DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --software bildbearbeitung | grep -qxF '  GIMP – Bildbearbeitung [Arch (installiert)]' \
-    || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe von --software sieht nicht aus wie erwartet." >&2; return 1; }
+    || { echo "$printed"; echo "mikos-cockpit: Die Ausgabe von --software sieht nicht aus wie erwartet." >&2; return 1; }
   # nur die Hardware-Regeln als „Werkzeug“, damit die Seite sie liest
   install -Dm644 "$_app/helper/hardware-regeln" "$srcdir/regeln/hardware-regeln"
   printf 'SYSTEM_TOOL_DIR="%s"\n' "$srcdir/regeln" > "$srcdir/regeln.conf"
@@ -272,12 +276,12 @@ JSON
     && grep -qxF 'Paketquellen:    core, extra, mikos' <<< "$printed" \
     && grep -qxF '  zusätzlich:    Chaotic-AUR – nicht eingebunden' <<< "$printed" \
     && grep -qxF '  zusätzlich:    multilib – nicht eingebunden' <<< "$printed" \
-    || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der System-Seite sieht nicht aus wie erwartet." >&2; return 1; }
+    || { echo "$printed"; echo "mikos-cockpit: Die Ausgabe der System-Seite sieht nicht aus wie erwartet." >&2; return 1; }
   printed=$(DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --hardware-fehlt)
   [[ $printed == "ton-sof bluetooth" ]] \
-    || { echo "$printed"; echo "mikos-desktop-studio: --hardware-fehlt nennt nicht die erwarteten Regeln." >&2; return 1; }
+    || { echo "$printed"; echo "mikos-cockpit: --hardware-fehlt nennt nicht die erwarteten Regeln." >&2; return 1; }
   "$app" --system > "$srcdir/system-bau.txt" 2>&1 \
-    || { cat "$srcdir/system-bau.txt"; echo "mikos-desktop-studio: desktop-studio --system schlägt in der Bauumgebung fehl." >&2; return 1; }
+    || { cat "$srcdir/system-bau.txt"; echo "mikos-cockpit: mikos-cockpit --system schlägt in der Bauumgebung fehl." >&2; return 1; }
   # Drucker (nur lesend): mit denselben Beispieldaten, und mit dem, was die Bauumgebung hergibt
   printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --drucker)
   grep -qxF 'Druckdienst:     CUPS 2:2.4.21-1 – bereit (startet bei Bedarf)' <<< "$printed" \
@@ -290,9 +294,9 @@ JSON
     && grep -qxF 'Gefunden:        Kyocera FS-1020D – Netzwerk (KM2A4E21.local) – Braucht einen Treiber – in den Druckereinstellungen einrichten.' <<< "$printed" \
     && grep -qxF 'Gefunden:        Samsung Electronics Co., Ltd. ML-2160 Series – USB – Braucht einen Treiber – in den Druckereinstellungen einrichten.' <<< "$printed" \
     && ! grep -q '^Hinweis' <<< "$printed" \
-    || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der Drucker-Seite sieht nicht aus wie erwartet." >&2; return 1; }
+    || { echo "$printed"; echo "mikos-cockpit: Die Ausgabe der Drucker-Seite sieht nicht aus wie erwartet." >&2; return 1; }
   timeout 60 "$app" --drucker > "$srcdir/drucker-bau.txt" 2>&1 \
-    || { cat "$srcdir/drucker-bau.txt"; echo "mikos-desktop-studio: desktop-studio --drucker schlägt in der Bauumgebung fehl." >&2; return 1; }
+    || { cat "$srcdir/drucker-bau.txt"; echo "mikos-cockpit: mikos-cockpit --drucker schlägt in der Bauumgebung fehl." >&2; return 1; }
   # Vela (nur lesend): mit denselben Beispieldaten, und mit dem, was die Bauumgebung hergibt
   printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --vela)
   grep -qxF 'Installiert:     nein' <<< "$printed" \
@@ -304,9 +308,9 @@ JSON
     && grep -qxF 'Installierbar:   ja' <<< "$printed" \
     && grep -qxF 'Käme dazu:       3 Pakete, 10,9 MiB herunterzuladen' <<< "$printed" \
     && ! grep -q '^Hinweis' <<< "$printed" \
-    || { echo "$printed"; echo "mikos-desktop-studio: Die Ausgabe der Vela-Seite sieht nicht aus wie erwartet." >&2; return 1; }
+    || { echo "$printed"; echo "mikos-cockpit: Die Ausgabe der Vela-Seite sieht nicht aus wie erwartet." >&2; return 1; }
   timeout 60 "$app" --vela > "$srcdir/vela-bau.txt" 2>&1 \
-    || { cat "$srcdir/vela-bau.txt"; echo "mikos-desktop-studio: desktop-studio --vela schlägt in der Bauumgebung fehl." >&2; return 1; }
+    || { cat "$srcdir/vela-bau.txt"; echo "mikos-cockpit: mikos-cockpit --vela schlägt in der Bauumgebung fehl." >&2; return 1; }
   # Zweiter Datensatz für die Seite System: ein Notebook, auf dem alles eingerichtet ist und nichts
   # aufzuräumen (testdata/system-notebook.sh – mit solchen Daten fror die Seite am 12.12.2026 ein).
   # Die Beispieldaten oben decken den Fall „alles in Ordnung“ nicht ab.
@@ -317,7 +321,7 @@ JSON
   [[ $(grep -c '^Hardware: .*: eingerichtet$' <<< "$printed") == 11 ]] && ! grep -q '^Hardware: .*fehlt' <<< "$printed" \
     && grep -qxF 'Bootmenü:        MikOS (/boot/limine.conf): linux, linux-lts' <<< "$printed" \
     && grep -qxF 'Verwaist:        keine Pakete' <<< "$printed" \
-    || { echo "$printed"; echo "mikos-desktop-studio: Die Notebook-Daten ergeben nicht den erwarteten Stand." >&2; return 1; }
+    || { echo "$printed"; echo "mikos-cockpit: Die Notebook-Daten ergeben nicht den erwarteten Stand." >&2; return 1; }
   mkdir -p "$srcdir/home-nb" "$srcdir/run"
   if ! HOME="$srcdir/home-nb" XDG_DATA_HOME="$srcdir/home-nb/.local/share" XDG_CONFIG_HOME="$srcdir/home-nb/.config" \
        XDG_RUNTIME_DIR="$srcdir/run" PATH="$nbdemo/stubs:$PATH" DESKTOP_STUDIO_SYSTEM_ROOT="$nbdemo/root" \
@@ -325,7 +329,7 @@ JSON
        timeout 120 "$app" --selftest > "$srcdir/selftest-nb.log" 2>&1 \
      || ! grep -q 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (Intel/i915), 0 verwaiste Pakete' "$srcdir/selftest-nb.log"; then
     cat "$srcdir/selftest-nb.log"
-    echo "mikos-desktop-studio: Der Selbsttest mit den Notebook-Daten scheitert (siehe oben)." >&2
+    echo "mikos-cockpit: Der Selbsttest mit den Notebook-Daten scheitert (siehe oben)." >&2
     return 1
   fi
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
@@ -340,48 +344,48 @@ JSON
        DESKTOP_STUDIO_SELFTEST_THEME="$exported" DESKTOP_STUDIO_CHANGE_ICONS="$srcdir/stubs/plasma-changeicons" \
        timeout 180 "$app" --selftest > "$out" 2>&1; then
     cat "$out"
-    echo "mikos-desktop-studio: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
+    echo "mikos-cockpit: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
     return 1
   fi
-  grep -q 'Selbsttest: 11 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-desktop-studio: Selbsttest unvollständig" >&2; return 1; }
+  grep -q 'Selbsttest: 11 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-cockpit: Selbsttest unvollständig" >&2; return 1; }
   # Seiten bleiben beim Wechsel bestehen (seit 0.20): Der zweite Besuch zeigt dieselbe Seite.
-  grep -qF 'Selbsttest Seiten: bleiben erhalten (11)' "$out" || { cat "$out"; echo "mikos-desktop-studio: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
+  grep -qF 'Selbsttest Seiten: bleiben erhalten (11)' "$out" || { cat "$out"; echo "mikos-cockpit: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
   # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.
   if grep -F 'qrc:/qt/qml/io/github/erebus04/desktopstudio/' "$out" \
      | grep -vF 'Created graphical object was not placed in the graphics scene'; then
-    echo "mikos-desktop-studio: QML meldet Fehler (siehe oben)." >&2
+    echo "mikos-cockpit: QML meldet Fehler (siehe oben)." >&2
     return 1
   fi
   # Die Übersicht: eine einzelne Einstellung zurück auf die Vorgabe von MikOS
   grep -qF 'Selbsttest Vorgabe: „Anwendungsstil“ steht wieder auf der Vorgabe „kvantum“.' "$out" \
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle kvantum' "$calls" \
-    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Zurücksetzen auf die Vorgabe im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out" "$calls"; echo "mikos-cockpit: Das Zurücksetzen auf die Vorgabe im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Setzen: Meldung der Oberfläche, Aufrufe der Werkzeuge, die zugeschnittene Datei
   grep -qF 'Selbsttest Wallpaper: „Mein Testbild.png“ ist gesetzt als Desktop-Hintergrund und Sperrbildschirm.' "$out" \
-    || { cat "$out"; echo "mikos-desktop-studio: Das Setzen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out"; echo "mikos-cockpit: Das Setzen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Die Info-Seite: der Bericht lässt sich erzeugen und kopieren
-  grep -q 'Selbsttest Bericht: [0-9]* Zeilen, beginnt mit „Desktop Studio ' "$out" \
-    || { cat "$out"; echo "mikos-desktop-studio: Der Bericht der Info-Seite im Selbsttest fehlt." >&2; return 1; }
+  grep -q 'Selbsttest Bericht: [0-9]* Zeilen, beginnt mit „MikOS Cockpit ' "$out" \
+    || { cat "$out"; echo "mikos-cockpit: Der Bericht der Info-Seite im Selbsttest fehlt." >&2; return 1; }
   # „Mehr Hintergründe“: ein Aufruf über pkexec, mit festem Paketnamen und ohne Auffrischen der Listen
   grep -qF 'Selbsttest Zusatzpaket: „archlinux-wallpaper“ ist installiert.' "$out" \
     && grep -qxF 'pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar archlinux-wallpaper' "$calls" \
-    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Installieren des Zusatzpakets im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out" "$calls"; echo "mikos-cockpit: Das Installieren des Zusatzpakets im Selbsttest hat nicht geklappt." >&2; return 1; }
   local set_file
   set_file=$(sed -n 's/^plasma-apply-wallpaperimage //p' "$calls")
-  [[ $set_file == "$srcdir"/home/.local/share/wallpapers/desktop-studio/Mein-Testbild-*x*-m020.png && -f $set_file ]] \
-    || { cat "$calls"; echo "mikos-desktop-studio: Als Desktop-Hintergrund wurde nicht der Zuschnitt gesetzt." >&2; return 1; }
+  [[ $set_file == "$srcdir"/home/.local/share/wallpapers/mikos-cockpit/Mein-Testbild-*x*-m020.png && -f $set_file ]] \
+    || { cat "$calls"; echo "mikos-cockpit: Als Desktop-Hintergrund wurde nicht der Zuschnitt gesetzt." >&2; return 1; }
   # (drei beim Setzen, drei für die Diashow, zwei beim Anwenden des Profils; beim Zurücknehmen keiner,
   # weil die Attrappen nichts schreiben und der Sperrbildschirm deshalb unverändert gilt)
   [[ $(grep -c '^kwriteconfig6 --file kscreenlockerrc ' "$calls") == 8 ]] \
     && grep -qF -- "--key Image file://$set_file" "$calls" \
-    || { cat "$calls"; echo "mikos-desktop-studio: Der Sperrbildschirm wurde nicht wie erwartet gesetzt." >&2; return 1; }
+    || { cat "$calls"; echo "mikos-cockpit: Der Sperrbildschirm wurde nicht wie erwartet gesetzt." >&2; return 1; }
   # Rückgängig: Plasma bekommt den Hintergrund davor (je Arbeitsfläche)
   grep -qF 'Selbsttest Wallpaper Rückgängig: Der vorherige Hintergrund ist wieder gesetzt' "$out" \
     && grep -qF "\"image\":\"file://$_root/branding/wallpaper/MikOS/contents/images/3840x2160.png\"" "$undo_script" \
     && grep -qF 'd.wallpaperPlugin = v.plugin;' "$undo_script" \
-    || { cat "$out" "$undo_script"; echo "mikos-desktop-studio: Das Zurücknehmen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out" "$undo_script"; echo "mikos-cockpit: Das Zurücknehmen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Diashow aus dem Ordner des Testbilds: für den Bildschirm an seiner Stelle und den Sperrbildschirm
   grep -qF 'Selbsttest Diashow: Die Diashow läuft jetzt als Desktop-Hintergrund und Sperrbildschirm.' "$out" \
     && grep -qF 'var modul = "org.kde.slideshow";' "$slide_script" \
@@ -389,36 +393,36 @@ JSON
     && grep -qF 'var lage = {"x": 0, "y": 0};' "$slide_script" \
     && grep -qxF "kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.slideshow --group General --key SlidePaths $srcdir/home/Bilder/" "$calls" \
     && grep -qxF 'kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.slideshow' "$calls" \
-    || { cat "$out" "$slide_script"; echo "mikos-desktop-studio: Die Diashow im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out" "$slide_script"; echo "mikos-cockpit: Die Diashow im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Anmeldebildschirm: der Zuschnitt über das Werkzeug übernommen, dann zurückgesetzt
   grep -qF 'Selbsttest Anmeldebildschirm: Der Anmeldebildschirm zeigt jetzt „Mein Testbild.png“' "$out" \
     && grep -qF 'Selbsttest Anmeldebildschirm zurück: Der Anmeldebildschirm zeigt wieder den Hintergrund von MikOS.' "$out" \
     && grep -qxF "pkexec $srcdir/stubs/sddm-hintergrund setzen $set_file" "$calls" \
     && grep -qxF "pkexec $srcdir/stubs/sddm-hintergrund zuruecksetzen" "$calls" \
-    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Der Anmeldebildschirm im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out" "$calls"; echo "mikos-cockpit: Der Anmeldebildschirm im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Layout: angewendet (Skript „Fokus“ mit dem Startsymbol aus den MikOS-Vorgaben an Plasma
   # übergeben), dann zurückgenommen (Arbeitsfläche angehalten, Sicherung zurückgespielt, gestartet).
   grep -qF 'Selbsttest Layout: Das Layout „Fokus“ ist angewendet. Die vorherige Anordnung ist gesichert' "$out" \
-    || { cat "$out"; echo "mikos-desktop-studio: Das Anwenden des Layouts im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out"; echo "mikos-cockpit: Das Anwenden des Layouts im Selbsttest hat nicht geklappt." >&2; return 1; }
   grep -qF 'Selbsttest Rückgängig: Die vorherige Anordnung ist wiederhergestellt.' "$out" \
-    || { cat "$out"; echo "mikos-desktop-studio: Das Zurücknehmen des Layouts im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out"; echo "mikos-cockpit: Das Zurücknehmen des Layouts im Selbsttest hat nicht geklappt." >&2; return 1; }
   grep -qF 'top.height = 30;' "$script" && grep -qF 'writeConfig("icon", "mikos-logo")' "$script" \
-    || { cat "$script"; echo "mikos-desktop-studio: An Plasma ging nicht das erwartete Skript." >&2; return 1; }
+    || { cat "$script"; echo "mikos-cockpit: An Plasma ging nicht das erwartete Skript." >&2; return 1; }
   # (am Ende des Selbsttests: nach Layout, eigenem Layout, Profil und dessen Rücknahme wieder der Stand vom Anfang)
   cmp -s "$applets" "$before" \
-    || { cat "$applets"; echo "mikos-desktop-studio: Die Sicherung der Leisten wurde nicht zurückgespielt." >&2; return 1; }
+    || { cat "$applets"; echo "mikos-cockpit: Die Sicherung der Leisten wurde nicht zurückgespielt." >&2; return 1; }
   # Arbeitsfläche angehalten und gestartet: Layout zurück, eigenes Layout, Profil, Profil zurück
   grep -qxF 'busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s' "$calls" \
     && [[ $(grep -c '^systemctl --user \(is-active --quiet\|stop\|start\) plasma-plasmashell.service$' "$calls") == 12 ]] \
-    || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Layout." >&2; return 1; }
+    || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe beim Layout." >&2; return 1; }
   # Die Sicherung des Layout-Wechsels ist verbraucht; je eine gibt es vom eigenen Layout, vom Profil und von dessen Rücknahme.
-  [[ $(ls "$srcdir/home/.local/share/desktop-studio/layout-backups" 2>/dev/null | wc -l) == 3 ]] \
-    || { ls -la "$srcdir/home/.local/share/desktop-studio/layout-backups"; echo "mikos-desktop-studio: unerwartete Sicherungen der Leisten." >&2; return 1; }
+  [[ $(ls "$srcdir/home/.local/share/mikos-cockpit/layout-backups" 2>/dev/null | wc -l) == 3 ]] \
+    || { ls -la "$srcdir/home/.local/share/mikos-cockpit/layout-backups"; echo "mikos-cockpit: unerwartete Sicherungen der Leisten." >&2; return 1; }
   # Das eigene Layout: gesichert und angewendet; der Hintergrund bleibt
   grep -qF 'Selbsttest eigenes Layout sichern: Die jetzige Anordnung ist als Layout „Selbsttest-Layout“ gesichert.' "$out" \
     && grep -qF 'Selbsttest eigenes Layout: Das Layout „Selbsttest-Layout“ ist angewendet; der Desktop-Hintergrund ist geblieben.' "$out" \
-    && cmp -s "$data/desktop-studio/layouts/selbsttest-layout/plasma-org.kde.plasma.desktop-appletsrc" "$before" \
-    || { cat "$out"; echo "mikos-desktop-studio: Das eigene Layout im Selbsttest hat nicht geklappt." >&2; return 1; }
+    && cmp -s "$data/mikos-cockpit/layouts/selbsttest-layout/plasma-org.kde.plasma.desktop-appletsrc" "$before" \
+    || { cat "$out"; echo "mikos-cockpit: Das eigene Layout im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Theme: gesichert, angewendet (jeder Bestandteil über sein Werkzeug), exportiert (nur Namen
   # und samt Dateien), beides importiert und wieder gelöscht, Fehlendes nachinstalliert.
   local line archive="${exported%.json}.tar.gz"
@@ -432,10 +436,10 @@ JSON
               'fehlt: {"packages":["mikos-icons"],"unknown":[],"count":1}' \
               'Fehlendes installieren: Installiert: „mikos-icons“.'; do
     grep -qF "Selbsttest Theme $line" "$out" \
-      || { cat "$out"; echo "mikos-desktop-studio: Selbsttest der Theme-Seite – es fehlt: $line" >&2; return 1; }
+      || { cat "$out"; echo "mikos-cockpit: Selbsttest der Theme-Seite – es fehlt: $line" >&2; return 1; }
   done
   grep -qF '"color-scheme": "Probe"' "$exported" && grep -qF '"icons": "ProbeIcons"' "$exported" \
-    || { cat "$exported"; echo "mikos-desktop-studio: Die exportierte Theme-Datei stimmt nicht." >&2; return 1; }
+    || { cat "$exported"; echo "mikos-cockpit: Die exportierte Theme-Datei stimmt nicht." >&2; return 1; }
   # das Archiv: Theme-Datei, Farbschema, Icons, Kvantum – und nichts vom Globalen Design
   local listing
   listing=$(tar -tzf "$archive")
@@ -445,27 +449,27 @@ JSON
     && ! grep -q 'look-and-feel' <<< "$listing" \
     && [[ -f "$kv/ColloidNord/ColloidNordDark.svg" ]] \
     && grep -qxF 'pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar mikos-icons' "$calls" \
-    || { echo "$listing"; echo "mikos-desktop-studio: Das Archiv samt Dateien sieht nicht aus wie erwartet." >&2; return 1; }
+    || { echo "$listing"; echo "mikos-cockpit: Das Archiv samt Dateien sieht nicht aus wie erwartet." >&2; return 1; }
   # (dazu der Stand, den die Übersicht vor dem Zurücksetzen festgehalten hat)
-  [[ $(ls "$data/desktop-studio/themes" | tr '\n' ' ') == "fehlt.json selbsttest.json vor-dem-letzten-wechsel.json " ]] \
-    || { ls "$data/desktop-studio/themes"; echo "mikos-desktop-studio: unerwartete Dateien unter den eigenen Themes." >&2; return 1; }
+  [[ $(ls "$data/mikos-cockpit/themes" | tr '\n' ' ') == "fehlt.json selbsttest.json vor-dem-letzten-wechsel.json " ]] \
+    || { ls "$data/mikos-cockpit/themes"; echo "mikos-cockpit: unerwartete Dateien unter den eigenen Themes." >&2; return 1; }
   grep -qxF 'plasma-apply-colorscheme Probe' "$calls" && grep -qxF 'plasma-apply-desktoptheme default' "$calls" \
     && grep -qxF 'plasma-changeicons ProbeIcons' "$calls" \
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Fusion' "$calls" \
-    || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe beim Anwenden des Themes." >&2; return 1; }
+    || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe beim Anwenden des Themes." >&2; return 1; }
   # Die Akzentfarbe: für Plasma festgehalten und eingerechnet, für Qt-Programme ein Kvantum-Theme
   # in dieser Farbe erzeugt und eingestellt – die Vorlage "des Systems" bleibt unberührt.
   grep -qF 'Selbsttest Akzentfarbe: Die Akzentfarbe ist jetzt #bf616a.' "$out" \
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group General --key AccentColor 191,97,106' "$calls" \
     && grep -qxF 'plasma-apply-colorscheme --accent-color #bf616a' "$calls" \
     && grep -qxF 'kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme MikOSAkzentDark' "$calls" \
-    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Setzen der Akzentfarbe im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out" "$calls"; echo "mikos-cockpit: Das Setzen der Akzentfarbe im Selbsttest hat nicht geklappt." >&2; return 1; }
   # (Zuletzt hat das Profil „Abend“ die Fassung erzeugt – in seiner Akzentfarbe Grün.)
   grep -qx 'highlight.color=#a3be8c' "$kv/MikOSAkzent/MikOSAkzentDark.kvconfig" \
     && [[ $(grep -o '#a3be8c' "$kv/MikOSAkzent/MikOSAkzentDark.svg" | wc -l) == 2 ]] \
     && ! grep -qi '6cb4ee' "$kv/MikOSAkzent/MikOSAkzentDark.svg" "$kv/MikOSAkzent/MikOSAkzentDark.kvconfig" \
     && grep -q '#6cb4ee' "$share/Kvantum/ColloidNord/ColloidNordDark.kvconfig" \
-    || { ls -R "$kv"; echo "mikos-desktop-studio: Das erzeugte Kvantum-Theme sieht nicht aus wie erwartet." >&2; return 1; }
+    || { ls -R "$kv"; echo "mikos-cockpit: Das erzeugte Kvantum-Theme sieht nicht aus wie erwartet." >&2; return 1; }
   # Hell/Dunkel: fünf Einstellungen der hellen Darstellung, Flatpak und GNOME-Einstellungen; die Kopien
   # für GTK-4- und Flatpak-Programme liegen im (umgeleiteten) Benutzerordner, das Wallpaper bleibt.
   local light_calls='plasma-apply-colorscheme ColloidLightNord
@@ -481,7 +485,7 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     && grep -A8 -xF 'plasma-apply-colorscheme ColloidLightNord' "$calls" | head -n 9 | diff -q - <(echo "$light_calls") > /dev/null \
     && grep -qx '/\* hell \*/' "$srcdir/home/.config/gtk-4.0/gtk.css" && [[ -f "$srcdir/home/.config/gtk-4.0/assets/knopf.png" ]] \
     && [[ -f "$srcdir/home/.themes/Colloid-Light-Nord/gtk-3.0/gtk.css" ]] \
-    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Umstellen auf die helle Darstellung im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out" "$calls"; echo "mikos-cockpit: Das Umstellen auf die helle Darstellung im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Profil: gesichert; „Abend“ angewendet – helle Darstellung, Anwendungsstil, Akzentfarbe samt
   # Kvantum-Fassung, Sperrbildschirm, Leisten –, danach zurückgenommen (nur die Leisten sind in den
   # Dateien anders; die Attrappen schreiben sonst nichts).
@@ -492,13 +496,13 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     && grep -qxF 'plasma-apply-colorscheme --accent-color #a3be8c' "$calls" \
     && grep -qxF 'kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image file:///abend.png' "$calls" \
     && [[ $(grep -cxF 'plasma-apply-colorscheme ColloidLightNord' "$calls") == 2 ]] \
-    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Profil im Selbsttest hat nicht geklappt." >&2; return 1; }
-  [[ $(ls "$data/desktop-studio/profiles" | tr '\n' ' ') == "abend selbsttest vor-dem-letzten-wechsel " ]] \
-    && grep -qF '"name": "Stand vor dem letzten Profilwechsel"' "$data/desktop-studio/profiles/vor-dem-letzten-wechsel/profil.json" \
-    || { ls -R "$data/desktop-studio/profiles"; echo "mikos-desktop-studio: unerwartete Ordner unter den Profilen." >&2; return 1; }
+    || { cat "$out" "$calls"; echo "mikos-cockpit: Das Profil im Selbsttest hat nicht geklappt." >&2; return 1; }
+  [[ $(ls "$data/mikos-cockpit/profiles" | tr '\n' ' ') == "abend selbsttest vor-dem-letzten-wechsel " ]] \
+    && grep -qF '"name": "Stand vor dem letzten Profilwechsel"' "$data/mikos-cockpit/profiles/vor-dem-letzten-wechsel/profil.json" \
+    || { ls -R "$data/mikos-cockpit/profiles"; echo "mikos-cockpit: unerwartete Ordner unter den Profilen." >&2; return 1; }
   # Reiter Software: App-Daten gelesen, Suche nach Aufgabe, Plan für die erste freie Empfehlung
   grep -qxF 'Selbsttest Software: 6 Apps, 6 empfohlen, 4 installiert; Arch-Daten: ja, Flathub: nein; Suche „videoschnitt“: Kdenlive; Plan: VLC media player installieren?' "$out" \
-    || { grep 'Selbsttest Software' "$out"; echo "mikos-desktop-studio: Der Reiter Software im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
+    || { grep 'Selbsttest Software' "$out"; echo "mikos-cockpit: Der Reiter Software im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Aktualisierungen fand die zwei der Attrappe
   grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
     && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-lts ist schon installiert. | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-lts entfernen? | kernel-entfernen standard: linux läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | hardware-einrichten: Hardware einrichten (2 Punkte)? | standard-kernel lts: linux-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-lts steht schon im Bootmenü. | aktualisieren mesa: System aktualisieren?' "$out" \
@@ -506,13 +510,13 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern verwaiste python-alt" "$calls" \
     && grep -qF 'Selbsttest Updates: 2 Aktualisierungen stehen aus.' "$out" \
     && grep -qxF 'checkupdates ' "$calls" \
-    || { cat "$out"; echo "mikos-desktop-studio: Die System-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out"; echo "mikos-cockpit: Die System-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Bootmenü: gelesen; LTS als Standard-Kernel festgelegt (pkexec ist eine Attrappe)
   grep -qxF 'Selbsttest Bootmenü: MikOS: linux, linux-lts; ohne Wahl: zuletzt gewählter; festlegbar: ja' "$out" \
     && grep -qF 'Selbsttest Standard-Rückfrage: linux-lts als Standard-Kernel? / • Limine startet ohne Wahl nach 5 Sekunden: linux-lts / • bisher: der zuletzt gewählte Eintrag – das Bootmenü merkt sich die Wahl danach nicht mehr / • Reihenfolge im Bootmenü danach: linux-lts, linux / ' "$out" \
     && grep -qxF 'Selbsttest Standard-Kernel: geklappt – linux-lts startet jetzt ohne Wahl.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern standard-kernel lts" "$calls" \
-    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Das Bootmenü im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out" "$calls"; echo "mikos-cockpit: Das Bootmenü im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Die Drucker-Seite: gelesen, Rückfragen, den Brother ohne Treiber eingerichtet (pkexec ist eine
   # Attrappe), eine Testseite an den Standarddrucker geschickt
   local brother='dnssd://Brother%20MFC-L8690CDW%20series._ipp._tcp.local/?uuid=e3248000-80ce-11db-8000-30055c773bcf'
@@ -522,34 +526,37 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     && grep -qxF 'Selbsttest Drucker einrichten: geklappt – Brother MFC-L8690CDW series ist eingerichtet als „Brother_MFC-L8690CDW_series“.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern drucker-einrichten $brother Brother_MFC-L8690CDW_series" "$calls" \
     && grep -qxF 'Selbsttest Testseite: geklappt – Testseite an „Buero_Laser“ geschickt (Auftrag Buero_Laser-7).' "$out" \
-    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Die Drucker-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out" "$calls"; echo "mikos-cockpit: Die Drucker-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Die Vela-Seite: gelesen, Rückfragen, Vela installiert (pkexec ist eine Attrappe)
   grep -qxF 'Selbsttest Vela: installiert: nein, Paketquelle: 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1, Prozessor: ja, Grafik: ja, Kernel: ja, installierbar: ja (3 Pakete)' "$out" \
     && grep -qxF 'Selbsttest Vela-Rückfragen: vela-installieren: Vela installieren? | vela-entfernen: Vela ist nicht installiert.' "$out" \
     && grep -qF 'Selbsttest Vela-Rückfrage: Vela installieren? / • mikos-vela 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1 aus der MikOS-Paketquelle (Installationsgröße 38,20 MiB) / • dazu 2 Pakete: wlroots0.20, xdg-desktop-portal-wlr / • Herunterzuladen: 10,9 MiB / ' "$out" \
     && grep -qxF 'Selbsttest Vela ändern: geklappt – Vela ist installiert. Zum Ausprobieren abmelden und im Anmeldebildschirm die Sitzung „Vela“ wählen.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern vela-installieren" "$calls" \
-    || { cat "$out" "$calls"; echo "mikos-desktop-studio: Die Vela-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { cat "$out" "$calls"; echo "mikos-cockpit: Die Vela-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
   # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 1 für das
   # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 1 für das Nachinstallieren,
   # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates,
   # 1 für das Entfernen eines verwaisten Pakets, 1 für den Standard-Kernel, 1 für das Einrichten eines
   # Druckers, 1 für Vela, 1 für die installierten Flatpak-Apps (Reiter Software, nur lesend)
-  [[ $(wc -l < "$calls") == 65 ]] || { cat "$calls"; echo "mikos-desktop-studio: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 65)." >&2; return 1; }
+  [[ $(wc -l < "$calls") == 65 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 65)." >&2; return 1; }
 }
 
 package() {
-  install -Dm755 "$srcdir/target/release/desktop-studio" "$pkgdir/usr/bin/desktop-studio"
+  install -Dm755 "$srcdir/target/release/desktop-studio" "$pkgdir/usr/bin/mikos-cockpit"
+  # der frühere Befehl und der frühere Ordner der Werkzeuge bleiben als Verweise (ältere Skripte, Gewohnheit)
+  ln -s mikos-cockpit "$pkgdir/usr/bin/desktop-studio"
   install -Dm644 "$_app/data/io.github.erebus04.desktopstudio.desktop" \
     "$pkgdir/usr/share/applications/io.github.erebus04.desktopstudio.desktop"
   # Symbol der App („MikOS Cockpit“)
   install -Dm644 "$_app/data/mikos-cockpit.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/mikos-cockpit.svg"
-  install -Dm644 "$_app/README.md" "$pkgdir/usr/share/doc/mikos-desktop-studio/README.md"
+  install -Dm644 "$_app/README.md" "$pkgdir/usr/share/doc/mikos-cockpit/README.md"
   # Seite „System“: die Werkzeuge, die die App über pkexec aufruft, und ihre Polkit-Regeln
-  install -Dm755 "$_app/helper/snapshots-lesen" "$pkgdir/usr/lib/desktop-studio/snapshots-lesen"
-  install -Dm755 "$_app/helper/system-aendern" "$pkgdir/usr/lib/desktop-studio/system-aendern"
-  install -Dm755 "$_app/helper/bootmenue-lesen" "$pkgdir/usr/lib/desktop-studio/bootmenue-lesen"
-  install -Dm644 "$_app/helper/hardware-regeln" "$pkgdir/usr/lib/desktop-studio/hardware-regeln"
+  install -Dm755 "$_app/helper/snapshots-lesen" "$pkgdir/usr/lib/mikos-cockpit/snapshots-lesen"
+  install -Dm755 "$_app/helper/system-aendern" "$pkgdir/usr/lib/mikos-cockpit/system-aendern"
+  install -Dm755 "$_app/helper/bootmenue-lesen" "$pkgdir/usr/lib/mikos-cockpit/bootmenue-lesen"
+  install -Dm644 "$_app/helper/hardware-regeln" "$pkgdir/usr/lib/mikos-cockpit/hardware-regeln"
+  ln -s mikos-cockpit "$pkgdir/usr/lib/desktop-studio"
   install -Dm644 "$_app/helper/org.mikos.desktop-studio.policy" \
     "$pkgdir/usr/share/polkit-1/actions/org.mikos.desktop-studio.policy"
 
@@ -563,10 +570,10 @@ package() {
   while read -r name version license; do
     [[ -n $name && $name != desktop-studio* ]] || continue
     version=${version#v}
-    [[ -n $license ]] || { echo "mikos-desktop-studio: Der Baustein $name $version nennt keine Lizenz." >&2; return 1; }
+    [[ -n $license ]] || { echo "mikos-cockpit: Der Baustein $name $version nennt keine Lizenz." >&2; return 1; }
     for word in ${license//[()\/]/ }; do
       [[ $word == OR || $word == AND || $_known_licenses == *" $word "* ]] && continue
-      echo "mikos-desktop-studio: Der Baustein $name $version steht unter einer Lizenz, die bisher nicht vorkommt: $license" >&2
+      echo "mikos-cockpit: Der Baustein $name $version steht unter einer Lizenz, die bisher nicht vorkommt: $license" >&2
       echo "    Erst prüfen; dann in license=, _known_licenses und docs/LIZENZEN.md aufnehmen." >&2
       return 1
     done
@@ -582,7 +589,7 @@ package() {
     if (( n == 0 )); then
       case $name in
         cxx-qt*) install -Dm644 -t "$lic/rust/$name-$version" "$_app"/licenses/cxx-qt/* ;;
-        *) echo "mikos-desktop-studio: Für den Baustein $name $version liegt kein Lizenztext vor." >&2; return 1 ;;
+        *) echo "mikos-cockpit: Für den Baustein $name $version liegt kein Lizenztext vor." >&2; return 1 ;;
       esac
     fi
   done < <(_cargo tree --offline -p desktop-studio -e normal --prefix none --format '{p} {l}' \

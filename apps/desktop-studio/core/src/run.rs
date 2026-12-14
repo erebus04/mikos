@@ -1,4 +1,4 @@
-//! Befehle ausführen. Alles, was Desktop Studio am System ändert, geht über diese eine Stelle –
+//! Befehle ausführen. Alles, was MikOS Cockpit am System ändert, geht über diese eine Stelle –
 //! so lässt es sich in Tests durch eine Attrappe ersetzen, die nur mitschreibt.
 
 use std::process::{Command, Stdio};

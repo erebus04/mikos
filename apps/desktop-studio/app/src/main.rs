@@ -1,13 +1,13 @@
-//! Desktop Studio: Startpunkt.
+//! MikOS Cockpit: Startpunkt.
 //!
 //! `desktop-studio`             öffnet die Oberfläche
-//! `desktop-studio --print`     gibt die Übersicht als Text aus (ohne Oberfläche)
-//! `desktop-studio --system`    gibt den Stand des Systems aus (Kernel, Treiber, Aufräumen, Updates)
-//! `desktop-studio --hardware-fehlt`  nennt die Hardware-Regeln, bei denen etwas fehlt (für mikos-apply)
-//! `desktop-studio --drucker`   gibt den Stand der Drucker aus (Druckdienst, eingerichtet, gefunden)
-//! `desktop-studio --software [SUCHE]`  Apps: Zahlen und Empfehlungen oder die Treffer einer Suche
-//! `desktop-studio --vela`      gibt aus, ob Vela installiert ist und ob der Rechner es tragen kann
-//! `desktop-studio --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
+//! `mikos-cockpit --print`     gibt die Übersicht als Text aus (ohne Oberfläche)
+//! `mikos-cockpit --system`    gibt den Stand des Systems aus (Kernel, Treiber, Aufräumen, Updates)
+//! `mikos-cockpit --hardware-fehlt`  nennt die Hardware-Regeln, bei denen etwas fehlt (für mikos-apply)
+//! `mikos-cockpit --drucker`   gibt den Stand der Drucker aus (Druckdienst, eingerichtet, gefunden)
+//! `mikos-cockpit --software [SUCHE]`  Apps: Zahlen und Empfehlungen oder die Treffer einer Suche
+//! `mikos-cockpit --vela`      gibt aus, ob Vela installiert ist und ob der Rechner es tragen kann
+//! `mikos-cockpit --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
 
 mod backend;
@@ -29,9 +29,9 @@ use desktop_studio_core::{Desk, Env, Overview, APP_ID, VERSION};
 
 const MAIN_QML: &str = "qrc:/qt/qml/io/github/erebus04/desktopstudio/qml/Main.qml";
 
-const HELP: &str = "Desktop Studio – Aussehen des Plasma-Desktops verwalten
+const HELP: &str = "MikOS Cockpit – Aussehen, Software und System von MikOS verwalten
 
-Aufruf: desktop-studio [Option]
+Aufruf: mikos-cockpit [Option]
 
   (ohne Option)   Oberfläche öffnen
   --print         Übersicht als Text ausgeben
@@ -62,7 +62,7 @@ fn crop(args: &[String]) -> i32 {
         Some((w.parse().ok().filter(|&v| v > 0)?, h.parse().ok().filter(|&v| v > 0)?))
     };
     let (Some(image), Some(target)) = (args.first(), args.get(1).and_then(|s| parse_size(s))) else {
-        eprintln!("Aufruf: desktop-studio --crop BILD BxH [LAGE]   (Beispiel: --crop foto.jpg 5120x1440 -20)");
+        eprintln!("Aufruf: mikos-cockpit --crop BILD BxH [LAGE]   (Beispiel: --crop foto.jpg 5120x1440 -20)");
         return 2;
     };
     let offset = match args.get(2).map(|s| s.parse::<f64>()) {
@@ -164,6 +164,14 @@ fn main() {
     }
 
     crash::install();
+
+    // Ordner des Benutzers auf den neuen Namen der App umziehen (einmalig, mit Verweis am alten Ort)
+
+    for line in desktop_studio_core::env::Env::from_system().migrate_app_dirs() {
+
+        desktop_studio_core::run::trace(&format!("Umzug: {line}"));
+
+    }
     let mut app = QApplication::new();
     if let Some(app) = app.as_mut() {
         app.set_application_name(&QString::from("desktop-studio"));

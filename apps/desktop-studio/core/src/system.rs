@@ -8,7 +8,7 @@
 //!
 //! Seit 0.13 lassen sich von hier aus auch Dinge ändern – nur über zwei fest eingebaute Werkzeuge,
 //! die die App über pkexec aufruft (`helper/` im Quelltext, installiert unter
-//! `/usr/lib/desktop-studio`): `snapshots-lesen` (ohne Passwort, nur lesen) und `system-aendern`
+//! `/usr/lib/mikos-cockpit`): `snapshots-lesen` (ohne Passwort, nur lesen) und `system-aendern`
 //! (Passwort eines Verwalters). Jeder Eingriff wird erst als [`Plan`] gezeigt, dann ausgeführt.
 
 use std::cmp::Ordering;
@@ -90,9 +90,9 @@ pub struct Kernels {
     pub offer: Vec<KernelOffer>,
     /// Steht die Paketquelle von Liquorix in /etc/pacman.conf?
     pub liquorix_source: bool,
-    /// … und zwar von Desktop Studio eingetragen (nur dann trägt die Seite sie auch wieder aus)
+    /// … und zwar von MikOS Cockpit eingetragen (nur dann trägt die Seite sie auch wieder aus)
     pub liquorix_ours: bool,
-    /// Von Desktop Studio eingetragen, aber kein Liquorix-Kernel mehr da: austragen anbieten
+    /// Von MikOS Cockpit eingetragen, aber kein Liquorix-Kernel mehr da: austragen anbieten
     pub liquorix_leftover: bool,
 }
 
@@ -294,7 +294,7 @@ pub struct SourceOffer {
     pub url: String,
     /// steht in /etc/pacman.conf
     pub enabled: bool,
-    /// von Desktop Studio eingetragen (dann lässt sie sich hier auch wieder austragen)
+    /// von MikOS Cockpit eingetragen (dann lässt sie sich hier auch wieder austragen)
     pub ours: bool,
     /// Quelle von Arch Linux selbst (multilib) – keine fremde
     pub official: bool,
@@ -341,7 +341,7 @@ pub struct State {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Abilities {
-    /// Das Werkzeug für Änderungen ist da (`/usr/lib/desktop-studio/system-aendern`).
+    /// Das Werkzeug für Änderungen ist da (`/usr/lib/mikos-cockpit/system-aendern`).
     pub change: bool,
     /// `paccache` ist da (pacman-contrib) – für das Aufräumen des Zwischenspeichers.
     pub paccache: bool,
@@ -349,7 +349,7 @@ pub struct Abilities {
     pub flatpak: bool,
 }
 
-/// Die beiden Werkzeuge, die über pkexec laufen. Sie gehören zum Paket mikos-desktop-studio;
+/// Die beiden Werkzeuge, die über pkexec laufen. Sie gehören zum Paket mikos-cockpit;
 /// zum Testen nennen die Vorgaben einen anderen Ordner (`SYSTEM_TOOL_DIR`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tools {
@@ -364,7 +364,7 @@ pub struct Tools {
 }
 
 /// Wo die Werkzeuge liegen.
-pub const TOOL_DIR: &str = "/usr/lib/desktop-studio";
+pub const TOOL_DIR: &str = "/usr/lib/mikos-cockpit";
 
 impl Tools {
     /// Die Werkzeuge, wenn sie da sind und sicher aussehen (nur für ihren Besitzer schreibbar).
@@ -1330,7 +1330,7 @@ fn kernel_packages(kernel: &str, installed: &BTreeMap<String, String>) -> Result
 /// den gelesenen Stand (und im Werkzeug noch einmal gegen das System).
 pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String> {
     if !state.can.change {
-        return Err("Das Werkzeug für Änderungen fehlt (/usr/lib/desktop-studio/system-aendern) – mikos-desktop-studio neu installieren.".into());
+        return Err("Das Werkzeug für Änderungen fehlt (/usr/lib/mikos-cockpit/system-aendern) – mikos-cockpit neu installieren.".into());
     }
     let one = || items.first().map(String::as_str).unwrap_or("");
     match kind {
@@ -1499,7 +1499,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 return Err("linux-lqx ist noch installiert – erst den Kernel entfernen.".into());
             }
             if !state.kernels.liquorix_ours {
-                return Err("Die Paketquelle von Liquorix wurde nicht von Desktop Studio eingetragen – sie bleibt, wie sie ist.".into());
+                return Err("Die Paketquelle von Liquorix wurde nicht von MikOS Cockpit eingetragen – sie bleibt, wie sie ist.".into());
             }
             Ok(Plan {
                 title: "Paketquelle von Liquorix austragen?".into(),
@@ -1557,7 +1557,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 return Err(format!("{name} ist nicht eingebunden."));
             }
             if !offer.ours {
-                return Err(format!("{name} wurde nicht von Desktop Studio eingetragen – die Quelle bleibt, wie sie ist."));
+                return Err(format!("{name} wurde nicht von MikOS Cockpit eingetragen – die Quelle bleibt, wie sie ist."));
             }
             if offer.official {
                 return Ok(Plan {
@@ -1589,7 +1589,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
         "hardware-einrichten" => {
             let hw = &state.hardware;
             if !hw.rules {
-                return Err("Die Hardware-Regeln fehlen (/usr/lib/desktop-studio/hardware-regeln) – mikos-desktop-studio neu installieren.".into());
+                return Err("Die Hardware-Regeln fehlen (/usr/lib/mikos-cockpit/hardware-regeln) – mikos-cockpit neu installieren.".into());
             }
             // ohne Auswahl: alles, was fehlt
             let wanted: Vec<&crate::hardware::Item> = if items.is_empty() {
@@ -1758,7 +1758,7 @@ pub fn apply(runner: &mut dyn Runner, tools: &Tools, plan: &Plan) -> Result<Stri
 
 /// Wie [`apply`]; jede Zeile, die das Werkzeug schreibt, geht schon während des Laufs an `on_line`.
 pub fn apply_lines(runner: &mut dyn Runner, tools: &Tools, plan: &Plan, on_line: &mut dyn FnMut(&str)) -> Result<String, String> {
-    let tool = tools.change.as_ref().ok_or("Das Werkzeug für Änderungen fehlt – mikos-desktop-studio neu installieren.")?;
+    let tool = tools.change.as_ref().ok_or("Das Werkzeug für Änderungen fehlt – mikos-cockpit neu installieren.")?;
     let mut args = vec![tool.to_string_lossy().into_owned()];
     args.extend(plan.args.iter().cloned());
     match runner.run_lines("pkexec", &args, on_line) {
@@ -1925,7 +1925,7 @@ impl State {
         serde_json::to_string(self).unwrap_or_else(|_| "{}".to_string())
     }
 
-    /// Als Text (`desktop-studio --system`). `now`: Sekunden seit 1970.
+    /// Als Text (`mikos-cockpit --system`). `now`: Sekunden seit 1970.
     pub fn text(&self, now: u64) -> String {
         let mut out = vec!["System (nur gelesen, nichts geändert)".to_string()];
         let k = &self.kernels;
@@ -1951,7 +1951,7 @@ impl State {
             out.push("Reserve-Kernel:  keiner (kein LTS-Kernel installiert)".to_string());
         }
         if k.liquorix_source {
-            out.push(format!("Liquorix-Quelle: eingetragen ({})", if k.liquorix_ours { "von Desktop Studio" } else { "von Hand" }));
+            out.push(format!("Liquorix-Quelle: eingetragen ({})", if k.liquorix_ours { "von MikOS Cockpit" } else { "von Hand" }));
         }
         let b = &self.boot;
         match b.state.as_str() {
@@ -2024,7 +2024,7 @@ impl State {
         out.push(format!("Paketquellen:    {}", if self.sources.active.is_empty() { "keine gefunden".to_string() } else { self.sources.active.join(", ") }));
         for o in &self.sources.offers {
             let state = match (o.enabled, o.ours) {
-                (true, true) => "eingebunden (von Desktop Studio)",
+                (true, true) => "eingebunden (von MikOS Cockpit)",
                 (true, false) => "eingebunden (von Hand)",
                 _ => "nicht eingebunden",
             };
@@ -2596,7 +2596,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         assert!(state.text(0).contains("  zusätzlich:    Chaotic-AUR – nicht eingebunden"));
         let _ = fs::remove_dir_all(&root);
 
-        // von Desktop Studio eingetragen: Austragen geht, Einbinden nicht; auskommentierte Abschnitte zählen nicht
+        // von MikOS Cockpit eingetragen: Austragen geht, Einbinden nicht; auskommentierte Abschnitte zählen nicht
         let conf = "[options]\nArchitecture = auto\n#[core-testing]\n[core]\nInclude = /etc/pacman.d/mirrorlist\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n\n[mikos]\nServer = x\n";
         let ours = format!("{conf}\n# >>> Chaotic-AUR – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)\n[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist\n# <<< Chaotic-AUR\n");
         let s = read_sources(&ours);
@@ -2608,13 +2608,13 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         let p = plan(&with, "quelle-entfernen", &["chaotic-aur".into()]).unwrap();
         assert_eq!((p.title.as_str(), p.confirm.as_str()), ("Paketquelle Chaotic-AUR austragen?", "Austragen"));
         assert_eq!(p.args, ["quelle-entfernen", "chaotic-aur"]);
-        assert!(with.text(0).contains("Paketquellen:    core, extra, mikos, chaotic-aur\n  zusätzlich:    Chaotic-AUR – eingebunden (von Desktop Studio)"));
+        assert!(with.text(0).contains("Paketquellen:    core, extra, mikos, chaotic-aur\n  zusätzlich:    Chaotic-AUR – eingebunden (von MikOS Cockpit)"));
 
         // von Hand eingetragen: bleibt, wie es ist
         let by_hand = read_sources(&format!("{conf}[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist\n"));
         assert!(by_hand.offers[0].enabled && !by_hand.offers[0].ours);
         with.sources = by_hand;
-        assert!(plan(&with, "quelle-entfernen", &["chaotic-aur".into()]).unwrap_err().starts_with("Chaotic-AUR wurde nicht von Desktop Studio eingetragen"));
+        assert!(plan(&with, "quelle-entfernen", &["chaotic-aur".into()]).unwrap_err().starts_with("Chaotic-AUR wurde nicht von MikOS Cockpit eingetragen"));
 
         // multilib: Quelle von Arch selbst – kein Schlüssel, keine Zusatzpakete
         let m = &state.sources.offers[1];
@@ -2624,7 +2624,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         assert_eq!(p.lines, ["Paketliste von [multilib] laden (Server wie bei core und extra)", "Abschnitt [multilib] am Ende von /etc/pacman.conf eintragen"]);
         assert_eq!(p.args, ["quelle-einbinden", "multilib"]);
         assert!(state.text(0).contains("  zusätzlich:    multilib – nicht eingebunden"));
-        // auskommentiert (wie Arch es ausliefert) zählt nicht; von Desktop Studio eingetragen lässt sich austragen
+        // auskommentiert (wie Arch es ausliefert) zählt nicht; von MikOS Cockpit eingetragen lässt sich austragen
         let stock = format!("{conf}#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n");
         assert!(!read_sources(&stock).offers[1].enabled);
         let s = read_sources(&format!("{stock}\n# >>> multilib – von Desktop Studio eingetragen; entfernen über Desktop Studio (Seite System)\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n# <<< multilib\n"));
@@ -2653,12 +2653,12 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         assert_eq!(plan(&state, "liquorix-entfernen", &[]).unwrap_err(), "Die Paketquelle von Liquorix ist nicht eingetragen.");
         let _ = fs::remove_dir_all(&root);
 
-        // von Desktop Studio eingetragen, Kernel installiert: Entfernen nimmt die Quelle mit
+        // von MikOS Cockpit eingetragen, Kernel installiert: Entfernen nimmt die Quelle mit
         let root = tmp("liquorix-da");
         write(&root, "proc/sys/kernel/osrelease", "6.18.1-arch1-2\n");
         write(&root, "usr/lib/modules/6.18.1-arch1-2/pkgbase", "linux\n");
         write(&root, "usr/lib/modules/6.18.9-lqx1-1-lqx/pkgbase", "linux-lqx\n");
-        write(&root, "etc/pacman.conf", &format!("[options]\n\n[mikos]\nServer = x\n\n{LIQUORIX_MARK}; entfernen über Desktop Studio (Seite System)\n[liquorix]\nServer = y\n# <<< Liquorix\n"));
+        write(&root, "etc/pacman.conf", &format!("[options]\n\n[mikos]\nServer = x\n\n{LIQUORIX_MARK}; entfernen über MikOS Cockpit (Seite System)\n[liquorix]\nServer = y\n# <<< Liquorix\n"));
         let tools = tool_dir(&root);
         let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux 6.18.1-2\nlinux-lqx 6.18.9.lqx1-1\n");
         let state = read(&mut runner, &Places::under(&root), &tools);
@@ -2680,7 +2680,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         let mut runner = Scripted::default().answer("pacman -Qdtq", 1, "").answer("pacman -Q", 0, "linux 6.18.1-2\n");
         let state = read(&mut runner, &Places::under(&root), &tools);
         assert!(state.kernels.liquorix_source && !state.kernels.liquorix_ours && !state.kernels.liquorix_leftover);
-        assert!(plan(&state, "liquorix-entfernen", &[]).unwrap_err().contains("nicht von Desktop Studio"));
+        assert!(plan(&state, "liquorix-entfernen", &[]).unwrap_err().contains("nicht von MikOS Cockpit"));
         // mit Quelle (fremd) braucht lqx keine neue Quelle
         let p = plan(&state, "kernel-installieren", &["lqx".into()]).unwrap();
         assert_eq!(p.lines, ["linux-lqx (aus der Paketquelle von Liquorix)"]);

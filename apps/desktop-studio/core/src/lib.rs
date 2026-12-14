@@ -1,4 +1,4 @@
-//! Programmlogik von Desktop Studio, ohne Oberfläche und ohne Qt.
+//! Programmlogik von MikOS Cockpit, ohne Oberfläche und ohne Qt.
 //!
 //! Was die Oberfläche anzeigt und was sie am System ändert, wird in diesem Teil ermittelt und
 //! lässt sich deshalb ohne Bildschirm prüfen (`cargo test -p desktop-studio-core`). Befehle, die

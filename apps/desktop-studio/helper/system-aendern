@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Desktop Studio, Seite „System“: die Eingriffe, die Verwalterrechte brauchen. Läuft über pkexec
+# MikOS Cockpit, Seite „System“: die Eingriffe, die Verwalterrechte brauchen. Läuft über pkexec
 # als root; die Polkit-Regel (org.mikos.desktop-studio.system) verlangt das Passwort eines
 # Verwalters. Jeder Befehl ist fest eingebaut. Pakete und Kernel prüft das Werkzeug selbst – es
 # verlässt sich nicht darauf, dass die App richtig gefragt hat.
@@ -124,7 +124,7 @@ snapshot_before() {  # <Beschreibung> [selbst]  – „selbst“: auch mit snap-
   local n dbus=()
   # Ohne laufenden Systembus (Installation in der chroot-Umgebung) spricht snapper direkt mit dem Dateisystem
   [[ -S /run/dbus/system_bus_socket ]] || dbus=(--no-dbus)
-  n=$(snapper "${dbus[@]}" -c root create --type single --cleanup-algorithm number --print-number --description "Desktop Studio: vor $1") \
+  n=$(snapper "${dbus[@]}" -c root create --type single --cleanup-algorithm number --print-number --description "MikOS Cockpit: vor $1") \
     || fail "Ohne Snapshot ändere ich nichts – snapper konnte keinen anlegen."
   echo "Snapshot $n angelegt."
 }
@@ -191,7 +191,7 @@ liquorix_entfernen() {
     remove_marked "$MARK_BEGIN" "$MARK_END"
     echo "Paketquelle [liquorix] aus $CONF entfernt."
   elif liquorix_present; then
-    fail "[liquorix] steht in $CONF, aber nicht von Desktop Studio eingetragen – das bleibt, wie es ist."
+    fail "[liquorix] steht in $CONF, aber nicht von MikOS Cockpit eingetragen – das bleibt, wie es ist."
   fi
   rm -f /var/lib/pacman/sync/liquorix.db /var/lib/pacman/sync/liquorix.db.sig /var/lib/pacman/sync/liquorix.files
   if [[ -f $STATE_DIR/liquorix-schluessel ]]; then
@@ -252,7 +252,7 @@ chaotic_entfernen() {
     remove_marked "$CHAOTIC_BEGIN" "$CHAOTIC_END"
     echo "Paketquelle [chaotic-aur] aus $CONF entfernt."
   elif chaotic_present; then
-    fail "[chaotic-aur] steht in $CONF, aber nicht von Desktop Studio eingetragen – das bleibt, wie es ist."
+    fail "[chaotic-aur] steht in $CONF, aber nicht von MikOS Cockpit eingetragen – das bleibt, wie es ist."
   else
     fail "[chaotic-aur] steht nicht in $CONF."
   fi
@@ -301,7 +301,7 @@ multilib_entfernen() {
     remove_marked "$MULTILIB_BEGIN" "$MULTILIB_END"
     echo "Paketquelle [multilib] aus $CONF entfernt."
   elif multilib_present; then
-    fail "[multilib] steht in $CONF, aber nicht von Desktop Studio eingetragen – das bleibt, wie es ist."
+    fail "[multilib] steht in $CONF, aber nicht von MikOS Cockpit eingetragen – das bleibt, wie es ist."
   else
     fail "[multilib] steht nicht in $CONF."
   fi

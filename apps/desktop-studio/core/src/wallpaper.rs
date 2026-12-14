@@ -704,7 +704,7 @@ pub(crate) const LOCK_KEYS: [(&str, &[&str], &str); 5] = [
 ];
 
 fn previous_file(env: &Env) -> PathBuf {
-    env.data_home.join("desktop-studio").join("wallpaper-vorher.json")
+    env.app_data().join("wallpaper-vorher.json")
 }
 
 /// Die Werte des Sperrbildschirms, wie sie jetzt in `kscreenlockerrc` stehen.

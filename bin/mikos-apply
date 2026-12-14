@@ -124,11 +124,11 @@ fi
 step "Hardware (Firmware, Treiberpakete, Dienste)"
 # Was die Geräte über die Treiber im Kernel hinaus brauchen (Firmware, Vulkan und Videobeschleunigung,
 # Bluetooth, Ton-Firmware, NVIDIA, Gastwerkzeuge einer VM …), steht in den Hardware-Regeln von
-# Desktop Studio (/usr/lib/desktop-studio/hardware-regeln). Unter CachyOS hat das chwd erledigt.
-# Eingerichtet wird nur, was fehlt – über dasselbe Werkzeug wie in Desktop Studio (Seite System).
-HW_TOOL=/usr/lib/desktop-studio/system-aendern
-if have desktop-studio && [[ -x "$HW_TOOL" ]]; then
-  if hw_missing="$(desktop-studio --hardware-fehlt 2>&1)"; then
+# MikOS Cockpit (/usr/lib/mikos-cockpit/hardware-regeln). Unter CachyOS hat das chwd erledigt.
+# Eingerichtet wird nur, was fehlt – über dasselbe Werkzeug wie in MikOS Cockpit (Seite System).
+HW_TOOL=/usr/lib/mikos-cockpit/system-aendern
+if have mikos-cockpit && [[ -x "$HW_TOOL" ]]; then
+  if hw_missing="$(mikos-cockpit --hardware-fehlt 2>&1)"; then
     if [[ -z "$hw_missing" ]]; then
       ok "nichts zu tun"
     else
@@ -136,14 +136,14 @@ if have desktop-studio && [[ -x "$HW_TOOL" ]]; then
       if "$HW_TOOL" hardware-einrichten $hw_missing; then
         ok "eingerichtet: $hw_missing"
       else
-        warn "Hardware nicht vollständig eingerichtet ($hw_missing) – in Desktop Studio, Seite System, noch einmal versuchen"
+        warn "Hardware nicht vollständig eingerichtet ($hw_missing) – in MikOS Cockpit, Seite System, noch einmal versuchen"
       fi
     fi
   else
     warn "Die Hardware-Regeln ließen sich nicht lesen: $hw_missing"
   fi
 else
-  ok "Desktop Studio fehlt – übersprungen (kommt mit mikos-desktop)"
+  ok "MikOS Cockpit fehlt – übersprungen (kommt mit mikos-desktop)"
 fi
 
 # ---------------------------------------------------------------------------
@@ -306,7 +306,7 @@ else
   fi
   # Namen wie BRW….local auflösen (nss-mdns): CUPS erreicht einen im Netz gefundenen Drucker über
   # diesen Namen. Eingetragen an der Stelle, die das Arch-Wiki nennt (vor resolve, files oder dns),
-  # nur für IPv4 (mdns4_minimal) wie bei Debian und Ubuntu. Dieselbe Änderung macht Desktop Studio
+  # nur für IPv4 (mdns4_minimal) wie bei Debian und Ubuntu. Dieselbe Änderung macht MikOS Cockpit
   # („Drucken einrichten“, helper/system-aendern).
   if ! pacman -Q nss-mdns > /dev/null 2>&1; then
     warn "nss-mdns fehlt – Drucker im Netz lassen sich nicht ansprechen (kommt mit mikos-desktop)"
@@ -350,7 +350,7 @@ else
   elif [[ ${#drop[@]} == 2 && $(LC_ALL=C pacman -Qi plasma-meta | sed -n 's/^Required By *: //p') != None ]]; then
     ok "Discover bleibt: plasma-meta wird noch von einem anderen Paket gebraucht"
   elif pacman -R --noconfirm --noprogressbar "${drop[@]}" > /dev/null 2>&1; then
-    ok "entfernt: ${drop[*]} (Shelly ist die Softwareverwaltung; was nur Discover brauchte, zeigt Desktop Studio unter „Aufräumen“)"
+    ok "entfernt: ${drop[*]} (Shelly ist die Softwareverwaltung; was nur Discover brauchte, zeigt MikOS Cockpit unter „Aufräumen“)"
   else
     warn "Discover ließ sich nicht entfernen (von Hand: sudo pacman -R ${drop[*]})"
   fi
@@ -360,12 +360,12 @@ fi
 step "Fingerabdruck für sudo: Zeitgrenze"
 # pam_fprintd wartet von sich aus 30 Sekunden auf den Finger. Ist der Deckel zu (Notebook am
 # Monitor), dauert jedes sudo so lange, bis die Passwortfrage kommt. Zehn Sekunden reichen.
-# Angefasst wird nur die Zeile, die Desktop Studio eingetragen hat.
+# Angefasst wird nur die Zeile, die MikOS Cockpit eingetragen hat.
 PAM_SUDO=/etc/pam.d/sudo
 if [[ -f $PAM_SUDO ]] && grep -q 'pam_fprintd\.so.*# MikOS (Desktop Studio): Fingerabdruck' "$PAM_SUDO"; then
   if grep -qE 'pam_fprintd\.so[^#]*timeout=' "$PAM_SUDO"; then
     ok "gesetzt"
-  elif sed -i -E '/# MikOS \(Desktop Studio\): Fingerabdruck/s/pam_fprintd\.so[[:space:]]+/pam_fprintd.so timeout=10  /' "$PAM_SUDO" \
+  elif sed -i -E '/# MikOS \(MikOS Cockpit\): Fingerabdruck/s/pam_fprintd\.so[[:space:]]+/pam_fprintd.so timeout=10  /' "$PAM_SUDO" \
       && grep -qE 'pam_fprintd\.so timeout=10' "$PAM_SUDO"; then
     ok "sudo fragt nach 10 Sekunden ohne Finger nach dem Passwort (bisher 30)"
   else
@@ -415,10 +415,10 @@ elif have flatpak; then
     && flatpak install -y --noninteractive flathub com.orcaslicer.OrcaSlicer \
     && ok "Orca Slicer installiert" \
     || warn "Orca Slicer konnte nicht installiert werden (Netzwerk?)"
-  # App-Daten von Flathub (Namen, Beschreibungen, Symbole): Daraus liest Desktop Studio im Reiter
+  # App-Daten von Flathub (Namen, Beschreibungen, Symbole): Daraus liest MikOS Cockpit im Reiter
   # „Software“, was es bei Flathub gibt. flatpak frischt sie bei jeder Aktualisierung selbst auf.
   if flatpak update --system --appstream > /dev/null 2>&1 && [[ -f /var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz ]]; then
-    ok "App-Daten von Flathub sind da (Desktop Studio, Reiter Software)"
+    ok "App-Daten von Flathub sind da (MikOS Cockpit, Reiter Software)"
   else
     warn "Die App-Daten von Flathub ließen sich nicht laden (Netzwerk?) – der Reiter Software zeigt dann nur Arch und MikOS"
   fi

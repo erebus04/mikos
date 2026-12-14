@@ -48,7 +48,7 @@ Kirigami.AboutPage {
                 text: "MikOS Cockpit ist freie Software: Sie darf unter den Bedingungen der GNU General Public License, "
                       + "Version 3 oder (nach Wahl) jeder neueren Version, weitergegeben und verändert werden. Sie kommt ohne "
                       + "jede Gewährleistung.\n\nDer vollständige Text und die Lizenzen der eingebauten Rust-Bausteine liegen "
-                      + "auf diesem Rechner unter /usr/share/licenses/mikos-desktop-studio. Was in MikOS von wem stammt, "
+                      + "auf diesem Rechner unter /usr/share/licenses/mikos-cockpit. Was in MikOS von wem stammt, "
                       + "steht unter https://github.com/erebus04/mikos/blob/main/docs/LIZENZEN.md.",
                 spdx: "GPL-3.0-or-later"
             }

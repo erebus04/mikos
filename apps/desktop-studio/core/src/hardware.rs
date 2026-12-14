@@ -2,7 +2,7 @@
 //!
 //! Die Treiber selbst stecken im Kernel. Was darüber hinaus nötig ist – Firmware, Pakete für die
 //! Programme, eingeschaltete Dienste –, steht als feste Regeln in `helper/hardware-regeln`
-//! (installiert neben dem Werkzeug unter /usr/lib/desktop-studio). Hier wird gelesen, welche
+//! (installiert neben dem Werkzeug unter /usr/lib/mikos-cockpit). Hier wird gelesen, welche
 //! Regeln auf diesen Rechner zutreffen und was davon fehlt; eingerichtet wird über das Werkzeug
 //! (`system-aendern hardware-einrichten`), das dieselbe Datei liest. Unter CachyOS hat das chwd
 //! erledigt.
@@ -444,7 +444,7 @@ pub fn action_file(action: &str) -> &'static str {
 }
 
 /// Ist die Aktion erledigt? Die Dateien von nvidia-kms und broadcom-wl gibt es dann; bei
-/// fprint-sudo steht pam_fprintd in /etc/pam.d/sudo (von Desktop Studio oder von Hand eingetragen).
+/// fprint-sudo steht pam_fprintd in /etc/pam.d/sudo (von MikOS Cockpit oder von Hand eingetragen).
 pub fn action_done(places: &Places, action: &str) -> bool {
     let path = places.at(action_file(action));
     match action {
