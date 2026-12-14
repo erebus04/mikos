@@ -255,7 +255,8 @@ die CachyOS-Fassung (Mikes Notebook).
   `/sys/class/firmware-attributes` anbietet (ungeprüft, ob das bei ihm lesbar ist). Idee für
   später: diese BIOS-Einstellung über die App setzen – erst, wenn Mikes Ausgabe vorliegt.
   **Geprüft:** Kern-Tests (144), Umstellen und Zurückstellen wirklich im Arch-Container
-  (`test-repo.sh`). **Nicht geprüft:** TLP auf echter Hardware (Dock, Ruhezustand, Akku-Symbol von
+  (`test-repo.sh`, mit TLP 1.11.0-1; Paket 0.27.0.r108). **Falle:** `pacman -Q power-profiles-daemon`
+  nennt auch tlp-pd (stellt den Namen bereit) – im Werkzeug deshalb `ppd_da` (prüft den Paketnamen genau). **Nicht geprüft:** TLP auf echter Hardware (Dock, Ruhezustand, Akku-Symbol von
   Plasma mit tlp-pd), das Setzen einer Ladegrenze (kein Gerät mit Grenze zur Hand).
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
