@@ -505,7 +505,7 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     && grep -qF '"name": "Stand vor dem letzten Profilwechsel"' "$data/mikos-cockpit/profiles/vor-dem-letzten-wechsel/profil.json" \
     || { ls -R "$data/mikos-cockpit/profiles"; echo "mikos-cockpit: unerwartete Ordner unter den Profilen." >&2; return 1; }
   # Reiter Software: App-Daten gelesen, Suche nach Aufgabe, Plan für die erste freie Empfehlung
-  grep -qxF 'Selbsttest Software: 6 Apps, 6 empfohlen, 4 installiert; Arch-Daten: ja, Flathub: nein; Suche „videoschnitt“: Kdenlive; Plan: VLC media player installieren?' "$out" \
+  grep -qxF 'Selbsttest Software: 5 Apps, 5 empfohlen, 3 installiert; Arch-Daten: ja, Flathub: nein; Suche „videoschnitt“: Kdenlive; Plan: VLC media player installieren?' "$out" \
     || { grep 'Selbsttest Software' "$out"; echo "mikos-cockpit: Der Reiter Software im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Aktualisierungen fand die zwei der Attrappe
   grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
