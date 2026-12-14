@@ -984,15 +984,18 @@ grenzen_zuruecksetzen() {  # <Akku-Ordner>
   done
 }
 
+# power-profiles-daemon selbst installiert? („pacman -Q“ nennt auch tlp-pd, das den Namen bereitstellt.)
+ppd_da() { [[ $(pacman -Qq power-profiles-daemon 2> /dev/null) == power-profiles-daemon ]]; }
+
 energie() {  # tlp|standard
   local bat
   case $1 in
     tlp)
-      if installed tlp && installed tlp-pd && ! installed power-profiles-daemon; then
+      if installed tlp && installed tlp-pd && ! ppd_da; then
         fail "TLP ist schon eingerichtet."
       fi
       snapshot_before "dem Umstellen der Energieverwaltung auf TLP"
-      if installed power-profiles-daemon; then
+      if ppd_da; then
         dienst_aus power-profiles-daemon.service
         "${PACMAN[@]}" -R power-profiles-daemon \
           || fail "power-profiles-daemon ließ sich nicht entfernen (ein anderes Paket braucht es) – nichts umgestellt."
