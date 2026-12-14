@@ -16,7 +16,7 @@ license=('GPL-3.0-or-later' 'MIT' 'Apache-2.0' 'Zlib' 'Unicode-3.0')
 # vulkan-tools: vulkaninfo prüft auf der Seite Vela, ob die Grafikkarte Vulkan 1.4 kann
 # archlinux-appstream-data: App-Daten für den Reiter Software; kimageformats und libjxl: deren Symbole (JPEG XL)
 depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'pacman-contrib' 'polkit' 'vulkan-tools'
-         'archlinux-appstream-data' 'kimageformats' 'libjxl')
+         'archlinux-appstream-data' 'kimageformats' 'libjxl' 'squashfs-tools' 'curl' 'coreutils')
 # Das Paket hieß bis 0.24 mikos-desktop-studio; pacman ersetzt es bei der nächsten Aktualisierung.
 provides=('mikos-desktop-studio')
 conflicts=('mikos-desktop-studio')
@@ -351,9 +351,9 @@ JSON
     echo "mikos-cockpit: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
     return 1
   fi
-  grep -q 'Selbsttest: 11 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-cockpit: Selbsttest unvollständig" >&2; return 1; }
+  grep -q 'Selbsttest: 12 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-cockpit: Selbsttest unvollständig" >&2; return 1; }
   # Seiten bleiben beim Wechsel bestehen (seit 0.20): Der zweite Besuch zeigt dieselbe Seite.
-  grep -qF 'Selbsttest Seiten: bleiben erhalten (11)' "$out" || { cat "$out"; echo "mikos-cockpit: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
+  grep -qF 'Selbsttest Seiten: bleiben erhalten (12)' "$out" || { cat "$out"; echo "mikos-cockpit: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
   # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.

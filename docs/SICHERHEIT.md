@@ -282,3 +282,23 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   „LAGEPLAN“), wurde mitten in die Zeichenkette ein Stück Code eingesetzt und das Skript
   zerbrach. Ausführen ließ sich so nichts Fremdes (eingesetzt wurden nur Zahlen), aber das
   Setzen schlug fehl. Jetzt kommen die Pfade als Letztes; ein Test prüft es.
+
+## AppImages (seit 0.28)
+
+- **Keine Verwalterrechte.** Alles liegt im Ordner des Benutzers (`~/Applications`, Starter unter
+  `~/.local/share/applications`); `pkexec` und `system-aendern` kommen nicht vor.
+- **Ansehen ohne Starten.** Name, Symbol und Fassung liest `unsquashfs` aus dem AppImage (nur
+  Starter und Bilder, in einen eigenen Ordner unter `~/.cache`); Verweise, die aus diesem Ordner
+  hinauszeigen, und Dateien über 4 MiB werden nicht angefasst. Das AppImage selbst wird dabei
+  nicht ausgeführt.
+- **Herkunft.** Geladen wird nur von `https://github.com/<besitzer>/<projekt>/releases/download/…`
+  des eingetragenen Projekts, über `curl` mit `--proto =https --proto-redir =https`. Geprüft
+  werden die Größe und, wo GitHub sie nennt, die SHA-256-Summe laut Release sowie dass es eine
+  ELF-Datei ist. **Der Inhalt wird nicht geprüft:** GitHub-Releases sind nicht signiert, und ein
+  AppImage läuft ohne Sandbox mit den Rechten des Benutzers. Die Seite sagt das.
+- **Starter.** Werte aus dem AppImage kommen einzeilig und ohne Steuerzeichen in den Starter; die
+  Zeile `Exec=` enthält nur den Pfad der Datei (maskiert nach der Desktop-Entry-Spezifikation),
+  nie etwas aus dem AppImage. Dateinamen in `~/Applications` bestehen aus Buchstaben, Ziffern und
+  `._-+`.
+- **Löschen.** Entfernt werden nur Dateien, die unmittelbar in `~/Applications` liegen und keine
+  Verweise sind; alles andere bleibt und wird genannt.

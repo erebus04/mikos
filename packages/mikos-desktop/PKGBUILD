@@ -10,7 +10,7 @@ options=('!debug')
 depends=(
   'mikos-settings'
   # Plasma: die Pakete, die plasma-meta (6.8) verlangt – ohne Discover, das unter Arch keine
-  # Systempakete verwalten kann (Softwareverwaltung ist Shelly, siehe unten). Deshalb hängt
+  # Systempakete verwalten kann (Softwareverwaltung ist MikOS Cockpit, Reiter Software). Deshalb hängt
   # mikos-desktop nicht an plasma-meta, sondern nennt sie selbst (Stand 13.12.2026; kommt bei
   # plasma-meta etwas dazu, hier nachtragen: pacman -Si plasma-meta).
   'aurorae' 'bluedevil' 'breeze' 'breeze-gtk' 'drkonqi' 'flatpak-kcm' 'kactivitymanagerd' 'kde-cli-tools'
@@ -26,9 +26,9 @@ depends=(
   'mikos-theme-kde' 'mikos-theme-gtk' 'mikos-icons' 'mikos-sddm' 'kvantum'
   # Terminal: fish als Shell (setzt der Installer), Begrüßung mit fastfetch (mikos-settings)
   'fish' 'fastfetch'
-  # Softwareverwaltung: Shelly (grafisch, für Pakete, AUR und Flatpak; GPL-3.0, aus dem AUR –
-  # mikos-repo/aur/shelly-bin) samt Flatpak-Teil
-  'shelly-bin' 'shelly-flatpak-backend-bin'
+  # Softwareverwaltung: MikOS Cockpit, Reiter Software (Pakete, Flatpak, AppImages) – Shelly ist
+  # seit dem 14.12.2026 nicht mehr dabei. fuse2: ältere AppImages starten nur damit.
+  'fuse2'
   # Firewall (mikos-apply schaltet sie einmal ein; Bedienung: Systemeinstellungen › Firewall),
   # Firmware-Aktualisierungen (fwupdmgr), 7z-Archive in Ark
   'ufw' 'fwupd' '7zip'

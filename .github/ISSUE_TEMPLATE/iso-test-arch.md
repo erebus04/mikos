@@ -55,7 +55,13 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] Nach einem Update (`sudo pacman -Syu`) und Neustart: im Limine-Menü Snapshot-Einträge
 
 - [ ] Konsole: ein neues Fenster zeigt fastfetch mit dem MIKOS-Logo (statt „Willkommen in fish …“)
-- [ ] Shelly (Softwareverwaltung) steht im Startmenü und startet; ein Paket suchen geht
+- [ ] Shelly steht nicht mehr im Startmenü; Software läuft über MikOS Cockpit › Software
+- [ ] MikOS Cockpit › Software › AppImages: eine AppImage-Datei wählen (oder auf die Fläche ziehen) – Name und Symbol erscheinen, ohne dass das Programm startet
+- [ ] „Aufnehmen“: das Programm steht im Startmenü und startet von dort
+- [ ] ein GitHub-Projekt einfügen (z. B. https://github.com/localsend/localsend), „Nachschlagen“, „Laden und aufnehmen“: lädt mit Fortschritt, meldet die geprüfte Prüfsumme, steht im Startmenü
+- [ ] die Oberfläche bleibt während des Ladens bedienbar (Reiter wechseln geht)
+- [ ] bei einer Datei ohne Quelle: „Quelle nachtragen …“ nimmt die Projektadresse an
+- [ ] „Entfernen“ fragt nach und nimmt Starter und Datei weg
 - [ ] Seite System, Karte „Paketquellen“: core, extra, mikos; Chaotic-AUR als „aus“ mit Knopf „Einbinden“
 - [ ] Notebook: Akku-Symbol bietet die Energieprofile (Sparsam, Ausgeglichen, Leistung)
 - [ ] MikOS Cockpit › System › Hardware zeigt „Energie und Akku“: Ladestand, Zustand, Ladezyklen stimmen ungefähr

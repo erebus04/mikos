@@ -10,6 +10,7 @@
 //! `mikos-cockpit --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
 
+mod appimages;
 mod backend;
 mod crash;
 mod imaging;
@@ -45,6 +46,20 @@ Aufruf: mikos-cockpit [Option]
   --software [SUCHE]
                   Apps von Arch Linux, MikOS und Flathub: Zahlen und Empfehlungen, oder die
                   Treffer einer Suche (nur lesend)
+  --appimages [prüfen]
+                  die aufgenommenen AppImages mit Quelle und Stand; mit „prüfen“ vorher bei den
+                  Quellen nach neuen Fassungen fragen (Netz)
+  --appimage DATEI
+                  ein AppImage ansehen, ohne es zu starten: Name, Fassung, eingebettete Quelle
+  --appimage-aufnehmen DATEI
+                  ein AppImage nach ~/Applications kopieren und ins Startmenü aufnehmen
+  --appimage-entfernen KENNUNG
+                  eine aufgenommene App wieder entfernen
+  --appimage-projekt PROJEKT
+                  ein GitHub-Projekt nachschlagen: neuestes Release und die AppImage-Dateien (Netz)
+  --appimage-holen PROJEKT [DATEI]
+                  das AppImage aus dem neuesten Release eines GitHub-Projekts laden, prüfen und
+                  aufnehmen (DATEI nur, wenn das Release mehrere enthält)
   --vela          Vela: installiert?, Voraussetzungen (Prozessor, Grafik, Kernel), was dazukäme
   --crop BILD BxH [LAGE]
                   Bild für einen Bildschirm der Größe BxH zuschneiden (z. B. 5120x1440) und im
@@ -54,6 +69,73 @@ Aufruf: mikos-cockpit [Option]
   --help          diese Hilfe
   --selftest      Oberfläche laden, jede Seite einmal öffnen, beenden (Prüfung im Paketbau)
 ";
+
+/// Die Befehle rund um AppImages (ohne Oberfläche). `None`: keiner davon war gemeint.
+fn appimage_command(args: &[String]) -> Option<i32> {
+    use desktop_studio_core::appimage::{self, Paths};
+    use desktop_studio_core::run::SystemRunner;
+    let value = |name: &str| args.iter().position(|a| a == name).map(|p| args.get(p + 1).cloned().unwrap_or_default());
+    let paths = Paths::from_env(&Env::from_system());
+    let done = |r: Result<String, String>| match r {
+        Ok(text) => {
+            println!("{text}");
+            Some(0)
+        }
+        Err(text) => {
+            eprintln!("{text}");
+            Some(1)
+        }
+    };
+    if let Some(mode) = value("--appimages") {
+        let state = if mode == "prüfen" { appimage::check(&mut SystemRunner, &paths, true) } else { appimage::read_state(&paths) };
+        print!("{}", appimage::text(&appimage::rows(&paths, &state)));
+        return Some(0);
+    }
+    if let Some(file) = value("--appimage") {
+        return done(appimage::inspect(&mut SystemRunner, &paths, std::path::Path::new(&file)).map(|s| {
+            format!(
+                "Name:      {}\nKennung:   {}\nFassung:   {}\nTyp:       {}\nGelesen:   {}\nSymbol:    {}\nQuelle:    {}\nEingebettet: {}",
+                s.name,
+                s.id,
+                if s.version.is_empty() { "–" } else { &s.version },
+                s.kind,
+                if s.read { "aus dem AppImage (nicht gestartet)" } else { "nur der Dateiname (Inhalt nicht lesbar)" },
+                if s.icon.is_empty() { "–" } else { "ja" },
+                match (&s.source, s.source_note.is_empty()) {
+                    (Some(src), _) => format!("{}{}", src.label(), if src.channel.is_empty() { String::new() } else { format!(" (Release {})", src.channel) }),
+                    (None, false) => s.source_note.clone(),
+                    (None, true) => "keine".to_string(),
+                },
+                if s.update_info.is_empty() { "–" } else { &s.update_info },
+            )
+        }));
+    }
+    if let Some(file) = value("--appimage-aufnehmen") {
+        return done(appimage::add_file(&mut SystemRunner, &paths, std::path::Path::new(&file)).map(|e| format!("{} [{}] aufgenommen: {}", e.name, e.id, e.path)));
+    }
+    if let Some(id) = value("--appimage-entfernen") {
+        return done(appimage::remove(&paths, &id));
+    }
+    if let Some(pos) = args.iter().position(|a| a == "--appimage-holen") {
+        let project = args.get(pos + 1).cloned().unwrap_or_default();
+        let wanted = args.get(pos + 2).cloned().unwrap_or_default();
+        return done(appimage::lookup(&mut SystemRunner, &project).and_then(|f| {
+            let asset = if wanted.is_empty() { f.chosen.clone() } else { wanted.clone() };
+            if asset.is_empty() {
+                return Err(format!("Das Release {} enthält mehrere AppImage-Dateien – bitte eine nennen: {}", f.tag, f.assets.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ")));
+            }
+            let (e, checked) = appimage::install(&mut SystemRunner, &paths, &f.source, &asset)?;
+            Ok(format!("{} [{}] {} aufgenommen: {}\n{checked}", e.name, e.id, e.release_tag, e.path))
+        }));
+    }
+    if let Some(project) = value("--appimage-projekt") {
+        return done(appimage::lookup(&mut SystemRunner, &project).map(|f| {
+            let files: Vec<String> = f.assets.iter().map(|a| format!("  {} ({} MiB{})", a.name, a.size / 1_048_576, if a.digest.is_empty() { ", ohne Prüfsumme" } else { ", mit SHA-256" })).collect();
+            format!("{} – Release {}\n{}", f.source.label(), f.tag, files.join("\n"))
+        }));
+    }
+    None
+}
 
 /// `--crop BILD BxH [LAGE]`: zuschneiden ohne Oberfläche. Gibt den Pfad des Ergebnisses aus.
 fn crop(args: &[String]) -> i32 {
@@ -141,6 +223,10 @@ fn main() {
         let state = desktop_studio_core::vela::read(&mut desktop_studio_core::run::SystemRunner, &desktop_studio_core::system::Places::system(), &tools, &session);
         println!("{}", state.text());
         return;
+    }
+
+    if let Some(code) = appimage_command(&args) {
+        std::process::exit(code);
     }
 
     if let Some(pos) = args.iter().position(|a| a == "--software") {

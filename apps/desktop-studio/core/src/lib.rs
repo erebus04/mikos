@@ -7,6 +7,7 @@
 pub mod accent;
 pub mod bundle;
 pub mod appearance;
+pub mod appimage;
 pub mod defaults;
 pub mod desk;
 pub mod env;

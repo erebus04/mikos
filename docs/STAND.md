@@ -258,6 +258,38 @@ die CachyOS-Fassung (Mikes Notebook).
   (`test-repo.sh`, mit TLP 1.11.0-1; Paket 0.27.0.r108). **Falle:** `pacman -Q power-profiles-daemon`
   nennt auch tlp-pd (stellt den Namen bereit) – im Werkzeug deshalb `ppd_da` (prüft den Paketnamen genau). **Nicht geprüft:** TLP auf echter Hardware (Dock, Ruhezustand, Akku-Symbol von
   Plasma mit tlp-pd), das Setzen einer Ladegrenze (kein Gerät mit Grenze zur Hand).
+- **AppImages (14.12., Fassung 0.28.0; Mike: „starte mit GitHub und der eingebetteten Quelle …
+  die Geschwindigkeit der App nicht außer Betracht lassen“):** dritter Unterreiter Software ›
+  AppImages. Vorbild: CachyOS Package Installer 2.0 (Datei oder GitHub-Projekt, Starter als
+  Verzeichnis) – mit drei Unterschieden: (1) die im AppImage **eingebettete Quelle** wird gelesen
+  (ELF-Abschnitt `.upd_info`, `gh-releases-zsync|…`), (2) das AppImage wird zum Ansehen **nicht
+  gestartet** (`unsquashfs` ab dem Ende des ELF-Kopfteils, nur Starter und Symbol), (3) jede Zeile
+  zeigt die Quelle, sie lässt sich nachtragen und ändern. Kern: `core/src/appimage.rs`; Brücke:
+  `app/src/appimages.rs` (ein Objekt fürs ganze Fenster, `root.appImages`); Seite:
+  `app/qml/AppImagePage.qml`. Ablage `~/Applications`, Starter
+  `~/.local/share/applications/mikos-appimage-<kennung>.desktop` mit `X-MikOS-*`-Zeilen (das
+  einzige Verzeichnis), Symbole unter `~/.local/share/mikos-cockpit/appimage-icons`, Stand der
+  Abfragen in `~/.cache/mikos-cockpit/appimage-updates.json`. **Ohne Verwalterrechte**, kein
+  pkexec. Updates: Abfrage bei GitHub höchstens alle 6 h (oder „Nach Updates suchen“), Download
+  über `curl` nur https, geprüft gegen Größe und – wo GitHub sie nennt – SHA-256; die vorige Datei
+  bleibt als „Vorige Fassung“ bis zum nächsten Update (abweichend vom Vorschlag „bis die neue
+  einmal gestartet wurde“ – ob sie gestartet wurde, erfährt die App nicht verlässlich). Die
+  Kopfzeile zählt AppImage-Updates mit; System › Aktualisierungen verweist darauf. Nichts läuft
+  automatisch im Hintergrund außer der Abfrage. **Geschwindigkeit:** alles, was Platte oder Netz
+  anfasst, läuft in eigenen Threads; beim Start nur das Lesen der Starter, das Netz nur, wenn es
+  Apps mit Quelle gibt und die letzte Abfrage alt ist; die App-Daten des Software-Reiters werden
+  für den Hinweis „gibt es auch als Paket“ nicht eigens geladen. Noch nicht: GitLab, Codeberg,
+  zsync-Adressen (werden erkannt und benannt), Delta-Updates, Signaturen (GitHub-Releases sind
+  nicht signiert). Befehle zum Prüfen: `mikos-cockpit --appimage DATEI`, `--appimage-aufnehmen`,
+  `--appimage-entfernen`, `--appimages [prüfen]`, `--appimage-projekt`, `--appimage-holen`.
+  Neue Abhängigkeiten von mikos-cockpit: squashfs-tools, curl. Selbsttest: jetzt 12 Seiten.
+- **Shelly entfernt (14.12., Mike: „Software hat soweit funktioniert“):** nicht mehr in
+  mikos-desktop, `aur/shelly-bin` aus mikos-repo gelöscht. Auf einem vorhandenen System wird es
+  dadurch zum verwaisten Paket (Cockpit › System › Aufräumen). Neu in mikos-desktop: `fuse2`
+  (ältere AppImages starten nur damit).
+- **Grenze dieser Arbeitsumgebung:** api.github.com antwortet hier nur für Mikes eigene Repos –
+  das Holen eines fremden Projekts ist deshalb nur in der GitHub-Aktion geprüft (`test-repo.sh`,
+  localsend/localsend; fällt dort die Abfrage aus, steht ein Hinweis im Protokoll).
 - **Noch offen:** Mike testet das ISO direkt auf dem Notebook (keine VMware zur Hand; `/home`
   vorher sichern, Secure Boot aus). Dort erstmals echt: Hardware-Regeln (WLAN, Bluetooth, Ton,
   Fingerabdruck auch für sudo), Platte hinter Intel VMD, Modem XMM7360 (unsicher). SDDM läuft noch

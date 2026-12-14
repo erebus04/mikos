@@ -31,6 +31,9 @@ Kirigami.ScrollablePage {
     readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false })
     // Knöpfe, die etwas ändern: nur mit Werkzeug, nicht während etwas läuft
     readonly property bool changeable: can.change && !backend.working && !backend.busy
+    // AppImages mit neuerer Fassung (Main.qml setzt die Zahl) und der Weg zu ihrer Seite
+    property int appImageUpdates: 0
+    signal openAppImages()
     readonly property var sources: info.sources ?? ({ active: [], offers: [] })
     readonly property var power: info.power ?? ({ battery: false, batteries: [], manager: "", version: "", switcherMissing: false, limit: false,
                                                    savedStart: -1, savedStop: -1, vendor: "", limitNote: "", firmwareSetting: "", firmwareValue: "" })
@@ -469,6 +472,23 @@ Kirigami.ScrollablePage {
                 heading: "Aktualisierungen"
                 iconName: "system-software-update"
                 iconFallback: "update-none"
+
+                // AppImages aktualisieren sich nicht mit dem System – der Weg dorthin
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.appImageUpdates > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Line {
+                        text: (page.appImageUpdates === 1 ? "Für 1 AppImage gibt es eine neuere Fassung" : "Für " + page.appImageUpdates + " AppImages gibt es neuere Fassungen")
+                              + " – sie werden unter Software › AppImages eingespielt."
+                    }
+                    PillButton {
+                        icon.name: "go-next"
+                        text: "AppImages öffnen"
+                        onClicked: page.openAppImages()
+                    }
+                }
 
                 Line {
                     text: page.updates.lastUpgradeText.length > 0

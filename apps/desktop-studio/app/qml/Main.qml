@@ -26,6 +26,9 @@ Kirigami.ApplicationWindow {
     Component.onCompleted: {
         sys = ensurePage(systemPage)
         show("start", "")
+        // aufgenommene AppImages lesen (ohne Netz); bei den Quellen wird nur gefragt, wenn es
+        // welche gibt und die letzte Abfrage älter als sechs Stunden ist
+        appImages.refresh(false)
         if (studio.selfTest) {
             return
         }
@@ -164,7 +167,10 @@ Kirigami.ApplicationWindow {
         readonly property bool sysLoaded: root.sys !== null && root.sys.loaded
         readonly property int sysIssues: !sysLoaded ? 0
             : (root.sys.info.notes ?? []).length + root.sys.hardwareMissing.length + (root.sys.kernels.reboot ? 1 : 0)
-        readonly property int pendingCount: root.sys !== null && root.sys.backend.checked ? root.sys.pending.length : -1
+        // Aktualisierungen des Systems (-1: noch nicht geprüft) und der AppImages
+        readonly property int systemPending: root.sys !== null && root.sys.backend.checked ? root.sys.pending.length : -1
+        readonly property int pendingCount: systemPending < 0 && root.appImages.updateCount === 0 ? -1
+                                            : Math.max(systemPending, 0) + root.appImages.updateCount
         readonly property var tabs: root.subTabs[root.mainTab] ?? []
         readonly property var pageActions: root.currentPage && root.currentPage.actions ? root.currentPage.actions : []
         readonly property int queueLength: root.currentPage && root.currentPage.queue !== undefined ? root.currentPage.queue.length : 0
@@ -242,7 +248,9 @@ Kirigami.ApplicationWindow {
                     text: head.pendingCount > 0 ? (head.pendingCount === 1 ? "1 Aktualisierung" : head.pendingCount + " Aktualisierungen")
                         : head.pendingCount === 0 ? "Aktuell" : "Aktualisierungen"
                     display: root.width >= Kirigami.Units.gridUnit * 42 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
-                    onClicked: root.show("system", "updates")
+                    // AppImages nur dann zuerst, wenn das System nichts hat
+                    onClicked: head.systemPending <= 0 && root.appImages.updateCount > 0 ? root.show("software", "appimages")
+                                                                                         : root.show("system", "updates")
                 }
             }
         }
@@ -334,7 +342,8 @@ Kirigami.ApplicationWindow {
         ],
         "software": [
             { id: "discover", text: "Entdecken" },
-            { id: "installed", text: "Installiert" }
+            { id: "installed", text: "Installiert" },
+            { id: "appimages", text: "AppImages" }
         ],
         "system": [
             { id: "kernel", text: "Kernel & Start" },
@@ -350,6 +359,22 @@ Kirigami.ApplicationWindow {
     readonly property string subTab: subChoice[mainTab] ?? ""
     // Die Systemseite gibt es von Anfang an: Startseite und Kopfzeile zeigen ihren Stand.
     property var sys: null
+    // AppImages (seit 0.28): eine Verbindung für das ganze Fenster – die Kopfzeile zählt ihre
+    // Updates mit, die Seite Software › AppImages zeigt sie.
+    readonly property AppImages appImages: AppImages {}
+
+    // Gibt es ein Programm dieses Namens auch als Paket oder Flatpak? Nur, wenn die App-Daten des
+    // Reiters Software schon gelesen sind – eigens dafür werden sie nicht geladen.
+    function packagedAlternative(name) {
+        const software = livePages.get(softwarePage)
+        if (!software || !software.backend.ready || name.trim().length < 2) {
+            return ""
+        }
+        const wanted = name.trim().toLowerCase()
+        const hit = JSON.parse(software.backend.search(name, "alle", "")).find(a => (a.name ?? "").toLowerCase() === wanted)
+        return hit ? "„" + hit.name + "“ gibt es auch im Reiter Software (Entdecken) – als Paket oder Flatpak, mit Updates über das System."
+                   : ""
+    }
 
     function ensurePage(component) {
         let page = livePages.get(component)
@@ -386,6 +411,10 @@ Kirigami.ApplicationWindow {
                        "theme": themePage, "profile": profilePage }[chosen])
             break
         case "software": {
+            if (chosen === "appimages") {
+                openPage(appImagePage)
+                break
+            }
             const software = ensurePage(softwarePage)
             if (software) {
                 software.part = chosen
@@ -515,8 +544,18 @@ Kirigami.ApplicationWindow {
         SoftwarePage {}
     }
     Component {
+        id: appImagePage
+        AppImagePage {
+            backend: root.appImages
+            alternative: root.packagedAlternative
+        }
+    }
+    Component {
         id: systemPage
-        SystemPage {}
+        SystemPage {
+            appImageUpdates: root.appImages.updateCount
+            onOpenAppImages: root.show("software", "appimages")
+        }
     }
     Component {
         id: printerPage
@@ -573,13 +612,14 @@ Kirigami.ApplicationWindow {
         property int printerTicks: 0
         property int velaState: 0 // Vela: 0 Einlesen, 1 Rückfrage, 2 Installieren, 3 Foto, 6 erledigt
         property int velaTicks: 0
-        readonly property var pages: [startPage, overviewPage, wallpaperPage, layoutPage, themePage, profilePage, softwarePage, systemPage, printerPage, velaPage, infoPage]
-        readonly property var names: ["start", "uebersicht", "wallpaper", "layout", "theme", "profile", "software", "system", "drucker", "vela", "info"]
+        readonly property var pages: [startPage, overviewPage, wallpaperPage, layoutPage, themePage, profilePage, softwarePage, systemPage, printerPage, velaPage, infoPage, appImagePage]
+        readonly property var names: ["start", "uebersicht", "wallpaper", "layout", "theme", "profile", "software", "system", "drucker", "vela", "info", "appimages"]
         property int softwareState: 0 // Software: 0 Einlesen, 1 Foto der Startansicht, 2 App-Seite mit Warteschlange, 3 erledigt
         property int softwareTicks: 0
         // der Weg zu jeder Seite: Hauptreiter, Unterreiter
         readonly property var routes: [["start", ""], ["aussehen", "desk"], ["aussehen", "wallpaper"], ["aussehen", "layout"], ["aussehen", "theme"],
-                                       ["aussehen", "profile"], ["software", "discover"], ["system", "kernel"], ["drucker", ""], ["vela", ""], ["info", ""]]
+                                       ["aussehen", "profile"], ["software", "discover"], ["system", "kernel"], ["drucker", ""], ["vela", ""], ["info", ""],
+                                       ["software", "appimages"]]
 
         function advance() {
             waiting = 0

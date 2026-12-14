@@ -331,9 +331,9 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-step "Softwareverwaltung (Shelly statt Discover)"
+step "Softwareverwaltung (MikOS Cockpit statt Discover)"
 # Discover kann unter Arch keine Systempakete verwalten (kein PackageKit) und stünde nur neben
-# Shelly im Startmenü. Neue Installationen bekommen es gar nicht erst: mikos-desktop nennt die
+# MikOS Cockpit im Startmenü. Neue Installationen bekommen es gar nicht erst: mikos-desktop nennt die
 # Plasma-Pakete selbst, statt an plasma-meta zu hängen (das Discover verlangt). Auf einem System,
 # das noch mit plasma-meta installiert wurde, gehen hier plasma-meta und Discover – und nur diese
 # zwei: alles andere, was plasma-meta mitbrachte, braucht jetzt mikos-desktop.
@@ -350,7 +350,7 @@ else
   elif [[ ${#drop[@]} == 2 && $(LC_ALL=C pacman -Qi plasma-meta | sed -n 's/^Required By *: //p') != None ]]; then
     ok "Discover bleibt: plasma-meta wird noch von einem anderen Paket gebraucht"
   elif pacman -R --noconfirm --noprogressbar "${drop[@]}" > /dev/null 2>&1; then
-    ok "entfernt: ${drop[*]} (Shelly ist die Softwareverwaltung; was nur Discover brauchte, zeigt MikOS Cockpit unter „Aufräumen“)"
+    ok "entfernt: ${drop[*]} (MikOS Cockpit ist die Softwareverwaltung; was nur Discover brauchte, zeigt MikOS Cockpit unter „Aufräumen“)"
   else
     warn "Discover ließ sich nicht entfernen (von Hand: sudo pacman -R ${drop[*]})"
   fi
