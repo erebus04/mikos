@@ -158,7 +158,7 @@ fn appimage_command(args: &[String]) -> Option<i32> {
     }
     if let Some(project) = value("--appimage-projekt") {
         return done(appimage::lookup(&mut SystemRunner, &project).map(|f| {
-            let files: Vec<String> = f.assets.iter().map(|a| format!("  {} ({} MiB{})", a.name, a.size / 1_048_576, match a.digest.len() { 64 => ", mit SHA-256", 40 => ", mit SHA-1", _ => ", ohne Prüfsumme" })).collect();
+            let files: Vec<String> = f.assets.iter().map(|a| format!("  {} ({}{})", a.name, if a.size > 0 { format!("{} MiB", a.size / 1_048_576) } else { "Größe unbekannt".to_string() }, match a.digest.len() { 64 => ", mit SHA-256", 40 => ", mit SHA-1", _ => ", ohne Prüfsumme" })).collect();
             format!("{} – {} {}\n{}", f.source.label(), if f.source.is_project() { "Release" } else { "Stand" }, f.tag, files.join("\n"))
         }));
     }

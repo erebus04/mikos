@@ -26,7 +26,7 @@ Fassung 0.18 (Zweig `arch`, MikOS auf reinem Arch Linux):
 
 - **Kernel von Arch:** Die Seite System bietet `linux` (Standard), `linux-lts` (Reserve) und
   Liquorix (`linux-lqx`, aus dessen Paketquelle) an; BORE und die CachyOS-Kernel entfallen
-  (`KERNELS` in `core/src/system.rs`, `kernel_package` in `helper/system-aendern`).
+  (`KERNELS` in `core/src/system/mod.rs`, `kernel_package` in `helper/system-aendern`).
 - **NVIDIA:** Die fertigen Module heißen bei Arch `nvidia-open` (zu `linux`) und `nvidia-open-lts`
   (zu `linux-lts`), nicht `<kernel>-nvidia-open` (`nvidia_module`). Für andere Kernel gibt es keins;
   `nvidia-open-dkms` schließt die fertigen Module aus. Liquorix mit fertigen Modulen lehnen Plan
@@ -100,7 +100,7 @@ Fassung 0.15:
 Fassung 0.14:
 
 - **Weitere Kernel:** Neben LTS und Standard bietet die Seite BORE (`linux-cachyos-bore`, bis 0.17)
-  und Liquorix (`linux-lqx`) an (Tabelle `KERNELS` in `core/src/system.rs`, Abbildung `kernel_package`
+  und Liquorix (`linux-lqx`) an (Tabelle `KERNELS` in `core/src/system/mod.rs`, Abbildung `kernel_package`
   in `helper/system-aendern`). Liquorix gibt es nur aus der Paketquelle seines Entwicklers:
   `system-aendern` trägt sie markiert am Ende von `/etc/pacman.conf` ein, holt den Schlüssel nach
   festem Fingerabdruck vom Schlüsselserver, signiert ihn lokal und lädt nur die Paketliste dieser
@@ -124,7 +124,7 @@ Fassung 0.13:
 
 Fassung 0.12:
 
-- **System** (`core/src/system.rs`, `app/src/system.rs`, `qml/SystemPage.qml`) – nur lesend, vier
+- **System** (`core/src/system/` – `mod.rs` liest, `boot.rs` Bootmenü, `plan.rs` Eingriffe, `version.rs` Fassungen; `app/src/system.rs`; `qml/SystemPage.qml` mit den Teilen `qml/System*.qml` und Bausteinen `qml/Sys*.qml`) – nur lesend, vier
   Karten: **Aktualisierungen** (letzte vollständige aus `/var/log/pacman.log`; auf Knopfdruck
   `checkupdates` aus pacman-contrib, im Hintergrund), **Kernel** (`/usr/lib/modules/*/pkgbase`,
   Fassungen aus `pacman -Q`, der laufende aus `/proc/sys/kernel/osrelease`; „Neustart nötig“,

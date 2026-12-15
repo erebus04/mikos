@@ -422,7 +422,15 @@ release_target() {
 # ausgehängt, sobald es loslässt; geschrieben ist dann schon alles (sync).
 umount -R "$TARGET" 2> /dev/null || { release_target; umount -R "$TARGET" 2> /dev/null; } || { sync; umount -R -l "$TARGET"; }
 sync
-if ((encrypt)); then cryptsetup close "$CRYPT_NAME" 2> /dev/null || note "Hinweis: Der Behälter $CRYPT_NAME bleibt bis zum Neustart geöffnet."; fi
+if ((encrypt)); then
+  # kurz nach dem Aushängen hält das Dateisystem den Behälter manchmal noch einen Augenblick fest
+  closed=0
+  for _ in 1 2 3 4 5 6; do
+    if cryptsetup close "$CRYPT_NAME" 2> /dev/null; then closed=1; break; fi
+    sleep 2
+  done
+  ((closed)) || note "Hinweis: Der Behälter $CRYPT_NAME bleibt bis zum Neustart geöffnet (schadet nicht)."
+fi
 step "Fertig"
 ((encrypt)) && note "Die Platte ist verschlüsselt: Nach dem Bootmenü fragt der Rechner nach dem Kennwort (deutsche Tastatur)." || true
 note "MikOS ist auf $target_dev installiert. Medium entfernen und neu starten (auf der Konsole: reboot)."
