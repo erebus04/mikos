@@ -1,0 +1,92 @@
+# MikOS: der Plasma-Stil "MikOS" – Leiste, Startmenü, Plasma-Dialoge und Kurzinfos deckend in der Fensterfarbe.
+#
+# Der Stil ist bewusst klein: Er enthält nur die Flächen, die MikOS anders haben will als Breeze, und zwar die
+# deckende Fassung ("solid") aus dem Plasma-Stil von Breeze (Paket libplasma), die Plasma sonst nur zeigt, wenn ein
+# Fenster die Leiste berührt. Alles andere (Knöpfe, Regler, Uhr, …) nimmt Plasma aus dem Stil von Breeze. Farben
+# trägt der Stil keine: Er folgt dem Farbschema und passt deshalb zur dunklen wie zur hellen Darstellung.
+# Die Grafiken entstehen beim Bau aus dem installierten libplasma (keine Kopie im Repo).
+# Löst mikos-theme-kde (Colloid) ab – siehe docs/STAND.md, 15.12.2026.
+pkgname=mikos-stil
+pkgver=1
+pkgrel=1
+pkgdesc="MikOS: Plasma-Stil mit deckender Leiste in der Fensterfarbe"
+arch=('any')
+url="https://github.com/erebus04/mikos"
+# die Grafiken stammen unverändert aus libplasma (KDE Visual Design Group), LGPL-2.0-or-later; der Rest ist von MikOS
+license=('LGPL-2.0-or-later' 'GPL-3.0-or-later')
+options=('!debug')
+depends=('libplasma')
+makedepends=('git' 'libplasma')
+replaces=('mikos-theme-kde')
+conflicts=('mikos-theme-kde')
+_root="$startdir/../.."
+_quelle=/usr/share/plasma/desktoptheme/default
+# was der Stil selbst mitbringt (jeweils die deckende Fassung von Breeze)
+_flaechen=(widgets/panel-background dialogs/background widgets/tooltip)
+
+pkgver() {
+  # Stand der Bauanleitung und Fassung von libplasma: ändert sich eines von beiden, entsteht das Paket neu
+  printf 'r%s.plasma%s' "$(git -C "$_root" rev-list --count HEAD -- packages/mikos-stil)" "$(pacman -Q libplasma | cut -d' ' -f2 | cut -d- -f1)"
+}
+
+build() {
+  local f
+  rm -rf "$srcdir/MikOS"
+  for f in "${_flaechen[@]}"; do
+    [[ -s $_quelle/solid/$f.svgz ]] || { echo "libplasma bringt solid/$f.svgz nicht mehr mit – der Stil muss angepasst werden." >&2; return 1; }
+    # dieselbe deckende Grafik für jede Lage: mit Unschärfe-Effekt (translucent), ohne (Grundfassung) und deckend (solid)
+    install -Dm644 "$_quelle/solid/$f.svgz" "$srcdir/MikOS/$f.svgz"
+    install -Dm644 "$_quelle/solid/$f.svgz" "$srcdir/MikOS/translucent/$f.svgz"
+    install -Dm644 "$_quelle/solid/$f.svgz" "$srcdir/MikOS/solid/$f.svgz"
+  done
+  cat > "$srcdir/MikOS/metadata.json" <<JSON
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "MikOS (Flächen aus dem Plasma-Stil Breeze der KDE Visual Design Group)"
+            }
+        ],
+        "Category": "",
+        "Description": "Leiste, Startmenü und Kurzinfos deckend in der Fensterfarbe; folgt dem Farbschema",
+        "EnabledByDefault": true,
+        "Id": "MikOS",
+        "License": "LGPL-2.0-or-later",
+        "Name": "MikOS",
+        "Version": "$pkgver",
+        "Website": "https://github.com/erebus04/mikos"
+    },
+    "X-Plasma-API": "5.0"
+}
+JSON
+  # keine Anpassung der Deckkraft an Fenster: die Leiste ist immer deckend
+  printf '[AdaptiveTransparency]\nenabled=false\n' > "$srcdir/MikOS/plasmarc"
+}
+
+check() {
+  local f t="$srcdir/MikOS"
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["KPlugin"]["Id"]=="MikOS"' "$t/metadata.json" 2> /dev/null \
+    || grep -q '"Id": "MikOS"' "$t/metadata.json" || { echo "metadata.json stimmt nicht" >&2; return 1; }
+  for f in "${_flaechen[@]}"; do
+    # deckend heißt: die Fläche trägt die Farbe des Farbschemas und keine durchscheinende Mitte
+    zcat "$t/$f.svgz" | grep -q 'ColorScheme-Background' || { echo "$f folgt dem Farbschema nicht" >&2; return 1; }
+    cmp -s "$t/$f.svgz" "$t/translucent/$f.svgz" || { echo "$f: die Fassung mit Unschärfe weicht ab" >&2; return 1; }
+    ! cmp -s "$t/$f.svgz" "$_quelle/translucent/$f.svgz" || { echo "$f ist die durchscheinende Fassung" >&2; return 1; }
+  done
+  [[ ! -e $t/colors && ! -d $t/icons ]] || { echo "Der Stil darf weder Farben noch Symbole mitbringen" >&2; return 1; }
+}
+
+package() {
+  install -d "$pkgdir/usr/share/plasma/desktoptheme"
+  cp -r "$srcdir/MikOS" "$pkgdir/usr/share/plasma/desktoptheme/"
+  find "$pkgdir" -type d -exec chmod 755 {} + ; find "$pkgdir" -type f -exec chmod 644 {} +
+  install -Dm644 "$_root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/licenses/$pkgname/HERKUNFT.md" <<TXT
+# Herkunft der Grafiken
+
+Die Dateien unter /usr/share/plasma/desktoptheme/MikOS (*.svgz) sind unveränderte Kopien der deckenden Fassungen
+("solid") aus dem Plasma-Stil Breeze, Paket libplasma $(pacman -Q libplasma | cut -d' ' -f2), von der KDE Visual
+Design Group. Lizenz: LGPL-2.0-or-later (Lizenztext: /usr/share/licenses/spdx/LGPL-2.0-or-later.txt, Paket licenses;
+Quelltext: https://invent.kde.org/plasma/libplasma). metadata.json und plasmarc sind von MikOS (GPL-3.0-or-later).
+TXT
+}

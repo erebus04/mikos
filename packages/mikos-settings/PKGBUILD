@@ -9,6 +9,7 @@ arch=('any')
 license=('GPL-3.0-or-later' 'CC-BY-SA-4.0')
 options=('!debug')
 depends=('plymouth' 'breeze' 'breeze-icons' 'plasma-workspace' 'zram-generator')
+makedepends=('git' 'python')
 install=mikos-settings.install
 _root="$startdir/../.."
 
@@ -25,13 +26,19 @@ package() {
              "cursorTheme=$CURSOR_THEME" "library=$DECORATION_LIBRARY" "theme=$DECORATION_THEME"; do
       grep -qxF "$v" "$d" || { echo "defaults.conf und Global Theme weichen ab: $v" >&2; exit 1; }
     done
+    # die Farbschemas der Vorgaben liegen bei, heißen innen wie ihre Datei und nennen die Farben der Vorgaben
+    for v in "$COLOR_SCHEME" "$LIGHT_COLOR_SCHEME"; do
+      grep -qxF "ColorScheme=$v" "$_root/branding/color-schemes/$v.colors" || { echo "Farbschema $v fehlt oder heißt innen anders" >&2; exit 1; }
+    done
+    python3 "$_root/branding/color-schemes/erzeugen.py" > /dev/null && git -C "$_root" diff --quiet -- branding/color-schemes \
+      || { echo "Die Farbschemas im Repo sind nicht die, die erzeugen.py schreibt" >&2; exit 1; }
     [[ -d "$_root/branding/wallpaper/${WALLPAPER_PATH##*/}" ]] || { echo "Wallpaper-Ordner fehlt: $WALLPAPER_PATH" >&2; exit 1; }
   ) || return 1
   install -Dm644 "$_root/branding/defaults.conf" "$pkgdir/usr/share/mikos/defaults.conf"
   install -Dm644 -t "$pkgdir/usr/share/plymouth/themes/mikos" "$_root"/branding/plymouth/mikos/*
   install -Dm644 "$_root/branding/mikos-logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/mikos-logo.svg"
   install -Dm644 -t "$pkgdir/usr/share/mikos/branding" "$_root"/branding/*.svg
-  install -Dm644 "$_root/branding/color-schemes/MikOSNord.colors" "$pkgdir/usr/share/color-schemes/MikOSNord.colors"
+  install -Dm644 -t "$pkgdir/usr/share/color-schemes" "$_root/branding/color-schemes/MikOSDark.colors" "$_root/branding/color-schemes/MikOSLight.colors"
   install -d "$pkgdir/usr/share/plasma/look-and-feel" "$pkgdir/usr/share/wallpapers"
   cp -r "$_root/branding/look-and-feel/org.mikos.desktop" "$pkgdir/usr/share/plasma/look-and-feel/"
   cp -r "$_root/branding/wallpaper/MikOS" "$pkgdir/usr/share/wallpapers/"

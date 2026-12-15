@@ -3,7 +3,7 @@
     "KPlugin": {
         "Authors": [ { "Name": "MikOS" } ],
         "Category": "",
-        "Description": "MikOS: Colloid-Nord mit Eisblau-Akzent, Kvantum und Gipfel-Wallpaper",
+        "Description": "MikOS: dunkles Design mit Eisblau-Akzent, eigenen Symbolen und Gipfel-Wallpaper",
         "Id": "org.mikos.desktop",
         "License": "GPL-3.0-or-later",
         "Name": "MikOS",

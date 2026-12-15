@@ -38,7 +38,10 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] Limine-Menü mit dem Eintrag „MikOS“ (aufgeklappt: linux, linux-lts) und Gipfel-Hintergrund
 - [ ] Gipfel-Startbild (Plymouth)
 - [ ] Anmeldebildschirm SilentSDDM; Anmelden mit Benutzer und Passwort geht
-- [ ] Desktop im MikOS-Design: dunkle Leiste, Gipfel-Startknopf, Plastik-Fensterrahmen
+- [ ] Desktop im MikOS-Design: dunkle, deckende Leiste in der Fensterfarbe, Gipfel-Startknopf, Breeze-Fensterrahmen mit dunkler Titelleiste
+- [ ] Startmenü und Kurzinfos (Maus über ein Symbol der Leiste) sind deckend, nicht durchscheinend
+- [ ] Programme (Dolphin, Kate, Systemeinstellungen): Knöpfe, Listen und Rollbalken im Breeze-Stil mit MikOS-Farben – Auswahl in Eisblau, nichts grell oder unlesbar
+- [ ] Systemeinstellungen › Farben und Designs: Farbschema „MikOS Dunkel“, Plasma-Stil „MikOS“, Anwendungsstil „Breeze“ sind gewählt
 - [ ] Netz geht (Browser Helium öffnet eine Seite)
 - [ ] Ton geht (Lautstärke ändern gibt einen Klang)
 - [ ] Ein Terminal (Konsole) öffnet fish und begrüßt mit dem MikOS-Logo

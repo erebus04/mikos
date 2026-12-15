@@ -1,21 +1,21 @@
 [kdeglobals][KDE]
-widgetStyle=kvantum
+widgetStyle=Breeze
 
 [kdeglobals][General]
-ColorScheme=ColloidDarkNord
+ColorScheme=MikOSDark
 
 [kdeglobals][Icons]
 Theme=MikOS-Dark
 
 [plasmarc][Theme]
-name=Colloid-dark-nord
+name=MikOS
 
 [kcminputrc][Mouse]
 cursorTheme=MikOS-Schnee
 
 [kwinrc][org.kde.kdecoration2]
-library=org.kde.kwin.aurorae
-theme=kwin4_decoration_qml_plastik
+library=org.kde.breeze
+theme=Breeze
 
 [Wallpaper]
 Image=MikOS

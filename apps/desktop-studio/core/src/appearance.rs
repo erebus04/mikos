@@ -41,10 +41,17 @@ pub struct State {
     pub current: &'static str,
 }
 
+/// Gehört dieser Teil zu den Vorgaben? Kvantum ist freiwillig: MikOS zeichnet Qt-Programme seit dem
+/// 15.12.2026 mit Breeze, das dem Farbschema folgt; nennen die Vorgaben kein Kvantum-Theme, bleibt es außen vor.
+fn part_wanted(defaults: &Defaults, id: &str, key: &str) -> bool {
+    id != "kvantum" || defaults.get(key).is_some() || defaults.get(&format!("{}{key}", overview::LIGHT_PREFIX)).is_some()
+}
+
 /// Nennen die Vorgaben beide Darstellungen vollständig?
 pub fn available(defaults: Option<&Defaults>) -> bool {
     defaults.is_some_and(|d| {
-        PARTS.iter().all(|(_, key, _)| d.get(key).is_some() && d.get(&format!("{}{key}", overview::LIGHT_PREFIX)).is_some())
+        PARTS.iter().filter(|(id, key, _)| part_wanted(d, id, key))
+            .all(|(_, key, _)| d.get(key).is_some() && d.get(&format!("{}{key}", overview::LIGHT_PREFIX)).is_some())
     })
 }
 
@@ -197,6 +204,7 @@ fn switch(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, light
     };
     let name = if light { "helle" } else { "dunkle" };
     let mut targets: Vec<(&str, &str, String)> = PARTS.iter()
+        .filter(|(id, key, _)| part_wanted(d, id, key))
         .map(|(id, key, label)| (*id, *label, overview::expected_value(d, key, light).unwrap_or_default().to_string()))
         .collect();
 
@@ -211,12 +219,13 @@ fn switch(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, light
     }
 
     // Mit eigener Akzentfarbe: das Kvantum-Theme in dieser Farbe, frisch aus der Vorlage der Darstellung
-    let kvantum = targets.iter().position(|(id, _, _)| *id == "kvantum").expect("Kvantum gehört dazu");
-    refresh_kvantum_copy(env, d, &targets[kvantum].2);
-    if let Some(color) = accent::chosen(env) {
-        if let Ok(made) = accent::generate_kvantum(env, Some(d), &color) {
-            if let Some((_, generated)) = made.into_iter().find(|(from, _)| *from == targets[kvantum].2) {
-                targets[kvantum].2 = generated;
+    if let Some(kvantum) = targets.iter().position(|(id, _, _)| *id == "kvantum") {
+        refresh_kvantum_copy(env, d, &targets[kvantum].2);
+        if let Some(color) = accent::chosen(env) {
+            if let Ok(made) = accent::generate_kvantum(env, Some(d), &color) {
+                if let Some((_, generated)) = made.into_iter().find(|(from, _)| *from == targets[kvantum].2) {
+                    targets[kvantum].2 = generated;
+                }
             }
         }
     }
@@ -229,8 +238,16 @@ fn switch(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, light
         theme::remember_previous(env, &target_map, now);
     }
 
+    // Was in beiden Darstellungen dasselbe ist und schon gilt (der Plasma-Stil von MikOS folgt dem Farbschema),
+    // wird nicht noch einmal gesetzt: Plasmas Werkzeuge lehnen es teils ab, den geltenden Wert erneut anzuwenden.
+    let now_set = theme::current_map(env);
+    let same_in_both = |id: &str| PARTS.iter().find(|(i, _, _)| *i == id)
+        .is_some_and(|(_, key, _)| d.get(key).is_some() && d.get(key) == d.get(&format!("{}{key}", overview::LIGHT_PREFIX)));
     let mut failures = Vec::new();
     for (id, label, value) in &targets {
+        if same_in_both(id) && now_set.get(*id) == Some(value) {
+            continue;
+        }
         if let Some(why) = theme::apply_component(runner, env, id, value) {
             failures.push(format!("{label}: {why}"));
         }
@@ -477,6 +494,40 @@ mod tests {
         // der festgehaltene Stand bleibt, wie er war
         let previous = theme::saved(&env).into_iter().find(|(slug, _)| slug == theme::PREVIOUS_SLUG).unwrap();
         assert_eq!(previous.1.created, 1000);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Wie MikOS seit dem 15.12.2026: kein Kvantum in den Vorgaben, der Plasma-Stil ist in beiden
+    /// Darstellungen derselbe. Der Schalter gibt es trotzdem, Kvantum bleibt unberührt, und der schon
+    /// geltende Plasma-Stil wird nicht noch einmal gesetzt.
+    #[test]
+    fn ohne_kvantum_und_mit_einem_plasma_stil_fuer_beide() {
+        let (env, root) = scratch("breeze");
+        let text = "COLOR_SCHEME=\"Nacht\"\nPLASMA_THEME=\"Stil-dunkel\"\nICON_THEME=\"Symbole-Dunkel\"\nGTK_THEME=\"Gtk-Dunkel\"\n\
+                    WIDGET_STYLE=\"Breeze\"\nLIGHT_COLOR_SCHEME=\"Tag\"\nLIGHT_PLASMA_THEME=\"Stil-dunkel\"\n\
+                    LIGHT_ICON_THEME=\"Symbole-Hell\"\nLIGHT_GTK_THEME=\"Gtk-Hell\"\n";
+        fs::write(&env.defaults_file, text).unwrap();
+        let d = Defaults::load(&env.defaults_file).unwrap();
+        fs::write(env.config_home.join("plasmarc"), "[Theme]\nname=Stil-dunkel\n").unwrap();
+        assert_eq!(state(&env, Some(&d)), State { available: true, current: "dark" });
+        assert!(!targets(&d, true).contains_key("kvantum"));
+        let mut r = RecordingRunner::default();
+        let (ok, text) = apply(&mut r, &env, Some(&d), true, 1000);
+        assert!(ok, "{text}");
+        let made = calls(&r);
+        assert_eq!(&made[..3], [
+            "plasma-apply-colorscheme Tag",
+            "kwriteconfig6 --file kdeglobals --group Icons --key Theme Symbole-Hell",
+            "busctl --user call org.kde.GtkConfig /GtkConfig org.kde.GtkConfig setGtkTheme s Gtk-Hell",
+        ]);
+        assert!(made.iter().all(|c| !c.contains("Kvantum") && !c.contains("desktoptheme")), "{made:?}");
+        // die Kvantum-Einstellung des Benutzers bleibt, wie sie war
+        assert_eq!(fs::read_to_string(env.config_home.join("Kvantum/kvantum.kvconfig")).unwrap(), "[General]\ntheme=FrostDark\n");
+        // ein anderer Plasma-Stil als der der Vorgaben wird dagegen umgestellt
+        fs::write(env.config_home.join("plasmarc"), "[Theme]\nname=Fremd\n").unwrap();
+        let mut r = RecordingRunner::default();
+        assert!(apply(&mut r, &env, Some(&d), false, 1001).0);
+        assert!(calls(&r).contains(&"plasma-apply-desktoptheme Stil-dunkel".to_string()));
         fs::remove_dir_all(root).unwrap();
     }
 }

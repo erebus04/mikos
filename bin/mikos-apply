@@ -71,16 +71,6 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-step "Kvantum-Standardtheme"
-if [[ -d /usr/share/Kvantum/ColloidNord ]]; then
-  install -d /etc/xdg/Kvantum
-  printf '[General]\ntheme=ColloidNordDark\n' > /etc/xdg/Kvantum/kvantum.kvconfig
-  ok "ColloidNordDark"
-else
-  warn "mikos-theme-kde ist nicht installiert – Kvantum-Standard nicht gesetzt"
-fi
-
-# ---------------------------------------------------------------------------
 step "Snapshots im Limine-Bootmenü: $SNAPSHOTS_IM_BOOTMENUE"
 if have limine-snapper-sync; then
   target=""

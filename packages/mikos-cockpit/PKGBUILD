@@ -139,21 +139,21 @@ STUB
   printf '[Colors:Window]\nBackgroundNormal=36,41,50\nForegroundNormal=216,222,233\n[Colors:View]\nBackgroundNormal=46,52,64\n[Colors:Selection]\nBackgroundNormal=108,180,238\n' \
     > "$data/color-schemes/Probe.colors"
   printf '[Icon Theme]\nName=ProbeIcons\n' > "$data/icons/ProbeIcons/index.theme"
-  # Akzentfarbe: ein Kvantum-Theme "des Systems" mit dem Namen aus den Vorgaben, eingestellt wie auf
-  # MikOS. Daraus erzeugt die App die Fassung in der gewählten Farbe.
+  # Ein Kvantum-Theme, das sich jemand selbst eingerichtet hat (MikOS bringt seit dem 15.12.2026 keines mehr mit):
+  # Es gehört zum eingestellten Aussehen und wandert beim Export „samt Dateien“ mit ins Archiv. Die Akzentfarbe
+  # fasst es nicht an – die Vorgaben nennen kein Kvantum-Theme mehr.
   local share="$srcdir/share" kv="$srcdir/home/.config/Kvantum"
   rm -rf "$share"
-  install -dm755 "$share/Kvantum/ColloidNord" "$kv"
+  install -dm755 "$share/Kvantum/Frost" "$kv"
   printf '[GeneralColors]\nwindow.color=#242932\nhighlight.color=#6cb4ee\ninactive.highlight.color=#6cb4ee\nhighlight.text.color=#1e222a\n' \
-    > "$share/Kvantum/ColloidNord/ColloidNordDark.kvconfig"
-  printf '<svg><rect style="fill:#6cb4ee"/><rect style="fill:#6CB4EE;stroke:#242932"/></svg>\n' > "$share/Kvantum/ColloidNord/ColloidNordDark.svg"
-  printf '[General]\ntheme=ColloidNordDark\n' > "$kv/kvantum.kvconfig"
-  # Hell/Dunkel: die helle Darstellung "installiert", mit den Namen aus den Vorgaben
-  printf '[General]\ntheme=ColloidNord\n[GeneralColors]\nhighlight.color=#3f6fb5\n' > "$share/Kvantum/ColloidNord/ColloidNord.kvconfig"
-  printf '<svg><rect style="fill:#3f6fb5"/></svg>\n' > "$share/Kvantum/ColloidNord/ColloidNord.svg"
-  install -dm755 "$data/plasma/desktoptheme/Colloid-light-nord" "$data/icons/MikOS-Light" \
+    > "$share/Kvantum/Frost/FrostDark.kvconfig"
+  printf '<svg><rect style="fill:#6cb4ee"/><rect style="fill:#6CB4EE;stroke:#242932"/></svg>\n' > "$share/Kvantum/Frost/FrostDark.svg"
+  printf '[General]\ntheme=FrostDark\n' > "$kv/kvantum.kvconfig"
+  # Hell/Dunkel: die helle Darstellung "installiert", mit den Namen aus den Vorgaben (der Plasma-Stil ist
+  # in beiden Darstellungen derselbe)
+  install -dm755 "$data/plasma/desktoptheme/MikOS" "$data/icons/MikOS-Light" \
     "$share/themes/Colloid-Light-Nord/gtk-4.0/assets" "$share/themes/Colloid-Light-Nord/gtk-3.0"
-  printf '[Colors:Window]\nBackgroundNormal=248,250,252\n[Colors:Selection]\nBackgroundNormal=63,111,181\n' > "$data/color-schemes/ColloidLightNord.colors"
+  cp "$_root/branding/color-schemes/MikOSLight.colors" "$data/color-schemes/MikOSLight.colors"
   printf '[Icon Theme]\nName=MikOS-Light\n' > "$data/icons/MikOS-Light/index.theme"
   printf '/* hell */\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/gtk.css"
   printf '/* hell, dunkel */\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/gtk-dark.css"
@@ -163,7 +163,7 @@ STUB
   # Sperrbildschirm und die Leiste oben. Der Selbsttest wendet es an und nimmt den Wechsel zurück.
   local profile="$data/mikos-cockpit/profiles/abend"
   install -dm755 "$profile"
-  printf '{"format":1,"name":"Abend","created":1700000000,"components":{"color-scheme":"ColloidLightNord","plasma-theme":"Colloid-light-nord","icons":"MikOS-Light","kvantum":"MikOSAkzent","gtk-theme":"Colloid-Light-Nord","widget-style":"kvantum"},"accent":"#a3be8c","lock":{"plugin":"org.kde.image","image":"file:///abend.png"},"layout":""}\n' \
+  printf '{"format":1,"name":"Abend","created":1700000000,"components":{"color-scheme":"MikOSLight","plasma-theme":"MikOS","icons":"MikOS-Light","gtk-theme":"Colloid-Light-Nord","widget-style":"Breeze"},"accent":"#a3be8c","lock":{"plugin":"org.kde.image","image":"file:///abend.png"},"layout":""}\n' \
     > "$profile/profil.json"
   sed 's/^location=4$/location=3/' "$before" > "$profile/plasma-org.kde.plasma.desktop-appletsrc"
   # Ein eigenes Theme, dessen Icons hier fehlen: Die Theme-Seite ermittelt das Paket dazu und
@@ -375,8 +375,8 @@ JSON
     return 1
   fi
   # Die Übersicht: eine einzelne Einstellung zurück auf die Vorgabe von MikOS
-  grep -qF 'Selbsttest Vorgabe: „Anwendungsstil“ steht wieder auf der Vorgabe „kvantum“.' "$out" \
-    && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle kvantum' "$calls" \
+  grep -qF 'Selbsttest Vorgabe: „Anwendungsstil“ steht wieder auf der Vorgabe „Breeze“.' "$out" \
+    && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Breeze' "$calls" \
     || { cat "$out" "$calls"; echo "mikos-cockpit: Das Zurücksetzen auf die Vorgabe im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Setzen: Meldung der Oberfläche, Aufrufe der Werkzeuge, die zugeschnittene Datei
   grep -qF 'Selbsttest Wallpaper: „Mein Testbild.png“ ist gesetzt als Desktop-Hintergrund und Sperrbildschirm.' "$out" \
@@ -448,7 +448,7 @@ JSON
               "samt Dateien exportieren: Exportiert nach $archive – samt Dateien" \
               'importieren: „Selbsttest“ ist importiert' \
               'löschen: Das Theme ist gelöscht.' \
-              'samt Dateien importieren: „Selbsttest“ ist importiert und steht unter den eigenen Themes. Eingerichtet: ~/.config/Kvantum/ColloidNord/ColloidNordDark.kvconfig' \
+              'samt Dateien importieren: „Selbsttest“ ist importiert und steht unter den eigenen Themes. Eingerichtet: ~/.config/Kvantum/Frost/FrostDark.kvconfig' \
               'fehlt: {"packages":["mikos-symbole"],"unknown":[],"count":1}' \
               'Fehlendes installieren: Installiert: „mikos-symbole“.'; do
     grep -qF "Selbsttest Theme $line" "$out" \
@@ -456,14 +456,14 @@ JSON
   done
   grep -qF '"color-scheme": "Probe"' "$exported" && grep -qF '"icons": "ProbeIcons"' "$exported" \
     || { cat "$exported"; echo "mikos-cockpit: Die exportierte Theme-Datei stimmt nicht." >&2; return 1; }
-  # das Archiv: Theme-Datei, Farbschema, Icons, Kvantum – und nichts vom Globalen Design
+  # das Archiv: Theme-Datei, Farbschema, Icons, das selbst eingerichtete Kvantum-Theme – und nichts vom Globalen Design
   local listing
   listing=$(tar -tzf "$archive")
   grep -qxF './theme.json' <<< "$listing" && grep -qxF './share/color-schemes/Probe.colors' <<< "$listing" \
     && grep -qxF './share/icons/ProbeIcons/index.theme' <<< "$listing" \
-    && grep -qxF './config/Kvantum/ColloidNord/ColloidNordDark.kvconfig' <<< "$listing" \
+    && grep -qxF './config/Kvantum/Frost/FrostDark.kvconfig' <<< "$listing" \
     && ! grep -q 'look-and-feel' <<< "$listing" \
-    && [[ -f "$kv/ColloidNord/ColloidNordDark.svg" ]] \
+    && [[ -f "$kv/Frost/FrostDark.svg" ]] \
     && grep -qxF 'pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar mikos-symbole' "$calls" \
     || { echo "$listing"; echo "mikos-cockpit: Das Archiv samt Dateien sieht nicht aus wie erwartet." >&2; return 1; }
   # (dazu der Stand, den die Übersicht vor dem Zurücksetzen festgehalten hat)
@@ -473,37 +473,32 @@ JSON
     && grep -qxF 'plasma-changeicons ProbeIcons' "$calls" \
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Fusion' "$calls" \
     || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe beim Anwenden des Themes." >&2; return 1; }
-  # Die Akzentfarbe: für Plasma festgehalten und eingerechnet, für Qt-Programme ein Kvantum-Theme
-  # in dieser Farbe erzeugt und eingestellt – die Vorlage "des Systems" bleibt unberührt.
+  # Die Akzentfarbe: für Plasma festgehalten und eingerechnet. Qt-Programme zeichnet Breeze, das dem Farbschema
+  # folgt – es entsteht kein Kvantum-Theme, und das selbst eingerichtete bleibt eingestellt und unberührt.
   grep -qF 'Selbsttest Akzentfarbe: Die Akzentfarbe ist jetzt #bf616a.' "$out" \
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group General --key AccentColor 191,97,106' "$calls" \
     && grep -qxF 'plasma-apply-colorscheme --accent-color #bf616a' "$calls" \
-    && grep -qxF 'kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme MikOSAkzentDark' "$calls" \
-    || { cat "$out" "$calls"; echo "mikos-cockpit: Das Setzen der Akzentfarbe im Selbsttest hat nicht geklappt." >&2; return 1; }
-  # (Zuletzt hat das Profil „Abend“ die Fassung erzeugt – in seiner Akzentfarbe Grün.)
-  grep -qx 'highlight.color=#a3be8c' "$kv/MikOSAkzent/MikOSAkzentDark.kvconfig" \
-    && [[ $(grep -o '#a3be8c' "$kv/MikOSAkzent/MikOSAkzentDark.svg" | wc -l) == 2 ]] \
-    && ! grep -qi '6cb4ee' "$kv/MikOSAkzent/MikOSAkzentDark.svg" "$kv/MikOSAkzent/MikOSAkzentDark.kvconfig" \
-    && grep -q '#6cb4ee' "$share/Kvantum/ColloidNord/ColloidNordDark.kvconfig" \
-    || { ls -R "$kv"; echo "mikos-cockpit: Das erzeugte Kvantum-Theme sieht nicht aus wie erwartet." >&2; return 1; }
-  # Hell/Dunkel: fünf Einstellungen der hellen Darstellung, Flatpak und GNOME-Einstellungen; die Kopien
+    && ! grep -qF 'MikOSAkzent' "$calls" && ! grep -F 'Selbsttest Akzentfarbe' "$out" | grep -qF 'Kvantum' \
+    && [[ ! -e "$kv/MikOSAkzent" ]] && grep -qxF 'theme=FrostDark' "$kv/kvantum.kvconfig" \
+    && grep -q '#6cb4ee' "$share/Kvantum/Frost/FrostDark.kvconfig" \
+    || { cat "$out" "$calls"; ls -R "$kv"; echo "mikos-cockpit: Das Setzen der Akzentfarbe im Selbsttest hat nicht geklappt." >&2; return 1; }
+  # Hell/Dunkel: vier Einstellungen der hellen Darstellung, Flatpak und GNOME-Einstellungen; die Kopien
   # für GTK-4- und Flatpak-Programme liegen im (umgeleiteten) Benutzerordner, das Wallpaper bleibt.
-  local light_calls='plasma-apply-colorscheme ColloidLightNord
-plasma-apply-desktoptheme Colloid-light-nord
+  local light_calls='plasma-apply-colorscheme MikOSLight
+plasma-apply-desktoptheme MikOS
 plasma-changeicons MikOS-Light
-kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme ColloidNord
 busctl --user call org.kde.GtkConfig /GtkConfig org.kde.GtkConfig setGtkTheme s
 flatpak override --user --env=GTK_THEME=Colloid-Light-Nord
 gsettings set org.gnome.desktop.interface color-scheme default
 gsettings set org.gnome.desktop.interface gtk-theme Colloid-Light-Nord
 gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
   grep -qF 'Selbsttest Darstellung: Die helle Darstellung ist eingestellt.' "$out" \
-    && grep -A8 -xF 'plasma-apply-colorscheme ColloidLightNord' "$calls" | head -n 9 | diff -q - <(echo "$light_calls") > /dev/null \
+    && grep -A7 -xF 'plasma-apply-colorscheme MikOSLight' "$calls" | head -n 8 | diff -q - <(echo "$light_calls") > /dev/null \
     && grep -qx '/\* hell \*/' "$srcdir/home/.config/gtk-4.0/gtk.css" && [[ -f "$srcdir/home/.config/gtk-4.0/assets/knopf.png" ]] \
     && [[ -f "$srcdir/home/.themes/Colloid-Light-Nord/gtk-3.0/gtk.css" ]] \
     || { cat "$out" "$calls"; echo "mikos-cockpit: Das Umstellen auf die helle Darstellung im Selbsttest hat nicht geklappt." >&2; return 1; }
-  # Das Profil: gesichert; „Abend“ angewendet – helle Darstellung, Anwendungsstil, Akzentfarbe samt
-  # Kvantum-Fassung, Sperrbildschirm, Leisten –, danach zurückgenommen (nur die Leisten sind in den
+  # Das Profil: gesichert; „Abend“ angewendet – helle Darstellung, Anwendungsstil, Akzentfarbe,
+  # Sperrbildschirm, Leisten –, danach zurückgenommen (nur die Leisten sind in den
   # Dateien anders; die Attrappen schreiben sonst nichts).
   grep -qF 'Selbsttest Profil sichern: Der jetzige Desktop ist als Profil „Selbsttest“ gesichert.' "$out" \
     && grep -qF 'Selbsttest Profil anwenden: Das Profil „Abend“ ist angewendet.' "$out" \
@@ -511,7 +506,7 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group General --key AccentColor 163,190,140' "$calls" \
     && grep -qxF 'plasma-apply-colorscheme --accent-color #a3be8c' "$calls" \
     && grep -qxF 'kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image file:///abend.png' "$calls" \
-    && [[ $(grep -cxF 'plasma-apply-colorscheme ColloidLightNord' "$calls") == 2 ]] \
+    && [[ $(grep -cxF 'plasma-apply-colorscheme MikOSLight' "$calls") == 2 ]] \
     || { cat "$out" "$calls"; echo "mikos-cockpit: Das Profil im Selbsttest hat nicht geklappt." >&2; return 1; }
   [[ $(ls "$data/mikos-cockpit/profiles" | tr '\n' ' ') == "abend selbsttest vor-dem-letzten-wechsel " ]] \
     && grep -qF '"name": "Stand vor dem letzten Profilwechsel"' "$data/mikos-cockpit/profiles/vor-dem-letzten-wechsel/profil.json" \

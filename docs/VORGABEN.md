@@ -30,13 +30,13 @@ ersten `=`.
 | `OS_NAME`, `OS_ID` | Name und Kennung des Systems, wie sie in `/etc/os-release` stehen |
 | `LOOK_AND_FEEL` | Global Theme (Kennung für `plasma-apply-lookandfeel`) |
 | `COLOR_SCHEME`, `PLASMA_THEME`, `WIDGET_STYLE` | Farbschema, Plasma-Stil, Anwendungsstil |
-| `KVANTUM_THEME`, `KVANTUM_DIR` | Kvantum-Theme und sein Ordner unter `/usr/share/Kvantum` |
+| `KVANTUM_THEME`, `KVANTUM_DIR` | entfallen am 15.12.2026 (Anwendungsstil ist Breeze). Programme behandeln fehlende Schlüssel als „nicht vorgegeben“; nennt eine Vorgaben-Datei sie doch, gelten sie wie früher: Kvantum-Theme und sein Ordner unter `/usr/share/Kvantum` |
 | `GTK_THEME`, `ICON_THEME`, `CURSOR_THEME` | GTK-Theme, Icons, Mauszeiger |
-| `DECORATION_LIBRARY`, `DECORATION_THEME` | Fensterdekoration (Plastik) |
+| `DECORATION_LIBRARY`, `DECORATION_THEME` | Fensterdekoration (Breeze) |
 | `START_ICON` | Icon des Startknopfs |
 | `SPLASH` | Startbild nach der Anmeldung, `none` = keines |
 | `ACCENT_COLOR`, `ACCENT_COLOR_DARK`, `WINDOW_COLOR` | Eisblau hell und dunkel, Fensterhintergrund |
-| `LIGHT_COLOR_SCHEME`, `LIGHT_PLASMA_THEME`, `LIGHT_KVANTUM_THEME`, `LIGHT_GTK_THEME`, `LIGHT_ICON_THEME` | Helle Darstellung: dieselben Einstellungen wie ohne `LIGHT_`, für den Schalter Hell/Dunkel in Desktop Studio. Was keinen `LIGHT_`-Schlüssel hat, gilt in beiden Darstellungen |
+| `LIGHT_COLOR_SCHEME`, `LIGHT_PLASMA_THEME`, `LIGHT_GTK_THEME`, `LIGHT_ICON_THEME` (und `LIGHT_KVANTUM_THEME`, falls es `KVANTUM_THEME` gibt) | Helle Darstellung: dieselben Einstellungen wie ohne `LIGHT_`, für den Schalter Hell/Dunkel in Desktop Studio. Was keinen `LIGHT_`-Schlüssel hat, gilt in beiden Darstellungen |
 | `LIGHT_ACCENT_COLOR` | Akzentfarbe der hellen Darstellung (das dunklere MikOS-Blau; Eisblau wäre auf hellem Grund zu blass) |
 | `WALLPAPER_NAME`, `WALLPAPER_PATH` | Anzeigename und Ordner des Standard-Wallpapers |
 | `LAYOUT_COMMAND` | Befehl, der das Standardlayout herstellt |
@@ -78,7 +78,7 @@ Gilt für Desktop Studio und jedes andere Werkzeug, das am Aussehen dreht.
 
 ```bash
 mikos-look            # meldet keine beiseitegelegten Dateien
-pacman -Qkk mikos-settings mikos-sddm mikos-theme-kde mikos-theme-gtk mikos-symbole mikos-desktop
+pacman -Qkk mikos-settings mikos-sddm mikos-stil mikos-theme-gtk mikos-symbole mikos-desktop
                       # keine veränderten Paketdateien
 mikos-update          # Benutzerwahl (z. B. eigenes Wallpaper) bleibt erhalten
 ls /etc/sddm.conf.d/  # keine zz-silent-theme.conf

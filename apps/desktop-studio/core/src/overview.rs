@@ -154,7 +154,10 @@ impl Overview {
                 State::Differs
             };
             Row { id: s.id, label: s.label, current: join(&current), expected: join(&expected), state }
-        }).collect();
+        })
+        // Auf MikOS: was die Vorgaben nicht nennen und was auch nicht eingestellt ist (Kvantum), steht nicht in der Liste
+        .filter(|r: &Row| !(defaults.is_some() && r.state == State::Plain && r.current.is_empty()))
+        .collect();
 
         Self {
             mikos: defaults.is_some(),
@@ -175,9 +178,9 @@ impl Overview {
         self.rows.iter().filter(|r| r.state == State::Unset).count()
     }
 
-    /// Entspricht jede Einstellung der Vorgabe?
+    /// Entspricht jede Einstellung der Vorgabe? Einstellungen ohne Vorgabe zählen nicht mit.
     pub fn all_match(&self) -> bool {
-        self.mikos && self.rows.iter().all(|r| r.state == State::Match)
+        self.mikos && self.rows.iter().all(|r| matches!(r.state, State::Match | State::Plain))
     }
 
     /// Der Stand in einem Satz – derselbe Text in der Oberfläche und in der Textausgabe.
@@ -277,12 +280,11 @@ mod tests {
         d.write("etc/os-release", "NAME=\"MikOS\"\nPRETTY_NAME=\"MikOS\"\nID=mikos\n");
         d.write("home/.config/kdeglobals", "[KDE]\nLookAndFeelPackage=org.mikos.desktop\n");
         d.write("home/.config/kdedefaults/kdeglobals",
-                "[General]\nColorScheme=ColloidDarkNord\n[Icons]\nTheme=MikOS-Dark\n[KDE]\nwidgetStyle=kvantum\n");
-        d.write("home/.config/kdedefaults/plasmarc", "[Theme]\nname=Colloid-dark-nord\n");
+                "[General]\nColorScheme=MikOSDark\n[Icons]\nTheme=MikOS-Dark\n[KDE]\nwidgetStyle=Breeze\n");
+        d.write("home/.config/kdedefaults/plasmarc", "[Theme]\nname=MikOS\n");
         d.write("home/.config/kdedefaults/kcminputrc", "[Mouse]\ncursorTheme=MikOS-Schnee\n");
         d.write("home/.config/kdedefaults/kwinrc",
-                "[org.kde.kdecoration2]\nlibrary=org.kde.kwin.aurorae\ntheme=kwin4_decoration_qml_plastik\n");
-        d.write("home/.config/Kvantum/kvantum.kvconfig", "[General]\ntheme=ColloidNordDark\n");
+                "[org.kde.kdecoration2]\nlibrary=org.kde.breeze\ntheme=Breeze\n");
         d.write("home/.config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Colloid-Dark-Nord\n");
         d
     }
@@ -307,14 +309,14 @@ mod tests {
     fn eigene_wahl_des_benutzers_geht_vor_und_wird_als_abweichung_gezeigt() {
         let d = mikos_system("eigen");
         d.write("home/.config/kdeglobals", "[General]\nColorScheme=BreezeLight\n[KDE]\nLookAndFeelPackage=org.mikos.desktop\n");
-        d.write("home/.config/kwinrc", "[org.kde.kdecoration2]\ntheme=Breeze\n");
+        d.write("home/.config/kwinrc", "[org.kde.kdecoration2]\ntheme=Oxygen\n");
         let o = Overview::read(&d.env());
         let row = |id: &str| o.rows.iter().find(|r| r.id == id).unwrap().clone();
         assert_eq!(row("color-scheme").state, State::Differs);
         assert_eq!(row("color-scheme").current, "BreezeLight");
-        assert_eq!(row("color-scheme").expected, "ColloidDarkNord");
+        assert_eq!(row("color-scheme").expected, "MikOSDark");
         // Bibliothek kommt weiter aus dem Global Theme, das Theme vom Benutzer
-        assert_eq!(row("decoration").current, "org.kde.kwin.aurorae / Breeze");
+        assert_eq!(row("decoration").current, "org.kde.breeze / Oxygen");
         assert_eq!(row("decoration").state, State::Differs);
         assert_eq!(row("icons").state, State::Match);
         assert_eq!(o.deviations(), 2);
@@ -327,11 +329,13 @@ mod tests {
         let d = Dir::new("systemweit");
         d.write("usr/share/mikos/defaults.conf", &repo_defaults());
         d.write("etc/xdg/kdeglobals", "[KDE]\nLookAndFeelPackage=org.mikos.desktop\n");
-        d.write("etc/xdg/Kvantum/kvantum.kvconfig", "[General]\ntheme=ColloidNordDark\n");
+        d.write("etc/xdg/Kvantum/kvantum.kvconfig", "[General]\ntheme=Eigenes\n");
         let o = Overview::read(&d.env());
         let row = |id: &str| o.rows.iter().find(|r| r.id == id).unwrap().clone();
         assert_eq!(row("look-and-feel").state, State::Match);
-        assert_eq!(row("kvantum").state, State::Match);
+        // Kvantum nennen die Vorgaben nicht mehr: Ein eingestelltes Theme wird gezeigt, aber nicht verglichen
+        assert_eq!(row("kvantum").state, State::Plain);
+        assert_eq!(row("kvantum").current, "Eigenes");
         assert_eq!(row("icons").state, State::Unset);
         assert_eq!(row("icons").current, "");
         assert_eq!(o.system_name, "Linux");
@@ -377,7 +381,9 @@ mod tests {
         assert_eq!(first["label"], "Globales Design");
         assert_eq!(first["current"], "org.mikos.desktop");
         assert_eq!(first["state"], "match");
-        assert_eq!(v.as_array().unwrap().len(), SETTINGS.len());
+        // alle Einstellungen außer Kvantum: Die Vorgaben nennen es nicht, und eingestellt ist auch keines
+        assert_eq!(v.as_array().unwrap().len(), SETTINGS.len() - 1);
+        assert!(v.as_array().unwrap().iter().all(|r| r["id"] != "kvantum"));
     }
 
     /// Die Vorgaben-Datei und das Global Theme im Repo müssen zu dem passen, was die Übersicht
@@ -386,7 +392,7 @@ mod tests {
     #[test]
     fn passt_zu_vorgaben_datei_und_global_theme_im_repo() {
         let defaults = Defaults::parse(&repo_defaults());
-        for s in SETTINGS {
+        for s in SETTINGS.iter().filter(|s| s.id != "kvantum") {
             for key in s.defaults {
                 assert!(defaults.get(key).is_some(), "{}: Schlüssel {key} fehlt in branding/defaults.conf", s.label);
             }

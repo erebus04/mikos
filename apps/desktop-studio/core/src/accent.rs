@@ -6,9 +6,10 @@
 //!    Akzentfarbe selbst hinein (`plasma-apply-colorscheme --accent-color`); damit sie einen
 //!    späteren Wechsel des Farbschemas übersteht, steht sie zusätzlich in `kdeglobals`
 //!    (`[General] AccentColor`) – dort liest Plasma sie beim nächsten Anwenden.
-//! 2. **Qt-Programme** zeichnet auf MikOS Kvantum, und dessen Themes haben ihre Farben fest
-//!    eingebaut. Deshalb entsteht aus dem Kvantum-Theme der Vorgaben eine Kopie im Benutzerordner
-//!    ([`GENERATED`]), in der die Akzentfarbe ersetzt ist.
+//! 2. **Qt-Programme** zeichnet auf MikOS Breeze, das dem Farbschema folgt – dafür ist nichts weiter
+//!    zu tun. Nennen die Vorgaben dagegen ein Kvantum-Theme (`KVANTUM_DIR`; bis zum 15.12.2026 war das
+//!    bei MikOS so), hat dieses seine Farben fest eingebaut: Dann entsteht daraus eine Kopie im
+//!    Benutzerordner ([`GENERATED`]), in der die Akzentfarbe ersetzt ist.
 //! 3. **GTK-Programme und die Ordner der Icons** haben die Farbe der Vorgaben fest eingebaut und
 //!    bleiben, wie sie sind.
 
@@ -227,6 +228,8 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, co
                     None => " Qt-Programme übernehmen sie nach einem Neustart des Programms.".to_string(),
                     Some(why) => format!(" Das Kvantum-Theme für Qt-Programme ließ sich nicht einstellen ({why})."),
                 },
+                // ohne Kvantum in den Vorgaben folgen Qt-Programme dem Farbschema – dazu ist nichts zu sagen
+                None if made.is_empty() && defaults.is_none_or(|d| d.get("KVANTUM_DIR").is_none()) => String::new(),
                 None if made.is_empty() => " Qt-Programme behalten ihre Farbe (kein Kvantum-Theme der MikOS-Vorgaben gefunden).".to_string(),
                 None => format!(" Qt-Programme behalten ihre Farbe: Eingestellt ist das Kvantum-Theme „{current}“, nicht das der MikOS-Vorgaben."),
             }
@@ -394,6 +397,22 @@ mod tests {
         let mut r = RecordingRunner::default();
         assert!(reset(&mut r, &env, Some(&d)).0);
         assert_eq!(r.calls.len(), 2);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Ohne Kvantum in den Vorgaben (MikOS seit dem 15.12.2026): Die Farbe geht an Plasma, es entsteht
+    /// kein Kvantum-Theme, und der Text sagt nichts über Qt-Programme, die angeblich ihre Farbe behalten.
+    #[test]
+    fn ohne_kvantum_in_den_vorgaben() {
+        let (env, root) = scratch("breeze");
+        fs::write(&env.defaults_file, "ACCENT_COLOR=\"#6CB4EE\"\nCOLOR_SCHEME=\"Nordlicht\"\nWIDGET_STYLE=\"Breeze\"\n").unwrap();
+        let d = Defaults::load(&env.defaults_file).unwrap();
+        let mut r = RecordingRunner::default();
+        let (ok, text) = apply(&mut r, &env, Some(&d), "#bf616a");
+        assert!(ok, "{text}");
+        assert!(!text.contains("Kvantum") && !text.contains("behalten ihre Farbe"), "{text}");
+        assert!(r.calls.iter().all(|c| !c.join(" ").contains("Kvantum")), "{:?}", r.calls);
+        assert!(!env.config_home.join("Kvantum").join(GENERATED).exists());
         fs::remove_dir_all(root).unwrap();
     }
 }

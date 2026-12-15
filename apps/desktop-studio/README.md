@@ -219,7 +219,8 @@ Fassung 0.7:
 Fassung 0.6 (Stand 0.6.1):
 
 - **Hell oder dunkel** (Theme-Seite) – schaltet zwischen den beiden Darstellungen von MikOS um:
-  Farbschema, Plasma-Stil, Icons, Kvantum und GTK nach den `LIGHT_`-Werten der Vorgaben
+  Farbschema, Plasma-Stil, Icons und GTK (und Kvantum, falls die Vorgaben eines nennen – MikOS seit
+  0.32 nicht mehr) nach den `LIGHT_`-Werten der Vorgaben
   (docs/VORGABEN.md); Globales Design, Anwendungsstil, Mauszeiger, Fensterrahmen, Wallpaper und
   Leisten bleiben. Vorher wird geprüft, ob alle Teile installiert sind. Mitgezogen werden die
   Kopien, die `mikos-look` für GTK-4- und Flatpak-Programme anlegt: `~/.config/gtk-4.0` (nur wenn
@@ -233,11 +234,12 @@ Fassung 0.6 (Stand 0.6.1):
   Theme: die Farbe der Vorgaben (`ACCENT_COLOR`), Vorschläge aus der Nord-Palette oder eine
   beliebige. Plasma rechnet sie ins Farbschema ein (`plasma-apply-colorscheme --accent-color`);
   damit sie einen Wechsel des Schemas übersteht, steht sie in `kdeglobals`
-  (`[General] AccentColor`). Für Qt-Programme entsteht aus dem Kvantum-Theme der Vorgaben
-  (`KVANTUM_DIR`) eine Fassung in dieser Farbe unter `~/.config/Kvantum/MikOSAkzent` – die
+  (`[General] AccentColor`). Qt-Programme zeichnet auf MikOS Breeze, das dem Farbschema folgt.
+  Nur wenn die Vorgaben ein Kvantum-Theme nennen (`KVANTUM_DIR`, bei MikOS bis zum 15.12.2026),
+  entsteht daraus eine Fassung in dieser Farbe unter `~/.config/Kvantum/MikOSAkzent` – die
   Vorlage im System bleibt unberührt. GTK-Programme und die Ordner-Icons haben ihre Farbe fest
   eingebaut und bleiben, wie sie sind. Zurücknehmen löscht den Eintrag in `kdeglobals`, rechnet
-  die Farbe der Vorgaben wieder ein und stellt Kvantum auf die Vorlage zurück.
+  die Farbe der Vorgaben wieder ein (und stellt ein erzeugtes Kvantum-Theme auf die Vorlage zurück).
 
 - **Allgemein** – Kommt das Fenster wieder nach vorn, lesen Übersicht und offene Seite den Stand
   des Systems neu ein. Läuft die App nicht in einer Plasma-Sitzung (`$XDG_CURRENT_DESKTOP` nennt

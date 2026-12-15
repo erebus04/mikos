@@ -9,7 +9,7 @@ MIKOS_DIR="${MIKOS_DIR:-$HOME/MikOS}"
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 LNF=/usr/share/plasma/look-and-feel/org.mikos.desktop/contents/defaults
-PANEL=/usr/share/plasma/desktoptheme/Colloid-dark-nord/widgets/panel-background.svgz
+PANEL=/usr/share/plasma/desktoptheme/MikOS/widgets/panel-background.svgz
 
 row() { printf '  %-22s %s\n' "$1" "$2"; }
 rd()  { kreadconfig6 --file "$1" --group "$2" --key "$3" 2>/dev/null; }
@@ -75,15 +75,10 @@ echo "Design im Paket (Vorgabe)"
 row "Vorgaben-Datei" "$(grep -hs '^MIKOS_DEFAULTS_VERSION=' /usr/share/mikos/defaults.conf | cut -d= -f2 | tr -d '"' | sed 's/^/Fassung /' || true)"
 row "Fensterdekoration" "$(lnf '[kwinrc][org.kde.kdecoration2]' library) / $(lnf '[kwinrc][org.kde.kdecoration2]' theme)"
 if [[ -f "$PANEL" ]]; then
-  if zcat "$PANEL" 2>/dev/null | grep -q 'current-color-scheme-2\|id="style22"'; then
-    row "Leisten-Grafik" "ALT (helle Leiste) – mikos-theme-kde ist nicht aktuell"
-  else
-    row "Leisten-Grafik" "korrigiert (Fensterfarbe)"
-  fi
+  row "Plasma-Stil MikOS" "installiert ($(pacman -Q mikos-stil 2>/dev/null | cut -d' ' -f2))"
 else
-  row "Leisten-Grafik" "nicht installiert"
+  row "Plasma-Stil MikOS" "nicht installiert"
 fi
-row "Theme-Version" "$(grep -m1 '^X-KDE-PluginInfo-Version=' /usr/share/plasma/desktoptheme/Colloid-dark-nord/metadata.desktop 2>/dev/null | cut -d= -f2)"
 
 echo "Aktiv für $(id -un)"
 row "Globales Design" "$(rd kdeglobals KDE LookAndFeelPackage)"
@@ -94,10 +89,9 @@ row "Plasma-Stil" "$(rd plasmarc Theme name)"
 row "Dekoration (wirksam)" "$(rd kwinrc org.kde.kdecoration2 library) / $(rd kwinrc org.kde.kdecoration2 theme)"
 own="$(grep -A3 '^\[org.kde.kdecoration2\]' "$CFG/kwinrc" 2>/dev/null | grep -E '^(library|theme)=' | tr '\n' ' ')"
 row "  eigene Einstellung" "${own:-keine (folgt dem Design)}"
-row "Kvantum" "$(grep -m1 '^theme=' "$CFG/Kvantum/kvantum.kvconfig" 2>/dev/null | cut -d= -f2)"
 row "Startbild n. Anmeldung" "$(rd ksplashrc KSplash Engine) / $(rd ksplashrc KSplash Theme)"
 shadow=""
-for p in "$DATA/plasma/desktoptheme/Colloid-dark-nord" "$DATA/color-schemes/ColloidDarkNord.colors" "$DATA/aurorae/themes/Colloid-dark-nord" "$DATA/icons/Colloid-Nord-Dark"; do
+for p in "$DATA/plasma/desktoptheme/MikOS" "$DATA/color-schemes/MikOSDark.colors" "$DATA/color-schemes/MikOSLight.colors" "$DATA/icons/MikOS-Dark"; do
   [[ -e "$p" ]] && shadow+="${p#"$HOME"/} "
 done
 row "Überdeckende Kopien" "${shadow:-keine}"

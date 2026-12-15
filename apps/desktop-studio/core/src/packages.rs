@@ -27,10 +27,8 @@ pub struct Missing {
 /// Sicher bekannte Pakete: Einstellung, Name (genau oder als Anfang mit `*`), Paket.
 const KNOWN: &[(&str, &str, &str)] = &[
     // MikOS
-    ("color-scheme", "Colloid*", "mikos-theme-kde"),
-    ("plasma-theme", "Colloid*", "mikos-theme-kde"),
-    ("kvantum", "Colloid*", "mikos-theme-kde"),
-    ("decoration", "*__aurorae__svg__Colloid*", "mikos-theme-kde"),
+    ("color-scheme", "MikOS*", "mikos-settings"),
+    ("plasma-theme", "MikOS", "mikos-stil"),
     ("gtk-theme", "Colloid*", "mikos-theme-gtk"),
     ("icons", "MikOS*", "mikos-symbole"),
     ("cursor", "MikOS*", "mikos-symbole"),
@@ -166,6 +164,8 @@ mod tests {
         assert!(matches("breeze", "breeze") && !matches("breeze", "breeze-dark"));
         let mut r = RecordingRunner::default();
         assert_eq!(package_for(&mut r, "icons", "MikOS-Dark").as_deref(), Some("mikos-symbole"));
+        assert_eq!(package_for(&mut r, "color-scheme", "MikOSLight").as_deref(), Some("mikos-settings"));
+        assert_eq!(package_for(&mut r, "plasma-theme", "MikOS").as_deref(), Some("mikos-stil"));
         assert_eq!(package_for(&mut r, "cursor", "MikOS-Nacht").as_deref(), Some("mikos-symbole"));
         assert_eq!(package_for(&mut r, "gtk-theme", "Breeze-Dark").as_deref(), Some("breeze-gtk"));
         assert!(r.calls.is_empty(), "bekannte Pakete ohne Nachfrage");
