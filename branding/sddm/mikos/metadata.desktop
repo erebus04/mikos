@@ -1,0 +1,15 @@
+[SddmGreeterTheme]
+Name=MikOS
+Description=Anmeldebildschirm von MikOS: Sperrbild mit Uhr, Anmeldung mit Benutzerbild, Sitzung, Tastatur und Ein/Aus
+Author=MikOS
+Copyright=MikOS, GPL-3.0-or-later
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=1.0
+Website=https://github.com/erebus04/mikos
+Screenshot=backgrounds/mikos.png
+MainScript=Main.qml
+ConfigFile=configs/mikos.conf
+Theme-Id=mikos
+Theme-API=2.0
+QtVersion=6
