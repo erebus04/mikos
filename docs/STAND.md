@@ -20,7 +20,7 @@ OnlyOffice und Orca Slicer kommen als Flatpak.
 |---|---|
 | `erebus04/mikos` | Quelltext: Design, Werkzeuge (`bin/`), Paketbeschreibungen (`packages/`), MikOS Cockpit (`apps/desktop-studio`), ISO-Profil und Installer (`iso/`), Dokumente |
 | `erebus04/mikos-repo` | Bauabläufe (GitHub Actions), eigene Bauanleitungen fremder Software (`pakete/`), Prüfskripte; Ergebnisse als Releases |
-| `erebus04/Colloid-kde`, `Colloid-gtk-theme`, `Colloid-icon-theme`, `SilentSDDM` | Forks; MikOS-Anpassungen im Zweig `mikos` |
+| `erebus04/Colloid-kde`, `Colloid-gtk-theme`, `SilentSDDM` | Forks; MikOS-Anpassungen im Zweig `mikos` (der Fork `Colloid-icon-theme` wird seit dem 15.12. nicht mehr gebraucht) |
 | `erebus04/vela` | Fork von Vela; `main` folgt dem Original (die deutsche Übersetzung ist dort aufgenommen) |
 
 Gearbeitet wird auf `main`. In `mikos-repo` bleibt zusätzlich `probe-arch` (Probe-Skripte mit
@@ -62,7 +62,7 @@ von Hand, auf Wunsch verschlüsselt), `iso.yml` (ISO, **nur auf Mikes Wunsch**),
 | System | Kernel & Start, Hardware (Treiber, Energie und Akku), Aktualisierungen, Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
 | Drucker, Vela, Info | wie gehabt |
 
-**Eigene Symbole und Mauszeiger** (seit 15.12.): `MikOS-Dark`/`MikOS-Light` und die Zeiger `MikOS-Schnee` (Vorgabe)/`MikOS-Nacht` aus dem Paket `mikos-symbole` – Ordner und Orte, 28 Ordner-Themen, Geräte, 14 Programme, Helium, Dateitypen, Embleme, Dialoge, dazu Leiste, Aktionen und Einstellungen als Linie, die dem Farbschema folgt. Colloid-Icons (`mikos-icons`) gehören nicht mehr zum System; der Rest erbt von Breeze. Einzelheiten: [SYMBOLE.md](SYMBOLE.md).
+**Eigene Symbole und Mauszeiger** (seit 15.12.): `MikOS-Dark`/`MikOS-Light` und die Zeiger `MikOS-Schnee` (Vorgabe)/`MikOS-Nacht` aus dem Paket `mikos-symbole` – Ordner und Orte, 28 Ordner-Themen, Geräte, 14 Programme, Helium, Dateitypen, Embleme, Dialoge, dazu Leiste, Aktionen und Einstellungen als Linie, die dem Farbschema folgt. Das Paket `mikos-icons` (Colloid-Icons) ist entfernt; der Rest erbt von Breeze. Einzelheiten: [SYMBOLE.md](SYMBOLE.md).
 
 Dazu `mikos-cockpit --hinweis`: Symbol in der Taskleiste, wenn Aktualisierungen anstehen
 (Autostart in Plasma).

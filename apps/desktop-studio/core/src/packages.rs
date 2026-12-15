@@ -32,9 +32,7 @@ const KNOWN: &[(&str, &str, &str)] = &[
     ("kvantum", "Colloid*", "mikos-theme-kde"),
     ("decoration", "*__aurorae__svg__Colloid*", "mikos-theme-kde"),
     ("gtk-theme", "Colloid*", "mikos-theme-gtk"),
-    ("icons", "Colloid*", "mikos-icons"),
     ("icons", "MikOS*", "mikos-symbole"),
-    ("cursor", "Colloid*", "mikos-icons"),
     ("cursor", "MikOS*", "mikos-symbole"),
     ("look-and-feel", "org.mikos.desktop", "mikos-settings"),
     // KDE
@@ -167,7 +165,6 @@ mod tests {
         assert!(matches("*__aurorae__svg__Colloid*", "org.kde.kwin.aurorae / __aurorae__svg__Colloid-dark-round"));
         assert!(matches("breeze", "breeze") && !matches("breeze", "breeze-dark"));
         let mut r = RecordingRunner::default();
-        assert_eq!(package_for(&mut r, "icons", "Colloid-Nord-Light").as_deref(), Some("mikos-icons"));
         assert_eq!(package_for(&mut r, "icons", "MikOS-Dark").as_deref(), Some("mikos-symbole"));
         assert_eq!(package_for(&mut r, "cursor", "MikOS-Nacht").as_deref(), Some("mikos-symbole"));
         assert_eq!(package_for(&mut r, "gtk-theme", "Breeze-Dark").as_deref(), Some("breeze-gtk"));
@@ -200,9 +197,9 @@ mod tests {
     #[test]
     fn installieren_mit_festem_aufruf() {
         let mut r = RecordingRunner::default();
-        let (ok, text) = install(&mut r, &["mikos-icons".to_string(), "breeze".to_string()]);
+        let (ok, text) = install(&mut r, &["mikos-symbole".to_string(), "breeze".to_string()]);
         assert!(ok, "{text}");
-        assert_eq!(r.calls[0].join(" "), "pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar mikos-icons breeze");
+        assert_eq!(r.calls[0].join(" "), "pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar mikos-symbole breeze");
         let (ok, text) = install(&mut r, &["--config=/x".to_string()]);
         assert!(!ok && text.contains("kein gültiger Paketname"));
         assert!(!install(&mut r, &[]).0);

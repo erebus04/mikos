@@ -78,7 +78,7 @@ Gilt für Desktop Studio und jedes andere Werkzeug, das am Aussehen dreht.
 
 ```bash
 mikos-look            # meldet keine beiseitegelegten Dateien
-pacman -Qkk mikos-settings mikos-sddm mikos-theme-kde mikos-theme-gtk mikos-icons mikos-desktop
+pacman -Qkk mikos-settings mikos-sddm mikos-theme-kde mikos-theme-gtk mikos-symbole mikos-desktop
                       # keine veränderten Paketdateien
 mikos-update          # Benutzerwahl (z. B. eigenes Wallpaper) bleibt erhalten
 ls /etc/sddm.conf.d/  # keine zz-silent-theme.conf

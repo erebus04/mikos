@@ -2,9 +2,8 @@
 
 MikOS hat seit dem 15.12.2026 ein eigenes Symbol-Thema, **MikOS-Dark** und **MikOS-Light**, und zwei
 eigene Mauszeiger, **MikOS-Schnee** und **MikOS-Nacht** (alles im Paket `mikos-symbole`). Das Thema
-bringt mit, was MikOS selbst zeichnet – alles andere erbt es von Breeze. Colloid-Nord (Paket
-`mikos-icons`) gehört seit dem zweiten Schritt nicht mehr zum System; das Paket bleibt in der Quelle,
-falls ein gespeichertes Thema es noch nennt. Fremde Programme (Firefox, FreeCAD, OnlyOffice …)
+bringt mit, was MikOS selbst zeichnet – alles andere erbt es von Breeze. Die Colloid-Icons (früher
+Paket `mikos-icons`) sind seit dem 15.12.2026 entfernt. Fremde Programme (Firefox, FreeCAD, OnlyOffice …)
 behalten ihr eigenes Symbol.
 
 ## Die Idee

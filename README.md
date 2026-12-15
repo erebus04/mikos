@@ -20,7 +20,7 @@ der Git-Geschichte.)
 | `packages/mikos-settings/` | Branding, Plymouth-Theme, Global Theme, Werkzeuge `mikos-update`, `mikos-look`, `mikos-apply`, `mikos-info`, fish mit fastfetch |
 | `packages/mikos-desktop/` | Meta-Paket: Plasma (ohne Discover), Design, Standardsoftware, Drucken, Firewall |
 | `packages/mikos-boot/` | Meta-Paket für Snapper und Snapshots im Bootmenü (Limine) |
-| `packages/mikos-theme-kde/`, `mikos-theme-gtk/` | Colloid in der Nord-Variante (aus den Forks `Colloid-kde`, `Colloid-gtk-theme`, Branch `mikos`); `mikos-icons/` (Colloid-Icons) gehört nicht mehr zum System |
+| `packages/mikos-theme-kde/`, `mikos-theme-gtk/` | Colloid in der Nord-Variante (aus den Forks `Colloid-kde`, `Colloid-gtk-theme`, Branch `mikos`) |
 | `packages/mikos-sddm/` | Anmeldebildschirm SilentSDDM mit MikOS-Preset (aus Fork `SilentSDDM`, Branch `mikos`) |
 | `packages/mikos-vela/` | Vela, eine eigenständige Desktop-Umgebung, als zweite Sitzung neben Plasma (aus Fork `vela`, Stand `main`) – zum Testen; installieren über MikOS Cockpit |
 | `branding/` | Logo, Wortmarken, Plymouth-Theme, Farbschema, Wallpaper, Global Theme, `defaults.conf` |
