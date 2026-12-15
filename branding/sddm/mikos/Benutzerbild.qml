@@ -11,6 +11,8 @@ Item {
     property string schrift: "Inter"
 
     readonly property bool hatBild: foto.status === Image.Ready
+    // Das allgemeine Gesicht von SDDM (faces/.face.icon) zeigt niemanden: dann lieber die Anfangsbuchstaben
+    readonly property bool allgemein: /\/faces\/\.face\.icon$/.test(quelle)
 
     Rectangle {
         id: grund
@@ -37,7 +39,7 @@ Item {
     Image {
         id: foto
         anchors.fill: parent
-        source: bild.quelle === "" ? "" : (bild.quelle.startsWith("/") ? "file://" + bild.quelle : bild.quelle)
+        source: bild.quelle === "" || bild.allgemein ? "" : (bild.quelle.startsWith("/") ? "file://" + bild.quelle : bild.quelle)
         sourceSize: Qt.size(width * 2, height * 2)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

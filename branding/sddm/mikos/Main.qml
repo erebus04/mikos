@@ -87,6 +87,7 @@ Rectangle {
     }
 
     Connections {
+        id: sddmVerbindung
         target: sddm
         function onLoginFailed() {
             root.beschaeftigt = false
@@ -215,51 +216,18 @@ Rectangle {
         Column {
             id: mitte
             anchors.centerIn: parent
-            anchors.verticalCenterOffset: (root.tastaturAn ? -140 : -30) * root.s
+            anchors.verticalCenterOffset: (root.tastaturAn ? -150 : (userModel.count > 1 ? 0 : -30)) * root.s
             spacing: 14 * root.s
             Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 200 } }
 
-            // Benutzer: der gewählte groß in der Mitte, weitere klein daneben
-            Row {
+            // Der gewählte Benutzer groß in der Mitte; weitere Benutzer klein unter der Anmeldung (siehe unten)
+            Benutzerbild {
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 22 * root.s
-                Repeater {
-                    id: benutzerListe
-                    model: userModel
-                    delegate: Item {
-                        id: eintrag
-                        required property int index
-                        required property string name
-                        required property string realName
-                        required property string icon
-                        required property bool needsPassword
-                        readonly property bool gewaehlt: index === root.benutzerIndex
-                        readonly property string anzeige: realName !== "" ? realName : name
-                        onGewaehltChanged: if (gewaehlt) root.aktuell = eintrag
-                        Component.onCompleted: if (gewaehlt) root.aktuell = eintrag
-                        // Bei vielen Benutzern nur die Nachbarn zeigen
-                        visible: Math.abs(index - root.benutzerIndex) <= 2
-                        width: (gewaehlt ? 120 : 72) * root.s
-                        height: 120 * root.s
-                        Behavior on width { NumberAnimation { duration: 180 } }
-                        Benutzerbild {
-                            anchors.centerIn: parent
-                            width: parent.width; height: width
-                            quelle: eintrag.icon
-                            name: eintrag.anzeige
-                            farben: root.farben
-                            schrift: root.schrift
-                            opacity: eintrag.gewaehlt ? 1 : (bildMaus.containsMouse ? 0.7 : 0.35)
-                        }
-                        MouseArea {
-                            id: bildMaus
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: eintrag.gewaehlt ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onClicked: { root.benutzerIndex = eintrag.index; passwort.text = ""; root.meldung = ""; passwort.forceActiveFocus() }
-                        }
-                    }
-                }
+                width: 120 * root.s; height: width
+                quelle: root.aktuell ? root.aktuell.icon : ""
+                name: root.aktuell ? root.aktuell.anzeige : ""
+                farben: root.farben
+                schrift: root.schrift
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -382,6 +350,66 @@ Rectangle {
                 color: root.meldung !== "" ? (root.meldungIstFehler ? root.farben.error : root.farben.text) : root.farben.warning
                 font.family: root.schrift
                 font.pixelSize: 13 * root.s
+            }
+
+            // Weitere Benutzer: klein, mit Namen; ein Klick wählt. Die Liste enthält alle, der gewählte ist
+            // ausgeblendet (er steht oben groß). Bei vielen Benutzern nur die Nachbarn des gewählten.
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                topPadding: 18 * root.s
+                spacing: 18 * root.s
+                visible: userModel.count > 1 && !root.beschaeftigt
+                Repeater {
+                    id: benutzerListe
+                    model: userModel
+                    delegate: Item {
+                        id: eintrag
+                        required property int index
+                        required property string name
+                        required property string realName
+                        required property string icon
+                        required property bool needsPassword
+                        readonly property bool gewaehlt: index === root.benutzerIndex
+                        readonly property string anzeige: realName !== "" ? realName : name
+                        onGewaehltChanged: if (gewaehlt) root.aktuell = eintrag
+                        Component.onCompleted: if (gewaehlt) root.aktuell = eintrag
+                        visible: !gewaehlt && Math.abs(index - root.benutzerIndex) <= 3
+                        width: 76 * root.s
+                        height: 76 * root.s
+                        opacity: bildMaus.containsMouse || bildMaus.activeFocus ? 1 : 0.7
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                        Benutzerbild {
+                            id: kleinesBild
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 48 * root.s; height: width
+                            quelle: eintrag.icon
+                            name: eintrag.anzeige
+                            farben: root.farben
+                            schrift: root.schrift
+                        }
+                        Text {
+                            anchors.top: kleinesBild.bottom
+                            anchors.topMargin: 6 * root.s
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: parent.width + 14 * root.s
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            text: eintrag.anzeige
+                            color: root.farben.text
+                            font.family: root.schrift
+                            font.pixelSize: 12 * root.s
+                        }
+                        MouseArea {
+                            id: bildMaus
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            Accessible.role: Accessible.Button
+                            Accessible.name: eintrag.anzeige
+                            onClicked: { root.benutzerIndex = eintrag.index; passwort.text = ""; root.meldung = ""; passwort.forceActiveFocus() }
+                        }
+                    }
+                }
             }
         }
 
