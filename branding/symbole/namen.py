@@ -137,7 +137,7 @@ AKT = [
  ("bookmarks", A["Merken"], ["non-starred", "rating-unrated", "favorite", "emblem-favorite-symbolic", "bookmarks-bookmarked", "favorites"]),
  ("view-filter", A["Filtern"], ["filter"]),
  ("view-sort", A["Sortieren"], ["view-sort-ascending", "view-sort-descending"]),
- ("view-list-icons", A["Symbole"], ["view-grid", "applications-all-symbolic"]),
+ ("view-list-icons", A["Symbole"], ["view-grid", "applications-all", "applications-other"]),
  ("view-list-details", A["Liste"], ["view-list-tree", "view-list-text"]),
  ("view-fullscreen", A["Vollbild"], ["zoom-fit-best"]),
  ("download", A["Herunterladen"], ["document-import", "edit-download", "folder-download-symbolic", "folder-downloads-symbolic"]),
@@ -147,7 +147,7 @@ AKT = [
  ("view-history", A["Verlauf"], ["document-open-recent", "clock", "chronometer", "appointment-new", "preferences-system-time", "folder-recent-symbolic"]),
  ("application-menu", A["Menü"], ["open-menu", "format-justify-fill"]),
  ("overflow-menu", A["Mehr"], ["view-more", "view-more-horizontal", "overflow-menu-horizontal"]),
- ("configure", A["Einstellungen"], ["settings-configure", "tools", "games-config-options", "preferences-other", "preferences", "applications-system-symbolic"]),
+ ("configure", A["Einstellungen"], ["settings-configure", "tools", "games-config-options", "preferences-other", "preferences", "applications-system"]),
  ("object-locked", A["Sperren"], ["lock", "system-lock-screen", "preferences-desktop-user-password"]),
  ("help-about", A["Info"], ["help-hint", "showinfo", "documentinfo", "dialog-information-symbolic"]),
  ("help-contents", A["Hilfe"], ["system-help", "help-browser", "help-contextual", "dialog-question-symbolic"]),
@@ -160,10 +160,34 @@ AKT = [
  ("mail-send", M["mail-send"], []),
  ("mail-message", M["mail-message"], ["mail-unread", "mail-read", "view-pim-mail", "mail-message-new"]),
 ]
+AKT += [("view-split-left-right", [("p", "M12 12h40a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z"), ("s", "M32 12v40")], ["view-split-top-bottom", "view-right-new", "view-left-new"])]
 AKT += [(n, M[n], []) for n in ("go-down", "go-first", "go-last", "go-jump", "arrow-left", "arrow-right", "arrow-up", "arrow-down", "window-maximize", "window-minimize",
                                "window-restore", "window-new", "view-restore", "zoom-out", "zoom-original", "media-playback-start", "media-playback-pause", "media-playback-stop",
                                "media-skip-forward", "media-skip-backward", "media-seek-forward", "media-seek-backward", "media-record", "media-eject", "system-shutdown",
                                "system-reboot", "system-log-out", "system-run", "folder-new", "edit-select-all", "edit-clear", "document-properties")]
+
+# Aktionen stehen auch auf Knöpfen, die gerade nichts tun können (Zurück ohne Verlauf, Einfügen ohne Inhalt). Für
+# solche Knöpfe nimmt Breeze die Farben des ausgegrauten Zustands, und dort ist die Akzentfarbe fast die des
+# Hintergrunds: Was in der Akzentfarbe gezeichnet ist, verschwindet (gesehen am 15.12.2026 in Dolphin: vom Pfeil
+# „Zurück“ blieb nur der Strich). Deshalb trägt bei Aktionen die Textfarbe alles, was man zum Erkennen braucht;
+# die Akzentfarbe bekommt nur, was fehlen darf. AKZENT nennt die Aktionen, deren zweite Form so ein Beiwerk ist;
+# TAUSCH die, bei denen die Formen dafür die Rollen tauschen (der Schaft des Pfeils darf fehlen, die Spitze nicht).
+AKZENT = {"document-new", "document-open", "document-save", "edit-copy", "edit-paste", "edit-delete", "document-edit", "view-refresh", "go-home",
+          "zoom-in", "zoom-out", "zoom-original", "document-print", "view-sort", "view-list-icons", "view-list-details", "view-fullscreen", "download", "upload",
+          "insert-link", "view-preview", "application-menu", "configure", "object-locked", "object-unlocked", "go-first", "go-last", "window-restore",
+          "window-new", "view-restore", "media-skip-forward", "media-skip-backward", "media-seek-forward", "media-seek-backward", "media-eject", "im-user",
+          "view-calendar", "folder-new", "mail-send", "mail-message", "edit-select-all", "edit-clear", "document-properties", "view-split-left-right"}
+TAUSCH = {"go-previous", "go-next", "go-up", "go-down", "system-log-out", "system-run"}
+
+
+def aktion(name, teile):
+    """Die Teile einer Aktion so, dass sie auch ausgegraut erkennbar bleibt (siehe oben)."""
+    if name in TAUSCH:
+        return [({"p": "s", "s": "p"}.get(a, a), d) for a, d in teile]
+    if name in AKZENT:
+        return teile
+    return [({"s": "p", "d": "dt"}.get(a, a), d) for a, d in teile]
+
 
 # --- Bereiche der Systemeinstellungen (Linie ohne Kachel): Datei -> (Teile, weitere Namen) ---------------
 BEREICHE = [
@@ -171,7 +195,7 @@ BEREICHE = [
  ("preferences-desktop-color", M["palette"], ["preferences-desktop-theme", "preferences-desktop-theme-global", "preferences-desktop-plasma-theme", "preferences-desktop-theme-applications"]),
  ("preferences-desktop-wallpaper", M["image"], ["preferences-desktop-screensaver"]),
  ("preferences-system-windows", M["window"], ["preferences-system-windows-behavior", "preferences-system-windows-actions", "preferences-desktop-theme-windowdecorations"]),
- ("preferences-desktop-locale", M["sprache"], ["preferences-desktop-online-accounts", "preferences-online-accounts", "applications-internet-symbolic"]),
+ ("preferences-desktop-locale", M["sprache"], ["preferences-desktop-online-accounts", "preferences-online-accounts", "applications-internet", "applications-network"]),
  ("preferences-desktop-mouse", M["maus"], ["input-mouse-symbolic"]),
  ("preferences-desktop-touchpad", M["touchpad"], ["input-touchpad-symbolic", "input-touchpad-on"]),
  ("preferences-system-startup", M["start"], ["preferences-desktop-default-applications", "preferences-desktop-launch-feedback"]),
@@ -184,6 +208,21 @@ BEREICHE = [
  ("preferences-system-performance", G["puls"], ["preferences-devices-cpu"]),
  ("preferences-system-services", M["terminal"], ["preferences-system-session-services"]),
  ("preferences-desktop-gaming", M["gamepad"], ["input-gamepad-symbolic"]),
+]
+
+# Kategorien des Startmenüs (dieselbe Linie wie die Bereiche der Einstellungen)
+from zeichen import THEMEN as _THEMEN   # noqa: E402
+_T = {k: teile for k, _, _, teile in _THEMEN}
+BEREICHE += [
+ ("applications-office", G["blatt"], []),
+ ("applications-utilities", _T["werkstatt"], ["applications-accessories"]),
+ ("applications-development", _T["code"], []),
+ ("applications-graphics", M["palette"], []),
+ ("applications-multimedia", _T["videos"], []),
+ ("applications-education", _T["schule"], ["applications-education-language", "applications-education-mathematics", "applications-education-science"]),
+ ("applications-games", _T["spiele"], []),
+ ("applications-science", M["chip"], []),
+ ("applications-engineering", _T["cad"], []),
 ]
 
 # --- Geräte auf der blauen Platte (Papierschnitt): Zeichen -> Namen --------------------------------------

@@ -55,6 +55,8 @@ Entschieden hat Mike am 15.12.2026 (Entwürfe: Zeichenfläche „MikOS-Symbole �
   Fenster, Zoom, Wiedergabe, Ausschalten/Neustart/Abmelden, Ansichten, Einstellungen, Hilfe …
 - **Bereiche der Systemeinstellungen:** Anzeige, Farben, Hintergrund, Fenster, Sprache, Maus,
   Touchpad, Autostart, Schriften, Sicherung, Laufwerke, Anmeldung, Zugangshilfen, Leistung, Dienste.
+- **Kategorien des Startmenüs:** Büro, Dienstprogramme, Entwicklung, Grafik, Internet, Lernprogramme,
+  Multimedia, Spiele, System, Wissenschaft.
 
 `erzeugen.py --abdeckung` zeigt, wie viele der Namen von Breeze das Thema selbst mitbringt (Stand
 15.12.: Zustände 560 von 828, Aktionen 349 von 3905, Dateitypen 234 von 518, Geräte groß 58 von 65).
@@ -71,6 +73,13 @@ Akzentfarbe an. Programme, die das nicht können, sehen die eingetragenen Farben
 MikOS-Dark, dunkel in MikOS-Light). GTK färbt `-symbolic`-Symbole selbst um und füllt dabei jede
 Form; damit aus Linien keine Flächen werden, verbietet jede Linie die Füllung (`fill:none
 !important`). Geprüft mit Qt 6 und librsvg am 15.12.2026, nicht in einem laufenden GTK-Programm.
+
+**Aktionen bleiben ausgegraut erkennbar.** Auf einem Knopf, der gerade nichts tun kann, zeichnet Breeze das
+Symbol mit den Farben des ausgegrauten Zustands, und dort ist die Akzentfarbe fast die des Hintergrunds. In der
+Probe mit Anmeldung (15.12.2026) blieb in Dolphin vom Pfeil „Zurück“ nur der Strich. Deshalb trägt bei Aktionen
+die Textfarbe alles, was man zum Erkennen braucht; die Akzentfarbe bekommt nur Beiwerk (das Plus am Blatt, den
+Schaft des Pfeils, die Regler-Knöpfe). Welche Aktionen zweifarbig sind, steht in `namen.py` (`AKZENT`, `TAUSCH`).
+Leiste und Einstellungen sind davon nicht betroffen und bleiben durchgehend zweifarbig.
 
 Jeder Name liegt auch mit der Endung `-symbolic` vor, weil Plasma 6 oft danach fragt und sonst das
 Symbol von Breeze fände.

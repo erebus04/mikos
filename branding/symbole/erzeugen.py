@@ -67,9 +67,9 @@ def linie(teile, hell=False, breite=5.2):
     text, akzent = ("#2E3440", "#3F6FB5") if hell else ("#ECEFF4", "#6CB4EE")
     out = []
     for art, d in teile:
-        klasse = {"p": "Text", "o": "Text", "do": "Text", "s": "Highlight", "d": "Highlight", "fs": "Highlight", "fo": "Highlight"}.get(art, "NegativeText")
+        klasse = {"p": "Text", "o": "Text", "do": "Text", "dt": "Text", "s": "Highlight", "d": "Highlight", "fs": "Highlight", "fo": "Highlight"}.get(art, "NegativeText")
         blass = ' opacity=".35"' if art in ("o", "do") else (' opacity=".5"' if art == "fo" else "")
-        if art in ("d", "do", "wd"):
+        if art in ("d", "do", "dt", "wd"):
             x, y, r = d
             out.append(f'<circle cx="{x}" cy="{y}" r="{r}" class="ColorScheme-{klasse}" style="fill:currentColor;stroke:none"{blass}/>')
         elif art in ("fs", "fw", "fo"):
@@ -304,7 +304,7 @@ def linien():
                 if re.fullmatch(muster + ("" if muster.endswith(".*") or muster.endswith("-rtl") else ".*"), n) and n not in namen:
                     namen[n] = ("status", name)
     for name, form, mehr in N.AKT:
-        lege("actions", name, form, mehr)
+        lege("actions", name, N.aktion(name, form), mehr)
     for name, form, mehr in N.BEREICHE:
         lege("categories", name, form, mehr)
     for n in sorted(namen):
