@@ -68,12 +68,14 @@ T="/usr/share/themes/$GTK_THEME_NAME"
 fresh "$HOME/.themes/$GTK_THEME_NAME" "$T" && rm -r "$HOME/.themes/$GTK_THEME_NAME"
 aside "$HOME/.themes/$GTK_THEME_NAME"
 # Bis zum 15.12.2026 kopierte mikos-look das GTK-Theme (Colloid) auch nach ~/.config/gtk-4.0. Dort schreibt
-# heute Plasma (kde-gtk-config) seine gtk.css mit den Farben des Farbschemas hinein; die alte Kopie würde sie
-# überdecken. Erkennbar ist sie am Ordner assets, den Plasma nie anlegt.
-if [[ -d "$CFG/gtk-4.0/assets" ]]; then
-  for p in "$CFG/gtk-4.0/assets" "$CFG/gtk-4.0/gtk.css" "$CFG/gtk-4.0/gtk-dark.css"; do
-    aside "$p"
-  done
+# heute Plasma (kde-gtk-config) seine gtk.css hinein – eine Zeile, die die Farben des Farbschemas einbindet
+# (@import 'colors.css'); die alte Kopie würde sie überdecken. Erkennbar ist sie daran, dass sie ein ganzes
+# Theme ist (über 20 KB) und die Zeile nicht enthält. Eigene kleine Ergänzungen bleiben, ebenso der Ordner
+# assets: den legt auch Plasma an (Knöpfe der Titelleiste).
+css4="$CFG/gtk-4.0/gtk.css"
+if [[ -f $css4 ]] && (( $(stat -c %s "$css4") > 20000 )) && ! grep -qF "@import 'colors.css'" "$css4"; then
+  aside "$css4"
+  aside "$CFG/gtk-4.0/gtk-dark.css"
 fi
 if [[ -d "$BACKUP" ]]; then echo "    Sicherung unter $BACKUP"; else echo "    keine gefunden"; fi
 
