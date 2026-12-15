@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=MikOS Cockpit: Update-Hinweis
+Name[de]=MikOS Cockpit: Update-Hinweis
+Comment=Zeigt in der Taskleiste, wenn Aktualisierungen anstehen
+Comment[de]=Zeigt in der Taskleiste, wenn Aktualisierungen anstehen
+Exec=mikos-cockpit --hinweis
+Icon=mikos-cockpit
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+X-KDE-StartupNotify=false

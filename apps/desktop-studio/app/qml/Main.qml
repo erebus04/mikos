@@ -32,6 +32,16 @@ Kirigami.ApplicationWindow {
         if (studio.selfTest) {
             return
         }
+        // „--seite system/updates“: gleich dort öffnen (so ruft der Update-Hinweis die App auf)
+        const args = Qt.application.arguments
+        const at = args.indexOf("--seite")
+        if (at >= 0 && at + 1 < args.length) {
+            const want = String(args[at + 1]).split("/")
+            if (mainTabs.some(t => t.id === want[0])) {
+                const subs = subTabs[want[0]] ?? []
+                show(want[0], want.length > 1 && subs.some(t => t.id === want[1]) ? want[1] : "")
+            }
+        }
         if (studio.savedWidth > 0 && studio.savedHeight > 0) {
             width = Math.max(minimumWidth, Math.min(studio.savedWidth, Screen.desktopAvailableWidth))
             height = Math.max(minimumHeight, Math.min(studio.savedHeight, Screen.desktopAvailableHeight))

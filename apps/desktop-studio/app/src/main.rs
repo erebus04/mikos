@@ -11,6 +11,7 @@
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
 
 mod appimages;
+mod hinweis;
 mod backend;
 mod crash;
 mod imaging;
@@ -29,6 +30,7 @@ use desktop_studio_core::report::{self, Session};
 use desktop_studio_core::{Desk, Env, Overview, APP_ID, VERSION};
 
 const MAIN_QML: &str = "qrc:/qt/qml/io/github/erebus04/desktopstudio/qml/Main.qml";
+const HINWEIS_QML: &str = "qrc:/qt/qml/io/github/erebus04/desktopstudio/qml/Hinweis.qml";
 
 const HELP: &str = "MikOS Cockpit – Aussehen, Software und System von MikOS verwalten
 
@@ -46,6 +48,12 @@ Aufruf: mikos-cockpit [Option]
   --software [SUCHE]
                   Apps von Arch Linux, MikOS und Flathub: Zahlen und Empfehlungen, oder die
                   Treffer einer Suche (nur lesend)
+  --seite SEITE[/TEIL]
+                  die Oberfläche gleich bei einer Seite öffnen, etwa system/updates oder
+                  software/appimages
+  --hinweis       Update-Hinweis: läuft ohne Fenster und zeigt ein Symbol in der Taskleiste, wenn
+                  Aktualisierungen anstehen (startet mit der Anmeldung von selbst)
+  --hinweis-stand einmal nach Aktualisierungen suchen und den Stand ausgeben (Netz)
   --appimages [prüfen]
                   die aufgenommenen AppImages mit Quelle und Stand; mit „prüfen“ vorher bei den
                   Quellen nach neuen Fassungen fragen (Netz)
@@ -69,6 +77,23 @@ Aufruf: mikos-cockpit [Option]
   --help          diese Hilfe
   --selftest      Oberfläche laden, jede Seite einmal öffnen, beenden (Prüfung im Paketbau)
 ";
+
+/// Hält fest, dass der Update-Hinweis in dieser Sitzung läuft: ein Socket im Laufzeit-Ordner des
+/// Benutzers. `None`: Es läuft schon einer. (Ein liegengebliebener Socket ohne Programm dahinter
+/// wird ersetzt.)
+fn only_instance() -> Option<std::os::unix::net::UnixListener> {
+    use std::os::unix::net::{UnixListener, UnixStream};
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).filter(|p| p.is_absolute())?;
+    let path = dir.join("mikos-cockpit-hinweis.sock");
+    match UnixListener::bind(&path) {
+        Ok(l) => Some(l),
+        Err(_) if UnixStream::connect(&path).is_ok() => None,
+        Err(_) => {
+            let _ = std::fs::remove_file(&path);
+            UnixListener::bind(&path).ok()
+        }
+    }
+}
 
 /// Die Befehle rund um AppImages (ohne Oberfläche). `None`: keiner davon war gemeint.
 fn appimage_command(args: &[String]) -> Option<i32> {
@@ -235,6 +260,24 @@ fn main() {
         return;
     }
 
+    if has("--hinweis-stand") {
+        use desktop_studio_core::{appimage::Paths, notice, run::SystemRunner};
+        let found = notice::count(&mut SystemRunner, &Paths::from_env(&Env::from_system()));
+        println!("{}", found.summary());
+        println!("System: {}, Flatpak: {}, AppImages: {}", found.system, found.flatpak, found.appimages);
+        std::process::exit(if found.problem.is_empty() { 0 } else { 1 });
+    }
+    // Der Hinweis läuft höchstens einmal je Sitzung.
+    let hinweis = has("--hinweis");
+    let _einmal = if hinweis && !has("--selftest") {
+        match only_instance() {
+            Some(lock) => Some(lock),
+            None => return,
+        }
+    } else {
+        None
+    };
+
     if has("--report") {
         print!("{}", report::diagnosis(&Env::from_system(), &Session::from_system()));
         return;
@@ -288,7 +331,7 @@ fn main() {
             .release();
     }
     if let Some(engine) = engine.as_mut() {
-        engine.load(&QUrl::from(MAIN_QML));
+        engine.load(&QUrl::from(if hinweis { HINWEIS_QML } else { MAIN_QML }));
     }
 
     let code = app.as_mut().map(|app| app.exec()).unwrap_or(1);

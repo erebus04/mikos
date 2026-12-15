@@ -351,6 +351,17 @@ JSON
     echo "mikos-cockpit: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
     return 1
   fi
+  # Update-Hinweis (seit 0.29): Die kleine Oberfläche für die Taskleiste muss sich laden lassen.
+  local hin="$srcdir/hinweis.txt"
+  if ! HOME="$srcdir/home" XDG_RUNTIME_DIR="$srcdir/run" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+       timeout 60 "$app" --hinweis --selftest > "$hin" 2>&1 \
+     || ! grep -q 'Selbsttest Hinweis: geladen; ' "$hin" \
+     || grep -F 'qrc:/qt/qml/io/github/erebus04/desktopstudio/' "$hin"; then
+    cat "$hin"
+    echo "mikos-cockpit: Der Update-Hinweis lässt sich nicht laden (siehe oben)." >&2
+    return 1
+  fi
+  grep -F 'Selbsttest Hinweis' "$hin"
   grep -q 'Selbsttest: 12 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-cockpit: Selbsttest unvollständig" >&2; return 1; }
   # Seiten bleiben beim Wechsel bestehen (seit 0.20): Der zweite Besuch zeigt dieselbe Seite.
   grep -qF 'Selbsttest Seiten: bleiben erhalten (12)' "$out" || { cat "$out"; echo "mikos-cockpit: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
@@ -550,6 +561,9 @@ package() {
   install -Dm755 "$srcdir/target/release/desktop-studio" "$pkgdir/usr/bin/mikos-cockpit"
   # der frühere Befehl und der frühere Ordner der Werkzeuge bleiben als Verweise (ältere Skripte, Gewohnheit)
   ln -s mikos-cockpit "$pkgdir/usr/bin/desktop-studio"
+  # Update-Hinweis: startet mit der Anmeldung in Plasma
+  install -Dm644 "$_app/data/org.mikos.cockpit.hinweis.desktop" \
+    "$pkgdir/etc/xdg/autostart/org.mikos.cockpit.hinweis.desktop"
   install -Dm644 "$_app/data/org.mikos.cockpit.desktop" \
     "$pkgdir/usr/share/applications/org.mikos.cockpit.desktop"
   # Symbol der App („MikOS Cockpit“)

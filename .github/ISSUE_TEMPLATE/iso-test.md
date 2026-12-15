@@ -57,6 +57,10 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 
 - [ ] Konsole: ein neues Fenster zeigt fastfetch mit dem MIKOS-Logo (statt „Willkommen in fish …“)
 - [ ] Shelly steht nicht mehr im Startmenü; Software läuft über MikOS Cockpit › Software
+- [ ] Update-Hinweis: stehen Aktualisierungen an, erscheint einige Minuten nach der Anmeldung das MikOS-Cockpit-Symbol in der Taskleiste (sofort prüfen: `mikos-cockpit --hinweis-stand` in der Konsole nennt die Zahlen)
+- [ ] Mauszeiger auf dem Symbol nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Aktualisierungen
+- [ ] Rechtsklick: „Jetzt nachsehen“ und „Hinweis bis zur nächsten Anmeldung beenden“ funktionieren; das Menü zu schließen beendet den Hinweis nicht
+- [ ] nach dem Einspielen der Aktualisierungen verschwindet das Symbol innerhalb weniger Minuten von selbst
 - [ ] MikOS Cockpit › Software › AppImages: eine AppImage-Datei wählen (oder auf die Fläche ziehen) – Name und Symbol erscheinen, ohne dass das Programm startet
 - [ ] „Aufnehmen“: das Programm steht im Startmenü und startet von dort
 - [ ] ein GitHub-Projekt einfügen (z. B. https://github.com/localsend/localsend), „Nachschlagen“, „Laden und aufnehmen“: lädt mit Fortschritt, meldet die geprüfte Prüfsumme, steht im Startmenü

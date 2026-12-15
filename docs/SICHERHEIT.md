@@ -302,3 +302,21 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   `._-+`.
 - **Löschen.** Entfernt werden nur Dateien, die unmittelbar in `~/Applications` liegen und keine
   Verweise sind; alles andere bleibt und wird genannt.
+
+## Update-Hinweis in der Taskleiste (seit 0.29)
+
+- **Zeigt nur an.** `mikos-cockpit --hinweis` läuft mit den Rechten des Benutzers, ohne `pkexec`.
+  Es installiert nichts und ändert nichts am System; ein Klick öffnet MikOS Cockpit bei
+  „Aktualisierungen“ – dort gelten die bekannten Regeln (erst zeigen, Snapshot davor, Rückfrage).
+- **Die Suche liest nur.** `checkupdates` lädt die Paketlisten in einen eigenen Ordner (die
+  Datenbank des Systems bleibt unberührt, es entsteht kein „halbes Update“), `flatpak remote-ls
+  --updates` fragt die eingetragenen Quellen, die AppImage-Quellen werden wie in der App gefragt
+  (höchstens alle sechs Stunden).
+- **Sparsam.** Erste Suche drei Minuten nach der Anmeldung, dann alle sechs Stunden. Dazwischen
+  vergleicht der Hinweis einmal in der Minute fünf Zeitstempel (Paketdatenbank, Flatpak- und
+  AppImage-Ordner) und sucht nur neu, wenn sich dort etwas geändert hat und es eine Minute ruhig
+  war – so verschwindet das Symbol nach einem Update von selbst.
+- **Höchstens einmal je Sitzung** (Socket unter `$XDG_RUNTIME_DIR`); abschaltbar über das Menü
+  (bis zur nächsten Anmeldung) oder dauerhaft in den Systemeinstellungen unter „Autostart“.
+- **Von außen kommt nur Text an:** Die Zahl der Zeilen aus `checkupdates`/`flatpak` wird gezählt,
+  ihr Inhalt nicht ausgeführt und nicht angezeigt.

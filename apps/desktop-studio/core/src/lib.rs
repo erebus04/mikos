@@ -15,6 +15,7 @@ pub mod hardware;
 pub mod ini;
 pub mod layout;
 pub mod login;
+pub mod notice;
 pub mod overview;
 pub mod power;
 pub mod own_layout;
