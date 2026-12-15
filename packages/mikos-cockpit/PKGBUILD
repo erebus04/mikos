@@ -151,10 +151,10 @@ STUB
   # Hell/Dunkel: die helle Darstellung "installiert", mit den Namen aus den Vorgaben
   printf '[General]\ntheme=ColloidNord\n[GeneralColors]\nhighlight.color=#3f6fb5\n' > "$share/Kvantum/ColloidNord/ColloidNord.kvconfig"
   printf '<svg><rect style="fill:#3f6fb5"/></svg>\n' > "$share/Kvantum/ColloidNord/ColloidNord.svg"
-  install -dm755 "$data/plasma/desktoptheme/Colloid-light-nord" "$data/icons/Colloid-Nord-Light" \
+  install -dm755 "$data/plasma/desktoptheme/Colloid-light-nord" "$data/icons/MikOS-Light" \
     "$share/themes/Colloid-Light-Nord/gtk-4.0/assets" "$share/themes/Colloid-Light-Nord/gtk-3.0"
   printf '[Colors:Window]\nBackgroundNormal=248,250,252\n[Colors:Selection]\nBackgroundNormal=63,111,181\n' > "$data/color-schemes/ColloidLightNord.colors"
-  printf '[Icon Theme]\nName=Colloid-Nord-Light\n' > "$data/icons/Colloid-Nord-Light/index.theme"
+  printf '[Icon Theme]\nName=MikOS-Light\n' > "$data/icons/MikOS-Light/index.theme"
   printf '/* hell */\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/gtk.css"
   printf '/* hell, dunkel */\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/gtk-dark.css"
   printf 'png\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/assets/knopf.png"
@@ -163,7 +163,7 @@ STUB
   # Sperrbildschirm und die Leiste oben. Der Selbsttest wendet es an und nimmt den Wechsel zurück.
   local profile="$data/mikos-cockpit/profiles/abend"
   install -dm755 "$profile"
-  printf '{"format":1,"name":"Abend","created":1700000000,"components":{"color-scheme":"ColloidLightNord","plasma-theme":"Colloid-light-nord","icons":"Colloid-Nord-Light","kvantum":"MikOSAkzent","gtk-theme":"Colloid-Light-Nord","widget-style":"kvantum"},"accent":"#a3be8c","lock":{"plugin":"org.kde.image","image":"file:///abend.png"},"layout":""}\n' \
+  printf '{"format":1,"name":"Abend","created":1700000000,"components":{"color-scheme":"ColloidLightNord","plasma-theme":"Colloid-light-nord","icons":"MikOS-Light","kvantum":"MikOSAkzent","gtk-theme":"Colloid-Light-Nord","widget-style":"kvantum"},"accent":"#a3be8c","lock":{"plugin":"org.kde.image","image":"file:///abend.png"},"layout":""}\n' \
     > "$profile/profil.json"
   sed 's/^location=4$/location=3/' "$before" > "$profile/plasma-org.kde.plasma.desktop-appletsrc"
   # Ein eigenes Theme, dessen Icons hier fehlen: Die Theme-Seite ermittelt das Paket dazu und
@@ -490,13 +490,13 @@ JSON
   # für GTK-4- und Flatpak-Programme liegen im (umgeleiteten) Benutzerordner, das Wallpaper bleibt.
   local light_calls='plasma-apply-colorscheme ColloidLightNord
 plasma-apply-desktoptheme Colloid-light-nord
-plasma-changeicons Colloid-Nord-Light
+plasma-changeicons MikOS-Light
 kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme ColloidNord
 busctl --user call org.kde.GtkConfig /GtkConfig org.kde.GtkConfig setGtkTheme s
 flatpak override --user --env=GTK_THEME=Colloid-Light-Nord
 gsettings set org.gnome.desktop.interface color-scheme default
 gsettings set org.gnome.desktop.interface gtk-theme Colloid-Light-Nord
-gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
+gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
   grep -qF 'Selbsttest Darstellung: Die helle Darstellung ist eingestellt.' "$out" \
     && grep -A8 -xF 'plasma-apply-colorscheme ColloidLightNord' "$calls" | head -n 9 | diff -q - <(echo "$light_calls") > /dev/null \
     && grep -qx '/\* hell \*/' "$srcdir/home/.config/gtk-4.0/gtk.css" && [[ -f "$srcdir/home/.config/gtk-4.0/assets/knopf.png" ]] \
