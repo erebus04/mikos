@@ -42,10 +42,16 @@ Kirigami.ScrollablePage {
     readonly property var pending: JSON.parse(backend.updatesJson.length > 0 ? backend.updatesJson : "[]")
 
     // Welcher Teil zu sehen ist – die Unterreiter des Hauptfensters setzen ihn:
-    // "kernel", "hardware", "updates", "sources" oder "cleanup"
+    // "kernel", "hardware", "updates", "sources", "snapshots" oder "cleanup"
     property string part: "kernel"
 
     property bool showAllOrphans: false
+    // Reiter Snapshots: die Liste, die Auswahl (Nummern) und die Beschreibung für einen neuen
+    readonly property var snaps: cleanup.snapshots ?? ({ state: "", count: 0, items: [], booted: 0, restore: false, note: "" })
+    readonly property var snapItems: snaps.items ?? []
+    property var selectedSnaps: []
+    property bool showAllSnaps: false
+    property string snapText: ""
     property bool showAllPending: false
     // ausgewählte verwaiste Pakete (Namen); nach jedem Einlesen leer
     property var selectedOrphans: []
@@ -63,6 +69,7 @@ Kirigami.ScrollablePage {
 
         function onStateJsonChanged() {
             page.selectedOrphans = []
+            page.selectedSnaps = []
         }
     }
 
@@ -98,6 +105,12 @@ Kirigami.ScrollablePage {
         if (askedKind === "verwaiste") {
             selectedOrphans = []
         }
+        if (askedKind === "snapshots-loeschen") {
+            selectedSnaps = []
+        }
+        if (askedKind === "snapshot-anlegen") {
+            snapText = ""
+        }
     }
 
     // Für den Selbsttest: die Rückfragen, die es auf dieser Seite geben kann, in einer Zeile –
@@ -113,6 +126,26 @@ Kirigami.ScrollablePage {
             const plan = JSON.parse(backend.planFor(k[0], JSON.stringify(k[1])))
             return k[0] + (k[1].length > 0 ? " " + k[1][0] : "") + ": " + (plan.ok ? plan.title : plan.error)
         }).join(" | ")
+    }
+
+    function selectSnap(number, on) {
+        const rest = selectedSnaps.filter(n => n !== number)
+        selectedSnaps = on ? rest.concat([number]) : rest
+    }
+
+    // Für den Selbsttest: der Reiter Snapshots in einer Zeile – Liste und Rückfragen.
+    function selfTestSnapshots() {
+        const title = (kind, items) => {
+            const plan = JSON.parse(backend.planFor(kind, JSON.stringify(items)))
+            return plan.ok ? plan.title + " [" + plan.lines.length + "]" : plan.error
+        }
+        const first = snapItems.length > 0 ? snapItems[0] : null
+        return snapItems.length + " in der Liste" + (first ? ", jüngster " + first.number + " (" + first.origin + (first.inMenu ? ", im Bootmenü" : "") + ")" : "")
+             + "; gestartet aus: " + (snaps.booted > 0 ? snaps.booted : "normal")
+             + " | anlegen: " + title("snapshot-anlegen", ["vor dem Umbau"])
+             + " | ohne Text: " + title("snapshot-anlegen", [""])
+             + " | löschen: " + title("snapshots-loeschen", first ? [String(first.number)] : [])
+             + " | aufräumen: " + title("snapshots-aufraeumen", [])
     }
 
     // Für den Selbsttest: die offene Rückfrage als Bild (das Element des Dialogs) und in Worten.
@@ -1147,6 +1180,197 @@ Kirigami.ScrollablePage {
                                 ? "Von Hand in /etc/pacman.conf eingetragen – das bleibt, wie es ist."
                                 : offer.modelData.warning
                         }
+                    }
+                }
+            }
+
+            // --- Snapshots (seit 0.30) ------------------------------------------------------------
+            Kirigami.InlineMessage {
+                Layout.fillWidth: true
+                visible: page.part === "snapshots" && page.snaps.booted > 0
+                type: Kirigami.MessageType.Warning
+                text: "Das System läuft gerade aus Snapshot " + page.snaps.booted + " (über das Bootmenü gestartet). "
+                      + "Soll es bei diesem Stand bleiben, jetzt „Wiederherstellen“ wählen – sonst neu starten und im Bootmenü den normalen Eintrag nehmen. "
+                      + "Bis dahin besser nichts installieren oder ändern."
+            }
+            Section {
+                visible: page.part === "snapshots"
+                heading: "Snapshots"
+                iconName: "document-open-recent"
+                iconFallback: "view-history"
+
+                Line {
+                    font.weight: Font.DemiBold
+                    text: page.snaps.state === "ok" ? (page.snaps.count === 0 ? "Noch keine Snapshots"
+                                                      : page.snaps.count === 1 ? "1 Snapshot" : page.snaps.count + " Snapshots")
+                        : page.snaps.state === "missing" ? "snapper ist nicht installiert"
+                        : page.snaps.state === "denied" ? "Die Liste ist nur mit Verwalterrechten lesbar"
+                        : page.snaps.state === "" ? "" : "Die Liste ließ sich nicht lesen"
+                }
+                Line {
+                    color: Kirigami.Theme.disabledTextColor
+                    text: page.snaps.state === "ok"
+                        ? "Ein Snapshot hält den Stand des Systems fest (Programme und Einstellungen des Systems, nicht /home). "
+                          + "Vor und nach jedem Paketvorgang entsteht von selbst einer; snapper räumt die ältesten wieder ab."
+                        : page.snaps.state === "error" ? page.snaps.note
+                        : page.snaps.state === "denied" ? "Mit dem Werkzeug von MikOS Cockpit (Paket mikos-cockpit) zeigt sie auch diese Seite."
+                        : ""
+                }
+                Repeater {
+                    model: page.showAllSnaps ? page.snapItems : page.snapItems.slice(0, 12)
+
+                    delegate: ItemRow {
+                        id: snapRow
+
+                        required property var modelData
+
+                        QQC2.CheckBox {
+                            visible: page.can.change
+                            enabled: page.changeable && page.snaps.booted === 0
+                            checked: page.selectedSnaps.indexOf(snapRow.modelData.number) >= 0
+                            onToggled: page.selectSnap(snapRow.modelData.number, checked)
+                            Accessible.name: "Snapshot " + snapRow.modelData.number + " auswählen"
+                        }
+                        QQC2.Label {
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5
+                            horizontalAlignment: Text.AlignRight
+                            color: Kirigami.Theme.disabledTextColor
+                            text: snapRow.modelData.number
+                        }
+                        QQC2.Label {
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+                            text: snapRow.modelData.date
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+                            elide: Text.ElideRight
+                            text: (snapRow.modelData.kind === "pre" ? "vorher: " : snapRow.modelData.kind === "post" ? "nachher: " : "")
+                                  + (snapRow.modelData.description.length > 0 ? snapRow.modelData.description : snapRow.modelData.origin)
+                            QQC2.ToolTip.text: text
+                            QQC2.ToolTip.visible: truncated && snapHover.hovered
+                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+
+                            HoverHandler {
+                                id: snapHover
+                            }
+                        }
+                        Chip {
+                            visible: snapRow.modelData.booted
+                            tone: Kirigami.Theme.neutralTextColor
+                            text: "läuft gerade"
+                        }
+                        Chip {
+                            visible: snapRow.modelData.cleanup.length === 0
+                            tone: Kirigami.Theme.linkColor
+                            text: "bleibt"
+                        }
+                        Chip {
+                            visible: snapRow.modelData.inMenu
+                            text: "im Bootmenü"
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.snapItems.length > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    PillButton {
+                        visible: page.can.change
+                        enabled: page.changeable && page.selectedSnaps.length > 0
+                        icon.name: "edit-delete-remove"
+                        text: page.selectedSnaps.length === 0 ? "Ausgewählte löschen" : "Ausgewählte löschen (" + page.selectedSnaps.length + ")"
+                        onClicked: page.ask("snapshots-loeschen", page.selectedSnaps.map(n => String(n)))
+                    }
+                    PillButton {
+                        visible: page.can.change
+                        enabled: page.changeable && page.snaps.booted === 0
+                        flat: true
+                        text: "Jetzt aufräumen"
+                        onClicked: page.ask("snapshots-aufraeumen", [])
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                    PillButton {
+                        visible: page.snapItems.length > 12
+                        flat: true
+                        text: page.showAllSnaps ? "Weniger zeigen" : "Alle " + page.snapItems.length + " zeigen"
+                        onClicked: page.showAllSnaps = !page.showAllSnaps
+                    }
+                }
+            }
+            Section {
+                visible: page.part === "snapshots" && page.snaps.state === "ok" && page.can.change
+                heading: "Snapshot anlegen"
+                iconName: "list-add"
+                iconFallback: "document-new"
+
+                Line {
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Vor einem größeren Umbau von Hand: Dieser Snapshot bleibt, bis du ihn löschst."
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.TextField {
+                        id: snapField
+
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        enabled: page.changeable && page.snaps.booted === 0
+                        maximumLength: 80
+                        placeholderText: "Beschreibung, z. B. vor dem Umbau der Grafiktreiber"
+                        text: page.snapText
+                        onTextEdited: page.snapText = text
+                        onAccepted: if (text.trim().length > 0) page.ask("snapshot-anlegen", [text])
+                        Accessible.name: "Beschreibung des Snapshots"
+                    }
+                    PillButton {
+                        enabled: page.changeable && page.snaps.booted === 0 && page.snapText.trim().length > 0
+                        icon.name: "list-add"
+                        text: "Anlegen …"
+                        onClicked: page.ask("snapshot-anlegen", [page.snapText])
+                    }
+                }
+            }
+            Section {
+                visible: page.part === "snapshots" && page.snaps.state === "ok"
+                heading: "Zu einem früheren Stand zurückgehen"
+                iconName: "edit-undo"
+                iconFallback: "go-previous"
+
+                Line {
+                    text: "Startet der Rechner noch: „Wiederherstellen“ öffnet das Werkzeug von Limine (limine-snapper-restore). "
+                          + "Es zeigt die Snapshots, fragt nach und sichert vorher den jetzigen Stand als eigenen Snapshot – "
+                          + "so lässt sich auch das Zurückgehen wieder zurücknehmen. Danach neu starten."
+                }
+                Line {
+                    text: "Startet er nicht mehr: im Bootmenü unter „Snapshots“ einen Stand wählen (" + (page.boot.snapshots ?? []).length
+                          + " stehen dort zur Wahl). Läuft er daraus, hier oder über die Meldung auf dem Bildschirm „Wiederherstellen“ wählen."
+                }
+                Line {
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Zurück geht das System mit seinen Programmen und den passenden Kerneln. Deine Dateien in /home bleiben, wie sie sind."
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    PillButton {
+                        enabled: page.snaps.restore && page.snapItems.length > 0 && !page.backend.working
+                        icon.name: "edit-undo"
+                        text: "Wiederherstellen …"
+                        onClicked: {
+                            page.planError = page.backend.openRestore() ? "" : "Das Werkzeug limine-snapper-restore ließ sich nicht starten."
+                        }
+                    }
+                    Line {
+                        visible: !page.snaps.restore
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Das Werkzeug fehlt (Paket limine-snapper-sync)."
                     }
                 }
             }

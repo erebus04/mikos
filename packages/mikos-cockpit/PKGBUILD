@@ -12,10 +12,11 @@ arch=('x86_64')
 url="https://github.com/erebus04/mikos"
 # Das Programm selbst: GPL-3.0-or-later. Die übrigen Angaben gelten für eingebaute Rust-Bausteine.
 license=('GPL-3.0-or-later' 'MIT' 'Apache-2.0' 'Zlib' 'Unicode-3.0')
+# fakeroot: braucht checkupdates (ohne base-devel fehlte es – Paketprüfung vom 15.12.2026)
 # pacman-contrib: checkupdates und paccache für die Seite „System“; polkit: deren Werkzeuge
 # vulkan-tools: vulkaninfo prüft auf der Seite Vela, ob die Grafikkarte Vulkan 1.4 kann
 # archlinux-appstream-data: App-Daten für den Reiter Software; kimageformats und libjxl: deren Symbole (JPEG XL)
-depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'pacman-contrib' 'polkit' 'vulkan-tools'
+depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'pacman-contrib' 'fakeroot' 'polkit' 'vulkan-tools'
          'archlinux-appstream-data' 'kimageformats' 'libjxl' 'squashfs-tools' 'curl' 'coreutils')
 # Das Paket hieß bis 0.24 mikos-desktop-studio; pacman ersetzt es bei der nächsten Aktualisierung.
 provides=('mikos-desktop-studio')
@@ -532,6 +533,9 @@ gsettings set org.gnome.desktop.interface icon-theme Colloid-Nord-Light'
     && grep -qxF 'Selbsttest Standard-Kernel: geklappt – linux-lts startet jetzt ohne Wahl.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern standard-kernel lts" "$calls" \
     || { cat "$out" "$calls"; echo "mikos-cockpit: Das Bootmenü im Selbsttest hat nicht geklappt." >&2; return 1; }
+  # Reiter Snapshots (seit 0.30): Liste aus snapper, Einträge aus dem Bootmenü, die drei Rückfragen
+  grep -qxF 'Selbsttest Snapshots: 4 in der Liste, jüngster 58 (Paketvorgang, im Bootmenü); gestartet aus: normal | anlegen: Snapshot anlegen? [2] | ohne Text: Bitte eine kurze Beschreibung eingeben – daran erkennst du den Snapshot später wieder. | löschen: 2 Snapshots löschen? [2] | aufräumen: Snapshots jetzt aufräumen? [2]' "$out" \
+    || { grep -F 'Selbsttest Snapshots' "$out" || cat "$out"; echo "mikos-cockpit: Der Reiter Snapshots zeigt nicht, was er soll." >&2; return 1; }
   # Die Drucker-Seite: gelesen, Rückfragen, den Brother ohne Treiber eingerichtet (pkexec ist eine
   # Attrappe), eine Testseite an den Standarddrucker geschickt
   local brother='dnssd://Brother%20MFC-L8690CDW%20series._ipp._tcp.local/?uuid=e3248000-80ce-11db-8000-30055c773bcf'

@@ -82,7 +82,7 @@ comment: machine-id=0123456789abcdef0123456789abcdef
 
     //Snapshots
     comment: 5 / 5 snapshots
-    ///15 | 2026-12-11 16:41:14
+    ///58 | 2026-12-11 16:41:14
     ////linux
     comment: kernel-id=linux
 
@@ -145,7 +145,7 @@ STUB
 d1=$(date -d '9 days ago' '+%Y-%m-%d %H:%M:%S') d2=$(date -d '2 days ago' '+%Y-%m-%d %H:%M:%S')
 cat > "$stubs/snapper" <<STUB
 #!/bin/sh
-echo '{"root":[{"number":0,"date":"","description":"current"},{"number":41,"date":"$d1","description":"pacman -Syu"},{"number":42,"date":"$d1","description":"pacman -Syu"},{"number":57,"date":"$d2","description":"pacman -Syu"},{"number":58,"date":"$d2","description":"pacman -Syu"}]}'
+echo '{"root":[{"number":0,"type":"single","date":"","cleanup":"","description":"current"},{"number":41,"type":"pre","pre-number":null,"date":"$d1","cleanup":"number","description":"pacman -Syu"},{"number":42,"type":"post","pre-number":41,"date":"$d1","cleanup":"number","description":"firefox linux mesa"},{"number":57,"type":"pre","pre-number":null,"date":"$d2","cleanup":"number","description":"pacman -Syu"},{"number":58,"type":"post","pre-number":57,"date":"$d2","cleanup":"number","description":"gimp kdenlive"}]}'
 STUB
 cat > "$stubs/checkupdates" <<'STUB'
 #!/bin/sh

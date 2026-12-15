@@ -48,6 +48,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "dismissResult"]
         fn dismiss_result(self: Pin<&mut Self>);
+
+        /// Das Werkzeug zum Zurückgehen auf einen Snapshot öffnen (`limine-snapper-restore`, fester
+        /// Pfad; es fragt selbst nach, welcher Snapshot und ob wirklich). `false`: nicht gestartet.
+        #[qinvokable]
+        #[cxx_name = "openRestore"]
+        fn open_restore(self: &Self) -> bool;
     }
 
     impl cxx_qt::Threading for SystemInfo {}
@@ -217,6 +223,22 @@ impl qobject::SystemInfo {
         }
         let text = self.rust().log_lines.join("\n");
         self.as_mut().set_log_text(QString::from(&text));
+    }
+
+    /// Das Werkzeug zum Zurückgehen öffnen. Es öffnet selbst ein Konsolenfenster, zeigt die
+    /// Snapshots, fragt nach und verlangt dort das Passwort – MikOS Cockpit übergibt ihm nichts.
+    pub fn open_restore(&self) -> bool {
+        const TOOL: &str = "/usr/bin/limine-snapper-restore";
+        if !std::path::Path::new(TOOL).is_file() {
+            return false;
+        }
+        match std::process::Command::new(TOOL).stdin(std::process::Stdio::null()).spawn() {
+            Ok(mut child) => {
+                std::thread::spawn(move || drop(child.wait()));
+                true
+            }
+            Err(_) => false,
+        }
     }
 
     /// Die Meldung schließen.

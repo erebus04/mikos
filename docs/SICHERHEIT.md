@@ -320,3 +320,44 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   (bis zur nächsten Anmeldung) oder dauerhaft in den Systemeinstellungen unter „Autostart“.
 - **Von außen kommt nur Text an:** Die Zahl der Zeilen aus `checkupdates`/`flatpak` wird gezählt,
   ihr Inhalt nicht ausgeführt und nicht angezeigt.
+
+## Snapshots im Reiter System (seit 0.30)
+
+- **Lesen ohne Passwort, ändern mit.** Die Liste kommt wie bisher über `snapshots-lesen` (nur
+  lesen). Anlegen, Löschen und Aufräumen sind drei fest eingebaute Befehle von `system-aendern`
+  (`snapshot-anlegen`, `snapshots-loeschen`, `snapshots-aufraeumen`) – erst die Rückfrage mit
+  allem, was geschieht, dann das Passwort.
+- **Eingaben prüft das Werkzeug selbst.** Die Beschreibung: eine Zeile, höchstens 80 Zeichen,
+  nur Buchstaben, Ziffern, Leerzeichen und `. , : ; ( ) _ + - / # ! ?`, nicht mit `-` beginnend;
+  sie geht als ein Argument an snapper, nie durch eine Shell. Nummern: nur Ziffern, und nur
+  solche, die snapper gerade nennt.
+- **Kein Snapshot vor dem Löschen von Snapshots** – er hielte genau das fest, was weg soll. Die
+  Rückfrage sagt, dass Gelöschtes nicht zurückkommt, und warnt, wenn danach keiner mehr da wäre.
+  „Vorher“ und „nachher“ eines Paketvorgangs werden zusammen gelöscht.
+- **Aus einem Snapshot gestartet: nichts ändern.** Läuft das System aus einem Snapshot (Kernel-Zeile
+  `rootflags=subvol=…/<Nummer>/snapshot`), lehnen App und Werkzeug alle drei Befehle ab und
+  zeigen stattdessen den Hinweis zum Wiederherstellen.
+- **Zurückgehen macht das Werkzeug von Limine.** „Wiederherstellen“ startet
+  `/usr/bin/limine-snapper-restore` (fester Pfad, ohne Argumente, mit den Rechten des Benutzers).
+  Es fragt selbst nach Snapshot, Bestätigung und Passwort, stellt auch die passenden Kernel auf
+  der EFI-Partition wieder her und sichert vorher den jetzigen Stand. MikOS Cockpit baut das
+  nicht nach – ein zweiter Weg an derselben Stelle wäre eine zweite Fehlerquelle.
+
+## Verschlüsselte Platte (Installer, seit 15.12.2026)
+
+- **Was verschlüsselt ist:** die Btrfs-Partition mit System und `/home` (LUKS2, Vorgaben von
+  cryptsetup: AES-XTS, Argon2id). **Was nicht:** die EFI-Partition `/boot` mit Limine, Kernel und
+  Initramfs – ohne sie könnte der Rechner nicht starten. Wer den Rechner in die Hand bekommt,
+  kann die Daten nicht lesen; gegen jemanden, der unbemerkt die Startdateien austauscht, schützt
+  erst Secure Boot (eigener, späterer Schritt).
+- **Das Kennwort** nimmt der Installer nur mit Zeichen an, die sich beim Start sicher tippen
+  lassen (druckbare ASCII-Zeichen, mindestens 8). Es geht über die Standardeingabe an
+  cryptsetup, steht in keiner Befehlszeile und nicht im Protokoll.
+- **Es gibt kein Zurücksetzen.** Ohne Kennwort sind die Daten verloren. Ein zweites Kennwort
+  lässt sich später hinzufügen (`sudo cryptsetup luksAddKey <Partition>`), die Kopfdaten sichern
+  (`sudo cryptsetup luksHeaderBackup <Partition> --header-backup-file <Datei>`, Datei außerhalb
+  des Rechners aufbewahren).
+- **TRIM ist durchgereicht** (`rd.luks.options=discard`), damit SSDs schnell bleiben. Das verrät,
+  welche Bereiche der Platte unbenutzt sind, nicht ihren Inhalt – der übliche Kompromiss.
+- **Der Installer prüft vor „Fertig“**, dass die Zeile im Bootmenü (`rd.luks.name=…`) und das
+  Entsperren in jeder Initramfs (Hook `sd-encrypt`) vorhanden sind.

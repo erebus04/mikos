@@ -33,6 +33,8 @@ impl Notice {
             [part(self.system, "Paket", "Pakete"), part(self.flatpak, "Flatpak", "Flatpaks"), part(self.appimages, "AppImage", "AppImages")].into_iter().flatten().collect();
         match self.total() {
             0 if self.problem.is_empty() => "Alles ist aktuell.".to_string(),
+            // die Meldungen aus `check_updates` sagen selbst schon, dass die Suche scheiterte
+            0 if self.problem.starts_with("Die Suche") || self.problem.starts_with("Für die Suche") => self.problem.clone(),
             0 => format!("Die Suche nach Aktualisierungen ist nicht gelungen: {}", self.problem),
             1 => format!("1 Aktualisierung: {}", parts.join(", ")),
             n => format!("{n} Aktualisierungen: {}", parts.join(", ")),
@@ -107,7 +109,7 @@ mod tests {
         // ohne Flatpak und ohne Netz: der Rest zählt, der Grund steht da
         let n = count(&mut Fixed(vec![("checkupdates", 1, "==> ERROR: Cannot fetch updates")]), &paths);
         assert_eq!(n.total(), 0);
-        assert!(n.summary().starts_with("Die Suche nach Aktualisierungen ist nicht gelungen: ") && n.problem.contains("Cannot fetch"));
+        assert!(n.summary().starts_with("Die Suche nach Aktualisierungen ist ") && n.summary().matches("Die Suche").count() == 1 && n.problem.contains("Cannot fetch"), "{}", n.summary());
         let n = count(&mut Fixed(vec![("checkupdates", 0, "a 1 -> 2\n"), ("flatpak", 1, "error: Unable to load summary")]), &paths);
         assert_eq!((n.system, n.problem.as_str()), (1, "Flatpak: error: Unable to load summary"));
         assert_eq!(n.summary(), "1 Aktualisierung: 1 Paket");

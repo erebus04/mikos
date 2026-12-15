@@ -31,6 +31,10 @@
 #   system-aendern vollladen                      Ladegrenze einmal aussetzen (tlp fullcharge)
 #   system-aendern aktualisieren                  das ganze System aktualisieren (pacman -Syu), danach
 #                                                 die Flatpak-Apps des Systems (flatpak update)
+#   system-aendern snapshot-anlegen BESCHREIBUNG  Snapshot von Hand (bleibt, bis man ihn löscht)
+#   system-aendern snapshots-loeschen NUMMER…     ausgewählte Snapshots löschen (nie den, aus dem das
+#                                                 System gerade läuft)
+#   system-aendern snapshots-aufraeumen           die Aufräum-Läufe von snapper jetzt ausführen
 #   system-aendern standard-kernel standard|lts|lqx
 #                                                 Kernel, den Limine ohne Wahl startet (fester Standard)
 #   system-aendern bootmenue-eintragen standard|lts|lqx
@@ -1075,6 +1079,60 @@ vollladen() {
   tlp fullcharge || fail "TLP konnte die Ladegrenze nicht aussetzen (ist das Netzteil angeschlossen?)."
 }
 
+# --- Snapshots (Reiter „Snapshots“, seit 0.30) ---------------------------------------------------
+# Läuft das System aus einem Snapshot (über das Bootmenü gestartet)? Dann ändert das Werkzeug an
+# den Snapshots nichts: Erst muss entschieden sein, ob dieser Stand wiederhergestellt wird.
+booted_snapshot() {
+  local c; c=$(< /proc/cmdline)
+  if [[ $c =~ rootflags=[^[:space:]]*subvol=[^[:space:],]*/([0-9]+)/snapshot ]]; then echo "${BASH_REMATCH[1]}"; else echo 0; fi
+}
+snapshots_bereit() {
+  command -v snapper > /dev/null || fail "snapper fehlt."
+  local b; b=$(booted_snapshot)
+  (( b == 0 )) || fail "Das System läuft gerade aus Snapshot $b – an den Snapshots ändere ich jetzt nichts."
+  SNAPPER=(snapper)
+  [[ -S /run/dbus/system_bus_socket ]] || SNAPPER+=(--no-dbus)
+}
+snapshot_nummern() { "${SNAPPER[@]}" --csvout -c root list --columns number 2> /dev/null | grep -E '^[1-9][0-9]*$' || true; }
+
+snapshot_anlegen() {  # <Beschreibung>
+  local d="$1" rest
+  (( ${#d} >= 1 && ${#d} <= 320 )) || fail "Die Beschreibung ist leer oder zu lang."
+  [[ $d != -* ]] || fail "Die Beschreibung darf nicht mit - beginnen."
+  # erlaubt: Buchstaben, Ziffern, Leerzeichen, übliche Satzzeichen; dazu Umlaute u. ä. (Bytes ab 0x80)
+  rest=$(printf '%s' "$d" | tr -d 'A-Za-z0-9 .,:;()_+/#!?-' | tr -d '\200-\377')
+  [[ -z $rest ]] || fail "Die Beschreibung enthält unerwartete Zeichen."
+  snapshots_bereit
+  local n
+  n=$("${SNAPPER[@]}" -c root create --type single --print-number --userdata "mikos=von-hand" --description="$d") \
+    || fail "snapper konnte keinen Snapshot anlegen."
+  [[ $n =~ ^[0-9]+$ ]] || fail "snapper nennt keine Nummer für den neuen Snapshot."
+  echo "Snapshot $n angelegt: $d"
+}
+
+snapshots_loeschen() {  # <Nummer…>
+  (( $# >= 1 && $# <= 100 )) || fail "snapshots-loeschen NUMMER… (höchstens 100)"
+  snapshots_bereit
+  local n da; da=$(snapshot_nummern)
+  for n in "$@"; do
+    [[ $n =~ ^[1-9][0-9]{0,8}$ ]] || fail "Keine Snapshot-Nummer: $n"
+    grep -qxF "$n" <<< "$da" || fail "Snapshot $n gibt es nicht."
+  done
+  "${SNAPPER[@]}" -c root delete --sync "$@" || fail "snapper konnte nicht alle Snapshots löschen."
+  echo "Gelöscht: $*"
+}
+
+snapshots_aufraeumen() {
+  snapshots_bereit
+  local vorher nachher a
+  vorher=$(snapshot_nummern | grep -c . || true)
+  for a in number timeline empty-pre-post; do
+    "${SNAPPER[@]}" -c root cleanup "$a" || echo "Hinweis: Der Aufräum-Lauf „$a“ meldete einen Fehler."
+  done
+  nachher=$(snapshot_nummern | grep -c . || true)
+  echo "Aufgeräumt: vorher $vorher, jetzt $nachher Snapshots."
+}
+
 aktualisieren() {
   # snap-pac legt den Snapshot vor der Aktualisierung an (sonst dieses Werkzeug selbst)
   snapshot_before "der Aktualisierung"
@@ -1117,6 +1175,9 @@ case $command in
   ladegrenze) (( $# >= 1 && $# <= 2 )) || fail "ladegrenze START STOP|aus"; ladegrenze "$@" ;;
   vollladen) (( $# == 0 )) || fail "vollladen nimmt keine Argumente."; vollladen ;;
   aktualisieren) (( $# == 0 )) || fail "aktualisieren nimmt keine Argumente."; aktualisieren ;;
+  snapshot-anlegen) (( $# == 1 )) || fail "snapshot-anlegen BESCHREIBUNG"; snapshot_anlegen "$1" ;;
+  snapshots-loeschen) snapshots_loeschen "$@" ;;
+  snapshots-aufraeumen) (( $# == 0 )) || fail "snapshots-aufraeumen nimmt keine Argumente."; snapshots_aufraeumen ;;
   standard-kernel) (( $# == 1 )) || fail "standard-kernel standard|lts|lqx"; standard_kernel "$1" ;;
   bootmenue-eintragen) (( $# == 1 )) || fail "bootmenue-eintragen standard|lts|lqx"; bootmenue_eintragen "$1" ;;
   *) fail "Unbekannter Befehl: $command" ;;

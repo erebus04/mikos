@@ -55,8 +55,17 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] `mikos-info` zeigt Systemkennung MikOS und „Snapshots im Bootmenü 5“
 - [ ] Nach einem Update (`sudo pacman -Syu`) und Neustart: im Limine-Menü Snapshot-Einträge
 
+- [ ] (zweite Installation, auf Wunsch) Installer: „Platte verschlüsseln?“ mit j beantworten, Kennwort zweimal eingeben – ein Kennwort mit Umlaut oder unter 8 Zeichen wird abgelehnt
+- [ ] verschlüsselt installiert: Nach dem Bootmenü fragt das Startbild nach dem Kennwort; mit deutscher Tastatur getippt (y, z, -, Ziffern) wird es angenommen
+- [ ] verschlüsselt: ein Snapshot-Eintrag aus dem Bootmenü startet ebenfalls (fragt auch nach dem Kennwort)
 - [ ] Konsole: ein neues Fenster zeigt fastfetch mit dem MIKOS-Logo (statt „Willkommen in fish …“)
 - [ ] Shelly steht nicht mehr im Startmenü; Software läuft über MikOS Cockpit › Software
+- [ ] MikOS Cockpit › System › Snapshots: die Liste zeigt Nummer, Zeitpunkt, Beschreibung; Einträge aus dem Bootmenü tragen „im Bootmenü“
+- [ ] „Anlegen …“ mit einer Beschreibung: Rückfrage, Passwort, der neue Snapshot steht oben und trägt „bleibt“
+- [ ] den eben angelegten ankreuzen, „Ausgewählte löschen“: Rückfrage nennt ihn, danach ist er weg (auch aus dem Bootmenü)
+- [ ] „Jetzt aufräumen“: läuft durch, die Meldung nennt die Zahl vorher und jetzt
+- [ ] (nur auf einem Testrechner oder in der VM) „Wiederherstellen …“ öffnet das Werkzeug von Limine in einem Konsolenfenster; dort lässt sich abbrechen, ohne dass etwas geschieht
+- [ ] (nur Testrechner/VM) im Bootmenü unter „Snapshots“ einen Stand starten: MikOS Cockpit › System › Snapshots zeigt oben den Hinweis „läuft gerade aus Snapshot …“, Anlegen und Löschen sind gesperrt
 - [ ] Update-Hinweis: stehen Aktualisierungen an, erscheint einige Minuten nach der Anmeldung das MikOS-Cockpit-Symbol in der Taskleiste (sofort prüfen: `mikos-cockpit --hinweis-stand` in der Konsole nennt die Zahlen)
 - [ ] Mauszeiger auf dem Symbol nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Aktualisierungen
 - [ ] Rechtsklick: „Jetzt nachsehen“ und „Hinweis bis zur nächsten Anmeldung beenden“ funktionieren; das Menü zu schließen beendet den Hinweis nicht

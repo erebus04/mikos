@@ -210,10 +210,38 @@ pub struct Cache {
     pub timer: bool,
 }
 
+/// Ein Snapshot (seit 0.30 einzeln, für den Reiter „Snapshots“).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    pub number: u64,
+    /// `single`, `pre` oder `post`
+    pub kind: String,
+    /// bei `post`: Nummer des zugehörigen `pre` (sonst 0)
+    pub pre_number: u64,
+    /// „TT.MM.JJJJ, HH:MM“
+    pub date: String,
+    pub description: String,
+    /// Aufräum-Regel von snapper (`number`, `timeline` …); leer: bleibt, bis man ihn löscht
+    pub cleanup: String,
+    /// Woher er kommt, in einem Wort für die Liste: „Paketvorgang“, „MikOS Cockpit“, „von Hand“, „Zeitplan“ …
+    pub origin: String,
+    /// Lässt er sich im Bootmenü starten?
+    pub in_menu: bool,
+    /// Läuft das System gerade aus diesem Snapshot?
+    pub booted: bool,
+}
+
 /// Die Snapshots (snapper, Konfiguration `root`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshots {
+    /// die einzelnen Snapshots, jüngster zuerst
+    pub items: Vec<Snapshot>,
+    /// Nummer des Snapshots, aus dem das System gerade läuft (0: normaler Start)
+    pub booted: u64,
+    /// Ist das Werkzeug zum Zurückgehen da (`limine-snapper-restore`)?
+    pub restore: bool,
     /// `ok`, `missing` (snapper fehlt), `denied` (nur root darf lesen) oder `error`
     pub state: String,
     /// Zahl der Snapshots
@@ -276,6 +304,8 @@ pub struct Boot {
     pub note: String,
     /// BOOT_ORDER aus /etc/default/limine (leer: Vorgabe der Limine-Werkzeuge)
     pub boot_order: String,
+    /// Nummern der Snapshots, die sich im Bootmenü starten lassen (Einträge unter „Snapshots“)
+    pub snapshots: Vec<u64>,
 }
 
 /// Eine zusätzliche Paketquelle, die sich über die Seite einbinden lässt (feste Liste, seit 0.19).
@@ -433,6 +463,13 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
         flatpak: places.at("/usr/bin/flatpak").is_file(),
     };
     let boot = read_boot(runner, places, tools);
+    let mut cleanup = cleanup;
+    cleanup.snapshots.booted = booted_snapshot(&std::fs::read_to_string(places.at("/proc/cmdline")).unwrap_or_default());
+    cleanup.snapshots.restore = places.at("/usr/bin/limine-snapper-restore").is_file();
+    for s in &mut cleanup.snapshots.items {
+        s.in_menu = boot.snapshots.binary_search(&s.number).is_ok();
+        s.booted = s.number == cleanup.snapshots.booted;
+    }
     let sources = read_sources(&conf);
     let power = crate::power::read(places, &installed);
     let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, notes, can, installed };
@@ -521,9 +558,22 @@ pub fn parse_boot(text: &str, target: Option<&str>) -> Boot {
             note = format!("Ohne Wahl startet kein Kernel dieses Systems (default_entry: {default_entry}).");
         }
     }
+    // Einträge der Snapshots: dritte Ebene, „<Nummer> │ <Zeitpunkt>“
+    let mut snapshots: Vec<u64> = entries
+        .iter()
+        .filter(|e| e.0 == 3 && e.2 == os)
+        .filter_map(|e| {
+            let digits: String = e.1.chars().take_while(char::is_ascii_digit).collect();
+            let rest = &e.1[digits.len()..];
+            (rest.is_empty() || rest.starts_with([' ', '│', '|'])).then(|| digits.parse().ok()).flatten()
+        })
+        .collect();
+    snapshots.sort_unstable();
+    snapshots.dedup();
     Boot {
         state: "ok".into(),
         os,
+        snapshots,
         settable,
         kernels,
         timeout,
@@ -1084,24 +1134,71 @@ fn read_snapshots(runner: &mut dyn Runner, tools: &Tools) -> Snapshots {
         return Snapshots { state: "error".into(), note: "Die Ausgabe von snapper ließ sich nicht lesen.".into(), ..Snapshots::default() };
     };
     // Nummer 0 ist der laufende Stand, kein Snapshot.
-    let mut list: Vec<(u64, String)> = json
+    let text = |v: &serde_json::Value, key: &str| v.get(key).and_then(serde_json::Value::as_str).unwrap_or("").trim().to_string();
+    let mut items: Vec<Snapshot> = json
         .get("root")
         .and_then(serde_json::Value::as_array)
         .map(|a| {
             a.iter()
-                .filter_map(|s| Some((s.get("number")?.as_u64()?, s.get("date").and_then(serde_json::Value::as_str).unwrap_or("").to_string())))
-                .filter(|(n, _)| *n > 0)
+                .filter_map(|s| {
+                    let number = s.get("number")?.as_u64()?;
+                    let (kind, cleanup, description) = (text(s, "type"), text(s, "cleanup"), text(s, "description"));
+                    Some(Snapshot {
+                        number,
+                        pre_number: s.get("pre-number").and_then(serde_json::Value::as_u64).unwrap_or(0),
+                        date: format_snapper_date(&text(s, "date")),
+                        origin: snapshot_origin(&kind, &cleanup, &description).to_string(),
+                        kind,
+                        cleanup,
+                        // was hier steht, kommt aus Paketnamen und Eingaben – auf eine Zeile begrenzen
+                        description: description.chars().filter(|c| !c.is_control()).take(160).collect(),
+                        ..Snapshot::default()
+                    })
+                })
+                .filter(|s| s.number > 0)
                 .collect()
         })
         .unwrap_or_default();
-    list.sort_by_key(|(n, _)| *n);
+    items.sort_by_key(|s| std::cmp::Reverse(s.number));
     Snapshots {
         state: "ok".into(),
-        count: list.len(),
-        oldest: list.first().map(|(_, d)| format_snapper_date(d)).unwrap_or_default(),
-        newest: list.last().map(|(_, d)| format_snapper_date(d)).unwrap_or_default(),
+        count: items.len(),
+        oldest: items.last().map(|s| s.date.clone()).unwrap_or_default(),
+        newest: items.first().map(|s| s.date.clone()).unwrap_or_default(),
         note: String::new(),
+        items,
+        ..Snapshots::default()
     }
+}
+
+/// Woher ein Snapshot kommt, für die Liste.
+fn snapshot_origin(kind: &str, cleanup: &str, description: &str) -> &'static str {
+    if description.starts_with("MikOS Cockpit: vor ") {
+        "MikOS Cockpit"
+    } else if description.to_lowercase().contains("backup before restore") {
+        "Sicherung vor dem Zurückgehen"
+    } else if kind == "pre" || kind == "post" {
+        "Paketvorgang"
+    } else if cleanup == "timeline" {
+        "Zeitplan"
+    } else if cleanup.is_empty() {
+        "von Hand"
+    } else {
+        "einzeln"
+    }
+}
+
+/// Nummer des Snapshots, aus dem das System gestartet wurde – aus der Kernel-Zeile
+/// (`rootflags=subvol=…/<Nummer>/snapshot`, so trägt limine-snapper-sync sie ein). 0: normaler Start.
+pub fn booted_snapshot(cmdline: &str) -> u64 {
+    cmdline
+        .split_whitespace()
+        .filter_map(|p| p.strip_prefix("rootflags="))
+        .flat_map(|flags| flags.split(','))
+        .filter_map(|f| f.strip_prefix("subvol="))
+        .filter_map(|v| v.strip_suffix("/snapshot")?.rsplit('/').next()?.parse().ok())
+        .next_back()
+        .unwrap_or(0)
 }
 
 /// „2026-12-10 12:34:56“ → „10.12.2026, 12:34“.
@@ -1841,8 +1938,117 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 args: vec!["vollladen".into()],
             })
         }
+        "snapshot-anlegen" | "snapshots-loeschen" | "snapshots-aufraeumen" => {
+            let snaps = &state.cleanup.snapshots;
+            if snaps.state != "ok" {
+                return Err("Die Snapshots lassen sich hier nicht lesen – ohne Liste ändere ich nichts.".into());
+            }
+            if snaps.booted > 0 {
+                return Err(format!(
+                    "Das System läuft gerade aus Snapshot {} (über das Bootmenü gestartet). Erst entscheiden: diesen Stand wiederherstellen oder normal neu starten.",
+                    snaps.booted
+                ));
+            }
+            match kind {
+                "snapshot-anlegen" => {
+                    let description = snapshot_description(one())?;
+                    Ok(Plan {
+                        title: "Snapshot anlegen?".into(),
+                        lines: vec![format!("Beschreibung: {description}"), "hält den jetzigen Stand des Systems fest (ohne /home)".into()],
+                        note: "Ein Snapshot von Hand bleibt, bis du ihn löschst – das Aufräumen von snapper lässt ihn stehen. \
+                               Er erscheint auch im Bootmenü unter „Snapshots“, solange dort Platz ist."
+                            .into(),
+                        confirm: "Anlegen".into(),
+                        done: "Der Snapshot ist angelegt.".into(),
+                        args: vec!["snapshot-anlegen".into(), description],
+                    })
+                }
+                "snapshots-loeschen" => {
+                    if items.is_empty() {
+                        return Err("Nichts ausgewählt.".into());
+                    }
+                    let mut numbers = BTreeSet::new();
+                    for item in items {
+                        let n: u64 = item.parse().map_err(|_| format!("Keine Snapshot-Nummer: {item}"))?;
+                        let snap = snaps.items.iter().find(|s| s.number == n).ok_or_else(|| format!("Snapshot {n} gibt es nicht (mehr) – Liste neu laden."))?;
+                        numbers.insert(n);
+                        // „vorher“ und „nachher“ eines Paketvorgangs gehören zusammen
+                        let partner = match snap.kind.as_str() {
+                            "post" => snaps.items.iter().find(|s| s.kind == "pre" && s.number == snap.pre_number),
+                            "pre" => snaps.items.iter().find(|s| s.kind == "post" && s.pre_number == n),
+                            _ => None,
+                        };
+                        numbers.extend(partner.map(|s| s.number));
+                    }
+                    if numbers.len() > 100 {
+                        return Err("Höchstens 100 Snapshots auf einmal.".into());
+                    }
+                    let lines: Vec<String> = snaps
+                        .items
+                        .iter()
+                        .filter(|s| numbers.contains(&s.number))
+                        .map(|s| {
+                            let what = if s.description.is_empty() { s.origin.clone() } else { s.description.clone() };
+                            let pair = if items.contains(&s.number.to_string()) { "" } else { " (gehört zum gewählten Paketvorgang)" };
+                            format!("{} · {} · {}{}", s.number, s.date, what, pair)
+                        })
+                        .collect();
+                    let all = numbers.len() == snaps.items.len();
+                    Ok(Plan {
+                        title: if numbers.len() == 1 { "Diesen Snapshot löschen?".into() } else { format!("{} Snapshots löschen?", numbers.len()) },
+                        lines,
+                        note: format!(
+                            "Gelöschte Snapshots lassen sich nicht zurückholen; zu diesen Ständen kann der Rechner dann nicht mehr zurückgehen. \
+                             Das laufende System ändert sich nicht. Die Einträge im Bootmenü verschwinden mit.{}",
+                            if all { " Achtung: Danach gibt es keinen Snapshot mehr." } else { "" }
+                        ),
+                        confirm: "Löschen".into(),
+                        done: if numbers.len() == 1 { "Der Snapshot ist gelöscht.".into() } else { format!("{} Snapshots sind gelöscht.", numbers.len()) },
+                        args: std::iter::once("snapshots-loeschen".to_string()).chain(numbers.iter().map(u64::to_string)).collect(),
+                    })
+                }
+                _ => {
+                    let by_rule = snaps.items.iter().filter(|s| !s.cleanup.is_empty()).count();
+                    if by_rule == 0 {
+                        return Err("Es gibt keine Snapshots, die das Aufräumen erfassen würde.".into());
+                    }
+                    Ok(Plan {
+                        title: "Snapshots jetzt aufräumen?".into(),
+                        lines: vec![
+                            format!("{by_rule} von {} Snapshots unterliegen einer Aufräum-Regel", snaps.items.len()),
+                            "gelöscht werden davon die ältesten, soweit sie über den Grenzen von snapper liegen (snapper cleanup)".into(),
+                        ],
+                        note: "Das ist derselbe Lauf, den snapper sonst täglich selbst macht (Grenzen in /etc/snapper/configs/root). \
+                               Snapshots von Hand bleiben stehen. Liegt nichts über den Grenzen, wird nichts gelöscht."
+                            .into(),
+                        confirm: "Aufräumen".into(),
+                        done: "Die Snapshots sind aufgeräumt.".into(),
+                        args: vec!["snapshots-aufraeumen".into()],
+                    })
+                }
+            }
+        }
         _ => Err(format!("Unbekannter Eingriff: {kind}")),
     }
+}
+
+/// Prüft die Beschreibung für einen Snapshot von Hand: eine Zeile, 1 bis 80 Zeichen, nur
+/// Buchstaben, Ziffern, Leerzeichen und übliche Satzzeichen (dieselbe Regel wie im Werkzeug).
+pub fn snapshot_description(text: &str) -> Result<String, String> {
+    let d = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if d.is_empty() {
+        return Err("Bitte eine kurze Beschreibung eingeben – daran erkennst du den Snapshot später wieder.".into());
+    }
+    if d.chars().count() > 80 {
+        return Err("Die Beschreibung ist zu lang (höchstens 80 Zeichen).".into());
+    }
+    if let Some(bad) = d.chars().find(|c| !(c.is_alphanumeric() || " .,:;()_+-/#!?".contains(*c))) {
+        return Err(format!("Das Zeichen „{bad}“ geht in der Beschreibung nicht (erlaubt: Buchstaben, Ziffern und . , : ; ( ) _ + - / # ! ?)."));
+    }
+    if d.starts_with('-') {
+        return Err("Die Beschreibung darf nicht mit „-“ beginnen.".into());
+    }
+    Ok(d)
 }
 
 /// Fingerabdruck in Vierergruppen, wie gpg ihn zeigt.
@@ -1878,7 +2084,7 @@ pub fn apply_lines(runner: &mut dyn Runner, tools: &Tools, plan: &Plan, on_line:
                     text.push_str(&format!(" Snapshots dazu: {}.", numbers.trim().replace(' ', ", ")));
                 } else if let Some(n) = line.strip_prefix("Snapshot ").and_then(|r| r.strip_suffix(" angelegt.")) {
                     text.push_str(&format!(" Snapshot {n} davor."));
-                } else if line.starts_with("Hinweis:") {
+                } else if line.starts_with("Hinweis:") || line.starts_with("Aufgeräumt:") {
                     text.push(' ');
                     text.push_str(line);
                 } else if let Some(done) = paccache_done(line) {
@@ -2937,5 +3143,106 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         let mut runner = Scripted::default().answer("checkupdates", 1, "==> ERROR: Cannot fetch updates");
         assert_eq!(check_updates(&mut runner), Err("Die Suche nach Aktualisierungen ist fehlgeschlagen: ==> ERROR: Cannot fetch updates".to_string()));
         let _ = fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod snapshot_tests {
+    use super::*;
+    use crate::run::Output;
+
+    struct Snapper(&'static str);
+    impl Runner for Snapper {
+        fn run(&mut self, program: &str, _: &[String]) -> Result<Output, String> {
+            if program == "snapper" {
+                Ok(Output { code: 0, text: self.0.to_string() })
+            } else {
+                Err("fehlt".into())
+            }
+        }
+    }
+
+    const LIST: &str = r#"{"root":[
+      {"subvolume":"/","number":0,"default":false,"active":true,"type":"single","pre-number":null,"date":"","user":"root","cleanup":"","description":"current","userdata":null},
+      {"subvolume":"/","number":3,"type":"single","pre-number":null,"date":"2026-12-10 08:00:00","cleanup":"","description":"vor dem Umbau","userdata":{"mikos":"von-hand"}},
+      {"subvolume":"/","number":7,"type":"pre","pre-number":null,"date":"2026-12-14 14:38:10","cleanup":"number","description":"pacman -Syu","userdata":null},
+      {"subvolume":"/","number":8,"type":"post","pre-number":7,"date":"2026-12-14 14:39:02","cleanup":"number","description":"mesa linux","userdata":null},
+      {"subvolume":"/","number":9,"type":"single","pre-number":null,"date":"2026-12-15 06:00:00","cleanup":"number","description":"MikOS Cockpit: vor Kernel entfernen","userdata":null},
+      {"subvolume":"/","number":10,"type":"single","pre-number":null,"date":"2026-12-15 07:00:00","cleanup":"timeline","description":"timeline\nzweite Zeile","userdata":null}
+    ]}"#;
+
+    fn state() -> State {
+        let mut snaps = read_snapshots(&mut Snapper(LIST), &Tools::default());
+        for s in &mut snaps.items {
+            s.in_menu = [8, 9].contains(&s.number);
+        }
+        let mut state = State { can: Abilities { change: true, ..Abilities::default() }, ..State::default() };
+        state.cleanup.snapshots = snaps;
+        state
+    }
+
+    #[test]
+    fn list_and_origin() {
+        let s = state().cleanup.snapshots;
+        assert_eq!((s.state.as_str(), s.count, s.newest.as_str(), s.oldest.as_str()), ("ok", 5, "15.12.2026, 07:00", "10.12.2026, 08:00"));
+        assert_eq!(s.items.iter().map(|i| i.number).collect::<Vec<_>>(), [10, 9, 8, 7, 3]);
+        let origin = |n: u64| s.items.iter().find(|i| i.number == n).unwrap().origin.clone();
+        assert_eq!((origin(3).as_str(), origin(7).as_str(), origin(8).as_str(), origin(9).as_str(), origin(10).as_str()), ("von Hand", "Paketvorgang", "Paketvorgang", "MikOS Cockpit", "Zeitplan"));
+        assert_eq!(s.items[2].pre_number, 7);
+        // keine Zeilenumbrüche in die Liste
+        assert_eq!(s.items[0].description, "timelinezweite Zeile");
+        assert_eq!(snapshot_origin("single", "number", "backup before restore #16"), "Sicherung vor dem Zurückgehen");
+    }
+
+    #[test]
+    fn booted_from_the_kernel_line() {
+        assert_eq!(booted_snapshot("root=UUID=1 rootflags=subvol=/@ rw quiet"), 0);
+        assert_eq!(booted_snapshot("quiet root=UUID=1 rw rootflags=subvol=/@/.snapshots/15/snapshot splash"), 15);
+        assert_eq!(booted_snapshot("rootflags=compress=zstd,subvol=@/.snapshots/7/snapshot"), 7);
+        assert_eq!(booted_snapshot("rootflags=subvol=/@/snapshot"), 0);
+        assert_eq!(booted_snapshot(""), 0);
+    }
+
+    #[test]
+    fn entries_in_the_boot_menu() {
+        let conf = "/+MikOS\n  //linux\n  comment: kernel-id=linux\n    //Snapshots\n    ///15 | 2026-12-11 16:41:14\n    ////linux\n    ///3 │ 2026-12-14 14:38:10\n    ////linux\n    ///x9 kein Snapshot\n/+Anderes\n  //linux\n  ///99 | fremd\n";
+        assert_eq!(parse_boot(conf, Some("MikOS")).snapshots, [3, 15]);
+    }
+
+    #[test]
+    fn plans() {
+        let st = state();
+        let p = plan(&st, "snapshot-anlegen", &["  vor dem   Test (1) ".into()]).unwrap();
+        assert_eq!(p.args, ["snapshot-anlegen", "vor dem Test (1)"]);
+        for bad in ["", "   ", "-x", "a\"b", "a$(b)", "a`b", "a'b", "a\\b", "x|y", "a&b", &"x".repeat(81)] {
+            assert!(plan(&st, "snapshot-anlegen", &[bad.to_string()]).is_err(), "{bad}");
+        }
+        assert!(snapshot_description("Größe ändern: Schritt 2/3!").is_ok());
+        // Löschen: „vorher“ und „nachher“ gehören zusammen, aufsteigend, Unbekanntes wird abgelehnt
+        let p = plan(&st, "snapshots-loeschen", &["8".into(), "3".into()]).unwrap();
+        assert_eq!(p.args, ["snapshots-loeschen", "3", "7", "8"]);
+        assert_eq!(p.title, "3 Snapshots löschen?");
+        assert!(p.lines.iter().any(|l| l.starts_with("7 · ") && l.ends_with("(gehört zum gewählten Paketvorgang)")), "{:?}", p.lines);
+        assert!(!p.note.contains("keinen Snapshot mehr"));
+        assert_eq!(plan(&st, "snapshots-loeschen", &["7".into()]).unwrap().args, ["snapshots-loeschen", "7", "8"]);
+        assert_eq!(plan(&st, "snapshots-loeschen", &["10".into()]).unwrap().title, "Diesen Snapshot löschen?");
+        for bad in [vec![], vec!["0".to_string()], vec!["99".to_string()], vec!["3; rm".to_string()], vec!["-1".to_string()]] {
+            assert!(plan(&st, "snapshots-loeschen", &bad).is_err(), "{bad:?}");
+        }
+        let all: Vec<String> = [3, 7, 8, 9, 10].iter().map(u64::to_string).collect();
+        assert!(plan(&st, "snapshots-loeschen", &all).unwrap().note.contains("keinen Snapshot mehr"));
+        let p = plan(&st, "snapshots-aufraeumen", &[]).unwrap();
+        assert_eq!(p.args, ["snapshots-aufraeumen"]);
+        assert!(p.lines[0].starts_with("4 von 5 "), "{:?}", p.lines);
+        // aus einem Snapshot gestartet: nichts davon
+        let mut booted = st.clone();
+        booted.cleanup.snapshots.booted = 8;
+        for kind in ["snapshot-anlegen", "snapshots-loeschen", "snapshots-aufraeumen"] {
+            assert!(plan(&booted, kind, &["3".into()]).unwrap_err().contains("läuft gerade aus Snapshot 8"), "{kind}");
+        }
+        // Liste nicht lesbar: nichts ändern
+        let mut denied = st;
+        denied.cleanup.snapshots.state = "denied".into();
+        assert!(plan(&denied, "snapshots-loeschen", &["3".into()]).is_err());
     }
 }

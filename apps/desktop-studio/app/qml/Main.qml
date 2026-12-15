@@ -360,6 +360,7 @@ Kirigami.ApplicationWindow {
             { id: "hardware", text: "Hardware" },
             { id: "updates", text: "Aktualisierungen" },
             { id: "sources", text: "Paketquellen" },
+            { id: "snapshots", text: "Snapshots" },
             { id: "cleanup", text: "Aufräumen" }
         ]
     })
@@ -885,6 +886,7 @@ Kirigami.ApplicationWindow {
                     }
                     root.studio.report("Selbsttest Updates: " + (current.backend.checking ? "nicht fertig geworden" : current.backend.updatesMessage))
                     root.studio.report("Selbsttest Rückfragen: " + current.selfTestPlans())
+                    root.studio.report("Selbsttest Snapshots: " + current.selfTestSnapshots())
                     systemState = current.selfTestAskOrphan() ? 2 : 4
                     settle = 0
                     return
