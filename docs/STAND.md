@@ -52,7 +52,7 @@ Helium wird selbst übernommen, Limine als Issue gemeldet), `installer.yml` (Ins
 von Hand, auf Wunsch verschlüsselt), `iso.yml` (ISO, **nur auf Mikes Wunsch**), `probe.yml`
 (Bildschirmfotos, Zweig `probe-arch`).
 
-## MikOS Cockpit – was es kann (0.31)
+## MikOS Cockpit – was es kann (0.31.3)
 
 | Reiter | Inhalt |
 |---|---|
@@ -86,13 +86,14 @@ Stand 15.12.2026. „Bau“ heißt: im Paketbau auf GitHub, in einem Container b
 
 | Thema | Im Bau geprüft | Offen (nur am echten Rechner zu sehen) |
 |---|---|---|
-| Paketbau mit Vorstufe | zwei vollständige Läufe; ein gescheiterter Stand blieb unveröffentlicht | – |
-| Start-Probe | Installation, Bootmenü, erster Start bis SDDM | Start eines Snapshot-Eintrags |
-| Verschlüsselung | Installation; Start mit getipptem Kennwort (deutsche Tastenbelegung) | echte Hardware; Kennwortabfrage im MikOS-Startbild ansehen |
-| Update-Hinweis | lädt, zählt wie `checkupdates`, läuft nur einmal | Symbol, Kurzinfo, Menü, Meldung in Plasma; Verschwinden nach dem Update |
-| Snapshots in Cockpit | Liste, Rückfragen; anlegen/löschen/aufräumen mit echtem snapper | die Seite selbst bedienen; „Wiederherstellen“ (Werkzeug von Limine) |
-| AppImages, Quellen 2. Stufe | Antworten der Dienste in Tests nachgestellt; echte Abfragen als Bericht | Laden von GitLab/Codeberg/fester Adresse an echten Projekten; die Seite bedienen |
+| Paketbau mit Vorstufe | sechs Läufe am 15.12.; ein gescheiterter Stand (fehlendes fakeroot) blieb unveröffentlicht | – |
+| Start-Probe | Installation, Bootmenü mit beiden Kerneln und Snapshot-Eintrag, erster Start bis SDDM | Start eines Snapshot-Eintrags |
+| Verschlüsselung | Installation; Kennwortabfrage im MikOS-Startbild (Bild angesehen); Kennwort mit deutscher Tastenbelegung getippt (y, z, -), entsperrt, SDDM erreicht | echte Hardware; Start eines Snapshot-Eintrags |
+| Update-Hinweis | lädt, zählt wie `checkupdates`, läuft nur einmal je Sitzung, 45 MiB | Symbol, Kurzinfo, Menü, Meldung in Plasma; Verschwinden nach dem Update |
+| Snapshots in Cockpit | Seite fotografiert (Liste, „im Bootmenü“); Rückfragen; anlegen, ablehnen, löschen, aufräumen mit echtem snapper auf Btrfs | Seite bedienen; „Wiederherstellen“ (Werkzeug von Limine); Verhalten, wenn aus einem Snapshot gestartet |
+| AppImages, Quellen 2. Stufe | echte Abfragen bei Codeberg und GitLab; ein AppImage von Codeberg geladen und aufgenommen (OpenRGB); zsync und feste Adresse nur mit nachgestellten Antworten | Laden von GitLab; zsync-Adresse und feste Adresse an echten Servern; Seite bedienen |
 | AppImages, 1. Stufe | echtes Projekt von GitHub geladen und geprüft | Datei wählen, ziehen, Fortschritt, Dialoge; echtes Update alt → neu |
+| System-Seite nach dem Aufteilen (0.31.1) | lädt ohne QML-Meldungen; Kernel- und Snapshot-Teil fotografiert | alle Teile einmal durchklicken |
 | Energie/TLP | Umstellen und zurück | echtes Notebook; Ladegrenze (HP: zurückgestellt) |
 | OnlyOffice-Flatpak, Helium, Firewall mit Netzwerkdrucker | Pakete, Starter | erster Start am Rechner |
 

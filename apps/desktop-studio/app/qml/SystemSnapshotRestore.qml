@@ -22,8 +22,11 @@ SysSection {
               + "so lässt sich auch das Zurückgehen wieder zurücknehmen. Danach neu starten."
     }
     SysLine {
-        text: "Startet er nicht mehr: im Bootmenü unter „Snapshots“ einen Stand wählen (" + (page.boot.snapshots ?? []).length
-              + " stehen dort zur Wahl). Läuft er daraus, hier oder über die Meldung auf dem Bildschirm „Wiederherstellen“ wählen."
+        readonly property int offered: (page.boot.snapshots ?? []).length
+
+        text: "Startet er nicht mehr: im Bootmenü unter „Snapshots“ einen Stand wählen ("
+              + (offered === 0 ? "zurzeit steht dort keiner" : offered === 1 ? "einer steht dort zur Wahl" : offered + " stehen dort zur Wahl")
+              + "). Läuft er daraus, hier oder über die Meldung auf dem Bildschirm „Wiederherstellen“ wählen."
     }
     SysLine {
         color: Kirigami.Theme.disabledTextColor
