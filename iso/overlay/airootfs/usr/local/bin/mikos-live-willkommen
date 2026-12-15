@@ -4,7 +4,8 @@
 #
 #   mikos-live-willkommen                 Begrüßung, Netz prüfen, fragen, ob installiert werden soll
 #   mikos-live-willkommen --installieren  ohne die Frage gleich zum Installer
-#   mikos-live-willkommen --hintergrund   nur das Hintergrundbild von MikOS setzen (Autostart)
+#   mikos-live-willkommen --hintergrund   nur das Hintergrundbild von MikOS setzen (seit dem 15.12.2026 richtet
+#                                         mikos-look das ganze Design ein; bleibt für den Aufruf von Hand)
 set -u
 
 REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64"

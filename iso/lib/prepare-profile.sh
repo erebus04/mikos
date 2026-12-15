@@ -66,6 +66,13 @@ while IFS= read -r -d '' f; do
 done < <(find "$out/efiboot" "$out/syslinux" "$out/grub" -type f \( -name '*.conf' -o -name '*.cfg' \) -print0 2> /dev/null)
 (( n > 0 )) || die "Keine Titel im Bootmenü gefunden (efiboot, syslinux, grub)."
 note "Bootmenü: $n Dateien auf MikOS umgestellt"
+# Kein Signalton beim Bootmenü: releng piept zur Barrierefreiheit (systemd-boot „beep on“, GRUB „play …“), damit
+# Blinde wissen, dass das Menü bereit ist. MikOS lässt das weg (Mikes Wunsch, 15.12.2026); den Eintrag mit
+# Sprachausgabe gibt es weiter.
+change efiboot/loader/loader.conf 's/^beep on$/beep off/' "Signalton im UEFI-Bootmenü"
+change grub/grub.cfg 's/^([[:space:]]*)play [0-9 ]+$/\1# MikOS: kein Signalton/' "Signalton im GRUB-Menü"
+! grep -rqE '^[[:space:]]*(beep on|play [0-9])' "$out/efiboot" "$out/grub" "$out/syslinux" || die "Im Bootmenü piept noch etwas."
+note "Bootmenü: ohne Signalton"
 # Startbild von syslinux (BIOS): im Original das Arch-Logo
 [[ -f $out/syslinux/splash.png ]] || die "syslinux/splash.png fehlt."
 cp "$overlay/boot/splash-640x480.png" "$out/syslinux/splash.png"
@@ -104,6 +111,11 @@ ln -sfn /usr/share/zoneinfo/Europe/Berlin "$etc/localtime"
 install -d "$out/airootfs/usr/share/wallpapers"
 cp -r "$mikos/branding/wallpaper/MikOS" "$out/airootfs/usr/share/wallpapers/MikOS"
 [[ -f $out/airootfs/usr/share/wallpapers/MikOS/contents/images/3840x2160.png ]] || die "Hintergrundbild fehlt (branding/wallpaper/MikOS)."
+# Design wie nach der Installation: Beim Anmelden richtet mikos-look das MikOS-Design ein (derselbe Autostart wie
+# beim ersten Anmelden eines installierten Systems; mikos-look entfernt ihn danach selbst).
+install -Dm644 "$mikos/system/first-login.desktop" "$out/airootfs/home/liveuser/.config/autostart/mikos-first-login.desktop"
+grep -qx 'Exec=mikos-look --first-login' "$out/airootfs/home/liveuser/.config/autostart/mikos-first-login.desktop" \
+  || die "system/first-login.desktop ruft mikos-look nicht wie erwartet auf."
 for f in home/liveuser/.config/powerdevilrc home/liveuser/Desktop/mikos-installieren.desktop home/liveuser/.config/autostart/mikos-willkommen.desktop \
          etc/sddm.conf.d/10-mikos-live.conf etc/sudoers.d/liveuser etc/group etc/gshadow etc/locale.gen \
          etc/pacman.d/hooks/40-mikos-locale-gen.hook usr/local/bin/mikos-live-willkommen; do
@@ -112,6 +124,16 @@ done
 grep -q 'remove from airootfs' "$etc/pacman.d/hooks/40-mikos-locale-gen.hook" || die "Der Hook für die Sprachumgebung würde im Live-System bleiben."
 bash -n "$out/airootfs/usr/local/bin/mikos-live-willkommen" || die "mikos-live-willkommen hat Syntaxfehler."
 note "Oberfläche: Plasma, Anmeldung als liveuser, NetworkManager, deutsch, Symbol „MikOS installieren“"
+
+# --- MikOS-Paketquelle für das Live-System ------------------------------------------------------
+# Das Live-System sieht aus wie ein installiertes MikOS: Design, Symbole, Mauszeiger und MikOS Cockpit kommen als
+# Pakete aus der MikOS-Paketquelle (iso/live-pakete.txt). Beim Bau des ISO wird sie dafür eingebunden; der
+# Installer holt die Pakete für die Platte wie bisher frisch aus dem Netz.
+repo_url=$(sed -nE 's/^PACKAGE_REPO_URL="([^"]+)"$/\1/p' "$mikos/branding/defaults.conf")
+[[ $repo_url == https://* ]] || die "branding/defaults.conf nennt keine Paketquelle (PACKAGE_REPO_URL)."
+grep -q '^\[mikos\]' "$out/pacman.conf" && die "pacman.conf des Profils kennt [mikos] schon."
+printf '\n# MikOS-Pakete für das Live-System (https://github.com/erebus04/mikos-repo)\n[mikos]\nSigLevel = Optional TrustAll\nServer = %s\n' "$repo_url" >> "$out/pacman.conf"
+note "Paketquelle [mikos] für das Live-System eingebunden"
 
 # --- Pakete des Live-Systems ------------------------------------------------------------------
 # Was der Installer braucht, bringt releng schon mit; geprüft wird es trotzdem. Dazu kommen die

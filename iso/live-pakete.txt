@@ -13,3 +13,11 @@ kate
 networkmanager
 mesa
 noto-fonts
+# MikOS wie nach der Installation: Vorgaben und Global Theme, Farbschemas, Symbole und Mauszeiger, Plasma-Stil,
+# GTK-Programme in MikOS-Farben, MikOS Cockpit (aus der MikOS-Paketquelle, siehe lib/prepare-profile.sh)
+mikos-settings
+mikos-symbole
+mikos-stil
+breeze-gtk
+kde-gtk-config
+mikos-cockpit
