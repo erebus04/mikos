@@ -5,13 +5,17 @@
 #   * UEFI, EFI-Systempartition (2 GiB, FAT32) unter /boot, darauf Limine mit den Werkzeugen
 #     limine-mkinitcpio-hook und limine-snapper-sync (Einträge je Kernel und für Snapshots)
 #   * Btrfs mit den Subvolumes @, @home, @root, @srv, @cache, @tmp, @log; Snapper für @
+#   * auf Wunsch verschlüsselt (LUKS2): Die Btrfs-Partition liegt dann in einem verschlüsselten
+#     Behälter, der Rechner fragt bei jedem Start nach dem Kennwort. Die EFI-Partition (/boot mit
+#     Limine, Kernel und Initramfs) bleibt unverschlüsselt – sonst könnte der Rechner nicht starten.
 #   * Kernel linux (Standard) und linux-lts (Reserve), KDE Plasma, die MikOS-Pakete
 #   * Deutsch: Sprache, Tastatur, Zeitzone Europe/Berlin; ein Benutzer mit sudo (Gruppe wheel)
 #   * danach mikos-apply (Hardware, Design, Bootmenü, SDDM …) über /usr/lib/mikos/installer-setup
 #
 #   mikos-installieren                  fragt nach Platte, Rechnername, Benutzer und Passwort
 #   mikos-installieren --antworten DATEI  ohne Rückfragen (Test): ZIEL, RECHNER, BENUTZER, NAME,
-#                                       PASSWORT, LOESCHEN=JA als SCHLÜSSEL=Wert-Zeilen
+#                                       PASSWORT, LOESCHEN=JA als SCHLÜSSEL=Wert-Zeilen; dazu auf
+#                                       Wunsch VERSCHLUESSELN=j und PLATTENKENNWORT
 #   mikos-installieren --ohne-uefi      Limine nur auf den Standardpfad der EFI-Partition legen,
 #                                       ohne Eintrag im UEFI (Test in einem Container)
 #   mikos-installieren --konsole TTY    zusätzlich Ausgabe auf dieser Konsole (Test: ttyS0)
@@ -33,6 +37,8 @@ LOG=/var/log/mikos-installieren.log
 ESP_SIZE=2G
 SUBVOLS=(@:/ @home:/home @root:/root @srv:/srv @cache:/var/cache @tmp:/var/tmp @log:/var/log)
 MOUNT_OPTS="noatime,compress=zstd"
+# Name des entsperrten Behälters bei verschlüsselter Platte: /dev/mapper/mikos
+CRYPT_NAME=mikos
 
 # Stufe 1: Grundsystem ohne Kernel (die Einstellungen für Limine müssen stehen, bevor ein Kernel
 # kommt – dessen Hook legt die Einträge im Bootmenü an)
@@ -104,6 +110,7 @@ timedatectl set-ntp true 2> /dev/null || true
 curl -fsS --retry 3 --max-time 30 -o /dev/null "$REPO_URL/mikos.db" \
   || die "Keine Verbindung zur MikOS-Paketquelle ($REPO_URL). Ist das Netz da? (WLAN: Netzwerk-Symbol in der Leiste, auf der Konsole nmtui)"
 note "Netz und MikOS-Paketquelle erreichbar"
+command -v cryptsetup > /dev/null || note "Hinweis: cryptsetup fehlt – Verschlüsseln ist in dieser Umgebung nicht möglich"
 # Der Schlüsselbund von pacman wird beim Start des Live-Systems eingerichtet
 if systemctl list-units --all pacman-init.service 2> /dev/null | grep -q pacman-init; then
   systemctl is-active --quiet pacman-init.service || { note "warte auf pacman-init …"; systemctl start pacman-init.service || true; }
@@ -151,6 +158,36 @@ if [[ -z $password ]]; then
 fi
 note "Sprache Deutsch, Tastatur deutsch, Zeitzone Europe/Berlin"
 
+# Verschlüsselung. Das Kennwort wird beim Start mit deutscher Tastatur getippt, bevor irgendetwas
+# anderes läuft – deshalb nur Zeichen, die sich dort sicher tippen lassen (keine Umlaute, kein ß).
+crypt_ok() { [[ ${#1} -ge 8 && $1 =~ ^[[:print:]]+$ && ! $1 =~ [^\ -~] ]]; }
+encrypt=0; crypt_pass=""
+case "$(ask VERSCHLUESSELN "Platte verschlüsseln? Der Rechner fragt dann bei jedem Start nach einem Kennwort (j/N)" "n")" in
+  j|J|ja|Ja|JA) encrypt=1 ;;
+  n|N|nein|Nein|NEIN|"") ;;
+  *) die "Bitte j oder n antworten." ;;
+esac
+if ((encrypt)); then
+  command -v cryptsetup > /dev/null || die "Zum Verschlüsseln fehlt cryptsetup."
+  crypt_pass="${A[PLATTENKENNWORT]:-}"
+  if [[ -n $ANSWERS ]]; then
+    crypt_ok "$crypt_pass" || die "PLATTENKENNWORT: mindestens 8 Zeichen, ohne Umlaute und Sonderbuchstaben."
+  else
+    note "Kennwort für die Platte: mindestens 8 Zeichen; Buchstaben ohne Umlaute, Ziffern, Satzzeichen."
+    note "Ohne dieses Kennwort sind die Daten nicht mehr lesbar – es lässt sich nicht zurücksetzen."
+    while true; do
+      read -r -s -p "Kennwort für die Platte: " crypt_pass; echo
+      read -r -s -p "Kennwort wiederholen: " again; echo
+      if [[ $crypt_pass != "$again" ]]; then echo "Die Kennwörter sind verschieden – noch einmal."; continue; fi
+      crypt_ok "$crypt_pass" && break
+      echo "Mindestens 8 Zeichen, ohne Umlaute und Sonderbuchstaben (ä, ö, ü, ß …) – noch einmal."
+    done
+  fi
+  note "Platte: verschlüsselt (LUKS2); Kennwortabfrage bei jedem Start"
+else
+  note "Platte: nicht verschlüsselt"
+fi
+
 confirm="${A[LOESCHEN]:-}"
 if [[ -z $confirm ]]; then
   printf '\n%sAlles auf %s wird gelöscht.%s Zum Fortfahren JA eingeben: ' "$red$bold" "$target_dev" "$off"
@@ -162,6 +199,8 @@ fi
 step "Partitionen und Dateisysteme"
 part() { if [[ $1 =~ [0-9]$ ]]; then echo "${1}p$2"; else echo "$1$2"; fi; }
 umount -R "$TARGET" 2> /dev/null || true
+# ein Behälter aus einem abgebrochenen Versuch gibt die Platte sonst nicht frei
+[[ ! -e /dev/mapper/$CRYPT_NAME ]] || cryptsetup close "$CRYPT_NAME" || die "Der verschlüsselte Behälter $CRYPT_NAME ist noch in Benutzung."
 wipefs -a -q "$target_dev"
 sgdisk -Z "$target_dev" > /dev/null
 sgdisk -n "1:0:+$ESP_SIZE" -t 1:ef00 -c 1:EFI -n 2:0:0 -t 2:8300 -c 2:MikOS "$target_dev" > /dev/null
@@ -178,6 +217,19 @@ for p in "$esp" "$root"; do
 done
 [[ -b $esp && -b $root ]] || die "Die neuen Partitionen erscheinen nicht ($esp, $root)."
 mkfs.fat -F 32 -n EFI "$esp" > /dev/null
+part_root="$root"; luks_uuid=""
+if ((encrypt)); then
+  # Ohne udev (Installationstest im Container) wartet die Geräteverwaltung sonst endlos auf udev
+  [[ -S /run/udev/control ]] || export DM_DISABLE_UDEV=1
+  # Kennwort über die Standardeingabe, ohne Zeilenende – genau die Zeichen, die später getippt werden
+  printf '%s' "$crypt_pass" | cryptsetup luksFormat --type luks2 --batch-mode --label MikOS-LUKS --key-file - "$part_root"
+  printf '%s' "$crypt_pass" | cryptsetup open --key-file - "$part_root" "$CRYPT_NAME"
+  luks_uuid=$(cryptsetup luksUUID "$part_root")
+  [[ $luks_uuid =~ ^[0-9a-f-]{36}$ ]] || die "Der verschlüsselte Behälter nennt keine UUID."
+  root="/dev/mapper/$CRYPT_NAME"
+  [[ -b $root ]] || die "Der entsperrte Behälter erscheint nicht ($root)."
+  crypt_pass=""
+fi
 mkfs.btrfs -q -f -L MikOS "$root"
 mount "$root" "$TARGET"
 for sv in "${SUBVOLS[@]}"; do btrfs -q subvolume create "$TARGET/${sv%%:*}"; done
@@ -191,6 +243,7 @@ install -d "$TARGET/boot"
 mount -o umask=0077 "$esp" "$TARGET/boot"
 root_uuid=$(blkid -s UUID -o value "$root")
 note "EFI: $esp (2 GiB, /boot) · Btrfs: $root (UUID $root_uuid), Subvolumes ${SUBVOLS[*]%%:*}"
+((encrypt)) && note "Verschlüsselt: $part_root (LUKS2, UUID $luks_uuid), entsperrt als $root" || true
 
 # --- Paketquellen -----------------------------------------------------------------------------
 conf=/tmp/mikos-pacman.conf
@@ -225,7 +278,8 @@ note "fstab: $(grep -cE '^UUID=' "$TARGET/etc/fstab") Einträge über UUID"
 sed -i -E 's/^#(de_DE\.UTF-8 UTF-8|en_US\.UTF-8 UTF-8)/\1/' "$TARGET/etc/locale.gen"
 in_target locale-gen > /dev/null
 echo "LANG=de_DE.UTF-8" > "$TARGET/etc/locale.conf"
-printf 'KEYMAP=de-latin1-nodeadkeys\n' > "$TARGET/etc/vconsole.conf"
+# XKBLAYOUT: für das Startbild (Plymouth) – dort wird bei verschlüsselter Platte das Kennwort getippt
+printf 'KEYMAP=de-latin1-nodeadkeys\nXKBLAYOUT=de\nXKBVARIANT=nodeadkeys\n' > "$TARGET/etc/vconsole.conf"
 install -d "$TARGET/etc/X11/xorg.conf.d"
 cat > "$TARGET/etc/X11/xorg.conf.d/00-keyboard.conf" <<'EOF'
 Section "InputClass"
@@ -242,6 +296,29 @@ printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s.localdomain %s\n' "$hos
 
 # Limine: Einstellungen der Werkzeuge (vor dem ersten Kernel), Kernel-Zeile
 cmdline="root=UUID=$root_uuid rootflags=subvol=/@ rw quiet splash nowatchdog"
+if ((encrypt)); then
+  # Entsperren in der Initramfs: rd.luks.* für den Hook sd-encrypt (Vorgabe von Arch), cryptdevice
+  # für den Hook encrypt (falls die Initramfs ohne systemd gebaut wird). „discard“: TRIM für SSDs
+  # durchreichen (fstrim.timer) – üblich, verrät nur, welche Bereiche unbenutzt sind.
+  cmdline="rd.luks.name=$luks_uuid=$CRYPT_NAME rd.luks.options=discard cryptdevice=UUID=$luks_uuid:$CRYPT_NAME:allow-discards $cmdline"
+  install -d "$TARGET/etc/mkinitcpio.conf.d"
+  cat > "$TARGET/etc/mkinitcpio.conf.d/30-mikos-verschluesselung.conf" <<'CONF'
+# MikOS (mikos-installieren): Die Platte ist verschlüsselt – das Entsperren gehört in die Initramfs,
+# direkt nach „block“ (sd-encrypt bei einer Initramfs mit systemd, sonst encrypt).
+_mikos_hooks=(); _mikos_art=encrypt; _mikos_da=0
+for _h in "${HOOKS[@]}"; do
+  if [[ $_h == systemd ]]; then _mikos_art=sd-encrypt; fi
+  if [[ $_h == sd-encrypt || $_h == encrypt ]]; then _mikos_da=1; fi
+done
+for _h in "${HOOKS[@]}"; do
+  _mikos_hooks+=("$_h")
+  if [[ $_h == block && $_mikos_da -eq 0 ]]; then _mikos_hooks+=("$_mikos_art"); fi
+done
+HOOKS=("${_mikos_hooks[@]}")
+unset _mikos_hooks _mikos_art _mikos_da _h
+CONF
+  note "Initramfs: entsperrt die Platte beim Start (Hook sd-encrypt bzw. encrypt nach block)"
+fi
 [[ -z $CONSOLE ]] || cmdline+=" console=tty0 console=$CONSOLE,115200"
 install -d "$TARGET/etc/kernel"
 echo "$cmdline" > "$TARGET/etc/kernel/cmdline"
@@ -309,6 +386,23 @@ for k in linux linux-lts; do
   grep -qE "kernel-id=$k([[:space:]]|$)" "$conf_file" || die "Im Bootmenü fehlt der Kernel $k ($conf_file)."
 done
 grep -qE '^/\+?MikOS$' "$conf_file" || die "Im Bootmenü fehlt der Eintrag MikOS."
+if ((encrypt)); then
+  # Ohne diese beiden Dinge käme der Rechner nicht an seine Daten: die Angabe im Bootmenü und das
+  # Entsperren in der Initramfs – beides muss stehen, bevor „Fertig“ gemeldet wird.
+  grep -qF "rd.luks.name=$luks_uuid=$CRYPT_NAME" "$conf_file" || die "Im Bootmenü fehlt die Angabe zur verschlüsselten Platte (rd.luks.name)."
+  hooks=$(in_target bash -c 'set +u; . /etc/mkinitcpio.conf; for f in /etc/mkinitcpio.conf.d/*.conf; do [[ -f $f ]] && . "$f"; done; echo " ${HOOKS[*]} "')
+  [[ $hooks == *" block sd-encrypt "* || $hooks == *" block encrypt "* ]] || die "Die Initramfs entsperrt die Platte nicht (Hooks:$hooks)."
+  crypt_img=0
+  while IFS= read -r img; do
+    # in eine Datei, dann suchen (eine Suche, die früh aufhört, bräche lsinitcpio ab)
+    in_target lsinitcpio "${img#"$TARGET"}" > /tmp/mikos-initramfs.txt 2> /dev/null || true
+    grep -qE 'systemd-cryptsetup$|hooks/encrypt$' /tmp/mikos-initramfs.txt \
+      || die "In der Initramfs ${img#"$TARGET"} fehlt das Werkzeug zum Entsperren."
+    crypt_img=$((crypt_img + 1))
+  done < <(find "$TARGET/boot" -type f -iname 'initramfs*' 2> /dev/null)
+  ((crypt_img)) || die "Auf der EFI-Partition liegt keine Initramfs, die sich prüfen ließe."
+  note "Verschlüsselung: Bootmenü und Initramfs passen ($crypt_img Initramfs geprüft: enthalten das Werkzeug zum Entsperren); Hooks:$hooks"
+fi
 [[ -f $TARGET/boot/EFI/BOOT/BOOTX64.EFI ]] || die "Limine liegt nicht auf dem Standardpfad der EFI-Partition."
 note "Bootmenü: $(grep -cE 'kernel-id=' "$conf_file") Einträge unter MikOS"
 in_target systemctl is-enabled sddm.service > /dev/null 2>&1 && note "Anmeldebildschirm: SDDM" || note "Hinweis: SDDM ist nicht eingeschaltet"
@@ -328,5 +422,7 @@ release_target() {
 # ausgehängt, sobald es loslässt; geschrieben ist dann schon alles (sync).
 umount -R "$TARGET" 2> /dev/null || { release_target; umount -R "$TARGET" 2> /dev/null; } || { sync; umount -R -l "$TARGET"; }
 sync
+if ((encrypt)); then cryptsetup close "$CRYPT_NAME" 2> /dev/null || note "Hinweis: Der Behälter $CRYPT_NAME bleibt bis zum Neustart geöffnet."; fi
 step "Fertig"
+((encrypt)) && note "Die Platte ist verschlüsselt: Nach dem Bootmenü fragt der Rechner nach dem Kennwort (deutsche Tastatur)." || true
 note "MikOS ist auf $target_dev installiert. Medium entfernen und neu starten (auf der Konsole: reboot)."
