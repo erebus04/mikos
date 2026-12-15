@@ -99,6 +99,7 @@ Stand 15.12.2026. „Bau“ heißt: im Paketbau auf GitHub, in einem Container b
 | AppImages, 1. Stufe | echtes Projekt von GitHub geladen und geprüft | Datei wählen, ziehen, Fortschritt, Dialoge; echtes Update alt → neu |
 | System-Seite nach dem Aufteilen (0.31.1) | lädt ohne QML-Meldungen; Kernel- und Snapshot-Teil fotografiert | alle Teile einmal durchklicken |
 | Symbole und Mauszeiger (mikos-symbole r2) | Paketbau 49513193735: 452 Symbole, 1465 Verweise, je 115 Zeigernamen; KDE (`kiconfinder6`) findet 38 Namen aus Leiste, Menüs, Dateitypen und Geräten im Thema, den Rest bei Breeze; Linien mit Qt und ersetztem Farbschema gezeichnet und angesehen (hell und dunkel); Zeiger laden über libXcursor in mehreren Größen | alles in Plasma ansehen: Leiste, Menüs, Dolphin, Systemeinstellungen, Zeiger in allen Formen und am Anmeldebildschirm; GTK-Programme |
+| Design ohne Colloid-kde und Kvantum (15.12.) | Paketbau grün; Probe mit Anmeldung in QEMU (`installer.yml`, Eingabe `desktop`): Arbeitsfläche, Startmenü, Dolphin, Systemeinstellungen und helles Farbschema fotografiert und angesehen – Leiste und Startmenü deckend in der Fensterfarbe, Symbole der Leiste und der Programme sind die von MikOS, Zeiger MikOS-Schnee, Breeze mit MikOS-Farben, hell wie dunkel lesbar | am echten Rechner: Skalierung, Unschärfe-Effekt mit echter Grafikkarte, GTK-Programme, eigene Akzentfarbe; in der Probe ist die Oberfläche englisch (im Container fehlen die deutschen Sprachdaten – am ISO nicht) |
 | Energie/TLP | Umstellen und zurück | echtes Notebook; Ladegrenze (HP: zurückgestellt) |
 | OnlyOffice-Flatpak, Helium, Firewall mit Netzwerkdrucker | Pakete, Starter | erster Start am Rechner |
 
@@ -109,14 +110,14 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **Mike:** Test am Notebook (siehe Tabelle); zweiter Rechner oder VM zum Ausprobieren von
   „Wiederherstellen“ und der Verschlüsselung; alte Zweige löschen.
 - **ISO vom 15.12.** (`mikos-2026.12.15-x86_64.iso`, Lauf 49521896681): Cockpit 0.31.6, Installer mit Verschlüsselung, eigene Symbole und Mauszeiger, ohne `mikos-icons`. Das Live-System startet und der Installer fragt richtig (Fotos angesehen); die Probe im ISO-Bau hat aber **nicht installiert** – sie kannte die neue Frage nach der Verschlüsselung nicht und blieb an der Kennwortabfrage stehen (in mikos-repo behoben, wirkt beim nächsten ISO). Dieselbe Installation ohne ISO lief am selben Stand durch (Lauf 49520265037, bis zum Anmeldebildschirm).
-- **Mauszeiger am Anmeldebildschirm:** in der Probe (QEMU, X11) zeigt SDDM den schwarzen Standardzeiger von X – das war auch mit Colloid schon so. Am echten Rechner ansehen.
+- **Mauszeiger am Anmeldebildschirm:** in der Probe (QEMU, X11) zeigt SDDM den schwarzen Standardzeiger von X – das war auch mit Colloid schon so; in der Sitzung danach gilt MikOS-Schnee. Am echten Rechner ansehen.
 - **Alte Namen im Quelltext** (`desktop-studio` als Ordner und Name der Rust-Teile,
   `DESKTOP_STUDIO_*`, `io.github.erebus04.desktopstudio`, `/var/lib/desktop-studio`): rund 500
   Stellen in zwei Repos und im Zweig `probe-arch`. Bewusst noch nicht umbenannt – erst wenn Mike
   0.29 bis 0.31 am Rechner geprüft hat, damit ein Fehler dabei nicht mit den neuen Funktionen
   verwechselt wird. Die großen Dateien sind seit 0.31.1 geteilt (`core/src/system/`,
   `app/qml/System*.qml`, `app/qml/Sys*.qml`).
-- **Symbole und Mauszeiger ansehen:** in Plasma noch nicht gesehen (Leiste, Menüs, Dolphin, Zeiger in allen Formen); danach SVG-Zeiger und Energieprofil am Akku (SYMBOLE.md, „Offen“).
+- **Symbole, Mauszeiger, Design am Rechner ansehen:** in der Probe mit Anmeldung gesehen (QEMU); offen sind echte Hardware, SVG-Zeiger, Energieprofil am Akku, GTK-Programme (SYMBOLE.md, „Offen“). Die Probe lässt sich jederzeit wiederholen: `installer.yml` mit `desktop`.
 - **Start-Probe erweitern:** einen Snapshot-Eintrag wirklich starten (Tasten im Bootmenü).
 
 ## Warteliste (bewusst zurückgestellt)

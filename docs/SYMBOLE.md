@@ -111,9 +111,8 @@ Die Listen in `branding/symbole/namen/` und `branding/zeiger/verweise.txt` sind 
 
 ## Offen
 
-- **Gesehen in Plasma** ist das Thema noch nicht: geprüft sind Dateien, Namen, Vererbung und das
-  Zeichnen mit Qt und librsvg. Ob jede Stelle der Leiste das eigene Symbol nimmt, zeigt erst der
-  Blick auf den Bildschirm (Prüfliste „ISO-Test“).
+- **Gesehen in Plasma** ist das Thema in der Probe mit Anmeldung (QEMU, 15.12.2026): Leiste, Startmenü, Dolphin,
+  Systemeinstellungen, hell und dunkel. Nicht gesehen: echte Hardware, GTK-Programme, jede einzelne Stelle.
 - **Energieprofil am Akku:** die Namen `battery-…-profile-…` zeigen auf den Akku ohne Zusatz.
 - **Seltene Aktionen und Dateitypen** kommen von Breeze (siehe Abdeckung oben).
 - **SVG-Zeiger** für Plasma 6 (siehe oben).
