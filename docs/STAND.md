@@ -62,7 +62,7 @@ von Hand, auf Wunsch verschlüsselt), `iso.yml` (ISO, **nur auf Mikes Wunsch**),
 | System | Kernel & Start, Hardware (Treiber, Energie und Akku), Aktualisierungen, Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
 | Drucker, Vela, Info | wie gehabt |
 
-**Eigenes Symbol-Thema** (seit 15.12.): `MikOS-Dark`/`MikOS-Light` aus dem Paket `mikos-symbole` – Ordner und Orte, 28 Ordner-Themen, 14 Programme, Helium; der Rest erbt von Colloid-Nord. Einzelheiten: [SYMBOLE.md](SYMBOLE.md).
+**Eigene Symbole und Mauszeiger** (seit 15.12.): `MikOS-Dark`/`MikOS-Light` und die Zeiger `MikOS-Schnee` (Vorgabe)/`MikOS-Nacht` aus dem Paket `mikos-symbole` – Ordner und Orte, 28 Ordner-Themen, Geräte, 14 Programme, Helium, Dateitypen, Embleme, Dialoge, dazu Leiste, Aktionen und Einstellungen als Linie, die dem Farbschema folgt. Colloid-Icons (`mikos-icons`) gehören nicht mehr zum System; der Rest erbt von Breeze. Einzelheiten: [SYMBOLE.md](SYMBOLE.md).
 
 Dazu `mikos-cockpit --hinweis`: Symbol in der Taskleiste, wenn Aktualisierungen anstehen
 (Autostart in Plasma).
@@ -113,7 +113,7 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   0.29 bis 0.31 am Rechner geprüft hat, damit ein Fehler dabei nicht mit den neuen Funktionen
   verwechselt wird. Die großen Dateien sind seit 0.31.1 geteilt (`core/src/system/`,
   `app/qml/System*.qml`, `app/qml/Sys*.qml`).
-- **Symbole, zweiter Schritt:** Linien-Zeichen für Leiste und Menüs, Dateitypen (SYMBOLE.md, „Offen“).
+- **Symbole und Mauszeiger ansehen:** in Plasma noch nicht gesehen (Leiste, Menüs, Dolphin, Zeiger in allen Formen); danach SVG-Zeiger und Energieprofil am Akku (SYMBOLE.md, „Offen“).
 - **Start-Probe erweitern:** einen Snapshot-Eintrag wirklich starten (Tasten im Bootmenü).
 
 ## Warteliste (bewusst zurückgestellt)

@@ -35,6 +35,7 @@ const KNOWN: &[(&str, &str, &str)] = &[
     ("icons", "Colloid*", "mikos-icons"),
     ("icons", "MikOS*", "mikos-symbole"),
     ("cursor", "Colloid*", "mikos-icons"),
+    ("cursor", "MikOS*", "mikos-symbole"),
     ("look-and-feel", "org.mikos.desktop", "mikos-settings"),
     // KDE
     ("icons", "breeze", "breeze-icons"),
@@ -168,6 +169,7 @@ mod tests {
         let mut r = RecordingRunner::default();
         assert_eq!(package_for(&mut r, "icons", "Colloid-Nord-Light").as_deref(), Some("mikos-icons"));
         assert_eq!(package_for(&mut r, "icons", "MikOS-Dark").as_deref(), Some("mikos-symbole"));
+        assert_eq!(package_for(&mut r, "cursor", "MikOS-Nacht").as_deref(), Some("mikos-symbole"));
         assert_eq!(package_for(&mut r, "gtk-theme", "Breeze-Dark").as_deref(), Some("breeze-gtk"));
         assert!(r.calls.is_empty(), "bekannte Pakete ohne Nachfrage");
         assert!(valid_package("papirus-icon-theme") && valid_package("qt6-base") && valid_package("gtk+3"));

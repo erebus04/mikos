@@ -1,0 +1,12 @@
+dialog-error
+dialog-information
+dialog-password
+dialog-positive
+dialog-question
+dialog-warning
+image-missing
+printer-error
+printer-warning
+security-high
+security-low
+security-medium

@@ -69,7 +69,13 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] Symbole: Ordner in Dolphin sind die eisblauen MikOS-Ordner (Lasche schräg), Persönlicher Ordner, Downloads, Bilder … tragen ihr Zeichen; Papierkorb leer/voll unterscheidbar
 - [ ] Symbole: im Startmenü sind Konsole, Dolphin, Systemeinstellungen, Kate, Ark, Spectacle, Gwenview, Okular, KCalc und Helium („He“) blaue Kacheln; in 22 px in der Leiste noch erkennbar
 - [ ] Symbole: Rechtsklick auf einen Ordner › Eigenschaften › Symbol › Suche „mikos“ zeigt die Themen (3D-Druck, Rechnungen …); eines zuweisen
-- [ ] Symbole: alles Übrige (Aktionen in Menüs, Dateitypen) sieht aus wie bisher – nichts fehlt oder zeigt ein leeres Symbol
+- [ ] Symbole in der Leiste: WLAN, Lautstärke, Akku, Bluetooth, Meldungen, Zwischenablage sind die MikOS-Linien (runde Enden, zweite Form in der Akzentfarbe); Akku zeigt den Stand als Füllung, beim Laden einen Blitz
+- [ ] Symbole in Menüs und Werkzeugleisten (Dolphin, Kate): Kopieren, Einfügen, Zurück, Suchen … sind MikOS-Linien; nichts ist ein schwarzer Fleck oder leer
+- [ ] Symbole: Dateien in Dolphin sind Blätter mit farbiger Ecke (Text, PDF, Bild, Archiv, Skript …); USB-Stick und Laufwerke sind blaue Platten
+- [ ] Symbole: Systemeinstellungen – die Bereiche links tragen Linien-Symbole; ein Dialog mit Warnung zeigt den gelben Gipfel
+- [ ] Mauszeiger: weiß mit dunklem Rand (MikOS-Schnee), auch am Anmeldebildschirm; Hand über Verweisen, Textstrich in Feldern, Doppelpfeile am Fensterrand, drehender Ring beim Start eines Programms
+- [ ] Mauszeiger: MikOS Cockpit › Aussehen › Mauszeiger auf „MikOS-Nacht“ stellen – dunkel mit weißem Rand; zurückstellen geht
+- [ ] Symbole: was MikOS nicht selbst zeichnet (seltene Aktionen), sieht nach Breeze aus – nichts fehlt oder zeigt ein leeres Symbol
 - [ ] MikOS Cockpit › Aussehen: Hell/Dunkel umschalten – die Symbole wechseln mit (MikOS-Light/MikOS-Dark)
 - [ ] Update-Hinweis: stehen Aktualisierungen an, erscheint einige Minuten nach der Anmeldung das MikOS-Cockpit-Symbol in der Taskleiste (sofort prüfen: `mikos-cockpit --hinweis-stand` in der Konsole nennt die Zahlen)
 - [ ] Mauszeiger auf dem Symbol nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Aktualisierungen

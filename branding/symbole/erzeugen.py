@@ -1,90 +1,33 @@
 #!/usr/bin/env python3
-"""Erzeugt das Symbol-Thema von MikOS (MikOS-Dark, MikOS-Light).
+"""Erzeugt das Symbol-Thema von MikOS.
 
     erzeugen.py ZIEL        legt ZIEL/MikOS-Dark und ZIEL/MikOS-Light an
     erzeugen.py --liste     nennt die Symbole und ihre Namen, ohne etwas zu schreiben
+    erzeugen.py --abdeckung zeigt, wie viele der Namen von Breeze das Thema selbst mitbringt
 
-Alle Symbole entstehen aus einer Geometrie im Raster 64x64 (Listen ZEICHEN und THEMEN): eine
-Hauptform und eine zweite Form, wie die zwei Gipfel im Logo. Daraus werden
+Alle Symbole entstehen aus einer Geometrie im Raster 64x64 (zeichen.py): eine Hauptform und eine zweite
+Form, wie die zwei Gipfel im Logo. Daraus werden
 
-  * Ordner und Orte im Stil "Papierschnitt": hinten Tiefblau, vorn Eisblau, das Zeichen auf der Front;
-  * Programme im Stil "Eis": Kachel im Blauverlauf, die zwei Gipfel im Grund, das Zeichen in Weiss.
+  * Ordner, Orte und Geräte im Stil "Papierschnitt": hinten Tiefblau, vorn Eisblau, das Zeichen auf der Front;
+  * Programme im Stil "Eis": Kachel im Blauverlauf, die zwei Gipfel im Grund, das Zeichen in Weiss;
+  * Dateitypen als Blatt mit farbiger Ecke, Embleme als Scheibe, Dialoge als Scheibe und Gipfel;
+  * Zustände der Leiste, Aktionen und die Bereiche der Einstellungen als einfarbige Linie, die dem
+    Farbschema von Plasma folgt (im dunklen wie im hellen Thema lesbar).
 
-Das Thema bringt nur mit, was MikOS selbst zeichnet; alles andere erbt es von Colloid-Nord (Paket
-mikos-icons) und Breeze. Entwuerfe und Entscheidungen: docs/SYMBOLE.md. Braucht nur Python 3.
+Unter welchen Namen sie liegen, steht in namen.py. Was MikOS nicht selbst zeichnet, erbt das Thema von
+Breeze (Paket breeze-icons). Entwürfe und Entscheidungen: docs/SYMBOLE.md. Braucht nur Python 3.
 Eigene Arbeit von MikOS, GPL-3.0-or-later. Die Buchstaben im Helium-Symbol sind Umrisse aus der
 Schrift Inter (SIL Open Font License 1.1).
 """
 import os
+import re
 import sys
 
-EIS, TIEF, DUNKEL = "#6CB4EE", "#3F6FB5", "#252a33"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from zeichen import TEILE, THEMEN, MEHR, DATEIEN, EMBLEME   # noqa: E402
+import namen as N                                           # noqa: E402
 
-# --- Geometrie: (Kennung, Name, Teile). "p" Hauptform, "s" zweite Form, "d" Punkt (x, y, Radius) ---
-ZEICHEN = [
- ("start", "Startknopf", [("p","M9 50 25 16l16 34"),("s","M23 50 39 16l16 34")]),
- ("ordner", "Ordner", [("p","M8 20v28a4 4 0 0 0 4 4h40a4 4 0 0 0 4-4V24a4 4 0 0 0-4-4H32l-6-7H12a4 4 0 0 0-4 4z"),("s","M23 44l9-14 9 14")]),
- ("home", "Persönlicher Ordner", [("p","M14 31v19a2 2 0 0 0 2 2h32a2 2 0 0 0 2-2V31"),("p","M27 52V40h10v12"),("s","M8 33 32 11l24 22")]),
- ("downloads", "Downloads", [("p","M32 10v30M20 30l12 12 12-12"),("s","M10 44v6a4 4 0 0 0 4 4h36a4 4 0 0 0 4-4v-6")]),
- ("papierkorb", "Papierkorb", [("p","M16 20l3 30a4 4 0 0 0 4 4h18a4 4 0 0 0 4-4l3-30"),("p","M27 28v16M37 28v16"),("s","M10 18h44M26 18v-6h12v6")]),
- ("einstellungen", "Einstellungen", [("p","M10 18h4M30 18h24M10 32h24M50 32h4M10 46h10M36 46h18"),("s","M22 12a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM42 26a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM28 40a6 6 0 1 0 0 12a6 6 0 1 0 0-12z")]),
- ("terminal", "Konsole", [("p","M12 12h40a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z"),("p","M32 41h13"),("s","M18 24l10 8-10 8")]),
- ("netz", "WLAN", [("p","M10.8 26.8A30 30 0 0 1 53.2 26.8"),("p","M19.3 35.3A18 18 0 0 1 44.7 35.3"),("d",(32,47,4))]),
- ("update", "Aktualisierung", [("p","M14 30A18 18 0 0 1 47 22M48 10v13H35"),("s","M50 34A18 18 0 0 1 17 42M16 54V41h13")]),
- ("snapshot", "Snapshot", [("p","M32 9 55 21 32 33 9 21z"),("s","M9 32l23 12 23-12"),("s","M9 43l23 12 23-12")]),
- ("drucker", "Drucker", [("p","M18 46h-4a4 4 0 0 1-4-4V30a4 4 0 0 1 4-4h36a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-4"),("p","M18 38h28v16H18z"),("s","M20 26V11h24v15")]),
- ("software", "Software", [("p","M32 8 54 20v24L32 56 10 44V20z"),("s","M10 20l22 12 22-12M32 32v24")]),
- ("sperren", "Sperren", [("p","M16 28h32a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V32a4 4 0 0 1 4-4z"),("p","M32 39v5"),("s","M22 28v-8a10 10 0 0 1 20 0v8")]),
- ("suche", "Suche", [("p","M28 12a16 16 0 1 0 0 32a16 16 0 1 0 0-32z"),("s","M40 40l14 14")]),
- ("aus", "Ausschalten", [("p","M20 18A20 20 0 1 0 44 18"),("s","M32 8v22")]),
- ("akku", "Akku", [("p","M12 22h34a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4zM56 28v8"),("s","M17 29v6M25 29v6M33 29v6")]),
-]
-ZEICHEN += [
- ("bildschirm", "Schreibtisch", [("p","M10 12h44a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z"),("s","M24 54h16M32 44v10")]),
- ("blatt", "Dokument", [("p","M16 8h22l10 10v34a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4z"),("s","M22 30h20M22 40h20")]),
- ("bild", "Bild", [("p","M12 12h40a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z"),("s","M12 46l12-16 9 12 6-8 13 14"),("d",(42,23,4))]),
- ("editor", "Texteditor", [("p","M12 52l3-13L42 12l10 10-27 27z"),("p","M36 54h18"),("s","M36 18l10 10")]),
- ("rechner", "Rechner", [("p","M16 8h32a4 4 0 0 1 4 4v40a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4z"),("s","M21 17h22v8H21z"),("d",(22,36,2.8)),("d",(32,36,2.8)),("d",(42,36,2.8)),("d",(22,46,2.8)),("d",(32,46,2.8)),("d",(42,46,2.8))]),
- ("bildschirmfoto", "Bildschirmfoto", [("p","M8 22v-8a4 4 0 0 1 4-4h8M44 10h8a4 4 0 0 1 4 4v8M56 42v8a4 4 0 0 1-4 4h-8M20 54h-8a4 4 0 0 1-4-4v-8"),("s","M32 22a10 10 0 1 0 0 20a10 10 0 1 0 0-20z")]),
- ("torte", "Belegung", [("p","M30 12a22 22 0 1 0 22 22H30z"),("s","M38 6a20 20 0 0 1 20 20H38z")]),
- ("platte", "Partitionen", [("p","M12 10h40a4 4 0 0 1 4 4v36a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z"),("s","M8 38h48M28 38v16"),("d",(46,46,3))]),
- ("schluessel", "Passwortspeicher", [("p","M22 22a12 12 0 1 0 0 24a12 12 0 1 0 0-24z"),("s","M34 34h22M48 34v10M56 34v7")]),
- ("puls", "Systemmonitor", [("p","M12 12h40a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z"),("s","M14 34h9l5-12 7 20 5-12h10")]),
-]
-
-# --- Themen fuer eigene Ordner: (Kennung, Name, Farbe der Gruppe, Teile) -----------------------------
-THEMEN = [  # Kennung, Name, Farbe des Ordners, Teile
- ("rechnung", "Rechnungen", "gelb", [("p","M16 8h32v48l-5.3-4-5.3 4-5.4-4-5.3 4-5.3-4-5.4 4z"),("s","M24 22h16M24 32h16M24 42h8")]),
- ("vertrag", "Verträge", "gelb", [("p","M16 8h22l10 10v34a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4z"),("s","M20 44c4-9 6 6 10-2s6 6 12-2")]),
- ("finanzen", "Finanzen", "gelb", [("p","M12 52V38M26 52V28M40 52V34"),("s","M54 52V14")]),
- ("arbeit", "Arbeit", "gelb", [("p","M12 20h40a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V24a4 4 0 0 1 4-4z"),("s","M24 20v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6M8 34h48")]),
- ("projekte", "Projekte", "eis", [("p","M6 54 26 22l20 32M40 44l6-9 12 19"),("s","M26 22V7h15l-4 5.5 4 5.5H26")]),
- ("3ddruck", "3D-Druck", "eis", [("s","M22 6h20v9l-10 9-10-9z"),("p","M18 36h28M12 45h40M18 54h28")]),
- ("cad", "CAD", "eis", [("p","M10 54V12l42 42z"),("s","M22 44V35l9 9z")]),
- ("werkstatt", "Werkstatt", "eis", [("p","M12 52 34 30"),("s","M34 30a11 11 0 0 1 13-15l-7 7 1.5 5.5 5.5 1.5 7-7a11 11 0 0 1-15 13")]),
- ("code", "Code", "lila", [("p","M22 18 8 32l14 14M42 18l14 14-14 14"),("s","M37 12 27 52")]),
- ("git", "Git", "lila", [("p","M18 22v20M18 44c0-13 28-8 28-22"),("d",(18,14,6.5)),("d",(18,50,6.5)),("d",(46,16,6.5))]),
- ("vm", "Virtuelle Maschinen", "lila", [("p","M18 10h34a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4"),("s","M12 22h30a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4zM20 56h14")]),
- ("smarthome", "Smart Home", "lila", [("p","M12 33v17a2 2 0 0 0 2 2h36a2 2 0 0 0 2-2V33M6 35 32 12l26 23"),("s","M23 41a12 12 0 0 1 18 0"),("d",(32,47,3.5))]),
- ("fotos", "Fotos", "rot", [("p","M12 20h8l4-6h16l4 6h8a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V24a4 4 0 0 1 4-4z"),("s","M32 27a8 8 0 1 0 0 16a8 8 0 1 0 0-16z")]),
- ("videos", "Videos", "rot", [("p","M12 12h40a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z"),("s","M26 22v20l16-10z")]),
- ("musik", "Musik", "rot", [("p","M24 46V16l24-6v30"),("d",(18,46,7)),("d",(42,40,7))]),
- ("buecher", "Bücher", "rot", [("p","M32 16v38M32 16c-6-5-14-6-22-5v38c8-1 16 0 22 5"),("s","M32 16c6-5 14-6 22-5v38c-8-1-16 0-22 5")]),
- ("spiele", "Spiele", "rot", [("p","M18 20h28a12 12 0 0 1 12 12v8a8 8 0 0 1-14 5l-4-5H24l-4 5a8 8 0 0 1-14-5v-8a12 12 0 0 1 12-12z"),("s","M20 28v8M16 32h8"),("d",(44,32,3.5))]),
- ("reisen", "Reisen", "gruen", [("p","M8 30 56 8 42 56 28 38z"),("s","M28 38 56 8")]),
- ("garten", "Garten", "gruen", [("p","M12 52C10 28 26 10 54 10c0 26-16 44-42 42z"),("s","M12 52 38 26")]),
- ("rezepte", "Rezepte", "gruen", [("p","M20 8v48M12 8v14a8 8 0 0 0 16 0V8"),("s","M44 56V8c-9 4-9 22 0 26")]),
- ("schule", "Schule", "gruen", [("p","M4 24 32 12l28 12-28 12z"),("s","M16 30v14c8 8 24 8 32 0V30M60 24v16")]),
- ("gesundheit", "Gesundheit", "gruen", [("p","M32 54C14 42 8 32 8 22a12 12 0 0 1 24-4a12 12 0 0 1 24 4c0 10-6 20-24 32z")]),
- ("archiv", "Archiv", "grau", [("s","M8 12h48v10H8z"),("p","M12 22v28a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4V22M26 34h12")]),
- ("sicherung", "Sicherungen", "grau", [("p","M32 8 52 15v15c0 13-8 21-20 26C20 51 12 43 12 30V15z"),("s","M23 31l7 7 12-13")]),
- ("favoriten", "Favoriten", "grau", [("p","M32 8l7.4 15 16.6 2.4-12 11.7 2.8 16.5L32 45.8 17.2 53.6 20 37.1 8 25.4 24.6 23z")]),
- ("vorlagen", "Vorlagen", "grau", [("p","M16 8h22l10 10v34a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4z"),("s","M24 30h16M32 22v16M24 46h16")]),
- ("oeffentlich", "Öffentlich", "grau", [("p","M22 14a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM6 54c0-10 7-16 16-16s16 6 16 16"),("s","M44 20a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM46 42c7 1 12 6 12 12")]),
- ("mail", "Briefe", "grau", [("p","M12 14h40a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4z"),("s","M9 18l23 17 23-17")]),
-]
-TEILE = {k: p for k, _, p in ZEICHEN}
-TEILE.update({k: p for k, _, _, p in THEMEN})
+HIER = os.path.dirname(os.path.abspath(__file__))
 
 FARBEN = {  # Rueckseite, Front oben, Front unten, Zeichen
  "eis":   ("#3F6FB5", "#8CCAF8", "#5BA6E8", "#2D5A9E"),
@@ -94,19 +37,48 @@ FARBEN = {  # Rueckseite, Front oben, Front unten, Zeichen
  "lila":  ("#876582", "#C7A6C2", "#B48EAD", "#5E4259"),
  "grau":  ("#4C566A", "#9AA6BC", "#7B88A1", "#353D4C"),
 }
+WARN = "#BF616A"
 KOPF = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
 
 
 def zeichen(teile, farbe_p, farbe_s, breite):
-    """Die Linien eines Zeichens."""
+    """Die Linien eines Zeichens in festen Farben (für die farbigen Symbole)."""
     out = []
     for art, d in teile:
-        if art == "d":
+        if art in ("d", "do", "wd"):
             x, y, r = d
-            out.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{farbe_s}"/>')
+            farbe = {"d": farbe_s, "do": farbe_p, "wd": WARN}[art]
+            out.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{farbe}"' + (' opacity=".35"' if art == "do" else "") + "/>")
+        elif art in ("fs", "fw", "fo"):
+            out.append(f'<path d="{d}" fill="{WARN if art == "fw" else farbe_s}" stroke="none"' + (' opacity=".5"' if art == "fo" else "") + "/>")
         else:
-            out.append(f'<path d="{d}" stroke="{farbe_p if art == "p" else farbe_s}"/>')
+            farbe = {"p": farbe_p, "s": farbe_s, "o": farbe_p, "w": WARN}[art]
+            out.append(f'<path d="{d}" stroke="{farbe}"' + (' opacity=".35"' if art == "o" else "") + "/>")
     return f'<g fill="none" stroke-width="{breite}" stroke-linecap="round" stroke-linejoin="round">' + "".join(out) + "</g>"
+
+
+def linie(teile, hell=False, breite=5.2):
+    """Einfarbige Linie für Leiste, Menüs und Werkzeugleisten. Die Farben kommen aus dem Farbschema von Plasma:
+    KDE ersetzt das Stylesheet mit der Kennung current-color-scheme (FollowsColorScheme im Thema); wer das nicht
+    kann (GTK), sieht die hier eingetragenen Farben des dunklen oder hellen Themas. GTK färbt Symbole mit
+    -symbolic im Namen selbst um und füllt dabei jede Form ("fill ... !important"); damit aus den Linien keine
+    Flächen werden, verbietet jede Linie die Füllung ebenso nachdrücklich. Qt liest diese Angabe nicht und nimmt
+    die Füllung vom umgebenden Rahmen (keine) – beides geprüft am 15.12.2026 mit Qt 6 und librsvg."""
+    text, akzent = ("#2E3440", "#3F6FB5") if hell else ("#ECEFF4", "#6CB4EE")
+    out = []
+    for art, d in teile:
+        klasse = {"p": "Text", "o": "Text", "do": "Text", "s": "Highlight", "d": "Highlight", "fs": "Highlight", "fo": "Highlight"}.get(art, "NegativeText")
+        blass = ' opacity=".35"' if art in ("o", "do") else (' opacity=".5"' if art == "fo" else "")
+        if art in ("d", "do", "wd"):
+            x, y, r = d
+            out.append(f'<circle cx="{x}" cy="{y}" r="{r}" class="ColorScheme-{klasse}" style="fill:currentColor;stroke:none"{blass}/>')
+        elif art in ("fs", "fw", "fo"):
+            out.append(f'<path d="{d}" class="ColorScheme-{klasse}" style="fill:currentColor;stroke:none"{blass}/>')
+        else:
+            out.append(f'<path d="{d}" class="ColorScheme-{klasse}" style="stroke:currentColor;fill:none !important"{blass}/>')
+    return (KOPF + '<defs><style type="text/css" id="current-color-scheme">'
+            f'.ColorScheme-Text {{ color: {text}; }} .ColorScheme-Highlight {{ color: {akzent}; }} .ColorScheme-NegativeText {{ color: {WARN}; }}</style></defs>'
+            f'<g fill="none" stroke-width="{breite}" stroke-linecap="round" stroke-linejoin="round">' + "".join(out) + "</g></svg>")
 
 
 def marke(kennung, farbe, cx=32, cy=38.5, s=.34, breite=7):
@@ -147,7 +119,47 @@ KACHEL = ('<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset
 
 def eis(kennung):
     """Programm: Eis-Kachel mit den Gipfeln im Grund, das Zeichen in Weiss."""
-    return KOPF + KACHEL + f'<g transform="translate(12.2 12.2) scale(.62)">{zeichen(TEILE[kennung], "#FFFFFF", "#D4E9FB", 6)}</g></svg>'
+    return KOPF + KACHEL + f'<g transform="translate(12.2 12.2) scale(.62)">{zeichen(TEILE.get(kennung) or MEHR[kennung], "#FFFFFF", "#D4E9FB", 6)}</g></svg>'
+
+
+def geraet(kennung):
+    """Gerät: blaue Platte im Papierschnitt, das Zeichen wie auf der Front eines Ordners."""
+    teile = TEILE.get(kennung) or MEHR[kennung]
+    return (KOPF + '<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8CCAF8"/><stop offset="1" stop-color="#5BA6E8"/></linearGradient></defs>'
+            '<rect x="5" y="11" width="54" height="46" rx="10" fill="#3F6FB5"/><rect x="5" y="7" width="54" height="46" rx="10" fill="url(#f)"/>'
+            '<path d="M14 8.6h36" stroke="#fff" stroke-opacity=".35" stroke-width="1.2" stroke-linecap="round"/>'
+            f'<g transform="translate(14.4 12.4) scale(.55)">{zeichen(teile, "#2D5A9E", "#2D5A9E", 6.5)}</g></svg>')
+
+
+def datei(farbe, teile):
+    """Dateityp: ein Blatt mit umgeknickter Ecke; die Farbe der Ecke nennt die Art. Quelltext liegt auf dunklem Papier."""
+    dunkel = farbe == "dunkel"
+    hinten, _, unten, z = FARBEN["eis" if dunkel else farbe]
+    blatt, ecke, strich = ("#2B313C", "#4C566A", "#8CCAF8") if dunkel else ("#EEF2F8", unten, z)
+    return (KOPF + f'<path d="M15 5h22l15 15v35a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4z" fill="{blatt}" stroke="{"#4C566A" if dunkel else "#C3CCDB"}" stroke-width="1.4"/><path d="M37 5v11a4 4 0 0 0 4 4h11z" fill="{ecke}"/>'
+            f'<g transform="translate(20.2 27.5) scale(.37)">{zeichen(teile, strich, "#6CB4EE" if dunkel else hinten, 7)}</g></svg>')
+
+
+def emblem(farbe, teile):
+    """Emblem: farbige Scheibe mit dunklem Rand, damit es auf jedem Symbol sitzt."""
+    return (KOPF + f'<circle cx="32" cy="32" r="29" fill="{farbe}"/><circle cx="32" cy="32" r="29" fill="none" stroke="#2E3440" stroke-width="5"/>'
+            f'<g transform="translate(14.4 14.4) scale(.55)">{zeichen(teile, "#fff", "#fff", 8)}</g></svg>')
+
+
+def meldung(art):
+    """Symbole der Dialoge. Die Warnung ist ein Gipfel."""
+    if art == "warnung":
+        return (KOPF + '<g stroke-linejoin="round" stroke-width="8"><path d="M32 12 56 52H8z" fill="#C29A4A" stroke="#C29A4A" transform="translate(3 3)" opacity=".55"/>'
+                '<path d="M32 12 56 52H8z" fill="#EBCB8B" stroke="#EBCB8B"/></g><path d="M32 26v13" stroke="#5A4416" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="46.5" r="3" fill="#5A4416"/></svg>')
+    vorn, hinten, teile = {
+     "info": ("#5BA6E8", "#3F6FB5", [("p", "M32 28v16"), ("d", (32, 18, 4))]),
+     "frage": ("#B48EAD", "#876582", [("p", "M24 24a8 8 0 1 1 12 7c-3 2-4 4-4 7"), ("d", (32, 48, 4))]),
+     "fehler": ("#BF616A", "#9A4650", [("p", "M22 22l20 20M42 22 22 42")]),
+     "gut": ("#93B37C", "#6F8F5C", [("p", "M18 33l10 10 18-20")]),
+     "kennwort": ("#7B88A1", "#4C566A", [("p", "M19 30h26a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H19a3 3 0 0 1-3-3V33a3 3 0 0 1 3-3z"), ("p", "M24 30v-6a8 8 0 0 1 16 0v6")]),
+    }[art]
+    return (KOPF + f'<circle cx="35" cy="35" r="25" fill="{hinten}" opacity=".55"/><circle cx="32" cy="32" r="25" fill="{vorn}"/>'
+            f'<g transform="translate(9.6 9.6) scale(.7)">{zeichen(teile, "#fff", "#fff", 6.5)}</g></svg>')
 
 
 # "2" und "He" als Umrisse (Inter Bold), damit das Symbol auf jedem Rechner gleich aussieht
@@ -210,14 +222,22 @@ PROGRAMME = {
 }
 
 
-def dateien():
-    """Alle Dateien des Themas: {Pfad unter scalable/: SVG-Text} und {Verweis: Ziel im selben Ordner}."""
+
+def breeze(liste):
+    """Die Namen, die Breeze in einem Bereich kennt (namen/*.txt)."""
+    with open(os.path.join(HIER, "namen", liste + ".txt"), encoding="utf-8") as f:
+        return [z.strip() for z in f if z.strip()]
+
+
+def farbig():
+    """Die farbigen Symbole: {Ordner/Name.svg: SVG} und {Verweis: Ziel im selben Ordner}."""
     svg, verweise = {}, {}
 
     def lege(ordnername, namen, inhalt):
         svg[f"{ordnername}/{namen[0]}.svg"] = inhalt
         for n in namen[1:]:
-            verweise[f"{ordnername}/{n}.svg"] = f"{namen[0]}.svg"
+            if f"{ordnername}/{n}.svg" not in svg:
+                verweise[f"{ordnername}/{n}.svg"] = f"{namen[0]}.svg"
 
     for kennung, namen in ORDNER.items():
         lege("places", namen, ordner(kennung))
@@ -237,52 +257,143 @@ def dateien():
     lege("places", ["user-trash", "folder-trash"], flaeche("papierkorb"))
     lege("places", ["user-trash-full"], flaeche("papierkorb-voll"))
     lege("devices", ["computer"], flaeche("rechner"))
-    lege("devices", ["drive-harddisk"], flaeche("laufwerk"))
+    lege("devices", ["drive-harddisk", "drive-harddisk-root", "drive-partition", "drive-multidisk", "drive-multipartition", "drive"], flaeche("laufwerk"))
+    for kennung, namen in N.GERAETE.items():
+        lege("devices", namen, geraet(kennung))
     for kennung, namen in PROGRAMME.items():
         lege("apps", namen, eis(kennung))
     lege("apps", ["helium-browser", "helium"], helium())
+    # Dateitypen: erst die festen Namen aller Arten, dann die Muster über die Namen von Breeze
+    vergeben = set()
+    arten = {name: (farbe, teile) for name, farbe, teile in DATEIEN}
+    for art, (namen, _) in N.TYPEN.items():
+        lege("mimetypes", namen, datei(*arten[art]))
+        vergeben.update(namen)
+    for art, (namen, muster) in N.TYPEN.items():
+        for n in breeze("mimetypes-64") if muster else []:
+            if n not in vergeben and re.match(muster, n):
+                verweise[f"mimetypes/{n}.svg"] = f"{namen[0]}.svg"
+                vergeben.add(n)
+    farben = {name: (farbe, teile) for name, farbe, teile in EMBLEME}
+    for art, namen in N.EMBLEMNAMEN.items():
+        lege("emblems", namen, emblem(*farben[art]))
+    for name, farbe, teile, mehr in N.EMBLEME_MEHR:
+        lege("emblems", [name] + mehr, emblem(farbe, teile))
+    for art, namen in (("info", ["dialog-information", "data-information"]), ("frage", ["dialog-question", "data-question"]), ("fehler", ["dialog-error", "data-error"]),
+                       ("warnung", ["dialog-warning", "data-warning"]), ("gut", ["dialog-positive", "data-success"]), ("kennwort", ["dialog-password"])):
+        lege("status", namen, meldung(art))
     return svg, verweise
 
 
+def linien():
+    """Die einfarbigen Symbole: {Ordner/Name.svg: Teile} und {Verweis: Ziel im selben Ordner}. Jeder Name auch mit -symbolic."""
+    teile, verweise, namen = {}, {}, {}
+
+    def lege(ordnername, name, form, mehr):
+        teile[f"{ordnername}/{name}.svg"] = form
+        for n in [name] + list(mehr):
+            if n in namen and namen[n] != (ordnername, name):
+                raise SystemExit(f"Der Name {n} ist doppelt vergeben: {namen[n]} und {(ordnername, name)}")
+            namen[n] = (ordnername, name)
+
+    status = breeze("status-22")
+    for name, form, mehr, muster in N.ZUSTAENDE:
+        lege("status", name, form, mehr)
+        if muster:
+            for n in status:
+                if re.fullmatch(muster + ("" if muster.endswith(".*") or muster.endswith("-rtl") else ".*"), n) and n not in namen:
+                    namen[n] = ("status", name)
+    for name, form, mehr in N.AKT:
+        lege("actions", name, form, mehr)
+    for name, form, mehr in N.BEREICHE:
+        lege("categories", name, form, mehr)
+    for n in sorted(namen):
+        if not n.endswith("-symbolic") and n + "-symbolic" not in namen:
+            namen[n + "-symbolic"] = namen[n]
+    for n, (ordnername, name) in namen.items():
+        if n != name:
+            verweise[f"{ordnername}/{n}.svg"] = f"{name}.svg"
+    return teile, verweise
+
+
+BEREICHE = [  # Ordner, Kontext, kleinste und größte Größe
+ ("scalable/places", "Places", 8, 512), ("scalable/apps", "Applications", 8, 512), ("scalable/mimetypes", "MimeTypes", 8, 512),
+ ("scalable/emblems", "Emblems", 8, 512), ("scalable/status", "Status", 8, 512),
+ # Geräte gibt es doppelt, wie bei Breeze: klein als Linie (Leiste), groß farbig (Dolphin). Die farbigen gelten
+ # deshalb erst ab 33 Pixel und stehen VOR den Linien: bei gleichem Namen gewinnt der erste passende Ordner.
+ ("scalable/devices", "Devices", 33, 512),
+ ("symbolic/status", "Status", 8, 512), ("symbolic/actions", "Actions", 8, 512), ("symbolic/categories", "Categories", 8, 512),
+]
+
+
 def index(name, erbt, kommentar):
-    teile = [("places", "Places"), ("apps", "Applications"), ("devices", "Devices")]
-    kopf = (f"[Icon Theme]\nName={name}\nComment={kommentar}\nInherits={erbt}\nExample=folder\nFollowsColorScheme=false\n"
-            "Directories=" + ",".join(f"scalable/{o}" for o, _ in teile) + "\n")
-    return kopf + "".join(f"\n[scalable/{o}]\nSize=64\nMinSize=8\nMaxSize=512\nType=Scalable\nContext={c}\n" for o, c in teile)
+    kopf = (f"[Icon Theme]\nName={name}\nComment={kommentar}\nInherits={erbt}\nExample=folder\nFollowsColorScheme=true\n"
+            "Directories=" + ",".join(o for o, *_ in BEREICHE) + "\n")
+    return kopf + "".join(f"\n[{o}]\nSize={22 if o.startswith('symbolic') else 64}\nMinSize={a}\nMaxSize={b}\nType=Scalable\nContext={c}\n"
+                          for o, c, a, b in BEREICHE)
+
+
+def pruefen(svg, verweise, teile, lverweise):
+    """Kein Name doppelt (außer Geräte: klein Linie, groß farbig), kein Verweis ins Leere."""
+    farbe = {p.split("/")[1][:-4]: p.split("/")[0] for p in list(svg) + list(verweise)}
+    for p in list(teile) + list(lverweise):
+        n = p.split("/")[1][:-4]
+        if n in farbe and farbe[n] != "devices":
+            raise SystemExit(f"Der Name {n} liegt farbig ({farbe[n]}) und als Linie ({p.split('/')[0]}) vor")
+    for quelle, ziele in ((verweise, svg), (lverweise, teile)):
+        for v, z in quelle.items():
+            if v.split("/")[0] + "/" + z not in ziele:
+                raise SystemExit(f"Der Verweis {v} zeigt ins Leere ({z})")
+            if v in ziele:
+                raise SystemExit(f"{v} ist Datei und Verweis zugleich")
+
+
+def schreiben(wurzel, inhalte, verweise):
+    for pfad, inhalt in inhalte.items():
+        voll = os.path.join(wurzel, pfad)
+        os.makedirs(os.path.dirname(voll), exist_ok=True)
+        with open(voll, "w", encoding="utf-8") as f:
+            f.write(inhalt + "\n")
+    for pfad, zielname in verweise.items():
+        voll = os.path.join(wurzel, pfad)
+        if os.path.lexists(voll):
+            os.remove(voll)
+        os.symlink(zielname, voll)
 
 
 def main():
-    svg, verweise = dateien()
+    svg, verweise = farbig()
+    teile, lverweise = linien()
+    pruefen(svg, verweise, teile, lverweise)
     if len(sys.argv) == 2 and sys.argv[1] == "--liste":
-        for pfad in sorted(svg):
-            mehr = sorted(v[:-4].split("/")[1] for v, z in verweise.items() if v.split("/")[0] == pfad.split("/")[0] and z == pfad.split("/")[1])
-            print(pfad[:-4] + (" (" + ", ".join(mehr) + ")" if mehr else ""))
-        print(f"{len(svg)} Dateien, {len(verweise)} Verweise")
+        for quelle, links in ((svg, verweise), (teile, lverweise)):
+            for pfad in sorted(quelle):
+                mehr = sorted(v[:-4].split("/")[1] for v, z in links.items() if v.split("/")[0] == pfad.split("/")[0] and z == pfad.split("/")[1])
+                print(pfad[:-4] + (" (" + ", ".join(mehr) + ")" if mehr else ""))
+        print(f"{len(svg) + len(teile)} Dateien, {len(verweise) + len(lverweise)} Verweise")
+        return 0
+    if len(sys.argv) == 2 and sys.argv[1] == "--abdeckung":
+        eigene = {p.split("/")[1][:-4] for p in list(svg) + list(verweise) + list(teile) + list(lverweise)}
+        for liste in sorted(os.listdir(os.path.join(HIER, "namen"))):
+            alle = set(breeze(liste[:-4]))
+            print(f"{liste[:-4]:16} {len(alle & eigene):5} von {len(alle):5} Namen von Breeze bringt MikOS selbst mit")
         return 0
     if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
         print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
         return 2
     ziel = sys.argv[1]
-    dunkel = os.path.join(ziel, "MikOS-Dark")
-    for pfad, inhalt in svg.items():
-        voll = os.path.join(dunkel, "scalable", pfad)
-        os.makedirs(os.path.dirname(voll), exist_ok=True)
-        with open(voll, "w", encoding="utf-8") as f:
-            f.write(inhalt + "\n")
-    for pfad, zielname in verweise.items():
-        voll = os.path.join(dunkel, "scalable", pfad)
-        if os.path.lexists(voll):
-            os.remove(voll)
-        os.symlink(zielname, voll)
-    with open(os.path.join(dunkel, "index.theme"), "w", encoding="utf-8") as f:
-        f.write(index("MikOS-Dark", "Colloid-Nord-Dark,breeze-dark,hicolor", "MikOS: eigene Ordner, Orte und Programme (dunkel); der Rest von Colloid-Nord"))
-    hell = os.path.join(ziel, "MikOS-Light")
-    os.makedirs(hell, exist_ok=True)
-    if not os.path.lexists(os.path.join(hell, "scalable")):
-        os.symlink("../MikOS-Dark/scalable", os.path.join(hell, "scalable"))
-    with open(os.path.join(hell, "index.theme"), "w", encoding="utf-8") as f:
-        f.write(index("MikOS-Light", "Colloid-Nord-Light,breeze,hicolor", "MikOS: eigene Ordner, Orte und Programme (hell); der Rest von Colloid-Nord"))
-    print(f"{len(svg)} Symbole und {len(verweise)} Verweise nach {ziel}")
+    for thema, hell, erbt, wort in (("MikOS-Dark", False, "breeze-dark,hicolor", "dunkel"), ("MikOS-Light", True, "breeze,hicolor", "hell")):
+        wurzel = os.path.join(ziel, thema)
+        os.makedirs(wurzel, exist_ok=True)
+        if hell:   # die farbigen Symbole sind in beiden Themen dieselben
+            if not os.path.lexists(os.path.join(wurzel, "scalable")):
+                os.symlink("../MikOS-Dark/scalable", os.path.join(wurzel, "scalable"))
+        else:
+            schreiben(os.path.join(wurzel, "scalable"), svg, verweise)
+        schreiben(os.path.join(wurzel, "symbolic"), {p: linie(t, hell) for p, t in teile.items()}, lverweise)
+        with open(os.path.join(wurzel, "index.theme"), "w", encoding="utf-8") as f:
+            f.write(index(thema, erbt, f"MikOS: eigene Symbole ({wort}); der Rest von Breeze"))
+    print(f"{len(svg) + len(teile)} Symbole und {len(verweise) + len(lverweise)} Verweise nach {ziel}")
     return 0
 
 

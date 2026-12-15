@@ -1,59 +1,106 @@
-# MikOS: das eigene Symbol-Thema (MikOS-Dark, MikOS-Light). Ordner und Orte im "Papierschnitt",
-# Programme als Eis-Kachel – gezeichnet aus dem Gipfel-Logo. Entsteht beim Bau aus
-# branding/symbole/erzeugen.py; alles, was MikOS nicht selbst zeichnet, erbt das Thema von
-# Colloid-Nord (mikos-icons) und Breeze. Entwürfe und Namen: docs/SYMBOLE.md.
+# MikOS: das eigene Symbol-Thema (MikOS-Dark, MikOS-Light) und die Mauszeiger (MikOS-Schnee, MikOS-Nacht).
+# Ordner, Orte und Geräte im "Papierschnitt", Programme als Eis-Kachel, Dateitypen als Blatt, Leiste und
+# Aktionen als Linie – gezeichnet aus dem Gipfel-Logo. Entsteht beim Bau aus branding/symbole/erzeugen.py und
+# branding/zeiger/erzeugen.py; was MikOS nicht selbst zeichnet, erbt das Thema von Breeze.
+# Entwürfe und Namen: docs/SYMBOLE.md.
 pkgname=mikos-symbole
 pkgver=1
 pkgrel=1
-pkgdesc="MikOS: eigenes Symbol-Thema für Ordner, Orte und Programme"
+pkgdesc="MikOS: eigenes Symbol-Thema und Mauszeiger"
 arch=('any')
 url="https://github.com/erebus04/mikos"
 # eigene Arbeit; die Buchstaben im Helium-Symbol sind Umrisse aus der Schrift Inter (OFL-1.1)
 license=('GPL-3.0-or-later')
 options=('!debug')
-depends=('mikos-icons' 'breeze-icons' 'hicolor-icon-theme')
-makedepends=('git' 'python')
+# breeze: die Mauszeiger erben von breeze_cursors
+depends=('breeze-icons' 'breeze' 'hicolor-icon-theme')
+makedepends=('git' 'python' 'librsvg' 'xorg-xcursorgen')
 _root="$startdir/../.."
 
 pkgver() {
-  printf 'r%s' "$(git -C "$_root" rev-list --count HEAD -- branding/symbole packages/mikos-symbole)"
+  printf 'r%s' "$(git -C "$_root" rev-list --count HEAD -- branding/symbole branding/zeiger packages/mikos-symbole)"
 }
 
 build() {
   rm -rf "$srcdir/thema"
   python "$_root/branding/symbole/erzeugen.py" "$srcdir/thema"
+  python "$_root/branding/zeiger/erzeugen.py" "$srcdir/thema"
 }
 
 check() {
   local t="$srcdir/thema" f n
   for n in MikOS-Dark MikOS-Light; do
     grep -qx "Name=$n" "$t/$n/index.theme" || { echo "index.theme von $n fehlt oder nennt einen anderen Namen" >&2; return 1; }
-    for f in places/folder places/user-home places/user-trash places/folder-mikos-3ddruck apps/helium-browser apps/utilities-terminal devices/computer; do
-      [[ -s $t/$n/scalable/$f.svg ]] || { echo "$n: $f fehlt" >&2; return 1; }
+    grep -qx "FollowsColorScheme=true" "$t/$n/index.theme" || { echo "$n folgt dem Farbschema nicht" >&2; return 1; }
+    for f in scalable/places/folder scalable/places/user-home scalable/places/user-trash scalable/places/folder-mikos-3ddruck scalable/apps/helium-browser \
+             scalable/apps/utilities-terminal scalable/devices/computer scalable/devices/drive-removable-media-usb scalable/mimetypes/text-plain \
+             scalable/mimetypes/application-pdf scalable/emblems/emblem-symbolic-link scalable/status/dialog-warning symbolic/status/battery-050-charging \
+             symbolic/status/network-wireless-connected-100 symbolic/status/audio-volume-muted symbolic/actions/edit-copy symbolic/actions/go-previous-symbolic \
+             symbolic/categories/preferences-desktop-display; do
+      [[ -s $t/$n/$f.svg ]] || { echo "$n: $f fehlt" >&2; return 1; }
     done
   done
-  # jede Datei ist lesbares XML, kein Verweis zeigt ins Leere, kein Symbol braucht eine Schrift oder lädt etwas nach
-  python - "$t/MikOS-Dark/scalable" <<'PY'
+  # jede Datei ist lesbares XML, kein Verweis zeigt ins Leere, kein Symbol braucht eine Schrift oder lädt etwas nach;
+  # jede Linie trägt das Stylesheet, das Plasma durch sein Farbschema ersetzt
+  python - "$t" <<'PY'
 import os, sys, xml.dom.minidom
 n = 0
-for d, _, files in os.walk(sys.argv[1]):
-    for f in files:
-        p = os.path.join(d, f)
+for thema in ("MikOS-Dark/scalable", "MikOS-Dark/symbolic", "MikOS-Light/symbolic"):
+    for d, _, files in os.walk(os.path.join(sys.argv[1], thema)):
+        for f in files:
+            p = os.path.join(d, f)
+            if not os.path.exists(p):
+                sys.exit(f"Verweis ins Leere: {p}")
+            if os.path.islink(p):
+                continue
+            text = open(p, encoding="utf-8").read()
+            xml.dom.minidom.parseString(text)
+            for bad in ("<text", "href=", "<image", "<script", "font-family"):
+                if bad in text:
+                    sys.exit(f"{p}: enthält {bad}")
+            if "/symbolic/" in p and ('id="current-color-scheme"' not in text or "ColorScheme-" not in text or "#" in text.split("</defs>")[1]):
+                sys.exit(f"{p}: folgt dem Farbschema nicht")
+            n += 1
+print(f"mikos-symbole: {n} Symbole geprüft")
+PY
+  # Mauszeiger: gültige Xcursor-Dateien mit allen Größen, die Spitze im Bild, kein Verweis ins Leere
+  python - "$t" <<'PY'
+import os, struct, sys
+for thema in ("MikOS-Schnee", "MikOS-Nacht"):
+    ordner = os.path.join(sys.argv[1], thema, "cursors")
+    if "Inherits=breeze_cursors" not in open(os.path.join(sys.argv[1], thema, "index.theme"), encoding="utf-8").read():
+        sys.exit(f"{thema}: erbt nicht von breeze_cursors")
+    namen = os.listdir(ordner)
+    for pflicht in ("default", "left_ptr", "pointer", "hand2", "text", "xterm", "wait", "watch", "progress", "left_ptr_watch", "size_hor", "size_ver", "size_bdiag", "size_fdiag",
+                    "not-allowed", "crosshair", "openhand", "closedhand", "grabbing", "help", "fleur", "col-resize", "row-resize", "top_left_corner", "bottom_side"):
+        if pflicht not in namen:
+            sys.exit(f"{thema}: der Zeiger {pflicht} fehlt")
+    for name in namen:
+        p = os.path.join(ordner, name)
         if not os.path.exists(p):
             sys.exit(f"Verweis ins Leere: {p}")
-        text = open(p, encoding="utf-8").read()
-        xml.dom.minidom.parseString(text)
-        for bad in ("<text", "href=", "<image", "<script", "font-family"):
-            if bad in text:
-                sys.exit(f"{p}: enthält {bad}")
-        n += 1
-print(f"mikos-symbole: {n} Symbole geprüft")
+        d = open(p, "rb").read()
+        if d[:4] != b"Xcur":
+            sys.exit(f"{p}: keine Xcursor-Datei")
+        anzahl = struct.unpack("<I", d[12:16])[0]
+        groessen = set()
+        for i in range(anzahl):
+            art, nenn, pos = struct.unpack("<III", d[16 + 12 * i:28 + 12 * i])
+            if art != 0xfffd0002:
+                continue
+            _, _, _, _, breite, hoehe, x, y, takt = struct.unpack("<IIIIIIIII", d[pos:pos + 36])
+            if not (x < breite and y < hoehe and breite == hoehe == round(nenn * 4 / 3)):
+                sys.exit(f"{p}: Bild {nenn} hat falsche Maße oder die Spitze liegt außerhalb")
+            groessen.add(nenn)
+        if groessen != {24, 30, 36, 48, 60, 72, 96}:
+            sys.exit(f"{p}: Größen {sorted(groessen)}")
+    print(f"{thema}: {len(namen)} Zeiger geprüft")
 PY
 }
 
 package() {
   install -d "$pkgdir/usr/share/icons"
-  cp -a "$srcdir/thema/MikOS-Dark" "$srcdir/thema/MikOS-Light" "$pkgdir/usr/share/icons/"
+  cp -a "$srcdir/thema/MikOS-Dark" "$srcdir/thema/MikOS-Light" "$srcdir/thema/MikOS-Schnee" "$srcdir/thema/MikOS-Nacht" "$pkgdir/usr/share/icons/"
   find "$pkgdir/usr/share/icons" -type d -exec chmod 755 {} + ; find "$pkgdir/usr/share/icons" -type f -exec chmod 644 {} +
   install -Dm644 "$_root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$_root/docs/SYMBOLE.md" "$pkgdir/usr/share/doc/$pkgname/SYMBOLE.md"

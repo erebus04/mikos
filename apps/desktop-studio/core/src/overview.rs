@@ -279,7 +279,7 @@ mod tests {
         d.write("home/.config/kdedefaults/kdeglobals",
                 "[General]\nColorScheme=ColloidDarkNord\n[Icons]\nTheme=MikOS-Dark\n[KDE]\nwidgetStyle=kvantum\n");
         d.write("home/.config/kdedefaults/plasmarc", "[Theme]\nname=Colloid-dark-nord\n");
-        d.write("home/.config/kdedefaults/kcminputrc", "[Mouse]\ncursorTheme=Colloid-cursors\n");
+        d.write("home/.config/kdedefaults/kcminputrc", "[Mouse]\ncursorTheme=MikOS-Schnee\n");
         d.write("home/.config/kdedefaults/kwinrc",
                 "[org.kde.kdecoration2]\nlibrary=org.kde.kwin.aurorae\ntheme=kwin4_decoration_qml_plastik\n");
         d.write("home/.config/Kvantum/kvantum.kvconfig", "[General]\ntheme=ColloidNordDark\n");

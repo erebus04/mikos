@@ -1,8 +1,10 @@
-# Symbole von MikOS
+# Symbole und Mauszeiger von MikOS
 
-MikOS hat seit dem 15.12.2026 ein eigenes Symbol-Thema: **MikOS-Dark** und **MikOS-Light** (Paket
-`mikos-symbole`). Es bringt nur mit, was MikOS selbst zeichnet – alles andere erbt es von
-Colloid-Nord (Paket `mikos-icons`) und Breeze. Fremde Programme (Firefox, FreeCAD, OnlyOffice …)
+MikOS hat seit dem 15.12.2026 ein eigenes Symbol-Thema, **MikOS-Dark** und **MikOS-Light**, und zwei
+eigene Mauszeiger, **MikOS-Schnee** und **MikOS-Nacht** (alles im Paket `mikos-symbole`). Das Thema
+bringt mit, was MikOS selbst zeichnet – alles andere erbt es von Breeze. Colloid-Nord (Paket
+`mikos-icons`) gehört seit dem zweiten Schritt nicht mehr zum System; das Paket bleibt in der Quelle,
+falls ein gespeichertes Thema es noch nennt. Fremde Programme (Firefox, FreeCAD, OnlyOffice …)
 behalten ihr eigenes Symbol.
 
 ## Die Idee
@@ -16,7 +18,11 @@ Entschieden hat Mike am 15.12.2026 (Entwürfe: Zeichenfläche „MikOS-Symbole �
 | Ordner und Orte | „Papierschnitt“ | zwei Lagen: hinten Tiefblau, vorn Eisblau; die Lasche fällt im Winkel des Gipfels ab; das Zeichen steht auf der Front |
 | Programme | „Eis“ | Kachel im Blauverlauf, im Grund die zwei Gipfel, das Zeichen in Weiß |
 | Helium | Eis-Kachel mit Kästchen aus dem Periodensystem („2“, „He“) | eigener Entwurf, nicht das Logo des Helium-Projekts; die Buchstaben sind Umrisse (Inter, OFL-1.1) |
-| Leiste und Menüs | (noch Colloid) | die Linien-Zeichen dafür gibt es als Entwurf; das Thema liefert sie noch nicht – siehe „Offen“ |
+| Geräte | „Papierschnitt“ | blaue Platte mit dem Zeichen; klein (bis 32 px) als Linie, wie bei Breeze |
+| Dateitypen | Blatt | umgeknickte Ecke in der Farbe der Art (wie die Ordnergruppen), darauf das Zeichen; Quelltext und Skripte auf dunklem Papier |
+| Embleme, Dialoge | Scheibe | Embleme mit dunklem Rand; die Warnung ist ein Gipfel |
+| Leiste, Menüs, Einstellungen | „Gipfellinie“ | einfarbige Linie in der Textfarbe, die zweite Form in der Akzentfarbe; folgt dem Farbschema von Plasma |
+| Mauszeiger | Schnee und Nacht | weiß mit dunklem Rand (Vorgabe) oder dunkel mit weißem Rand; „beschäftigt“ dreht die zwei Bögen in den Farben des Logos |
 
 ## Was das Thema enthält
 
@@ -33,21 +39,74 @@ Entschieden hat Mike am 15.12.2026 (Entwürfe: Zeichenfläche „MikOS-Symbole �
   Favoriten, Vorlagen, Öffentlich, Briefe. Jedes in der Farbe seiner Gruppe und zusätzlich in
   jeder anderen (`folder-mikos-<thema>-<farbe>`, Farben: eis, gruen, gelb, rot, lila, grau).
   Zuweisen: in Dolphin Rechtsklick › Eigenschaften › auf das Symbol klicken › nach „mikos“ suchen.
-- **Orte und Geräte:** Papierkorb (leer, voll), Dieser Rechner, Laufwerk.
+- **Orte und Geräte:** Papierkorb (leer, voll), Dieser Rechner, Laufwerk; dazu Notebook, Telefon,
+  Drucker, Scanner, Kamera, Kopfhörer, Lautsprecher, Mikrofon, USB-Stick, Speicherkarte, CD/DVD,
+  Gamepad, Tastatur, Maus, Touchpad, Bildschirm, Prozessor, Netzwerk, Akku.
 - **Programme:** Konsole, Dolphin, Systemeinstellungen, Kate/KWrite, Ark, Spectacle, Gwenview,
   Okular, KCalc, Filelight, Partitionsverwaltung, KWallet, Systemmonitor, Helium.
+- **Dateitypen:** Text, PDF, Bild, Musik, Video, Archiv, Tabelle, Präsentation, Schrift, Webseite,
+  Abbild, Paket, Quelltext, Skript, AppImage, Unbekannt – unter den festen Namen und unter jedem
+  Namen von Breeze, auf den das Muster der Art passt (`image-*`, `audio-*`, Archive, Office …).
+- **Embleme** (Verknüpfung, geschützt, geteilt, Favorit, abgeglichen, Fehler …) und **Dialoge**
+  (Hinweis, Frage, Fehler, Warnung, Erfolg, Kennwort).
+- **Leiste:** WLAN und Mobilfunk in jeder Stärke (auch „eingeschränkt“), Kabel, VPN, Flugmodus,
+  Bluetooth, Akku in Zehnerschritten (auch ladend), Lautstärke, Mikrofon, Helligkeit, Nachtfarben,
+  Meldungen, Zwischenablage, Aktualisierungen, Tastatur, Drucker.
+- **Aktionen:** Neu, Öffnen, Speichern, Kopieren, Einfügen, Rückgängig, Löschen, Suchen, Pfeile,
+  Fenster, Zoom, Wiedergabe, Ausschalten/Neustart/Abmelden, Ansichten, Einstellungen, Hilfe …
+- **Bereiche der Systemeinstellungen:** Anzeige, Farben, Hintergrund, Fenster, Sprache, Maus,
+  Touchpad, Autostart, Schriften, Sicherung, Laufwerke, Anmeldung, Zugangshilfen, Leistung, Dienste.
+
+`erzeugen.py --abdeckung` zeigt, wie viele der Namen von Breeze das Thema selbst mitbringt (Stand
+15.12.: Zustände 560 von 828, Aktionen 349 von 3905, Dateitypen 234 von 518, Geräte groß 58 von 65).
+Der Rest – vor allem seltene Aktionen einzelner Programme – kommt von Breeze und sieht damit etwas
+anders aus (dünnere Linie, einfarbig).
+
+## Wie die Linien dem Farbschema folgen
+
+Die Linien-Symbole liegen in `symbolic/` und tragen das Stylesheet `current-color-scheme` mit den
+Klassen `ColorScheme-Text`, `-Highlight` und `-NegativeText`. Das Thema setzt
+`FollowsColorScheme=true`; Plasma ersetzt das Stylesheet dann durch die Farben des laufenden
+Farbschemas. Deshalb passen dieselben Zeichnungen ins dunkle und ins helle Thema und nehmen die
+Akzentfarbe an. Programme, die das nicht können, sehen die eingetragenen Farben (hell in
+MikOS-Dark, dunkel in MikOS-Light). GTK färbt `-symbolic`-Symbole selbst um und füllt dabei jede
+Form; damit aus Linien keine Flächen werden, verbietet jede Linie die Füllung (`fill:none
+!important`). Geprüft mit Qt 6 und librsvg am 15.12.2026, nicht in einem laufenden GTK-Programm.
+
+Jeder Name liegt auch mit der Endung `-symbolic` vor, weil Plasma 6 oft danach fragt und sonst das
+Symbol von Breeze fände.
+
+## Mauszeiger
+
+`branding/zeiger/erzeugen.py` zeichnet 47 Formen je Thema und legt 68 weitere Namen als Verweis an
+(dieselben Namen wie `breeze_cursors`); was fehlt, erbt das Thema von dort. Größen: 24, 30, 36, 48,
+60, 72 und 96 (Xcursor). „Beschäftigt“ und „Arbeitet im Hintergrund“ sind bewegt (12 Bilder, 40 ms).
+Vorgabe ist **MikOS-Schnee** (auch am Anmeldebildschirm); **MikOS-Nacht** wählt man in MikOS
+Cockpit › Aussehen oder in den Systemeinstellungen › Farben und Designs › Zeiger.
+Nicht dabei: die SVG-Zeiger von Plasma 6 (`cursors_scalable`). Ohne sie nimmt KWin die
+Xcursor-Bilder der nächstliegenden Größe; bei krummen Skalierungen kann der Zeiger dadurch leicht
+weich wirken. Das kommt erst, wenn die Zeiger auf einem echten Bildschirm gesehen wurden.
 
 ## Ein Symbol ergänzen
 
-1. In `branding/symbole/erzeugen.py` das Zeichen in `ZEICHEN` (oder ein Ordner-Thema in `THEMEN`)
-   eintragen: Linien im Raster 64×64, `p` Hauptform, `s` zweite Form, `d` Punkt.
-2. In `ORDNER` bzw. `PROGRAMME` die Namen nennen, unter denen danach gefragt wird (der Wert von
-   `Icon=` in der `.desktop`-Datei des Programms).
-3. Pushen – der Paketbau erzeugt das Thema und prüft es.
+1. Die Form in `branding/symbole/zeichen.py` eintragen (`ZEICHEN`, `THEMEN` für Ordner, `MEHR` für
+   alles Weitere): Linien im Raster 64×64, `p` Hauptform, `s` zweite Form, `d` Punkt, `o` blass
+   (etwas fehlt oder ist aus), `w` Warnfarbe.
+2. In `branding/symbole/namen.py` (Leiste, Aktionen, Einstellungen, Geräte, Dateitypen, Embleme)
+   oder in `erzeugen.py` (`ORDNER`, `PROGRAMME`) die Namen nennen, unter denen danach gefragt wird
+   – bei Programmen der Wert von `Icon=` in der `.desktop`-Datei.
+3. Pushen – der Paketbau erzeugt das Thema und prüft es (kein Name doppelt, kein Verweis ins Leere,
+   jede Linie folgt dem Farbschema, jede Zeigerdatei ist gültig).
+
+Die Listen in `branding/symbole/namen/` und `branding/zeiger/verweise.txt` sind die Namen aus
+`breeze-icons` und `breeze_cursors` auf Arch (15.12.2026, `scripts/probe-namen.sh` in mikos-repo).
 
 ## Offen
 
-- **Leiste und Menüs** (Stil „Gipfellinie“): Netz, Akku, Lautstärke und Aktionen haben in Plasma
-  viele Zustände (jede Signalstärke, jeder Ladestand); die kommen als eigener Schritt.
-- **Dateitypen** (Dokument, Bild, Musik als einzelne Datei) bleiben vorerst bei Colloid.
+- **Gesehen in Plasma** ist das Thema noch nicht: geprüft sind Dateien, Namen, Vererbung und das
+  Zeichnen mit Qt und librsvg. Ob jede Stelle der Leiste das eigene Symbol nimmt, zeigt erst der
+  Blick auf den Bildschirm (Prüfliste „ISO-Test“).
+- **Energieprofil am Akku:** die Namen `battery-…-profile-…` zeigen auf den Akku ohne Zusatz.
+- **Seltene Aktionen und Dateitypen** kommen von Breeze (siehe Abdeckung oben).
+- **SVG-Zeiger** für Plasma 6 (siehe oben).
 - Das Cockpit-Symbol bleibt die dunkle „Schalttafel“ (Mikes Wahl vom 14.12.).

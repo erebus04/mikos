@@ -11,7 +11,7 @@ Theme=MikOS-Dark
 name=Colloid-dark-nord
 
 [kcminputrc][Mouse]
-cursorTheme=Colloid-cursors
+cursorTheme=MikOS-Schnee
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
