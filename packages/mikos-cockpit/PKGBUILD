@@ -548,9 +548,11 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
     && grep -qxF 'Selbsttest Vela ändern: geklappt – Vela ist installiert. Zum Ausprobieren abmelden und im Anmeldebildschirm die Sitzung „Vela“ wählen.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern vela-installieren" "$calls" \
     || { cat "$out" "$calls"; echo "mikos-cockpit: Die Vela-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
-  # 18 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 9 für die helle Darstellung, 1 für das
+  # (Seit dem 15.12.2026 vier weniger als zuvor: Die Vorgaben nennen kein Kvantum-Theme mehr – je einer bei der
+  # Akzentfarbe und der hellen Darstellung, zwei beim Profil.)
+  # 17 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 8 für die helle Darstellung, 1 für das
   # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 1 für das Nachinstallieren,
-  # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates,
+  # 16 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates,
   # 1 für das Entfernen eines verwaisten Pakets, 1 für den Standard-Kernel, 1 für das Einrichten eines
   # Druckers, 1 für Vela, 1 für die installierten Flatpak-Apps (Reiter Software, nur lesend)
   [[ $(wc -l < "$calls") == 61 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 61)." >&2; return 1; }
