@@ -65,7 +65,13 @@ done
 # installierten Stand abweichen, also von Hand oder von einem anderen Skript stammen.
 fresh() { [[ -e "$1" ]] && diff -rq "$1" "$2" >/dev/null 2>&1; }
 T="/usr/share/themes/$GTK_THEME_NAME"
-fresh "$HOME/.themes/$GTK_THEME_NAME" "$T" && rm -r "$HOME/.themes/$GTK_THEME_NAME"
+# Bis zum 15.12.2026 (abends) legte mikos-look das GTK-Theme als Kopie nach ~/.themes, damit Flatpak-Programme es
+# sehen. Bei Breeze ging das schief: Die Kopie hat Vorrang vor dem System, und ihre dunkle Fassung verweist auf
+# ../../Breeze-Dark, das es in ~/.themes nicht gab – GTK-Programme zeigten im dunklen Modus nur noch Text.
+# Unveränderte Kopien kommen deshalb weg, veränderte werden beiseitegelegt.
+for g in "$GTK_THEME_NAME" Breeze Breeze-Dark; do
+  fresh "$HOME/.themes/$g" "/usr/share/themes/$g" && rm -r "$HOME/.themes/$g"
+done
 aside "$HOME/.themes/$GTK_THEME_NAME"
 # Bis zum 15.12.2026 kopierte mikos-look das GTK-Theme (Colloid) auch nach ~/.config/gtk-4.0. Dort schreibt
 # heute Plasma (kde-gtk-config) seine gtk.css hinein – eine Zeile, die die Farben des Farbschemas einbindet
@@ -119,9 +125,9 @@ echo "==> GTK"
 # (gtk-4.0: auch für libadwaita-Programme). Das GTK-Theme Breeze nimmt diese Farben auf; hell und dunkel
 # wechseln mit dem Farbschema, ohne dass hier etwas kopiert werden muss.
 if [[ -d "/usr/share/themes/$GTK_THEME_NAME" ]]; then
-  mkdir -p "$HOME/.themes" "$CFG/gtk-4.0"
-  # Kopie für Flatpak-Programme: sie sehen /usr/share/themes des Systems nicht
-  cp -r "/usr/share/themes/$GTK_THEME_NAME" "$HOME/.themes/"
+  mkdir -p "$CFG/gtk-4.0"
+  # Keine Kopie nach ~/.themes: Sie hätte Vorrang vor dem System und veraltete beim nächsten Update.
+  # Flatpak-Programme holen Breeze als Erweiterung von Flathub (mikos-apply) und die Farben aus ~/.config.
   # Ist die gtk.css für GTK 4 noch nicht da (frisches Profil, oder eben beiseitegelegt), die Zeile anlegen,
   # die auch Plasma hineinschreibt; Plasma ergänzt sie sonst nur bei einem Wechsel des Farbschemas.
   [[ -e "$CFG/gtk-4.0/gtk.css" ]] || printf "@import 'colors.css';\n" > "$CFG/gtk-4.0/gtk.css"
@@ -146,8 +152,7 @@ if command -v flatpak >/dev/null; then
   # Icons und Schriften des Systems reicht Flatpak von sich aus durch; Themes nicht.
   flatpak override --user \
     --filesystem=xdg-config/gtk-3.0:ro --filesystem=xdg-config/gtk-4.0:ro \
-    --filesystem="$HOME/.themes:ro" \
-    --env=GTK_THEME="$GTK_THEME_NAME"
+    --unset-env=GTK_THEME
   echo "    Freigaben gesetzt"
 else
   echo "    flatpak nicht installiert – übersprungen"

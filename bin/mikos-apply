@@ -414,6 +414,15 @@ elif have flatpak; then
       warn "${app#*:} konnte nicht installiert werden (Netzwerk?) – später: MikOS Cockpit › Software"
     fi
   done
+  # Breeze für GTK-3-Programme aus Flatpak: Sie sehen /usr/share/themes des Systems nicht und holen das Theme
+  # als Erweiterung von Flathub (die Farben bekommen sie aus ~/.config/gtk-3.0, Freigabe von mikos-look).
+  # Fehlt es, sehen sie aus wie bei GNOME – kein Grund, die Ersteinrichtung zu wiederholen.
+  if flatpak info --system org.gtk.Gtk3theme.Breeze > /dev/null 2>&1 \
+     || flatpak install -y --noninteractive --system flathub org.gtk.Gtk3theme.Breeze > /dev/null 2>&1; then
+    ok "Breeze für GTK-3-Programme aus Flatpak ist da"
+  else
+    ok "Breeze für GTK-3-Programme aus Flatpak ließ sich nicht laden – sie nehmen bis dahin ihr eigenes Aussehen"
+  fi
   # App-Daten von Flathub (Namen, Beschreibungen, Symbole): Daraus liest MikOS Cockpit im Reiter
   # „Software“, was es bei Flathub gibt. flatpak frischt sie bei jeder Aktualisierung selbst auf.
   if flatpak update --system --appstream > /dev/null 2>&1 && [[ -f /var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz ]]; then

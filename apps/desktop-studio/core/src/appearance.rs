@@ -11,7 +11,8 @@
 //!   Theme nur von dort. Ersetzt wird nur, was eine Kopie eines MikOS-Themes ist; eine eigene
 //!   `gtk.css` bleibt unberührt. Ist das GTK-Theme Breeze (MikOS seit dem 15.12.2026), bleibt der
 //!   Ordner ganz in Plasmas Hand: kde-gtk-config schreibt dort die Farben des Farbschemas hinein.
-//! - `~/.themes/<GTK-Theme>` und die Flatpak-Vorgabe `GTK_THEME` – für Programme aus Flatpak.
+//! - `~/.themes/<GTK-Theme>` und die Flatpak-Vorgabe `GTK_THEME` – für Programme aus Flatpak; nicht bei
+//!   Breeze (dort nimmt Flatpak die Erweiterung von Flathub, und `GTK_THEME` wird zurückgenommen).
 //! - `~/.config/Kvantum/<KVANTUM_DIR>` – eine Kopie des Kvantum-Ordners, ebenfalls für Flatpak.
 //!   Sie hat Vorrang vor dem System und wird für das Theme der Darstellung aufgefrischt.
 
@@ -266,8 +267,14 @@ fn switch(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, light
         if let Some(note) = replace_gtk4_copy(env, d, &dir) {
             notes.push_str(&note);
         }
-        // Flatpak: nur, wenn es Flatpak gibt; dann auch die Kopie, die Flatpak-Programme sehen
-        if matches!(runner.run("flatpak", &args(&["override", "--user", &format!("--env=GTK_THEME={gtk}")])), Ok(out) if out.code == 0) {
+        // Flatpak: nur, wenn es Flatpak gibt; dann auch die Kopie, die Flatpak-Programme sehen.
+        // Nicht bei Breeze: Es folgt dem Farbschema über ~/.config, Flatpak holt das Theme als Erweiterung von
+        // Flathub – und eine Kopie in ~/.themes hätte Vorrang vor dem System. Die dunkle Fassung von Breeze
+        // verweist dazu auf ../../Breeze-Dark; als einzelne Kopie zeigten GTK-Programme nur noch Text (15.12.2026).
+        let breeze = gtk == "Breeze" || gtk == "Breeze-Dark";
+        if breeze {
+            let _ = runner.run("flatpak", &args(&["override", "--user", "--unset-env=GTK_THEME"]));
+        } else if matches!(runner.run("flatpak", &args(&["override", "--user", &format!("--env=GTK_THEME={gtk}")])), Ok(out) if out.code == 0) {
             let copy = env.home.join(".themes").join(gtk);
             if !copy.exists() {
                 if let Err(e) = copy_dir(&dir, &copy) {
@@ -537,7 +544,7 @@ mod tests {
     }
 
     /// GTK-Theme Breeze (MikOS seit dem 15.12.2026): Die Dateien, die Plasma in ~/.config/gtk-4.0 anlegt,
-    /// bleiben unberührt, auch beim Wechsel der Darstellung; Flatpak bekommt die Kopie in ~/.themes.
+    /// bleiben unberührt, auch beim Wechsel der Darstellung; in ~/.themes entsteht keine Kopie.
     #[test]
     fn mit_breeze_bleibt_gtk4_in_plasmas_hand() {
         let (env, root) = scratch("breeze-gtk");
@@ -558,7 +565,8 @@ mod tests {
         assert!(!text.contains("eigene gtk.css"), "{text}");
         assert_eq!(fs::read_to_string(env.config_home.join("gtk-4.0/gtk.css")).unwrap(), plasma);
         assert!(!env.config_home.join("gtk-4.0/assets").exists());
-        assert!(env.home.join(".themes/Breeze/gtk-4.0/gtk.css").is_file(), "Kopie für Flatpak");
+        assert!(!env.home.join(".themes/Breeze").exists(), "keine Kopie in ~/.themes: sie hätte Vorrang vor dem System");
+        assert!(calls(&r).contains(&"flatpak override --user --unset-env=GTK_THEME".to_string()));
         assert!(calls(&r).contains(&"gsettings set org.gnome.desktop.interface color-scheme default".to_string()));
         fs::remove_dir_all(root).unwrap();
     }
