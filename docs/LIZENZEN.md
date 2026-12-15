@@ -33,7 +33,7 @@ wenn es nicht MikOS ist – wer eine Abwandlung verteilt, gibt ihr bitte einen e
 | `apps/desktop-studio/helper/hardware-regeln` | Eigene Regeln nach dem Vorbild der Profile von [chwd](https://github.com/CachyOS/chwd). Übernommen sind zwei Gerätelisten: die Broadcom-WLAN-Chips für den Treiber `wl` (`profiles/pci/network_drivers`) und die Fingerabdruck-Leser (`ids/fprint.ids`, dort nach fprint.freedesktop.org). | GPL-3.0 (chwd) |
 | `packages/mikos-vela/PKGBUILD` | Abgewandelt aus `packaging/arch/PKGBUILD` von [Vela](https://github.com/vela-desktop/vela). | GPL-3.0-or-later |
 | `branding/color-schemes/MikOSNord.colors` und die Farben des Designs | Das Farbschema baut auf dem Breeze-Farbschema von [KDE](https://invent.kde.org/plasma/breeze) auf; die Farben stammen aus der Palette [Nord](https://www.nordtheme.com) von Arctic Ice Studio und Sven Greb, der Akzent ist auf Eisblau geändert. | GPL-2.0-or-later (Breeze), MIT (Nord) |
-| `apps/desktop-studio` | Eigener Code. Nennt Dateinamen aus dem Paket `archlinux-wallpaper`, enthält aber keine Bilder daraus. Vorgänger in Python: [erebus04/Linux](https://github.com/erebus04/Linux). Anregung für den Aufbau: [Soplos Theme Manager](https://github.com/SoplosLinux/soplos-theme-manager-3.0) (kein Code übernommen). | – |
+| `apps/desktop-studio` | Eigener Code. Nennt Dateinamen aus dem Paket `archlinux-wallpaper`, enthält aber keine Bilder daraus. Vorgänger in Python: das Repo `erebus04/Linux` (am 15.12.2026 gelöscht). Anregung für den Aufbau: [Soplos Theme Manager](https://github.com/SoplosLinux/soplos-theme-manager-3.0) (kein Code übernommen). | – |
 
 ### Forks, aus denen Pakete gebaut werden
 
