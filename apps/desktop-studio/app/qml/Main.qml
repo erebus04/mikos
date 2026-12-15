@@ -40,6 +40,10 @@ Kirigami.ApplicationWindow {
             if (mainTabs.some(t => t.id === want[0])) {
                 const subs = subTabs[want[0]] ?? []
                 show(want[0], want.length > 1 && subs.some(t => t.id === want[1]) ? want[1] : "")
+                // vom Update-Hinweis gerufen: gleich nachsehen, was ansteht
+                if (want[0] === "system" && want[1] === "updates" && sys) {
+                    sys.backend.checkUpdates()
+                }
             }
         }
         if (studio.savedWidth > 0 && studio.savedHeight > 0) {
@@ -947,8 +951,18 @@ Kirigami.ApplicationWindow {
                 if (root.studio.shotDir.length > 0 && ++settle < 3) {
                     return
                 }
+                if (systemState === 8) {
+                    // danach der Reiter Snapshots (seit 0.30), dann zurück
+                    systemState = 9
+                    settle = 0
+                    shoot(root.pageStack, step + "-system", function () {
+                        current.part = "snapshots"
+                    })
+                    return
+                }
                 systemState = 10
-                shoot(root.pageStack, step + "-system", function () {
+                shoot(root.pageStack, step + "-system-snapshots", function () {
+                    current.part = "kernel"
                     if (current.flickable) {
                         current.flickable.contentY = Math.max(0, current.flickable.contentHeight - current.flickable.height)
                     }
