@@ -442,6 +442,7 @@ Rectangle {
                 onClicked: sitzungWahl.opened ? sitzungWahl.close() : sitzungWahl.open()
                 Auswahl {
                     id: sitzungWahl
+                    onClosed: if (!root.gesperrt && !root.beschaeftigt) passwort.forceActiveFocus()
                     farben: root.farben; schrift: root.schrift; s: root.s
                     x: (parent.width - width) / 2
                     y: -height - 8 * root.s
@@ -467,6 +468,7 @@ Rectangle {
                 onClicked: belegungWahl.opened ? belegungWahl.close() : belegungWahl.open()
                 Auswahl {
                     id: belegungWahl
+                    onClosed: if (!root.gesperrt && !root.beschaeftigt) passwort.forceActiveFocus()
                     farben: root.farben; schrift: root.schrift; s: root.s
                     x: (parent.width - width) / 2
                     y: -height - 8 * root.s
@@ -503,6 +505,7 @@ Rectangle {
                 onClicked: ausWahl.opened ? ausWahl.close() : ausWahl.open()
                 Auswahl {
                     id: ausWahl
+                    onClosed: if (!root.gesperrt && !root.beschaeftigt) passwort.forceActiveFocus()
                     farben: root.farben; schrift: root.schrift; s: root.s
                     x: (parent.width - width) / 2
                     y: -height - 8 * root.s
