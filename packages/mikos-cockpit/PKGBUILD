@@ -553,7 +553,7 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
   # 18 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates,
   # 1 für das Entfernen eines verwaisten Pakets, 1 für den Standard-Kernel, 1 für das Einrichten eines
   # Druckers, 1 für Vela, 1 für die installierten Flatpak-Apps (Reiter Software, nur lesend)
-  [[ $(wc -l < "$calls") == 65 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 65)." >&2; return 1; }
+  [[ $(wc -l < "$calls") == 61 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 61)." >&2; return 1; }
 }
 
 package() {
