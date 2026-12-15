@@ -23,7 +23,11 @@ set -Eeuo pipefail
 # Ausgaben der Werkzeuge immer in derselben Sprache (das Live-System selbst ist deutsch)
 export LC_ALL=C.UTF-8
 
-REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_64"
+# (MIKOS_PAKETQUELLE: nur für die Start-Probe des Paketbaus, die eine Vorstufe der Paketquelle
+# prüft, bevor sie veröffentlicht wird – mikos-repo/scripts/test-installation.sh)
+REPO_URL="${MIKOS_PAKETQUELLE:-https://github.com/erebus04/mikos-repo/releases/download/x86_64}"
+[[ $REPO_URL =~ ^https://github\.com/erebus04/mikos-repo/releases/download/[A-Za-z0-9._-]+$ ]] \
+  || { echo "Unerwartete Paketquelle: $REPO_URL" >&2; exit 1; }
 TARGET=/mnt
 LOG=/var/log/mikos-installieren.log
 ESP_SIZE=2G
