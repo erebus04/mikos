@@ -15,7 +15,7 @@ verbunden über [cxx-qt](https://github.com/KDAB/cxx-qt).
 
 Grundsätze für Eingriffe ins System: erst zeigen, dann tun; Snapshot davor; nur fest eingebaute
 Befehle über die Passwortabfrage – siehe [docs/SICHERHEIT.md](../../docs/SICHERHEIT.md). Der
-aktuelle Stand und die Geschichte der Fassungen stehen in [docs/STAND.md](../../docs/STAND.md).
+aktuelle Stand steht in [docs/STAND.md](../../docs/STAND.md), die Geschichte der Fassungen in [docs/GESCHICHTE.md](../../docs/GESCHICHTE.md).
 
 Ohne Oberfläche: `mikos-cockpit --help` nennt die Befehle (`--system`, `--software`, `--appimages`,
 `--drucker`, `--selftest` …).

@@ -63,11 +63,14 @@ Aufruf: mikos-cockpit [Option]
                   ein AppImage nach ~/Applications kopieren und ins Startmenü aufnehmen
   --appimage-entfernen KENNUNG
                   eine aufgenommene App wieder entfernen
-  --appimage-projekt PROJEKT
-                  ein GitHub-Projekt nachschlagen: neuestes Release und die AppImage-Dateien (Netz)
-  --appimage-holen PROJEKT [DATEI]
-                  das AppImage aus dem neuesten Release eines GitHub-Projekts laden, prüfen und
-                  aufnehmen (DATEI nur, wenn das Release mehrere enthält)
+  --appimage-projekt QUELLE
+                  eine Quelle nachschlagen: neuestes Release und die AppImage-Dateien (Netz).
+                  QUELLE: Adresse eines Projekts bei GitHub, GitLab oder Codeberg (eigene Server:
+                  gitlab:host/gruppe/projekt, gitea:host/besitzer/projekt) oder die feste
+                  https-Adresse einer .AppImage- bzw. .AppImage.zsync-Datei
+  --appimage-holen QUELLE [DATEI]
+                  das AppImage aus der Quelle laden, prüfen und aufnehmen (DATEI nur, wenn das
+                  Release mehrere enthält)
   --vela          Vela: installiert?, Voraussetzungen (Prozessor, Grafik, Kernel), was dazukäme
   --crop BILD BxH [LAGE]
                   Bild für einen Bildschirm der Größe BxH zuschneiden (z. B. 5120x1440) und im
@@ -155,8 +158,8 @@ fn appimage_command(args: &[String]) -> Option<i32> {
     }
     if let Some(project) = value("--appimage-projekt") {
         return done(appimage::lookup(&mut SystemRunner, &project).map(|f| {
-            let files: Vec<String> = f.assets.iter().map(|a| format!("  {} ({} MiB{})", a.name, a.size / 1_048_576, if a.digest.is_empty() { ", ohne Prüfsumme" } else { ", mit SHA-256" })).collect();
-            format!("{} – Release {}\n{}", f.source.label(), f.tag, files.join("\n"))
+            let files: Vec<String> = f.assets.iter().map(|a| format!("  {} ({} MiB{})", a.name, a.size / 1_048_576, match a.digest.len() { 64 => ", mit SHA-256", 40 => ", mit SHA-1", _ => ", ohne Prüfsumme" })).collect();
+            format!("{} – {} {}\n{}", f.source.label(), if f.source.is_project() { "Release" } else { "Stand" }, f.tag, files.join("\n"))
         }));
     }
     None

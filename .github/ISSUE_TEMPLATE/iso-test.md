@@ -71,6 +71,8 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] Rechtsklick: „Jetzt nachsehen“ und „Hinweis bis zur nächsten Anmeldung beenden“ funktionieren; das Menü zu schließen beendet den Hinweis nicht
 - [ ] nach dem Einspielen der Aktualisierungen verschwindet das Symbol innerhalb weniger Minuten von selbst
 - [ ] MikOS Cockpit › Software › AppImages: eine AppImage-Datei wählen (oder auf die Fläche ziehen) – Name und Symbol erscheinen, ohne dass das Programm startet
+- [ ] (ab 0.31) Quelle bei Codeberg oder GitLab nachschlagen (Adresse der Projektseite einfügen): Release und Dateien erscheinen; der Hinweis unter der Datei sagt, was nach dem Laden geprüft wird
+- [ ] (ab 0.31) feste Adresse einer .AppImage- oder .AppImage.zsync-Datei einfügen: „Nachschlagen“ zeigt die eine Datei; nach dem Aufnehmen steht die Adresse als Quelle in der Liste
 - [ ] „Aufnehmen“: das Programm steht im Startmenü und startet von dort
 - [ ] ein GitHub-Projekt einfügen (z. B. https://github.com/localsend/localsend), „Nachschlagen“, „Laden und aufnehmen“: lädt mit Fortschritt, meldet die geprüfte Prüfsumme, steht im Startmenü
 - [ ] die Oberfläche bleibt während des Ladens bedienbar (Reiter wechseln geht)

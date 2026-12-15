@@ -24,7 +24,7 @@ Kirigami.ScrollablePage {
     readonly property var inspected: backend.inspected.length > 0 ? JSON.parse(backend.inspected) : null
     readonly property var found: backend.found.length > 0 ? JSON.parse(backend.found) : null
     readonly property bool idle: !backend.working
-    // die Adresse im Feld „Aus einem GitHub-Projekt“
+    // die Adresse im Feld „Aus einer Quelle“ (Projekt bei GitHub, GitLab, Codeberg oder feste Adresse)
     property string project: ""
     // die Datei, die aus dem nachgeschlagenen Release gewählt ist
     property string chosenAsset: ""
@@ -256,7 +256,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     Layout.maximumWidth: Kirigami.Units.gridUnit * 28
                     enabled: page.idle
-                    placeholderText: "Adresse eines GitHub-Projekts, z. B. https://github.com/localsend/localsend"
+                    placeholderText: "Adresse eines Projekts (GitHub, GitLab, Codeberg) oder einer .AppImage-Datei, z. B. https://github.com/localsend/localsend"
                     text: page.project
                     onTextEdited: page.project = text
                     onAccepted: lookButton.clicked()
@@ -363,8 +363,8 @@ Kirigami.ScrollablePage {
                         }
                         Line {
                             text: !page.inspected || page.inspected.error !== undefined ? ""
-                                : page.inspected.source ? "Quelle für Updates (im AppImage eingetragen): github:" + page.inspected.source.owner + "/" + page.inspected.source.repo
-                                : page.inspected.sourceNote.length > 0 ? page.inspected.sourceNote + " Eine GitHub-Quelle lässt sich nach dem Aufnehmen nachtragen."
+                                : page.inspected.source ? "Quelle für Updates (im AppImage eingetragen): " + page.inspected.source.label
+                                : page.inspected.sourceNote.length > 0 ? page.inspected.sourceNote + " Eine Quelle lässt sich nach dem Aufnehmen nachtragen."
                                 : "Das AppImage nennt keine Quelle – ohne gibt es keine Updates. Sie lässt sich nach dem Aufnehmen nachtragen."
                         }
                         Line {
@@ -420,7 +420,7 @@ Kirigami.ScrollablePage {
 
                         QQC2.Label {
                             font.weight: Font.DemiBold
-                            text: page.found && page.found.source ? "github:" + page.found.source.owner + "/" + page.found.source.repo : ""
+                            text: page.found && page.found.source ? page.found.source.label : ""
                         }
                         Chip {
                             text: page.found ? "Release " + (page.found.tag ?? "") : ""
@@ -447,7 +447,7 @@ Kirigami.ScrollablePage {
 
                                 highlighted: page.chosenAsset === modelData.name
                                 enabled: page.idle
-                                text: modelData.name + " · " + page.mib(modelData.size)
+                                text: modelData.name + (modelData.size > 0 ? " · " + page.mib(modelData.size) : "")
                                 onClicked: page.chosenAsset = modelData.name
                             }
                         }
@@ -458,11 +458,13 @@ Kirigami.ScrollablePage {
                         visible: asset !== undefined
                         color: Kirigami.Theme.disabledTextColor
                         text: asset === undefined ? ""
-                            : asset.digest.length > 0 ? "Nach dem Laden werden Größe und SHA-256-Prüfsumme mit den Angaben von GitHub verglichen."
-                            : "GitHub nennt für diese Datei keine Prüfsumme – geprüft wird nur die Größe."
+                            : asset.digest.length === 64 ? "Nach dem Laden werden Größe und SHA-256-Prüfsumme mit den Angaben von " + page.found.source.service + " verglichen."
+                            : asset.digest.length === 40 ? "Nach dem Laden werden Größe und SHA-1-Prüfsumme mit den Angaben der .zsync-Datei verglichen."
+                            : asset.size > 0 ? page.found.source.service + " nennt für diese Datei keine Prüfsumme – geprüft wird nur die Größe."
+                            : page.found.source.service + " nennt für diese Datei weder Größe noch Prüfsumme – sie wird ungeprüft geladen. Nur von Quellen laden, denen du traust."
                     }
                     Line {
-                        readonly property string other: page.updateTarget.length === 0 && page.found && page.found.source ? page.alternative(page.found.source.repo) : ""
+                        readonly property string other: page.updateTarget.length === 0 && page.found && page.found.source ? page.alternative(page.found.source.repo.length > 0 ? page.found.source.repo : page.found.chosen) : ""
 
                         visible: other.length > 0
                         color: Kirigami.Theme.neutralTextColor
@@ -480,7 +482,7 @@ Kirigami.ScrollablePage {
                                 if (page.updateTarget.length > 0) {
                                     page.backend.update(page.updateTarget, page.chosenAsset)
                                 } else {
-                                    page.backend.install("github:" + page.found.source.owner + "/" + page.found.source.repo, page.chosenAsset)
+                                    page.backend.install(page.found.source.label, page.chosenAsset)
                                 }
                             }
                         }
@@ -510,7 +512,7 @@ Kirigami.ScrollablePage {
             Line {
                 visible: page.rows.length === 0
                 color: Kirigami.Theme.disabledTextColor
-                text: page.backend.loaded ? "Noch kein AppImage aufgenommen. Eine Datei wählen, auf die Seite ziehen oder ein GitHub-Projekt nachschlagen."
+                text: page.backend.loaded ? "Noch kein AppImage aufgenommen. Eine Datei wählen, auf die Seite ziehen oder eine Quelle nachschlagen (Projekt bei GitHub, GitLab, Codeberg – oder die Adresse der Datei)."
                                           : "Wird gelesen …"
             }
 
@@ -620,7 +622,9 @@ Kirigami.ScrollablePage {
                                     text: row.modelData.sourceLabel.length > 0 ? "Quelle ändern …" : "Quelle nachtragen …"
                                     onClicked: {
                                         page.asked = row.modelData
-                                        sourceField.text = row.modelData.sourcePage
+                                        // GitHub als Adresse der Seite (gewohnt), alles andere in der eigenen Schreibweise – die liest sich sicher wieder ein
+                                        sourceField.text = row.modelData.sourceLabel.startsWith("github:") || row.modelData.sourceLabel.length === 0
+                                                           ? row.modelData.sourcePage : row.modelData.sourceLabel
                                         sourceDialog.open()
                                     }
                                 }
@@ -691,7 +695,7 @@ Kirigami.ScrollablePage {
         id: sourceDialog
 
         title: "Quelle für " + (page.asked.name ?? "")
-        subtitle: "Die Adresse des GitHub-Projekts, das dieses AppImage veröffentlicht. MikOS Cockpit fragt dort nach dem neuesten Release. Leer: keine Updates."
+        subtitle: "Die Adresse des Projekts, das dieses AppImage veröffentlicht (GitHub, GitLab, Codeberg; eigene Server als gitlab:host/gruppe/projekt oder gitea:host/besitzer/projekt) – oder die feste https-Adresse der .AppImage- bzw. .zsync-Datei. MikOS Cockpit fragt dort nach dem neuesten Stand. Leer: keine Updates."
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [
             Kirigami.Action {

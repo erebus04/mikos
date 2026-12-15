@@ -361,3 +361,22 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   welche Bereiche der Platte unbenutzt sind, nicht ihren Inhalt – der übliche Kompromiss.
 - **Der Installer prüft vor „Fertig“**, dass die Zeile im Bootmenü (`rd.luks.name=…`) und das
   Entsperren in jeder Initramfs (Hook `sd-encrypt`) vorhanden sind.
+
+## AppImages: weitere Quellen (seit 0.31)
+
+- **Fünf Arten von Quellen:** GitHub (wie bisher), GitLab (gitlab.com oder ein genannter Server),
+  Codeberg/Gitea/Forgejo, die feste Adresse einer `.zsync`-Datei und die feste Adresse der
+  AppImage-Datei selbst. Gefragt wird ohne Anmeldung, nur über https (auch bei Weiterleitungen);
+  Adressen mit Anmeldedaten, Port, Leer- oder Sonderzeichen nimmt die App nicht an.
+- **Dateien nur vom Dienst selbst.** Bei GitHub nur aus dem Release des Projekts, bei Gitea und
+  GitLab nur Dateien auf demselben Server. Verweise eines GitLab-Releases auf fremde Server
+  zählen nicht – dafür ist die feste Adresse da, die der Benutzer dann bewusst einträgt.
+- **Wie viel geprüft wird, hängt von der Quelle ab** – und die App sagt es vor dem Laden und danach:
+  GitHub Größe und SHA-256; `.zsync` Größe und SHA-1 (die Prüfsumme kommt vom selben Server wie
+  die Datei: Sie schützt vor kaputten Downloads, nicht vor einem übernommenen Server); Gitea nur
+  die Größe; GitLab und feste Adressen ohne Längenangabe nichts.
+- **„Neuer“ bei festen Adressen:** bei `.zsync` die Prüfsumme aus der Datei; bei einer
+  AppImage-Adresse die Angaben des Servers (ETag, sonst Änderungsdatum und Länge). Macht der Server
+  keine Angaben, meldet die App nie ein Update.
+- **Eine eingebettete zsync-Adresse** (aus dem AppImage) wird wie jede eingebettete Quelle
+  angezeigt, bevor die Datei aufgenommen wird; über http lehnt die App sie ab.

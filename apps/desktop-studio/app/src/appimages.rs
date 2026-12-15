@@ -37,7 +37,7 @@ pub mod qobject {
         #[qinvokable]
         fn inspect(self: Pin<&mut Self>, path: &QString);
 
-        /// Ein GitHub-Projekt nachschlagen – oder, mit `id`, die Quelle einer aufgenommenen App
+        /// Eine Quelle nachschlagen (Projekt bei GitHub, GitLab, Codeberg oder feste Adresse) – oder, mit `id`, die Quelle einer aufgenommenen App
         /// (samt ihrem festen Release, falls sie eines hat). Ergebnis in `found` (JSON;
         /// `{"error": …}`).
         #[qinvokable]
@@ -296,8 +296,7 @@ impl qobject::AppImages {
     pub fn install(self: Pin<&mut Self>, project: &QString, asset: &QString) {
         let (project, asset) = (project.to_string(), asset.to_string());
         self.work("Wird geladen …", move |paths| {
-            let (owner, repo) = appimage::parse_project(&project)?;
-            let source = Source { owner, repo, ..Source::default() };
+            let source: Source = appimage::parse_source(&project)?;
             let (e, checked) = appimage::install(&mut SystemRunner, paths, &source, &asset)?;
             Ok(format!("{} {} ist aufgenommen und steht im Startmenü. {checked}.", e.name, e.release_tag))
         });
@@ -352,16 +351,15 @@ impl qobject::AppImages {
                 let e = appimage::set_source(paths, &id, None)?;
                 return Ok(format!("{} hat keine Quelle mehr – es gibt keine Updates.", e.name));
             }
-            let (owner, repo) = appimage::parse_project(&project)?;
-            let source = Source { owner, repo, ..Source::default() };
+            let source: Source = appimage::parse_source(&project)?;
             // nur eintragen, was es gibt und was ein AppImage für diesen Rechner anbietet
             let release = appimage::fetch_release(&mut SystemRunner, &source)?;
             if release.assets.is_empty() {
-                return Err(format!("Das Release {} von {} enthält kein AppImage für x86-64.", release.tag, source.label()));
+                return Err(format!("{} ({}) bietet kein AppImage für x86-64 an.", source.label(), release.tag));
             }
             let e = appimage::set_source(paths, &id, Some(source.clone()))?;
             appimage::check(&mut SystemRunner, paths, true);
-            Ok(format!("Quelle für {}: {} (neuestes Release: {}).", e.name, source.label(), release.tag))
+            Ok(format!("Quelle für {}: {} (Stand dort: {}).", e.name, source.label(), release.tag))
         });
     }
 

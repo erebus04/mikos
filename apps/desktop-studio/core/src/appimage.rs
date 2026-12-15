@@ -5,19 +5,21 @@
 //!   `~/.local/share/applications`; er trägt in `X-MikOS-*`-Zeilen, was die App dazu weiß (Datei,
 //!   Quelle, Stand). Die Starter sind das einzige Verzeichnis – es gibt keine zweite Liste, die
 //!   davon abweichen könnte.
-//! - **Quelle:** ein GitHub-Projekt (`github:besitzer/projekt`) – vom Benutzer genannt oder aus
-//!   der im AppImage eingebetteten Angabe gelesen (`gh-releases-zsync|…` im ELF-Abschnitt
-//!   `.upd_info`, AppImage-Spezifikation). Andere Quellen (zsync-Adresse, GitLab, Codeberg) werden
-//!   erkannt und benannt, aber noch nicht abgefragt.
+//! - **Quelle:** ein Projekt bei GitHub, GitLab oder Codeberg/Gitea/Forgejo – oder eine feste
+//!   https-Adresse (einer `.zsync`-Datei oder der AppImage-Datei selbst); vom Benutzer genannt oder
+//!   aus der im AppImage eingebetteten Angabe gelesen (ELF-Abschnitt `.upd_info`,
+//!   AppImage-Spezifikation). Siehe [`Source`]. Gefragt wird immer ohne Anmeldung und nur über https.
 //! - **Lesen ohne Starten:** Name, Symbol und Fassung kommen aus dem Dateisystem im AppImage
 //!   (`unsquashfs` ab dem Ende des ELF-Kopfteils). Das AppImage wird dafür **nicht** ausgeführt.
 //!   Geht das nicht (anderes Dateisystem, Typ 1), bleibt der Dateiname.
-//! - **Prüfen:** Heruntergeladenes muss in der Größe und – wo GitHub sie nennt – in der
-//!   SHA-256-Summe zu den Angaben des Releases passen und eine ELF-Datei sein. Den Inhalt prüft
-//!   niemand: Ein AppImage läuft ohne Sandbox mit den Rechten des Benutzers.
+//! - **Prüfen:** Heruntergeladenes muss eine ELF-Datei sein und zu den Angaben der Quelle passen –
+//!   so weit sie welche macht: Größe und SHA-256 (GitHub), Größe und SHA-1 (.zsync-Datei), nur
+//!   Größe (Gitea, feste Adresse mit Längenangabe) oder nichts (GitLab). Was geprüft wurde, sagt
+//!   die Meldung nach dem Laden. Den Inhalt prüft niemand: Ein AppImage läuft ohne Sandbox mit den
+//!   Rechten des Benutzers.
 //! - **Ohne Verwalterrechte:** alles liegt im Ordner des Benutzers; `pkexec` kommt nicht vor.
 //!
-//! Befehle laufen über [`Runner`] (`unsquashfs`, `curl`, `sha256sum`), damit Tests ohne Netz und
+//! Befehle laufen über [`Runner`] (`unsquashfs`, `curl`, `sha256sum`, `sha1sum`), damit Tests ohne Netz und
 //! ohne die Programme auskommen.
 
 use std::collections::BTreeMap;
@@ -79,34 +81,166 @@ impl Paths {
     }
 }
 
-/// Woher neue Fassungen kommen.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// Woher neue Fassungen kommen. Fünf Arten (seit 0.31; vorher nur GitHub):
+///
+/// - `""` – ein GitHub-Projekt (`github:besitzer/projekt`)
+/// - `gitlab` – ein Projekt bei GitLab (gitlab.com oder ein eigener Server): `gitlab:host/gruppe/projekt`
+/// - `gitea` – ein Projekt bei Codeberg, Gitea oder Forgejo: `gitea:host/besitzer/projekt`
+/// - `zsync` – eine feste Adresse einer `.zsync`-Datei, wie AppImages sie in sich tragen
+///   (`zsync:https://…/App-latest-x86_64.AppImage.zsync`); daraus Länge, Prüfsumme und Adresse der Datei
+/// - `url` – eine feste Adresse der AppImage-Datei selbst (`url:https://…/App.AppImage`); „neuer“
+///   erkennt MikOS Cockpit hier nur an den Angaben des Servers (ETag, Änderungsdatum, Länge)
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+#[serde(default)]
 pub struct Source {
+    pub kind: String,
+    /// bei `gitlab` und `gitea`: der Server
+    pub host: String,
+    /// bei GitLab die Gruppe, auch mit Untergruppen (`gruppe/untergruppe`)
     pub owner: String,
     pub repo: String,
     /// leer: das neueste Release; sonst ein festes Tag (etwa `continuous`, `nightly`)
     pub channel: String,
     /// Muster des Dateinamens im Release (`*` für Wechselndes); leer: die einzige passende Datei
     pub pattern: String,
+    /// bei `zsync` und `url`: die Adresse
+    pub url: String,
+}
+
+/// Für die Oberfläche kommen Bezeichnung, Seite und Name des Dienstes gleich mit.
+impl Serialize for Source {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut st = serializer.serialize_struct("Source", 10)?;
+        st.serialize_field("kind", &self.kind)?;
+        st.serialize_field("host", &self.host)?;
+        st.serialize_field("owner", &self.owner)?;
+        st.serialize_field("repo", &self.repo)?;
+        st.serialize_field("channel", &self.channel)?;
+        st.serialize_field("pattern", &self.pattern)?;
+        st.serialize_field("url", &self.url)?;
+        st.serialize_field("label", &self.label())?;
+        st.serialize_field("page", &self.page())?;
+        st.serialize_field("service", &self.service())?;
+        st.end()
+    }
 }
 
 impl Source {
-    /// `github:besitzer/projekt`
-    pub fn label(&self) -> String {
-        format!("github:{}/{}", self.owner, self.repo)
+    pub fn github(owner: &str, repo: &str) -> Self {
+        Self { owner: owner.into(), repo: repo.into(), ..Self::default() }
     }
 
+    /// Ein Projekt mit Releases (GitHub, GitLab, Gitea) – im Unterschied zu einer festen Adresse.
+    pub fn is_project(&self) -> bool {
+        !matches!(self.kind.as_str(), "zsync" | "url")
+    }
+
+    /// `github:besitzer/projekt`, `gitlab:host/gruppe/projekt`, `gitea:host/besitzer/projekt`,
+    /// `zsync:https://…`, `url:https://…` – [`parse_source`] liest dieselbe Form wieder ein.
+    pub fn label(&self) -> String {
+        match self.kind.as_str() {
+            "gitlab" | "gitea" => format!("{}:{}/{}/{}", self.kind, self.host, self.owner, self.repo),
+            "zsync" | "url" => format!("{}:{}", self.kind, self.url),
+            _ => format!("github:{}/{}", self.owner, self.repo),
+        }
+    }
+
+    /// Die Seite zum Ansehen im Browser.
     pub fn page(&self) -> String {
-        format!("https://github.com/{}/{}", self.owner, self.repo)
+        match self.kind.as_str() {
+            "gitlab" | "gitea" => format!("https://{}/{}/{}", self.host, self.owner, self.repo),
+            "zsync" | "url" => self.url.rsplit_once('/').map_or_else(|| self.url.clone(), |(dir, _)| format!("{dir}/")),
+            _ => format!("https://github.com/{}/{}", self.owner, self.repo),
+        }
+    }
+
+    /// Wer antwortet, für Meldungen: „GitHub“, „GitLab (gitlab.com)“, „codeberg.org“, der Server der Adresse.
+    pub fn service(&self) -> String {
+        match self.kind.as_str() {
+            "gitlab" => format!("GitLab ({})", self.host),
+            "gitea" => self.host.clone(),
+            "zsync" | "url" => url_host(&self.url).unwrap_or("der Server").to_string(),
+            _ => "GitHub".to_string(),
+        }
+    }
+
+    /// Ein kurzer Name, falls das AppImage selbst keinen nennt.
+    fn short(&self) -> String {
+        if self.is_project() {
+            self.repo.clone()
+        } else {
+            name_from_file(self.url.rsplit('/').next().unwrap_or("").trim_end_matches(".zsync"))
+        }
     }
 
     fn api(&self) -> String {
-        if self.channel.is_empty() {
-            format!("https://api.github.com/repos/{}/{}/releases/latest", self.owner, self.repo)
-        } else {
-            format!("https://api.github.com/repos/{}/{}/releases/tags/{}", self.owner, self.repo, self.channel)
+        match self.kind.as_str() {
+            "gitlab" => {
+                let project = format!("{}/{}", self.owner, self.repo).replace('/', "%2F");
+                if self.channel.is_empty() {
+                    format!("https://{}/api/v4/projects/{project}/releases/permalink/latest", self.host)
+                } else {
+                    format!("https://{}/api/v4/projects/{project}/releases/{}", self.host, self.channel)
+                }
+            }
+            "gitea" => {
+                if self.channel.is_empty() {
+                    format!("https://{}/api/v1/repos/{}/{}/releases/latest", self.host, self.owner, self.repo)
+                } else {
+                    format!("https://{}/api/v1/repos/{}/{}/releases/tags/{}", self.host, self.owner, self.repo, self.channel)
+                }
+            }
+            "zsync" | "url" => self.url.clone(),
+            _ => {
+                if self.channel.is_empty() {
+                    format!("https://api.github.com/repos/{}/{}/releases/latest", self.owner, self.repo)
+                } else {
+                    format!("https://api.github.com/repos/{}/{}/releases/tags/{}", self.owner, self.repo, self.channel)
+                }
+            }
         }
     }
+
+    /// Stimmen die Teile? (Auch für Quellen, die aus einer Datei gelesen wurden.)
+    fn valid(&self) -> bool {
+        let channel_ok = valid_channel(&self.channel);
+        match self.kind.as_str() {
+            "" => valid_part(&self.owner) && valid_part(&self.repo) && channel_ok && self.host.is_empty() && self.url.is_empty(),
+            "gitlab" => valid_host(&self.host) && !self.owner.is_empty() && self.owner.split('/').all(valid_part) && valid_part(&self.repo) && channel_ok && self.url.is_empty(),
+            "gitea" => valid_host(&self.host) && valid_part(&self.owner) && valid_part(&self.repo) && channel_ok && self.url.is_empty(),
+            "zsync" => valid_url(&self.url) && self.url.to_ascii_lowercase().ends_with(".zsync") && self.owner.is_empty() && self.repo.is_empty() && self.channel.is_empty(),
+            "url" => valid_url(&self.url) && self.owner.is_empty() && self.repo.is_empty() && self.channel.is_empty(),
+            _ => false,
+        }
+    }
+}
+
+/// Ein Rechnername: Buchstaben, Ziffern, Punkte, Bindestriche; mit Punkt; keine Adresse aus Ziffern allein.
+fn valid_host(h: &str) -> bool {
+    h.len() <= 100
+        && h.contains('.')
+        && !h.starts_with(['-', '.'])
+        && !h.ends_with(['-', '.'])
+        && !h.contains("..")
+        && h.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-'))
+        && h.bytes().any(|b| b.is_ascii_lowercase())
+}
+
+/// Der Rechnername einer https-Adresse (ohne Anmeldedaten, ohne Port-Angabe außer keiner).
+fn url_host(url: &str) -> Option<&str> {
+    let rest = url.strip_prefix("https://")?;
+    let host = rest.split(['/', '?', '#']).next()?;
+    valid_host(host).then_some(host)
+}
+
+/// Eine https-Adresse, wie MikOS Cockpit sie abfragt: Rechnername und Pfad, nichts, was curl oder
+/// eine Shell anders lesen könnte (keine Leer- und Steuerzeichen, keine Anmeldedaten, kein Port).
+fn valid_url(url: &str) -> bool {
+    url.len() <= 500
+        && url_host(url).is_some()
+        && url["https://".len()..].contains('/')
+        && url.bytes().all(|b| b.is_ascii_graphic() && !matches!(b, b'"' | b'\'' | b'\\' | b'`' | b'<' | b'>' | b'{' | b'}' | b'|' | b'^'))
 }
 
 fn valid_part(s: &str) -> bool {
@@ -121,17 +255,77 @@ fn valid_channel(s: &str) -> bool {
     s.len() <= 100 && !s.starts_with('-') && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'+'))
 }
 
-/// Ein GitHub-Projekt aus dem, was jemand einfügt: die Adresse der Projektseite (auch mit
-/// `/releases/…` dahinter), `github.com/a/b`, `github:a/b` oder `a/b`.
-pub fn parse_project(input: &str) -> Result<(String, String), String> {
+/// Eine Quelle aus dem, was jemand einfügt:
+///
+/// - GitHub: die Adresse der Projektseite (auch mit `/releases/…` dahinter), `github.com/a/b`,
+///   `github:a/b` oder nur `a/b`
+/// - GitLab: `https://gitlab.com/gruppe/projekt` (auch mit Untergruppen und `/-/releases`),
+///   für einen eigenen Server `gitlab:host/gruppe/projekt`
+/// - Codeberg, Gitea, Forgejo: `https://codeberg.org/a/b`, für andere Server `gitea:host/a/b`
+/// - feste Adresse: `https://…/App.AppImage.zsync` oder `https://…/App.AppImage`
+pub fn parse_source(input: &str) -> Result<Source, String> {
+    const HELP: &str = "Erwartet: die Adresse eines Projekts bei GitHub, GitLab oder Codeberg – oder die feste https-Adresse einer AppImage- bzw. .zsync-Datei.";
     let t = input.trim();
-    let rest = ["https://github.com/", "http://github.com/", "https://www.github.com/", "github.com/", "www.github.com/", "github:"]
-        .iter()
-        .find_map(|p| t.strip_prefix(p))
-        .unwrap_or(t);
-    if rest.contains("://") || rest.contains(' ') {
-        return Err("Das ist keine Adresse eines GitHub-Projekts. Erwartet: https://github.com/besitzer/projekt".into());
+    if t.is_empty() || t.contains(char::is_whitespace) || t.chars().any(char::is_control) {
+        return Err(HELP.into());
     }
+    // die eigene Schreibweise (Source::label) und ausdrückliche Vorsätze
+    let lower = t.to_ascii_lowercase();
+    let after = |prefix: &str| lower.starts_with(prefix).then(|| &t[prefix.len()..]);
+    let source = if let Some(url) = after("zsync:") {
+        Source { kind: "zsync".into(), url: url.into(), ..Source::default() }
+    } else if let Some(url) = after("url:") {
+        Source { kind: "url".into(), url: url.into(), ..Source::default() }
+    } else if let Some(rest) = after("gitlab:") {
+        forge_source("gitlab", rest, "gitlab.com")?
+    } else if let Some(rest) = after("gitea:").or_else(|| after("forgejo:")) {
+        forge_source("gitea", rest, "")?
+    } else if let Some(rest) = after("codeberg:") {
+        forge_source("gitea", rest, "codeberg.org")?
+    } else if let Some(rest) = after("github:") {
+        github_source(rest)?
+    } else if let Some(rest) = after("https://").or_else(|| after("http://")) {
+        let host = rest.split('/').next().unwrap_or("").to_ascii_lowercase();
+        let host = host.strip_prefix("www.").unwrap_or(&host);
+        let path = rest.split_once('/').map_or("", |(_, p)| p);
+        let file = path.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
+        match host {
+            "github.com" => github_source(path)?,
+            "gitlab.com" => forge_source("gitlab", &format!("gitlab.com/{path}"), "gitlab.com")?,
+            "codeberg.org" => forge_source("gitea", &format!("codeberg.org/{path}"), "codeberg.org")?,
+            _ if lower.starts_with("http://") => return Err("Nur https-Adressen – über http ließe sich die Datei unterwegs austauschen.".into()),
+            _ if file.ends_with(".zsync") => Source { kind: "zsync".into(), url: t.into(), ..Source::default() },
+            _ if file.ends_with(".appimage") => Source { kind: "url".into(), url: t.into(), ..Source::default() },
+            _ => {
+                return Err(format!(
+                    "{host} kenne ich nicht als GitHub, GitLab oder Codeberg. Für einen eigenen Server die Art davorschreiben: gitlab:{host}/gruppe/projekt oder gitea:{host}/besitzer/projekt."
+                ))
+            }
+        }
+    } else if let Some(rest) = ["github.com/", "www.github.com/"].iter().find_map(|p| after(p)) {
+        github_source(rest)?
+    } else if let Some(rest) = after("gitlab.com/") {
+        forge_source("gitlab", &format!("gitlab.com/{rest}"), "gitlab.com")?
+    } else if let Some(rest) = after("codeberg.org/") {
+        forge_source("gitea", &format!("codeberg.org/{rest}"), "codeberg.org")?
+    } else if t.contains("://") {
+        return Err(HELP.into());
+    } else {
+        github_source(t)?
+    };
+    if source.valid() {
+        Ok(source)
+    } else {
+        Err(match source.kind.as_str() {
+            "zsync" => "Das ist keine https-Adresse einer .zsync-Datei.".into(),
+            "url" => "Das ist keine https-Adresse einer Datei.".into(),
+            _ => "Die Adresse enthält unerwartete Zeichen.".to_string(),
+        })
+    }
+}
+
+/// `besitzer/projekt[/…]` bei GitHub.
+fn github_source(rest: &str) -> Result<Source, String> {
     let rest = rest.split(['?', '#']).next().unwrap_or("");
     let mut parts = rest.split('/').filter(|p| !p.is_empty());
     let (Some(owner), Some(repo)) = (parts.next(), parts.next()) else {
@@ -141,7 +335,38 @@ pub fn parse_project(input: &str) -> Result<(String, String), String> {
     if !valid_part(owner) || !valid_part(repo) {
         return Err("Besitzer oder Projekt enthalten unerwartete Zeichen.".into());
     }
-    Ok((owner.to_string(), repo.to_string()))
+    Ok(Source::github(owner, repo))
+}
+
+/// `[host/]gruppe[/untergruppe]/projekt[/-/…]` bei GitLab, `[host/]besitzer/projekt[/releases…]` bei Gitea.
+/// Der erste Teil gilt als Server, wenn er einen Punkt enthält; sonst `default_host` (leer: Server nötig).
+fn forge_source(kind: &str, rest: &str, default_host: &str) -> Result<Source, String> {
+    let rest = rest.trim_start_matches("https://").split(['?', '#']).next().unwrap_or("");
+    // GitLab trennt Seiten des Projekts mit „/-/“ ab
+    let rest = rest.split("/-/").next().unwrap_or("");
+    let mut parts: Vec<&str> = rest.split('/').filter(|p| !p.is_empty()).collect();
+    let host = if parts.first().is_some_and(|p| p.contains('.')) { parts.remove(0).to_ascii_lowercase() } else { default_host.to_string() };
+    if host.is_empty() {
+        return Err(format!("Der Server fehlt. Erwartet: {kind}:host/besitzer/projekt"));
+    }
+    if kind == "gitea" {
+        // dahinter stehen bei Gitea Seiten wie /releases
+        parts.truncate(2);
+    }
+    if parts.len() < 2 {
+        return Err(format!("Erwartet: https://{host}/besitzer/projekt"));
+    }
+    let repo = parts.pop().unwrap_or("");
+    let repo = repo.strip_suffix(".git").unwrap_or(repo);
+    Ok(Source { kind: kind.into(), host, owner: parts.join("/"), repo: repo.into(), ..Source::default() })
+}
+
+/// Wie früher: nur GitHub, als Paar. (Für Aufrufer, die ausdrücklich ein GitHub-Projekt meinen.)
+pub fn parse_project(input: &str) -> Result<(String, String), String> {
+    match parse_source(input)? {
+        s if s.kind.is_empty() => Ok((s.owner, s.repo)),
+        _ => Err("Das ist kein GitHub-Projekt.".into()),
+    }
 }
 
 /// Die eingebettete Update-Angabe eines AppImage deuten. `Ok(None)`: keine Angabe.
@@ -152,23 +377,43 @@ pub fn parse_update_info(info: &str) -> Result<Option<Source>, String> {
         return Ok(None);
     }
     let parts: Vec<&str> = info.split('|').collect();
+    // Muster des Dateinamens: ohne „.zsync“, ohne Pfad
+    let pattern_of = |p: &str| {
+        let pattern = p.strip_suffix(".zsync").unwrap_or(p);
+        if pattern.len() <= 200 && !pattern.contains('/') && pattern.chars().all(|c| !c.is_control()) { pattern.to_string() } else { String::new() }
+    };
+    // „latest“ und seine Spielarten (latest-pre, latest-all): das neueste Release
+    let channel_of = |tag: &str| if tag.starts_with("latest") { String::new() } else { tag.to_string() };
+    let checked = |s: Source, what: &str| if s.valid() { Ok(Some(s)) } else { Err(format!("Die eingebettete Quelle ({what}) ist nicht lesbar.")) };
     match parts[0] {
         "gh-releases-zsync" if parts.len() == 5 => {
-            let (owner, repo, tag) = (parts[1], parts[2], parts[3]);
-            if !valid_part(owner) || !valid_part(repo) || !valid_channel(tag) {
-                return Err("Die eingebettete Quelle (GitHub) ist nicht lesbar.".into());
+            checked(Source { owner: parts[1].into(), repo: parts[2].into(), channel: channel_of(parts[3]), pattern: pattern_of(parts[4]), ..Source::default() }, "GitHub")
+        }
+        "gl-releases-zsync" if parts.len() == 5 => checked(
+            Source { kind: "gitlab".into(), host: "gitlab.com".into(), owner: parts[1].into(), repo: parts[2].into(), channel: channel_of(parts[3]), pattern: pattern_of(parts[4]), ..Source::default() },
+            "GitLab",
+        ),
+        "cb-releases-zsync" if parts.len() == 5 => checked(
+            Source { kind: "gitea".into(), host: "codeberg.org".into(), owner: parts[1].into(), repo: parts[2].into(), channel: channel_of(parts[3]), pattern: pattern_of(parts[4]), ..Source::default() },
+            "Codeberg",
+        ),
+        "gitea-releases-zsync" | "forgejo-releases-zsync" if parts.len() == 6 => {
+            let host = parts[1].trim_start_matches("https://").trim_end_matches('/').to_ascii_lowercase();
+            checked(
+                Source { kind: "gitea".into(), host, owner: parts[2].into(), repo: parts[3].into(), channel: channel_of(parts[4]), pattern: pattern_of(parts[5]), ..Source::default() },
+                "Gitea/Forgejo",
+            )
+        }
+        "zsync" if parts.len() == 2 => {
+            if parts[1].starts_with("http://") {
+                return Err("Eingebettete Quelle: eine zsync-Adresse über http – unverschlüsselt fragt MikOS Cockpit nicht ab.".into());
             }
-            let pattern = parts[4].strip_suffix(".zsync").unwrap_or(parts[4]);
-            let pattern_ok = pattern.len() <= 200 && !pattern.contains('/') && pattern.chars().all(|c| !c.is_control());
-            // „latest“ und seine Spielarten (latest-pre, latest-all): das neueste Release
-            let channel = if tag.starts_with("latest") { "" } else { tag };
-            Ok(Some(Source { owner: owner.into(), repo: repo.into(), channel: channel.into(), pattern: if pattern_ok { pattern.into() } else { String::new() } }))
+            checked(Source { kind: "zsync".into(), url: parts[1].into(), ..Source::default() }, "zsync-Adresse")
         }
-        "zsync" => Err("Eingebettete Quelle: eine zsync-Adresse – die fragt MikOS Cockpit noch nicht ab.".into()),
-        "gl-releases-zsync" => Err("Eingebettete Quelle: GitLab – die fragt MikOS Cockpit noch nicht ab.".into()),
-        "cb-releases-zsync" | "gitea-releases-zsync" | "forgejo-releases-zsync" => {
-            Err("Eingebettete Quelle: Codeberg/Gitea – die fragt MikOS Cockpit noch nicht ab.".into())
+        "gh-releases-zsync" | "gl-releases-zsync" | "cb-releases-zsync" | "gitea-releases-zsync" | "forgejo-releases-zsync" | "zsync" => {
+            Err("Die eingebettete Quelle ist unvollständig.".into())
         }
+        "pling-v1-zsync" => Err("Eingebettete Quelle: pling.com – die fragt MikOS Cockpit nicht ab.".into()),
         other => Err(format!("Eingebettete Quelle unbekannter Art ({}).", clean(other, 40))),
     }
 }
@@ -566,10 +811,13 @@ fn parse_entry(id: &str, text: &str) -> Option<Entry> {
     if path.is_empty() || !Path::new(&path).is_absolute() {
         return None;
     }
-    let source = get("X-MikOS-Source").strip_prefix("github:").and_then(|s| {
-        let (owner, repo) = s.split_once('/')?;
-        let channel = get("X-MikOS-Channel");
-        (valid_part(owner) && valid_part(repo) && valid_channel(&channel)).then(|| Source { owner: owner.into(), repo: repo.into(), channel, pattern: clean(&get("X-MikOS-Pattern"), 200) })
+    // dieselbe Schreibweise, die `entry_text` schreibt (Source::label); Unlesbares gilt als „keine Quelle“
+    let source = Some(get("X-MikOS-Source")).filter(|l| l.contains(':')).and_then(|label| parse_source(&label).ok()).and_then(|mut s| {
+        if s.is_project() {
+            s.channel = get("X-MikOS-Channel");
+            s.pattern = clean(&get("X-MikOS-Pattern"), 200);
+        }
+        s.valid().then_some(s)
     });
     let meta = fs::metadata(&path).ok().filter(|m| m.is_file());
     let icon = get("Icon");
@@ -813,7 +1061,7 @@ pub fn set_source(paths: &Paths, id: &str, source: Option<Source>) -> Result<Ent
     Ok(e)
 }
 
-// --- GitHub ---------------------------------------------------------------------------------------
+// --- Die Quelle fragen (GitHub, GitLab, Gitea, feste Adresse) -----------------------------------------
 
 /// Eine Datei eines Releases.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -821,7 +1069,8 @@ pub struct Asset {
     pub name: String,
     pub url: String,
     pub size: u64,
-    /// SHA-256 in Hex, soweit GitHub sie nennt
+    /// Prüfsumme in Hex, soweit die Quelle eine nennt: SHA-256 (GitHub, 64 Zeichen) oder SHA-1
+    /// (aus einer .zsync-Datei, 40 Zeichen)
     pub digest: String,
     /// Zeitpunkt des Hochladens
     pub updated: String,
@@ -847,16 +1096,44 @@ fn own_arch(lower: &str) -> bool {
     ["x86_64", "x86-64", "amd64", "x64"].iter().any(|a| lower.contains(a))
 }
 
-/// Die Antwort von GitHub auf „Release“ lesen. Behält nur AppImage-Dateien für diese Architektur:
-/// die ausdrücklich für x86-64 benannten, sonst die ohne fremde Architektur im Namen.
+/// Eine AppImage-Datei für diese Architektur? (Name in Kleinbuchstaben.)
+fn wanted_file(lower: &str) -> bool {
+    lower.ends_with(".appimage") && !foreign_arch(lower)
+}
+
+/// Wenn es ausdrücklich für x86-64 benannte Dateien gibt, nur diese; sortiert.
+fn settle_assets(mut assets: Vec<Asset>) -> Vec<Asset> {
+    if assets.iter().any(|a| own_arch(&a.name.to_ascii_lowercase())) {
+        assets.retain(|a| own_arch(&a.name.to_ascii_lowercase()));
+    }
+    assets.sort_by(|a, b| a.name.cmp(&b.name));
+    assets.dedup_by(|a, b| a.name == b.name);
+    assets
+}
+
+/// Eine Adresse zum Laden: https, ohne Leer- und Steuerzeichen, und sie beginnt mit `prefix`
+/// (Vergleich ohne Groß-/Kleinschreibung).
+fn download_url_ok(url: &str, prefix: &str) -> bool {
+    url.len() <= 2000 && url.to_lowercase().starts_with(&prefix.to_lowercase()) && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// Die Antwort von GitHub oder Gitea/Forgejo auf „Release“ lesen (beide antworten in derselben
+/// Form). Behält nur AppImage-Dateien für diese Architektur: die ausdrücklich für x86-64
+/// benannten, sonst die ohne fremde Architektur im Namen. Nur Dateien, die beim Dienst selbst
+/// liegen: bei GitHub unter `…/besitzer/projekt/releases/download/`, bei Gitea auf demselben Server.
 pub fn parse_release(json: &str, source: &Source) -> Result<Release, String> {
-    let v: serde_json::Value = serde_json::from_str(json).map_err(|_| "GitHub hat etwas Unerwartetes geantwortet.".to_string())?;
+    if source.kind == "gitlab" {
+        return parse_gitlab_release(json, source);
+    }
+    let service = source.service();
+    let v: serde_json::Value = serde_json::from_str(json).map_err(|_| format!("{service} hat etwas Unerwartetes geantwortet."))?;
     let tag = clean(v["tag_name"].as_str().unwrap_or(""), 120);
     if tag.is_empty() {
-        return Err(clean(v["message"].as_str().unwrap_or("GitHub nennt kein Release."), 160));
+        return Err(clean(v["message"].as_str().unwrap_or(&format!("{service} nennt kein Release.")), 160));
     }
-    let wanted = format!("https://github.com/{}/{}/releases/download/", source.owner, source.repo).to_lowercase();
-    let mut assets: Vec<Asset> = v["assets"]
+    let github = source.kind.is_empty();
+    let wanted = if github { format!("https://github.com/{}/{}/releases/download/", source.owner, source.repo) } else { format!("https://{}/", source.host) };
+    let assets: Vec<Asset> = v["assets"]
         .as_array()
         .map(Vec::as_slice)
         .unwrap_or(&[])
@@ -864,26 +1141,113 @@ pub fn parse_release(json: &str, source: &Source) -> Result<Release, String> {
         .filter_map(|a| {
             let name = a["name"].as_str()?;
             let url = a["browser_download_url"].as_str()?;
-            let lower = name.to_ascii_lowercase();
-            // nur Dateien dieses Projekts, nur über https von github.com
-            if !lower.ends_with(".appimage") || foreign_arch(&lower) || !url.to_lowercase().starts_with(&wanted) || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            if !wanted_file(&name.to_ascii_lowercase()) || !download_url_ok(url, &wanted) {
                 return None;
             }
-            let digest = a["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).filter(|d| d.len() == 64 && d.bytes().all(|b| b.is_ascii_hexdigit())).unwrap_or("");
+            let digest = a["digest"].as_str().filter(|_| github).and_then(|d| d.strip_prefix("sha256:")).filter(|d| d.len() == 64 && d.bytes().all(|b| b.is_ascii_hexdigit())).unwrap_or("");
             Some(Asset {
                 name: clean(name, 200),
                 url: url.to_string(),
                 size: a["size"].as_u64().unwrap_or(0),
                 digest: digest.to_ascii_lowercase(),
-                updated: clean(a["updated_at"].as_str().unwrap_or(""), 40),
+                updated: clean(a["updated_at"].as_str().or_else(|| a["created_at"].as_str()).unwrap_or(""), 40),
             })
         })
         .collect();
-    if assets.iter().any(|a| own_arch(&a.name.to_ascii_lowercase())) {
-        assets.retain(|a| own_arch(&a.name.to_ascii_lowercase()));
+    Ok(Release { tag, published: clean(v["published_at"].as_str().unwrap_or(""), 40), assets: settle_assets(assets) })
+}
+
+/// Die Antwort von GitLab auf „Release“ lesen. Dateien hängen dort als Verweise am Release
+/// (`assets.links`); gezählt werden nur Verweise auf AppImage-Dateien, die auf demselben Server
+/// liegen. Größe und Prüfsumme nennt GitLab nicht.
+pub fn parse_gitlab_release(json: &str, source: &Source) -> Result<Release, String> {
+    let service = source.service();
+    let v: serde_json::Value = serde_json::from_str(json).map_err(|_| format!("{service} hat etwas Unerwartetes geantwortet."))?;
+    let tag = clean(v["tag_name"].as_str().unwrap_or(""), 120);
+    if tag.is_empty() {
+        let message = v["message"].as_str().or_else(|| v["error"].as_str()).map(|m| clean(m, 160));
+        return Err(message.unwrap_or_else(|| format!("{service} nennt kein Release.")));
     }
-    assets.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(Release { tag, published: clean(v["published_at"].as_str().unwrap_or(""), 40), assets })
+    let wanted = format!("https://{}/", source.host);
+    let assets: Vec<Asset> = v["assets"]["links"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|l| {
+            // der feste Verweis des Releases, wenn es einen gibt; sonst das Ziel selbst
+            let url = [l["direct_asset_url"].as_str(), l["url"].as_str()].into_iter().flatten().find(|u| download_url_ok(u, &wanted))?;
+            let from_url = url.split(['?', '#']).next().unwrap_or("").rsplit('/').next().unwrap_or("");
+            let given = l["name"].as_str().unwrap_or("");
+            // der Name des Verweises ist frei wählbar („Linux“) – dann zählt der Dateiname aus der Adresse
+            let name = if wanted_file(&given.to_ascii_lowercase()) { given } else { from_url };
+            wanted_file(&name.to_ascii_lowercase()).then(|| Asset { name: clean(name, 200), url: url.to_string(), ..Asset::default() })
+        })
+        .collect();
+    Ok(Release { tag, published: clean(v["released_at"].as_str().unwrap_or(""), 40), assets: settle_assets(assets) })
+}
+
+/// Der Kopf einer .zsync-Datei: Textzeilen `Name: Wert` bis zur ersten Leerzeile. Daraus die eine
+/// Datei, auf die sie zeigt – mit Länge und SHA-1. `URL:` darf neben der .zsync-Datei liegen
+/// (ohne Schema) oder eine vollständige https-Adresse sein.
+pub fn parse_zsync(head: &str, source: &Source) -> Result<Release, String> {
+    let service = source.service();
+    let header = head.split("\n\n").next().unwrap_or("");
+    let field = |name: &str| {
+        header.lines().find_map(|l| {
+            let (k, v) = l.split_once(':')?;
+            k.trim().eq_ignore_ascii_case(name).then(|| v.trim().to_string())
+        })
+    };
+    if field("zsync").is_none() {
+        return Err(format!("{service} liefert unter dieser Adresse keine .zsync-Datei."));
+    }
+    let target = field("URL").filter(|u| !u.is_empty()).ok_or("Die .zsync-Datei nennt keine Adresse der Datei.")?;
+    let dir = source.url.rsplit_once('/').map_or("", |(d, _)| d);
+    let url = if target.contains("://") {
+        target.clone()
+    } else if let Some(absolute) = target.strip_prefix('/') {
+        format!("https://{}/{absolute}", url_host(&source.url).unwrap_or(""))
+    } else {
+        format!("{dir}/{target}")
+    };
+    if !valid_url(&url) {
+        return Err("Die .zsync-Datei zeigt auf eine Adresse, die MikOS Cockpit nicht lädt (nur https).".into());
+    }
+    let file = field("Filename").filter(|f| !f.is_empty() && !f.contains('/')).unwrap_or_else(|| url.split(['?', '#']).next().unwrap_or("").rsplit('/').next().unwrap_or("").to_string());
+    let sha1 = field("SHA-1").map(|h| h.to_ascii_lowercase()).filter(|h| h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit())).ok_or("Die .zsync-Datei nennt keine Prüfsumme (SHA-1).")?;
+    let size = field("Length").and_then(|l| l.parse::<u64>().ok()).filter(|l| *l > 0).ok_or("Die .zsync-Datei nennt keine Länge.")?;
+    let mtime = clean(&field("MTime").unwrap_or_default(), 40);
+    if !file.to_ascii_lowercase().ends_with(".appimage") {
+        return Err("Die .zsync-Datei gehört nicht zu einem AppImage.".into());
+    }
+    // „Tag“ für die Anzeige: der Zeitpunkt, sonst der Anfang der Prüfsumme
+    let tag = if mtime.is_empty() { format!("Stand {}", &sha1[..8]) } else { mtime.clone() };
+    Ok(Release { tag, published: mtime, assets: vec![Asset { name: clean(&file, 200), url, size, digest: sha1.clone(), updated: sha1 }] })
+}
+
+/// Die Kopfzeilen, mit denen ein Server auf die Frage nach einer Datei antwortet (`curl -I`, nach
+/// Weiterleitungen zählt der letzte Block). Daraus der „Stand“: ETag, sonst Änderungsdatum und Länge.
+pub fn parse_file_head(head: &str, source: &Source) -> Result<Release, String> {
+    let block = head.replace('\r', "");
+    let block = block.split("\n\n").filter(|b| b.trim_start().starts_with("HTTP/")).last().unwrap_or("");
+    let field = |name: &str| {
+        block.lines().find_map(|l| {
+            let (k, v) = l.split_once(':')?;
+            k.trim().eq_ignore_ascii_case(name).then(|| clean(v.trim(), 200))
+        })
+    };
+    let file = source.url.split(['?', '#']).next().unwrap_or("").rsplit('/').next().unwrap_or("").to_string();
+    if !file.to_ascii_lowercase().ends_with(".appimage") {
+        return Err("Die Adresse nennt keine AppImage-Datei (sie muss auf .AppImage enden).".into());
+    }
+    let size = field("content-length").and_then(|l| l.parse::<u64>().ok()).unwrap_or(0);
+    let changed = field("last-modified").unwrap_or_default();
+    let etag = field("etag").map(|e| e.trim_start_matches("W/").trim_matches('"').to_string()).unwrap_or_default();
+    // ohne jede Angabe lässt sich „neuer“ nicht erkennen – dann bleibt der Stand leer
+    let stand = if !etag.is_empty() { etag } else if !changed.is_empty() { format!("{changed}/{size}") } else { String::new() };
+    let tag = if !changed.is_empty() { changed.clone() } else if stand.is_empty() { "ohne Angabe".to_string() } else { format!("Stand {}", stand.chars().take(12).collect::<String>()) };
+    Ok(Release { tag, published: changed, assets: vec![Asset { name: clean(&file, 200), url: source.url.clone(), size, digest: String::new(), updated: stand }] })
 }
 
 /// Passt `name` auf `pattern`? Nur `*` ist besonders; Groß- und Kleinschreibung zählen nicht.
@@ -967,46 +1331,84 @@ pub fn pick<'a>(release: &'a Release, pattern: &str) -> Pick<'a> {
 }
 
 /// Der Stand, an dem sich „neuer“ entscheidet: beim neuesten Release das Tag; bei einem festen Tag
-/// (`continuous`, `nightly`) der Zeitpunkt, zu dem die Datei hochgeladen wurde.
+/// (`continuous`, `nightly`) der Zeitpunkt, zu dem die Datei hochgeladen wurde; bei einer festen
+/// Adresse die Prüfsumme aus der .zsync-Datei bzw. die Angaben des Servers.
 fn marker(source: &Source, release: &Release, asset: &Asset) -> String {
-    if source.channel.is_empty() {
+    if !source.is_project() {
+        asset.updated.clone()
+    } else if source.channel.is_empty() {
         release.tag.clone()
     } else {
         format!("{}@{}", release.tag, asset.updated)
     }
 }
 
-/// Fragt GitHub nach dem Release der Quelle.
+/// Fragt die Quelle nach ihrem Stand: bei einem Projekt das Release, bei einer festen Adresse
+/// die .zsync-Datei bzw. die Kopfzeilen der Datei.
 pub fn fetch_release(runner: &mut dyn Runner, source: &Source) -> Result<Release, String> {
+    if !source.valid() {
+        return Err("Die Quelle ist nicht lesbar.".into());
+    }
+    let service = source.service();
     let url = source.api();
-    let out = runner
-        .run(
-            "curl",
-            &args(&[
-                "-sS", "-L", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "10", "--max-time", "25", "--max-filesize", "4194304", "-A", "mikos-cockpit",
-                "-H", "Accept: application/vnd.github+json", "-H", "X-GitHub-Api-Version: 2022-11-28", "-w", "\n%{http_code}", &url,
-            ]),
-        )
-        .map_err(|e| format!("curl fehlt: {e}"))?;
-    let (body, code) = out.text.trim_end().rsplit_once('\n').unwrap_or(("", out.text.trim()));
-    match (out.code, code.trim()) {
-        (0, "200") => parse_release(body, source),
-        (0, "404") => Err(if source.channel.is_empty() {
-            format!("{}: Das Projekt gibt es nicht, oder es hat kein veröffentlichtes Release.", source.label())
-        } else {
-            format!("{}: Das Release „{}“ gibt es nicht.", source.label(), source.channel)
-        }),
-        (0, "403" | "429") => {
-            // meist die Grenze für Abfragen ohne Anmeldung; sonst sagt GitHub (oder ein Proxy davor), warum
-            let message = serde_json::from_str::<serde_json::Value>(body).ok().and_then(|v| v["message"].as_str().map(|m| clean(m, 160))).unwrap_or_default();
-            Err(if message.is_empty() || message.to_lowercase().contains("rate limit") {
-                "GitHub nimmt gerade keine weiteren Abfragen von diesem Anschluss an (ohne Anmeldung 60 je Stunde). Später noch einmal.".to_string()
-            } else {
-                format!("GitHub lehnt die Abfrage ab: {message}")
-            })
+    let common = ["-sS", "-L", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "10", "--max-time", "25", "-A", "mikos-cockpit"];
+    let unreachable = |text: &str| format!("{service} ist nicht erreichbar ({}).", clean(text.lines().last().unwrap_or("kein Netz?"), 160));
+    match source.kind.as_str() {
+        "zsync" => {
+            // nur den Anfang: Dahinter stehen die Prüfsummen der Blöcke (binär)
+            let mut call = args(&common);
+            call.extend(args(&["-f", "--max-filesize", "33554432", "--range", "0-16383", "--", &url]));
+            let out = runner.run("curl", &call).map_err(|e| format!("curl fehlt: {e}"))?;
+            if out.code != 0 {
+                return Err(if out.text.contains("404") { format!("Unter dieser Adresse gibt es bei {service} keine .zsync-Datei (mehr).") } else { unreachable(&out.text) });
+            }
+            parse_zsync(&out.text, source)
         }
-        (0, other) => Err(format!("GitHub antwortet mit {other}.")),
-        _ => Err(format!("GitHub ist nicht erreichbar ({}).", clean(out.text.lines().last().unwrap_or("kein Netz?"), 160))),
+        "url" => {
+            let mut call = args(&common);
+            call.extend(args(&["-f", "-I", "--", &url]));
+            let out = runner.run("curl", &call).map_err(|e| format!("curl fehlt: {e}"))?;
+            if out.code != 0 {
+                return Err(if out.text.contains("404") { format!("Unter dieser Adresse gibt es bei {service} keine Datei (mehr).") } else { unreachable(&out.text) });
+            }
+            parse_file_head(&out.text, source)
+        }
+        _ => {
+            let mut call = args(&common);
+            call.extend(args(&["--max-filesize", "4194304"]));
+            if source.kind.is_empty() {
+                call.extend(args(&["-H", "Accept: application/vnd.github+json", "-H", "X-GitHub-Api-Version: 2022-11-28"]));
+            } else {
+                call.extend(args(&["-H", "Accept: application/json"]));
+            }
+            call.extend(args(&["-w", "\n%{http_code}", "--", &url]));
+            let out = runner.run("curl", &call).map_err(|e| format!("curl fehlt: {e}"))?;
+            let (body, code) = out.text.trim_end().rsplit_once('\n').unwrap_or(("", out.text.trim()));
+            match (out.code, code.trim()) {
+                (0, "200") => parse_release(body, source),
+                (0, "404") => Err(if source.channel.is_empty() {
+                    format!("{}: Das Projekt gibt es nicht (oder es ist nicht öffentlich), oder es hat kein veröffentlichtes Release.", source.label())
+                } else {
+                    format!("{}: Das Release „{}“ gibt es nicht.", source.label(), source.channel)
+                }),
+                (0, "401") => Err(format!("{}: Das Projekt ist nicht öffentlich – ohne Anmeldung fragt MikOS Cockpit nicht ab.", source.label())),
+                (0, "403" | "429") => {
+                    // meist die Grenze für Abfragen ohne Anmeldung; sonst sagt der Dienst (oder ein Proxy davor), warum
+                    let message = serde_json::from_str::<serde_json::Value>(body).ok().and_then(|v| v["message"].as_str().map(|m| clean(m, 160))).unwrap_or_default();
+                    Err(if message.is_empty() || message.to_lowercase().contains("rate limit") {
+                        if source.kind.is_empty() {
+                            "GitHub nimmt gerade keine weiteren Abfragen von diesem Anschluss an (ohne Anmeldung 60 je Stunde). Später noch einmal.".to_string()
+                        } else {
+                            format!("{service} nimmt gerade keine weiteren Abfragen von diesem Anschluss an. Später noch einmal.")
+                        }
+                    } else {
+                        format!("{service} lehnt die Abfrage ab: {message}")
+                    })
+                }
+                (0, other) => Err(format!("{service} antwortet mit {other}.")),
+                _ => Err(unreachable(&out.text)),
+            }
+        }
     }
 }
 
@@ -1026,15 +1428,19 @@ pub struct Lookup {
 }
 
 pub fn lookup(runner: &mut dyn Runner, input: &str) -> Result<Lookup, String> {
-    let (owner, repo) = parse_project(input)?;
-    lookup_source(runner, Source { owner, repo, ..Source::default() })
+    lookup_source(runner, parse_source(input)?)
 }
 
 /// Wie [`lookup`], für eine schon bekannte Quelle (mit ihrem festen Release, falls sie eines hat).
 pub fn lookup_source(runner: &mut dyn Runner, source: Source) -> Result<Lookup, String> {
     let release = fetch_release(runner, &source)?;
     if release.assets.is_empty() {
-        return Err(format!("Das Release {} von {} enthält kein AppImage für x86-64.", release.tag, source.label()));
+        return Err(format!(
+            "Das Release {} von {} enthält kein AppImage für x86-64{}.",
+            release.tag,
+            source.label(),
+            if source.kind == "gitlab" { " (gezählt werden nur Dateien, die bei GitLab selbst liegen)" } else { "" }
+        ));
     }
     let chosen = match pick(&release, &source.pattern) {
         Pick::One(a) => a.name.clone(),
@@ -1044,9 +1450,23 @@ pub fn lookup_source(runner: &mut dyn Runner, source: Source) -> Result<Lookup, 
 }
 
 fn sha256(runner: &mut dyn Runner, file: &Path) -> Option<String> {
-    let out = runner.run("sha256sum", &args(&["--", &file.to_string_lossy()])).ok()?;
-    let hex: String = out.text.trim_start_matches('\\').chars().take(64).collect();
-    (out.code == 0 && hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| hex.to_ascii_lowercase())
+    checksum(runner, "sha256sum", 64, file)
+}
+
+/// Prüfsumme einer Datei mit `sha256sum` oder `sha1sum` (coreutils).
+fn checksum(runner: &mut dyn Runner, tool: &str, len: usize, file: &Path) -> Option<String> {
+    let out = runner.run(tool, &args(&["--", &file.to_string_lossy()])).ok()?;
+    let hex: String = out.text.trim_start_matches('\\').chars().take(len).collect();
+    (out.code == 0 && hex.len() == len && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| hex.to_ascii_lowercase())
+}
+
+/// Ist die Datei auf der Platte dieselbe wie die der Quelle? Nur mit Prüfsumme der Quelle zu sagen.
+fn same_file(runner: &mut dyn Runner, asset: &Asset, file: &Path) -> bool {
+    match asset.digest.len() {
+        64 => sha256(runner, file).as_deref() == Some(asset.digest.as_str()),
+        40 => checksum(runner, "sha1sum", 40, file).as_deref() == Some(asset.digest.as_str()),
+        _ => false,
+    }
 }
 
 /// Wohin ein Download zunächst geschrieben wird (die Oberfläche liest daran den Fortschritt ab).
@@ -1055,7 +1475,8 @@ pub fn part_file(paths: &Paths) -> PathBuf {
 }
 
 /// Lädt eine Datei eines Releases und prüft sie. Ergebnis: die Teil-Datei und ein Satz zur Prüfung.
-fn download(runner: &mut dyn Runner, paths: &Paths, asset: &Asset) -> Result<(PathBuf, String), String> {
+fn download(runner: &mut dyn Runner, paths: &Paths, source: &Source, asset: &Asset) -> Result<(PathBuf, String), String> {
+    let service = source.service();
     if asset.size > MAX_DOWNLOAD {
         return Err("Die Datei ist größer als 4 GiB – das lädt MikOS Cockpit nicht.".into());
     }
@@ -1080,15 +1501,25 @@ fn download(runner: &mut dyn Runner, paths: &Paths, asset: &Asset) -> Result<(Pa
     }
     let size = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
     if asset.size > 0 && size != asset.size {
-        return fail(format!("Die geladene Datei hat {size} Byte, GitHub nennt {} – verworfen.", asset.size));
+        return fail(format!("Die geladene Datei hat {size} Byte, {service} nennt {} – verworfen.", asset.size));
     }
-    let checked = if asset.digest.is_empty() {
-        "Größe geprüft (GitHub nennt für diese Datei keine Prüfsumme)".to_string()
+    // SHA-256 nennt GitHub (64 Zeichen), SHA-1 steht in einer .zsync-Datei (40 Zeichen)
+    let (tool, kind) = match asset.digest.len() {
+        64 => ("sha256sum", "SHA-256"),
+        40 => ("sha1sum", "SHA-1"),
+        _ => ("", ""),
+    };
+    let checked = if tool.is_empty() {
+        match (asset.size > 0, source.kind.as_str()) {
+            (true, _) => format!("Größe geprüft ({service} nennt für diese Datei keine Prüfsumme)"),
+            (false, _) => format!("ungeprüft geladen ({service} nennt für diese Datei weder Größe noch Prüfsumme)"),
+        }
     } else {
-        match sha256(runner, &part) {
-            Some(sum) if sum == asset.digest => "Größe und SHA-256 stimmen mit den Angaben von GitHub überein".to_string(),
-            Some(_) => return fail("Die Prüfsumme der geladenen Datei stimmt nicht mit der Angabe von GitHub überein – verworfen.".into()),
-            None => return fail("Die Prüfsumme ließ sich nicht berechnen (sha256sum) – verworfen.".into()),
+        match checksum(runner, tool, asset.digest.len(), &part) {
+            Some(sum) if sum == asset.digest && source.kind == "zsync" => format!("Größe und {kind} stimmen mit den Angaben der .zsync-Datei überein"),
+            Some(sum) if sum == asset.digest => format!("Größe und {kind} stimmen mit den Angaben von {service} überein"),
+            Some(_) => return fail(format!("Die Prüfsumme der geladenen Datei stimmt nicht mit der Angabe von {service} überein – verworfen.")),
+            None => return fail(format!("Die Prüfsumme ließ sich nicht berechnen ({tool}) – verworfen.")),
         }
     };
     if read_header(&part).map(|h| h.kind).unwrap_or(0) == 0 {
@@ -1097,13 +1528,14 @@ fn download(runner: &mut dyn Runner, paths: &Paths, asset: &Asset) -> Result<(Pa
     Ok((part, checked))
 }
 
-/// Ein AppImage aus einem GitHub-Projekt holen und aufnehmen (neu oder als neuere Fassung einer
+/// Ein AppImage aus einer Quelle holen und aufnehmen (neu oder als neuere Fassung einer
 /// schon aufgenommenen App). `asset_name`: die gewählte Datei des Releases.
 pub fn install(runner: &mut dyn Runner, paths: &Paths, source: &Source, asset_name: &str) -> Result<(Entry, String), String> {
     let release = fetch_release(runner, source)?;
     let asset = release.assets.iter().find(|a| a.name == asset_name).ok_or("Diese Datei gibt es im Release nicht (mehr).")?;
     let mut source = source.clone();
-    if release.assets.len() > 1 || source.pattern.is_empty() {
+    // bei einer festen Adresse gibt es nur die eine Datei – kein Muster nötig
+    if source.is_project() && (release.assets.len() > 1 || source.pattern.is_empty()) {
         source.pattern = pattern_for(&asset.name);
     }
     take_in(runner, paths, &source, &release, asset, None)
@@ -1111,7 +1543,7 @@ pub fn install(runner: &mut dyn Runner, paths: &Paths, source: &Source, asset_na
 
 /// Geladenes prüfen, ablegen und eintragen. `known`: die App, die aktualisiert wird.
 fn take_in(runner: &mut dyn Runner, paths: &Paths, source: &Source, release: &Release, asset: &Asset, known: Option<&Entry>) -> Result<(Entry, String), String> {
-    let (part, checked) = download(runner, paths, asset)?;
+    let (part, checked) = download(runner, paths, source, asset)?;
     let seen = match inspect(runner, paths, &part) {
         Ok(s) => s,
         Err(e) => {
@@ -1120,7 +1552,7 @@ fn take_in(runner: &mut dyn Runner, paths: &Paths, source: &Source, release: &Re
         }
     };
     // Bei einem Update bleibt die Kennung, auch wenn die neue Datei sich anders nennt.
-    let id = known.map(|k| k.id.clone()).unwrap_or_else(|| if seen.read { seen.id.clone() } else { slug(&source.repo) });
+    let id = known.map(|k| k.id.clone()).unwrap_or_else(|| if seen.read { seen.id.clone() } else { slug(&source.short()) });
     if id.is_empty() {
         let _ = fs::remove_file(&part);
         return Err("Aus dem Namen lässt sich keine Kennung bilden.".into());
@@ -1148,7 +1580,7 @@ fn take_in(runner: &mut dyn Runner, paths: &Paths, source: &Source, release: &Re
     let mut seen = seen;
     seen.id = id;
     if !seen.read {
-        seen.name = old.as_ref().map(|o| o.name.clone()).unwrap_or_else(|| source.repo.clone());
+        seen.name = old.as_ref().map(|o| o.name.clone()).unwrap_or_else(|| source.short());
     }
     let mut entry = entry_from(paths, &seen, &dest);
     entry.size = asset.size.max(seen.size);
@@ -1243,7 +1675,7 @@ pub fn check(runner: &mut dyn Runner, paths: &Paths, force: bool) -> State {
                 Pick::One(asset) => {
                     let m = marker(source, &release, asset);
                     // Stand unbekannt (Datei von Hand aufgenommen): dieselbe Datei wie im Release?
-                    if e.release.is_empty() && e.present && asset.size == e.size && !asset.digest.is_empty() && sha256(runner, Path::new(&e.path)).as_deref() == Some(asset.digest.as_str()) {
+                    if e.release.is_empty() && e.present && asset.size == e.size && same_file(runner, asset, Path::new(&e.path)) {
                         // frisch lesen: Ein Vorgang nebenher kann den Eintrag inzwischen geändert haben
                         if let Some(mut known) = find(paths, &e.id).ok().filter(|k| k.path == e.path && k.release.is_empty() && k.source == e.source) {
                             known.release = m.clone();
@@ -1274,7 +1706,9 @@ pub fn update(runner: &mut dyn Runner, paths: &Paths, id: &str, asset_name: &str
         }
     } else {
         let a = release.assets.iter().find(|a| a.name == asset_name).ok_or("Diese Datei gibt es im Release nicht (mehr).")?;
-        source.pattern = pattern_for(&a.name);
+        if source.is_project() {
+            source.pattern = pattern_for(&a.name);
+        }
         a
     };
     if !e.release.is_empty() && e.release == marker(&source, &release, asset) && e.present {
@@ -1433,7 +1867,7 @@ mod tests {
                         Ok(Output { code: 0, text: format!("{}\n{}", self.release, self.code) })
                     }
                 }
-                "sha256sum" => Ok(Output { code: 0, text: format!("{}  datei\n", self.sum) }),
+                "sha256sum" | "sha1sum" => Ok(Output { code: 0, text: format!("{}  datei\n", self.sum) }),
                 _ => Err("fehlt".into()),
             }
         }
@@ -1460,6 +1894,9 @@ mod tests {
         for bad in ["", "localsend", "https://gitlab.com/a/b", "a/b c", "-a/b", "a/..", "a/b;rm", "https://github.com/a"] {
             assert!(parse_project(bad).is_err(), "{bad}");
         }
+        for bad in ["", "localsend", "a/b c", "-a/b", "a/..", "a/b;rm", "https://github.com/a", "ftp://x.org/a.AppImage", "http://example.org/a.AppImage"] {
+            assert!(parse_source(bad).is_err(), "{bad}");
+        }
         let s = parse_update_info("gh-releases-zsync|neovim|neovim|latest|nvim-linux-x86_64.appimage.zsync").unwrap().unwrap();
         assert_eq!((s.label().as_str(), s.channel.as_str(), s.pattern.as_str()), ("github:neovim/neovim", "", "nvim-linux-x86_64.appimage"));
         assert_eq!(s.api(), "https://api.github.com/repos/neovim/neovim/releases/latest");
@@ -1467,8 +1904,10 @@ mod tests {
         assert_eq!(s.api(), "https://api.github.com/repos/probonopd/AppImages/releases/tags/continuous");
         assert_eq!(parse_update_info("gh-releases-zsync|a|b|latest-pre|x.AppImage.zsync").unwrap().unwrap().channel, "");
         assert_eq!(parse_update_info("  ").unwrap(), None);
-        assert!(parse_update_info("zsync|https://example.org/x.zsync").unwrap_err().contains("zsync-Adresse"));
-        assert!(parse_update_info("gl-releases-zsync|a|b|latest|x").unwrap_err().contains("GitLab"));
+        assert!(parse_update_info("zsync|http://example.org/x.zsync").unwrap_err().contains("über http"));
+        assert!(parse_update_info("zsync|https://example.org/x.txt").unwrap_err().contains("nicht lesbar"));
+        assert!(parse_update_info("gl-releases-zsync|a|b|latest").unwrap_err().contains("unvollständig"));
+        assert!(parse_update_info("pling-v1-zsync|123|x.zsync").unwrap_err().contains("pling"));
         assert!(parse_update_info("gh-releases-zsync|a/../b|c|latest|x").is_err());
         assert!(parse_update_info("gh-releases-zsync|a|b|la test|x").is_err());
         assert!(parse_update_info("irgendwas|x").unwrap_err().contains("unbekannter Art"));
@@ -1733,5 +2172,201 @@ mod tests {
         fake.sum = "e".repeat(64);
         let state = check(&mut fake, &paths, true);
         assert!(rows(&paths, &state)[0].update);
+    }
+
+    // --- Quellen, zweite Stufe (0.31): GitLab, Codeberg/Gitea, feste Adressen ----------------------
+
+    #[test]
+    fn quellen_einlesen_und_benennen() {
+        let cases = [
+            ("https://gitlab.com/inkscape/inkscape", "gitlab:gitlab.com/inkscape/inkscape", "https://gitlab.com/api/v4/projects/inkscape%2Finkscape/releases/permalink/latest"),
+            ("https://gitlab.com/gruppe/unter/projekt/-/releases", "gitlab:gitlab.com/gruppe/unter/projekt", "https://gitlab.com/api/v4/projects/gruppe%2Funter%2Fprojekt/releases/permalink/latest"),
+            ("gitlab:invent.kde.org/office/kmymoney", "gitlab:invent.kde.org/office/kmymoney", "https://invent.kde.org/api/v4/projects/office%2Fkmymoney/releases/permalink/latest"),
+            ("gitlab:gruppe/projekt", "gitlab:gitlab.com/gruppe/projekt", "https://gitlab.com/api/v4/projects/gruppe%2Fprojekt/releases/permalink/latest"),
+            ("https://codeberg.org/besitzer/projekt/releases/tag/v1", "gitea:codeberg.org/besitzer/projekt", "https://codeberg.org/api/v1/repos/besitzer/projekt/releases/latest"),
+            ("codeberg.org/besitzer/projekt.git", "gitea:codeberg.org/besitzer/projekt", "https://codeberg.org/api/v1/repos/besitzer/projekt/releases/latest"),
+            ("gitea:git.example.org/a/b", "gitea:git.example.org/a/b", "https://git.example.org/api/v1/repos/a/b/releases/latest"),
+            ("forgejo:Git.Example.org/a/b", "gitea:git.example.org/a/b", "https://git.example.org/api/v1/repos/a/b/releases/latest"),
+            ("https://example.org/dl/App-latest-x86_64.AppImage.zsync", "zsync:https://example.org/dl/App-latest-x86_64.AppImage.zsync", "https://example.org/dl/App-latest-x86_64.AppImage.zsync"),
+            ("https://example.org/dl/App-x86_64.AppImage?x=1", "url:https://example.org/dl/App-x86_64.AppImage?x=1", "https://example.org/dl/App-x86_64.AppImage?x=1"),
+            ("https://www.github.com/a/b", "github:a/b", "https://api.github.com/repos/a/b/releases/latest"),
+        ];
+        for (input, label, api) in cases {
+            let s = parse_source(input).unwrap_or_else(|e| panic!("{input}: {e}"));
+            assert_eq!((s.label().as_str(), s.api().as_str()), (label, api), "{input}");
+            // die eigene Schreibweise liest sich wieder genauso ein
+            assert_eq!(parse_source(&s.label()).unwrap(), s, "{input}");
+        }
+        let with_tag = Source { channel: "nightly".into(), ..parse_source("gitlab:a/b").unwrap() };
+        assert_eq!(with_tag.api(), "https://gitlab.com/api/v4/projects/a%2Fb/releases/nightly");
+        let with_tag = Source { channel: "nightly".into(), ..parse_source("codeberg:a/b").unwrap() };
+        assert_eq!(with_tag.api(), "https://codeberg.org/api/v1/repos/a/b/releases/tags/nightly");
+        for bad in [
+            "https://git.example.org/a/b",          // unbekannter Server ohne Art
+            "gitea:a/b",                            // Server fehlt
+            "gitlab:gitlab.com/nur-eins",
+            "gitlab:gitlab.com/a/../b",
+            "gitea:10.0.0.1/a/b",                   // keine Adresse aus Ziffern
+            "gitea:host:8080/a/b",
+            "zsync:https://example.org/x.AppImage", // keine .zsync-Datei
+            "zsync:http://example.org/x.zsync",
+            "url:https://user@example.org/x.AppImage",
+            "url:https://example.org",
+            "url:https://example.org/a b.AppImage",
+            "url:https://example.org/a\"b.AppImage",
+            "url:file:///etc/passwd",
+        ] {
+            assert!(parse_source(bad).is_err(), "{bad}");
+        }
+        assert!(parse_source("https://git.example.org/a/b").unwrap_err().contains("gitea:git.example.org/besitzer/projekt"));
+        assert_eq!(parse_source("gitlab:invent.kde.org/office/kmymoney").unwrap().page(), "https://invent.kde.org/office/kmymoney");
+        assert_eq!(parse_source("https://example.org/dl/App.AppImage").unwrap().page(), "https://example.org/dl/");
+        assert_eq!(parse_source("https://example.org/dl/Mein_Programm-latest-x86_64.AppImage.zsync").unwrap().short(), "Mein Programm");
+        // eingebettete Angaben der anderen Dienste
+        let s = parse_update_info("gl-releases-zsync|gruppe|projekt|latest|App-*x86_64.AppImage.zsync").unwrap().unwrap();
+        assert_eq!((s.label().as_str(), s.pattern.as_str()), ("gitlab:gitlab.com/gruppe/projekt", "App-*x86_64.AppImage"));
+        let s = parse_update_info("cb-releases-zsync|a|b|continuous|x-*.AppImage.zsync").unwrap().unwrap();
+        assert_eq!((s.label().as_str(), s.channel.as_str()), ("gitea:codeberg.org/a/b", "continuous"));
+        let s = parse_update_info("forgejo-releases-zsync|https://git.example.org/|a|b|latest|x.AppImage.zsync").unwrap().unwrap();
+        assert_eq!(s.label(), "gitea:git.example.org/a/b");
+        let s = parse_update_info("zsync|https://example.org/dl/App-latest-x86_64.AppImage.zsync").unwrap().unwrap();
+        assert_eq!(s.label(), "zsync:https://example.org/dl/App-latest-x86_64.AppImage.zsync");
+        // für die Oberfläche kommen Bezeichnung und Dienst mit
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains(r#""label":"zsync:https://example.org/dl/App-latest-x86_64.AppImage.zsync""#) && json.contains(r#""service":"example.org""#), "{json}");
+    }
+
+    #[test]
+    fn antworten_von_gitlab_und_gitea() {
+        let gl = parse_source("gitlab:gitlab.com/gruppe/projekt").unwrap();
+        let json = r#"{"name":"1.2","tag_name":"v1.2","released_at":"2026-12-01T10:00:00.000Z","assets":{"count":6,"sources":[{"format":"zip","url":"https://gitlab.com/gruppe/projekt/-/archive/v1.2/projekt-v1.2.zip"}],"links":[
+            {"id":1,"name":"Linux (AppImage)","url":"https://gitlab.com/api/v4/projects/7/packages/generic/app/1.2/App-1.2-x86_64.AppImage","direct_asset_url":"https://gitlab.com/gruppe/projekt/-/releases/v1.2/downloads/App-1.2-x86_64.AppImage","link_type":"package"},
+            {"id":2,"name":"App-1.2-aarch64.AppImage","url":"https://gitlab.com/gruppe/projekt/-/jobs/1/artifacts/raw/App-1.2-aarch64.AppImage","link_type":"other"},
+            {"id":3,"name":"Fremd.AppImage","url":"https://downloads.example.org/Fremd-x86_64.AppImage","direct_asset_url":"https://downloads.example.org/Fremd-x86_64.AppImage","link_type":"other"},
+            {"id":4,"name":"Windows","url":"https://gitlab.com/gruppe/projekt/-/jobs/1/artifacts/raw/App.exe","link_type":"other"},
+            {"id":5,"name":"Unsicher.AppImage","url":"http://gitlab.com/gruppe/projekt/Unsicher-x86_64.AppImage","link_type":"other"}]}}"#;
+        let r = parse_release(json, &gl).unwrap();
+        assert_eq!((r.tag.as_str(), r.published.as_str(), r.assets.len()), ("v1.2", "2026-12-01T10:00:00.000Z", 1));
+        // der feste Verweis des Releases, Name aus der Adresse, ohne Größe und Prüfsumme
+        assert_eq!(r.assets[0], Asset { name: "App-1.2-x86_64.AppImage".into(), url: "https://gitlab.com/gruppe/projekt/-/releases/v1.2/downloads/App-1.2-x86_64.AppImage".into(), ..Asset::default() });
+        assert_eq!(parse_release(r#"{"message":"404 Project Not Found"}"#, &gl).unwrap_err(), "404 Project Not Found");
+        assert!(parse_release("<html>", &gl).unwrap_err().contains("GitLab (gitlab.com) hat etwas Unerwartetes"));
+        assert!(parse_release(r#"{"tag_name":"v1","assets":{"links":[]}}"#, &gl).unwrap().assets.is_empty());
+
+        let cb = parse_source("https://codeberg.org/besitzer/projekt").unwrap();
+        let json = r#"{"tag_name":"v2.0","published_at":"2026-11-30T08:00:00Z","assets":[
+            {"name":"Projekt-2.0-x86_64.AppImage","size":1234,"created_at":"2026-11-30T08:01:00Z","browser_download_url":"https://codeberg.org/besitzer/projekt/releases/download/v2.0/Projekt-2.0-x86_64.AppImage","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000"},
+            {"name":"Projekt-2.0-x86_64.AppImage.zsync","size":10,"browser_download_url":"https://codeberg.org/besitzer/projekt/releases/download/v2.0/Projekt-2.0-x86_64.AppImage.zsync"},
+            {"name":"Fremd-x86_64.AppImage","size":5,"browser_download_url":"https://evil.example/Fremd-x86_64.AppImage"}]}"#;
+        let r = parse_release(json, &cb).unwrap();
+        assert_eq!(r.assets.len(), 1);
+        // eine Prüfsumme gilt nur von GitHub als Angabe des Dienstes
+        assert_eq!((r.assets[0].name.as_str(), r.assets[0].size, r.assets[0].digest.as_str(), r.assets[0].updated.as_str()), ("Projekt-2.0-x86_64.AppImage", 1234, "", "2026-11-30T08:01:00Z"));
+    }
+
+    #[test]
+    fn zsync_datei_und_kopfzeilen() {
+        let z = parse_source("https://example.org/dl/App-latest-x86_64.AppImage.zsync").unwrap();
+        let head = "zsync: 0.6.2\nFilename: App-1.4-x86_64.AppImage\nMTime: Tue, 01 Dec 2026 10:00:00 +0000\nBlocksize: 2048\nLength: 4096\nHash-Lengths: 2,2,5\nURL: App-1.4-x86_64.AppImage\nSHA-1: 0123456789ABCDEF0123456789abcdef01234567\n\n\u{1}\u{2}binär";
+        let r = parse_zsync(head, &z).unwrap();
+        assert_eq!(r.tag, "Tue, 01 Dec 2026 10:00:00 +0000");
+        assert_eq!(
+            r.assets,
+            [Asset { name: "App-1.4-x86_64.AppImage".into(), url: "https://example.org/dl/App-1.4-x86_64.AppImage".into(), size: 4096, digest: "0123456789abcdef0123456789abcdef01234567".into(), updated: "0123456789abcdef0123456789abcdef01234567".into() }]
+        );
+        // der Stand ist die Prüfsumme
+        assert_eq!(marker(&z, &r, &r.assets[0]), "0123456789abcdef0123456789abcdef01234567");
+        let url_of = |line: &str| parse_zsync(&head.replace("URL: App-1.4-x86_64.AppImage", line), &z).map(|r| r.assets[0].url.clone());
+        assert_eq!(url_of("URL: /anders/App-1.4-x86_64.AppImage").unwrap(), "https://example.org/anders/App-1.4-x86_64.AppImage");
+        assert_eq!(url_of("URL: https://cdn.example.net/App-1.4-x86_64.AppImage").unwrap(), "https://cdn.example.net/App-1.4-x86_64.AppImage");
+        assert!(url_of("URL: http://example.org/App-1.4-x86_64.AppImage").unwrap_err().contains("nur https"));
+        assert!(url_of("URL: ftp://example.org/x").is_err());
+        assert!(parse_zsync(&head.replace("SHA-1: 0123", "SHA-1: xyz3"), &z).unwrap_err().contains("Prüfsumme"));
+        assert!(parse_zsync(&head.replace("Length: 4096", "Length: 0"), &z).unwrap_err().contains("Länge"));
+        assert!(parse_zsync(&head.replace("Filename: App-1.4-x86_64.AppImage", "Filename: setup.exe"), &z).unwrap_err().contains("nicht zu einem AppImage"));
+        assert!(parse_zsync("<html>Not Found</html>", &z).unwrap_err().contains("keine .zsync-Datei"));
+        // ohne MTime: der Anfang der Prüfsumme als Anzeige
+        assert_eq!(parse_zsync(&head.replace("MTime: Tue, 01 Dec 2026 10:00:00 +0000\n", ""), &z).unwrap().tag, "Stand 01234567");
+
+        let u = parse_source("https://example.org/dl/App-x86_64.AppImage").unwrap();
+        let head = "HTTP/2 302 \r\nlocation: https://cdn.example.net/x\r\netag: \"alt\"\r\n\r\nHTTP/2 200 \r\ncontent-type: application/octet-stream\r\nContent-Length: 4096\r\nLast-Modified: Tue, 01 Dec 2026 10:00:00 GMT\r\nETag: W/\"abc-123\"\r\n\r\n";
+        let r = parse_file_head(head, &u).unwrap();
+        assert_eq!((r.tag.as_str(), r.assets[0].name.as_str(), r.assets[0].size, r.assets[0].updated.as_str(), r.assets[0].digest.as_str()), ("Tue, 01 Dec 2026 10:00:00 GMT", "App-x86_64.AppImage", 4096, "abc-123", ""));
+        let r = parse_file_head("HTTP/1.1 200 OK\nLast-Modified: gestern\nContent-Length: 7\n\n", &u).unwrap();
+        assert_eq!(r.assets[0].updated, "gestern/7");
+        // ohne Angaben: kein Stand – dann wird nie ein Update gemeldet
+        let r = parse_file_head("HTTP/1.1 200 OK\n\n", &u).unwrap();
+        assert_eq!((r.tag.as_str(), r.assets[0].updated.as_str()), ("ohne Angabe", ""));
+    }
+
+    #[test]
+    fn aus_zsync_adresse_holen_und_aktualisieren() {
+        let dir = Scratch::new("zsync");
+        let paths = Paths::under(&dir.0);
+        let mut fake = Fake::new();
+        let head = |version: &str, sha: &str, len: usize| format!("zsync: 0.6.2\nFilename: Demo-{version}-x86_64.AppImage\nMTime: Stand {version}\nLength: {len}\nURL: Demo-{version}-x86_64.AppImage\nSHA-1: {sha}\n\nbin");
+        fake.payload = fake_appimage("zsync|https://example.org/dl/Demo-latest-x86_64.AppImage.zsync", 2);
+        fake.release = head("1.0", &"a".repeat(40), fake.payload.len());
+        fake.sum = "a".repeat(40);
+        let found = lookup(&mut fake, "https://example.org/dl/Demo-latest-x86_64.AppImage.zsync").unwrap();
+        assert_eq!((found.tag.as_str(), found.chosen.as_str(), found.assets.len()), ("Stand 1.0", "Demo-1.0-x86_64.AppImage", 1));
+        // gefragt wird nur der Anfang der Datei, nur über https
+        let call = fake.calls.last().unwrap();
+        assert!(call.windows(2).any(|w| w == ["--range", "0-16383"]) && call.windows(2).any(|w| w == ["--proto", "=https"]) && call.last().unwrap().ends_with(".zsync"), "{call:?}");
+        let (e, checked) = install(&mut fake, &paths, &found.source, &found.chosen).unwrap();
+        assert_eq!(checked, "Größe und SHA-1 stimmen mit den Angaben der .zsync-Datei überein");
+        assert_eq!((e.id.as_str(), e.release.as_str(), e.release_tag.as_str()), ("demo-programm", "a".repeat(40).as_str(), "Stand 1.0"));
+        assert!(e.path.ends_with("/Demo-1.0-x86_64.AppImage"));
+        let text = fs::read_to_string(paths.entries.join("mikos-appimage-demo-programm.desktop")).unwrap();
+        assert!(text.contains("\nX-MikOS-Source=zsync:https://example.org/dl/Demo-latest-x86_64.AppImage.zsync\n") && !text.contains("X-MikOS-Pattern"), "{text}");
+        // wieder eingelesen: dieselbe Quelle
+        assert_eq!(find(&paths, "demo-programm").unwrap().source, Some(found.source.clone()));
+        // gleicher Stand: kein Update
+        let state = check(&mut fake, &paths, true);
+        assert!(!rows(&paths, &state)[0].update);
+        assert!(update(&mut fake, &paths, "demo-programm", "").unwrap_err().contains("schon auf dem Stand"));
+        // neue Fassung unter derselben Adresse: anderer Dateiname, andere Prüfsumme
+        fake.release = head("1.1", &"b".repeat(40), fake.payload.len());
+        let state = check(&mut fake, &paths, true);
+        let row = &rows(&paths, &state)[0];
+        assert!(row.update && !row.ambiguous, "{row:?}");
+        // falsche Prüfsumme: verworfen, die alte Datei bleibt
+        assert!(update(&mut fake, &paths, "demo-programm", "").unwrap_err().contains("Prüfsumme der geladenen Datei stimmt nicht"));
+        assert!(Path::new(&find(&paths, "demo-programm").unwrap().path).is_file() && !part_file(&paths).exists());
+        fake.sum = "b".repeat(40);
+        let (e2, _) = update(&mut fake, &paths, "demo-programm", "").unwrap();
+        assert!(e2.path.ends_with("/Demo-1.1-x86_64.AppImage") && e2.previous.ends_with("/Demo-1.0-x86_64.AppImage"));
+        assert_eq!((e2.release.as_str(), e2.release_tag.as_str(), e2.previous_tag.as_str()), ("b".repeat(40).as_str(), "Stand 1.1", "Stand 1.0"));
+        // falsche Länge
+        fake.release = head("1.2", &"c".repeat(40), fake.payload.len() + 1);
+        fake.sum = "c".repeat(40);
+        assert!(update(&mut fake, &paths, "demo-programm", "").unwrap_err().contains("example.org nennt"));
+    }
+
+    #[test]
+    fn aus_gitlab_holen() {
+        let dir = Scratch::new("gitlab");
+        let paths = Paths::under(&dir.0);
+        let mut fake = Fake::new();
+        fake.payload = fake_appimage("", 2);
+        fake.release = r#"{"tag_name":"v1.0","released_at":"2026-12-01","assets":{"links":[{"name":"AppImage","url":"https://gitlab.com/gruppe/projekt/-/jobs/1/artifacts/raw/Demo-1.0-x86_64.AppImage"}]}}"#.into();
+        let found = lookup(&mut fake, "https://gitlab.com/gruppe/projekt").unwrap();
+        assert_eq!((found.chosen.as_str(), found.page.as_str()), ("Demo-1.0-x86_64.AppImage", "https://gitlab.com/gruppe/projekt"));
+        let call = fake.calls.last().unwrap();
+        assert!(call.contains(&"Accept: application/json".to_string()) && !call.iter().any(|a| a.contains("X-GitHub")), "{call:?}");
+        let (e, checked) = install(&mut fake, &paths, &found.source, &found.chosen).unwrap();
+        assert_eq!(checked, "ungeprüft geladen (GitLab (gitlab.com) nennt für diese Datei weder Größe noch Prüfsumme)");
+        assert_eq!(e.release, "v1.0");
+        let text = fs::read_to_string(paths.entries.join("mikos-appimage-demo-programm.desktop")).unwrap();
+        assert!(text.contains("\nX-MikOS-Source=gitlab:gitlab.com/gruppe/projekt\n") && text.contains("\nX-MikOS-Pattern=Demo-*-x86_64.AppImage\n"), "{text}");
+        assert_eq!(find(&paths, "demo-programm").unwrap().source.unwrap().pattern, "Demo-*-x86_64.AppImage");
+        fake.release = fake.release.replace("v1.0", "v1.1").replace("Demo-1.0", "Demo-1.1");
+        let state = check(&mut fake, &paths, true);
+        assert!(rows(&paths, &state)[0].update);
+        fake.code = "404";
+        assert!(lookup(&mut fake, "gitlab:gruppe/projekt").unwrap_err().contains("nicht öffentlich"));
+        fake.code = "429";
+        fake.release = String::new();
+        assert_eq!(lookup(&mut fake, "gitlab:gruppe/projekt").unwrap_err(), "GitLab (gitlab.com) nimmt gerade keine weiteren Abfragen von diesem Anschluss an. Später noch einmal.");
     }
 }
