@@ -277,7 +277,7 @@ mod tests {
         d.write("etc/os-release", "NAME=\"MikOS\"\nPRETTY_NAME=\"MikOS\"\nID=mikos\n");
         d.write("home/.config/kdeglobals", "[KDE]\nLookAndFeelPackage=org.mikos.desktop\n");
         d.write("home/.config/kdedefaults/kdeglobals",
-                "[General]\nColorScheme=ColloidDarkNord\n[Icons]\nTheme=Colloid-Nord-Dark\n[KDE]\nwidgetStyle=kvantum\n");
+                "[General]\nColorScheme=ColloidDarkNord\n[Icons]\nTheme=MikOS-Dark\n[KDE]\nwidgetStyle=kvantum\n");
         d.write("home/.config/kdedefaults/plasmarc", "[Theme]\nname=Colloid-dark-nord\n");
         d.write("home/.config/kdedefaults/kcminputrc", "[Mouse]\ncursorTheme=Colloid-cursors\n");
         d.write("home/.config/kdedefaults/kwinrc",

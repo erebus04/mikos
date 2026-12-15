@@ -24,7 +24,7 @@ esac
 [[ $EUID -ne 0 ]] || { echo "Bitte ohne sudo starten."; exit 1; }
 
 # Namen kommen aus den MikOS-Vorgaben; die Werte hier gelten nur, falls die Datei fehlt.
-LOOK_AND_FEEL="org.mikos.desktop"; GTK_THEME="Colloid-Dark-Nord"; ICON_THEME="Colloid-Nord-Dark"
+LOOK_AND_FEEL="org.mikos.desktop"; GTK_THEME="Colloid-Dark-Nord"; ICON_THEME="MikOS-Dark"
 CURSOR_THEME="Colloid-cursors"; KVANTUM_THEME="ColloidNordDark"; KVANTUM_DIR="ColloidNord"
 PLASMA_THEME="Colloid-dark-nord"; COLOR_SCHEME="ColloidDarkNord"; WALLPAPER_PATH="/usr/share/wallpapers/MikOS"
 # shellcheck disable=SC1091
@@ -60,6 +60,7 @@ for p in \
   "$DATA/plasma/desktoptheme/${LIGHT_PLASMA_THEME:-Colloid-light-nord}" \
   "$DATA/aurorae/themes/Colloid-dark-nord" "$DATA/aurorae/themes/Colloid-dark-round-nord" \
   "$DATA/icons/Colloid-Nord" "$DATA/icons/Colloid-Nord-Dark" "$DATA/icons/Colloid-Nord-Light" \
+  "$DATA/icons/MikOS-Dark" "$DATA/icons/MikOS-Light" \
   "$DATA/icons/Colloid-cursors" "$DATA/icons/Colloid-dark-cursors" \
   "$HOME/.icons/Colloid-cursors" "$HOME/.icons/Colloid-dark-cursors"; do
   aside "$p"

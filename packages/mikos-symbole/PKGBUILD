@@ -1,0 +1,60 @@
+# MikOS: das eigene Symbol-Thema (MikOS-Dark, MikOS-Light). Ordner und Orte im "Papierschnitt",
+# Programme als Eis-Kachel – gezeichnet aus dem Gipfel-Logo. Entsteht beim Bau aus
+# branding/symbole/erzeugen.py; alles, was MikOS nicht selbst zeichnet, erbt das Thema von
+# Colloid-Nord (mikos-icons) und Breeze. Entwürfe und Namen: docs/SYMBOLE.md.
+pkgname=mikos-symbole
+pkgver=1
+pkgrel=1
+pkgdesc="MikOS: eigenes Symbol-Thema für Ordner, Orte und Programme"
+arch=('any')
+url="https://github.com/erebus04/mikos"
+# eigene Arbeit; die Buchstaben im Helium-Symbol sind Umrisse aus der Schrift Inter (OFL-1.1)
+license=('GPL-3.0-or-later')
+options=('!debug')
+depends=('mikos-icons' 'breeze-icons' 'hicolor-icon-theme')
+makedepends=('git' 'python')
+_root="$startdir/../.."
+
+pkgver() {
+  printf 'r%s' "$(git -C "$_root" rev-list --count HEAD -- branding/symbole packages/mikos-symbole)"
+}
+
+build() {
+  rm -rf "$srcdir/thema"
+  python "$_root/branding/symbole/erzeugen.py" "$srcdir/thema"
+}
+
+check() {
+  local t="$srcdir/thema" f n
+  for n in MikOS-Dark MikOS-Light; do
+    grep -qx "Name=$n" "$t/$n/index.theme" || { echo "index.theme von $n fehlt oder nennt einen anderen Namen" >&2; return 1; }
+    for f in places/folder places/user-home places/user-trash places/folder-mikos-3ddruck apps/helium-browser apps/utilities-terminal devices/computer; do
+      [[ -s $t/$n/scalable/$f.svg ]] || { echo "$n: $f fehlt" >&2; return 1; }
+    done
+  done
+  # jede Datei ist lesbares XML, kein Verweis zeigt ins Leere, kein Symbol braucht eine Schrift oder lädt etwas nach
+  python - "$t/MikOS-Dark/scalable" <<'PY'
+import os, sys, xml.dom.minidom
+n = 0
+for d, _, files in os.walk(sys.argv[1]):
+    for f in files:
+        p = os.path.join(d, f)
+        if not os.path.exists(p):
+            sys.exit(f"Verweis ins Leere: {p}")
+        text = open(p, encoding="utf-8").read()
+        xml.dom.minidom.parseString(text)
+        for bad in ("<text", "href=", "<image", "<script", "font-family"):
+            if bad in text:
+                sys.exit(f"{p}: enthält {bad}")
+        n += 1
+print(f"mikos-symbole: {n} Symbole geprüft")
+PY
+}
+
+package() {
+  install -d "$pkgdir/usr/share/icons"
+  cp -a "$srcdir/thema/MikOS-Dark" "$srcdir/thema/MikOS-Light" "$pkgdir/usr/share/icons/"
+  find "$pkgdir/usr/share/icons" -type d -exec chmod 755 {} + ; find "$pkgdir/usr/share/icons" -type f -exec chmod 644 {} +
+  install -Dm644 "$_root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$_root/docs/SYMBOLE.md" "$pkgdir/usr/share/doc/$pkgname/SYMBOLE.md"
+}

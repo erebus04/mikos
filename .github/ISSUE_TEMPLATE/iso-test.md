@@ -66,6 +66,11 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] „Jetzt aufräumen“: läuft durch, die Meldung nennt die Zahl vorher und jetzt
 - [ ] (nur auf einem Testrechner oder in der VM) „Wiederherstellen …“ öffnet das Werkzeug von Limine in einem Konsolenfenster; dort lässt sich abbrechen, ohne dass etwas geschieht
 - [ ] (nur Testrechner/VM) im Bootmenü unter „Snapshots“ einen Stand starten: MikOS Cockpit › System › Snapshots zeigt oben den Hinweis „läuft gerade aus Snapshot …“, Anlegen und Löschen sind gesperrt
+- [ ] Symbole: Ordner in Dolphin sind die eisblauen MikOS-Ordner (Lasche schräg), Persönlicher Ordner, Downloads, Bilder … tragen ihr Zeichen; Papierkorb leer/voll unterscheidbar
+- [ ] Symbole: im Startmenü sind Konsole, Dolphin, Systemeinstellungen, Kate, Ark, Spectacle, Gwenview, Okular, KCalc und Helium („He“) blaue Kacheln; in 22 px in der Leiste noch erkennbar
+- [ ] Symbole: Rechtsklick auf einen Ordner › Eigenschaften › Symbol › Suche „mikos“ zeigt die Themen (3D-Druck, Rechnungen …); eines zuweisen
+- [ ] Symbole: alles Übrige (Aktionen in Menüs, Dateitypen) sieht aus wie bisher – nichts fehlt oder zeigt ein leeres Symbol
+- [ ] MikOS Cockpit › Aussehen: Hell/Dunkel umschalten – die Symbole wechseln mit (MikOS-Light/MikOS-Dark)
 - [ ] Update-Hinweis: stehen Aktualisierungen an, erscheint einige Minuten nach der Anmeldung das MikOS-Cockpit-Symbol in der Taskleiste (sofort prüfen: `mikos-cockpit --hinweis-stand` in der Konsole nennt die Zahlen)
 - [ ] Mauszeiger auf dem Symbol nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Aktualisierungen
 - [ ] Rechtsklick: „Jetzt nachsehen“ und „Hinweis bis zur nächsten Anmeldung beenden“ funktionieren; das Menü zu schließen beendet den Hinweis nicht

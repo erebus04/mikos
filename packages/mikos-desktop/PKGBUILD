@@ -23,7 +23,7 @@ depends=(
   'plasma-welcome' 'plasma-workspace' 'polkit-kde-agent' 'powerdevil' 'spectacle' 'systemsettings' 'union'
   'xdg-desktop-portal-kde'
   # Design
-  'mikos-theme-kde' 'mikos-theme-gtk' 'mikos-icons' 'mikos-sddm' 'kvantum'
+  'mikos-theme-kde' 'mikos-theme-gtk' 'mikos-icons' 'mikos-symbole' 'mikos-sddm' 'kvantum'
   # Terminal: fish als Shell (setzt der Installer), Begrüßung mit fastfetch (mikos-settings)
   'fish' 'fastfetch'
   # Softwareverwaltung: MikOS Cockpit, Reiter Software (Pakete, Flatpak, AppImages) – Shelly ist
