@@ -96,6 +96,7 @@ Stand 15.12.2026. „Bau“ heißt: im Paketbau auf GitHub, in einem Container b
 | AppImages, Quellen 2. Stufe | echte Abfragen bei Codeberg und GitLab; ein AppImage von Codeberg geladen und aufgenommen (OpenRGB); zsync und feste Adresse nur mit nachgestellten Antworten | Laden von GitLab; zsync-Adresse und feste Adresse an echten Servern; Seite bedienen |
 | AppImages, 1. Stufe | echtes Projekt von GitHub geladen und geprüft | Datei wählen, ziehen, Fortschritt, Dialoge; echtes Update alt → neu |
 | System-Seite nach dem Aufteilen (0.31.1) | lädt ohne QML-Meldungen; Kernel- und Snapshot-Teil fotografiert | alle Teile einmal durchklicken |
+| Symbole und Mauszeiger (mikos-symbole r2) | Paketbau 49513193735: 452 Symbole, 1465 Verweise, je 115 Zeigernamen; KDE (`kiconfinder6`) findet 38 Namen aus Leiste, Menüs, Dateitypen und Geräten im Thema, den Rest bei Breeze; Linien mit Qt und ersetztem Farbschema gezeichnet und angesehen (hell und dunkel); Zeiger laden über libXcursor in mehreren Größen | alles in Plasma ansehen: Leiste, Menüs, Dolphin, Systemeinstellungen, Zeiger in allen Formen und am Anmeldebildschirm; GTK-Programme |
 | Energie/TLP | Umstellen und zurück | echtes Notebook; Ladegrenze (HP: zurückgestellt) |
 | OnlyOffice-Flatpak, Helium, Firewall mit Netzwerkdrucker | Pakete, Starter | erster Start am Rechner |
 
