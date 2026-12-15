@@ -5,5 +5,5 @@ import QtQuick.VirtualKeyboard
 
 InputPanel {
     id: tastatur
-    active: true
+    // Höhe folgt der Breite (Seitenverhältnis der Tastatur); ein-/ausgeblendet wird über den Loader in Main.qml
 }

@@ -62,6 +62,7 @@ Rectangle {
     property int benutzerIndex: userModel.lastIndex >= 0 ? userModel.lastIndex : 0
     property int sitzungIndex: sessionModel.lastIndex >= 0 ? sessionModel.lastIndex : 0
     property bool tastaturAn: false
+    property bool tastaturFehlt: false   // Qt Virtual Keyboard nicht installiert: Knopf ausblenden
     property Item aktuell: null          // der gewählte Benutzer (Eintrag der Liste unten)
 
     function entsperren() {
@@ -396,8 +397,8 @@ Rectangle {
         Row {
             id: leiste
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: tastaturLader.active ? tastaturLader.top : parent.bottom
-            anchors.bottomMargin: (tastaturLader.active ? 16 : 64) * root.s
+            anchors.bottom: tastaturLader.visible ? tastaturLader.top : parent.bottom
+            anchors.bottomMargin: (tastaturLader.visible ? 16 : 64) * root.s
             spacing: 14 * root.s
 
             // Sitzungen (Plasma unter Wayland, Plasma unter X11 …)
@@ -453,6 +454,7 @@ Rectangle {
 
             // Bildschirmtastatur
             Knopf {
+                visible: !root.tastaturFehlt
                 groesse: 38 * root.s
                 farben: root.farben
                 pfad: root.zeichen.tastatur
@@ -491,14 +493,17 @@ Rectangle {
             }
         }
 
+        // Die Bildschirmtastatur liegt immer im Fenster, sichtbar nur auf Wunsch. Fehlt sie im Fenster, blendet Qt
+        // eine eigene ein, sobald das Passwortfeld den Fokus hat (gesehen in der Probe am 15.12.2026).
         Loader {
             id: tastaturLader
-            active: root.tastaturAn
+            active: true
             source: "Bildschirmtastatur.qml"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             width: Math.min(parent.width, 960 * root.s)
-            onStatusChanged: if (status === Loader.Error) { root.tastaturAn = false; root.meldung = "Die Bildschirmtastatur ist nicht installiert"; root.meldungIstFehler = false }
+            visible: root.tastaturAn && status === Loader.Ready
+            onStatusChanged: if (status === Loader.Error) root.tastaturFehlt = true
         }
     }
 
