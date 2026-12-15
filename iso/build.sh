@@ -66,7 +66,8 @@ note "archiso $(pacman -Q archiso | cut -d' ' -f2)"
 step "MikOS-Paketquelle"
 # Das ISO bringt keine MikOS-Pakete mit: Der Installer holt sie wie alle anderen Pakete aus dem
 # Netz. Hier nur die Probe, dass die Paketquelle erreichbar ist und zum Stand des Klons passt.
-repo_url="$(sed -nE 's/^REPO_URL="([^"]+)"$/\1/p' "$ISO_DIR/overlay/airootfs/usr/local/bin/mikos-installieren")"
+# Im Installer steht REPO_URL="${MIKOS_PAKETQUELLE:-ADRESSE}" (umstellbar nur für die Start-Probe); hier zählt ADRESSE.
+repo_url="$(sed -nE 's/^REPO_URL="(\$\{MIKOS_PAKETQUELLE:-)?([^"}]+)\}?"$/\2/p' "$ISO_DIR/overlay/airootfs/usr/local/bin/mikos-installieren")"
 [[ -n "$repo_url" ]] || die "Die Adresse der Paketquelle steht nicht im Installer."
 # shellcheck disable=SC1091
 . "$MIKOS_DIR/branding/defaults.conf"
