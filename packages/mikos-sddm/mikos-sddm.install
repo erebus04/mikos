@@ -9,3 +9,15 @@ post_remove() {
   done
   rm -rf /var/lib/mikos-sddm
 }
+
+# Beim Wechsel von SilentSDDM (bis 15.12.2026) auf das eigene Theme: einen gewählten Hintergrund mitnehmen
+# (er steht in der .user-Datei des alten Theme-Ordners und zeigt auf /var/lib/mikos-sddm), den alten Ordner
+# danach wegräumen.
+post_upgrade() {
+  local alt=/usr/share/sddm/themes/silent neu=/usr/share/sddm/themes/mikos
+  if [[ -f $alt/configs/mikos.conf.user ]]; then
+    [[ -e $neu/configs/mikos.conf.user ]] || cp "$alt/configs/mikos.conf.user" "$neu/configs/mikos.conf.user"
+    rm -f "$alt/configs/mikos.conf.user"
+  fi
+  rmdir "$alt/configs" "$alt" 2> /dev/null || true
+}
