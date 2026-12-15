@@ -33,7 +33,27 @@ AbstractButton {
         }
     }
 
-    ToolTip.visible: hovered && hinweis !== ""
-    ToolTip.delay: 600
-    ToolTip.text: hinweis
+    // Kurzinfo in den Farben des Anmeldebildschirms, nicht während die Auswahl des Knopfs offen ist
+    property string schrift: "Inter"
+    ToolTip {
+        parent: knopf
+        visible: knopf.hovered && !knopf.aktiv && knopf.hinweis !== ""
+        delay: 600
+        text: knopf.hinweis
+        y: -implicitHeight - 8
+        x: (knopf.width - implicitWidth) / 2
+        padding: 7
+        contentItem: Text {
+            text: knopf.hinweis
+            color: knopf.farben.text
+            font.family: knopf.schrift
+            font.pixelSize: 12
+        }
+        background: Rectangle {
+            radius: 7
+            color: knopf.farben.surface
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.08)
+        }
+    }
 }

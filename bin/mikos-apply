@@ -3,7 +3,7 @@
 #   sudo mikos-apply          Hardware (Firmware, Treiberpakete), Plymouth, früher Grafikstart, Snapshots
 #                             im Bootmenü, Design-Standard, Info-Center, Systemkennung MikOS samt Eintrag
 #                             im Bootmenü, Drucken, Discover entfernen, Flatpak-Apps
-#   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (SilentSDDM) umstellen
+#   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (Theme mikos) umstellen
 # Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
 set -uo pipefail
 [[ $EUID -eq 0 ]] || { echo "Bitte mit sudo starten."; exit 1; }
@@ -228,12 +228,12 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-step "Anmeldebildschirm (SDDM mit SilentSDDM)"
+step "Anmeldebildschirm (SDDM mit dem Theme von MikOS)"
 if ((DO_SDDM)); then
-  if [[ -d /usr/share/sddm/themes/silent ]] && have sddm; then
+  if [[ -d /usr/share/sddm/themes/mikos ]] && have sddm; then
     fc-cache -f >/dev/null 2>&1 || true
     if [[ -f /etc/sddm.conf ]] && grep -q '^Current=' /etc/sddm.conf; then
-      warn "/etc/sddm.conf setzt ebenfalls 'Current=' und hat Vorrang – dort entfernen oder auf 'silent' setzen"
+      warn "/etc/sddm.conf setzt ebenfalls 'Current=' und hat Vorrang – dort entfernen oder auf 'mikos' setzen"
     fi
     # Ohne X-Server muss der Anmeldebildschirm selbst unter Wayland laufen.
     if ! have Xorg && ! grep -rqs '^DisplayServer=wayland' /etc/sddm.conf /etc/sddm.conf.d /usr/lib/sddm/sddm.conf.d; then

@@ -37,7 +37,10 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 ### D. Erster Start
 - [ ] Limine-Menü mit dem Eintrag „MikOS“ (aufgeklappt: linux, linux-lts) und Gipfel-Hintergrund
 - [ ] Gipfel-Startbild (Plymouth)
-- [ ] Anmeldebildschirm SilentSDDM; Anmelden mit Benutzer und Passwort geht
+- [ ] Anmeldebildschirm von MikOS: Sperrbild mit Uhr und deutschem Datum; Taste oder Klick öffnet die Anmeldung
+- [ ] Anmelden mit Benutzer und Passwort geht; falsches Passwort: Meldung in Rot, Feld wackelt, danach erneut möglich
+- [ ] Unten: Tastaturbelegung (falls mehrere), Bildschirmtastatur (deutsch), Ein/Aus mit Bereitschaft, Neu starten, Ausschalten
+- [ ] Hintergrund des Anmeldebildschirms in MikOS Cockpit ändern – nach dem Abmelden sichtbar
 - [ ] Desktop im MikOS-Design: dunkle, deckende Leiste in der Fensterfarbe, Gipfel-Startknopf, Breeze-Fensterrahmen mit dunkler Titelleiste
 - [ ] Startmenü und Kurzinfos (Maus über ein Symbol der Leiste) sind deckend, nicht durchscheinend
 - [ ] Programme (Dolphin, Kate, Systemeinstellungen): Knöpfe, Listen und Rollbalken im Breeze-Stil mit MikOS-Farben – Auswahl in Eisblau, nichts grell oder unlesbar

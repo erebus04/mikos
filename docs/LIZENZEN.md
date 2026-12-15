@@ -37,13 +37,11 @@ wenn es nicht MikOS ist – wer eine Abwandlung verteilt, gibt ihr bitte einen e
 
 ### Forks, aus denen Pakete gebaut werden
 
-Bei den Themes liegen die Änderungen im Branch `mikos` und sind dort in der Datei `MIKOS.md` und
-im Verlauf beschrieben, mit Datum. Bei Vela liegen sie in eigenen Branches und sind im Verlauf
-beschrieben. Die Lizenz bleibt die des Originals.
+Seit dem 15.12.2026 nur noch Vela: Symbole, Stile und Anmeldebildschirm sind eigene Arbeit (oben). Bei Vela
+liegen die Änderungen in eigenen Branches und sind im Verlauf beschrieben. Die Lizenz bleibt die des Originals.
 
 | Fork | Original | Lizenz | Was MikOS ändert |
 |---|---|---|---|
-| [erebus04/SilentSDDM](https://github.com/erebus04/SilentSDDM/tree/mikos) | [uiriansan/SilentSDDM](https://github.com/uiriansan/SilentSDDM) | GPL-3.0; der Stil der Bildschirmtastatur stammt von Qt (The Qt Company, GPL-3.0-only); Schriften „Red Hat“ unter OFL-1.1 | MikOS-Preset mit eigenem Hintergrund, deutsche Texte, Videohintergrund nur bei Bedarf |
 | [erebus04/vela](https://github.com/erebus04/vela) | [vela-desktop/vela](https://github.com/vela-desktop/vela) | GPL-3.0-or-later; die Wayland-Protokolldateien unter ihren MIT-artigen Lizenzen | Deutsche Übersetzung – seit 11.12.2026 im Original (#377) |
 
 ## Fertige Pakete und ISO
@@ -58,7 +56,7 @@ Verteilt werden sie über [erebus04/mikos-repo](https://github.com/erebus04/miko
 | `mikos-cockpit` (die App MikOS Cockpit) | dieses Repo, `apps/desktop-studio` | GPL-3.0-or-later. Eingebaut sind Rust-Bausteine unter MIT, Apache-2.0, Zlib, Unlicense und Unicode-3.0 (darunter [cxx-qt](https://github.com/KDAB/cxx-qt) und [cxx](https://github.com/dtolnay/cxx)); ihre Lizenztexte liegen im Paket unter `/usr/share/licenses/mikos-cockpit`. Qt und KDE Frameworks (LGPL) werden zur Laufzeit vom System geladen und sind nicht Teil des Pakets. |
 | `mikos-symbole` | Eigene Zeichnungen (`branding/symbole/`, `branding/zeiger/`), abgeleitet aus dem Gipfel-Logo; die Namenslisten nennen nur die Symbolnamen von breeze-icons, keine Zeichnungen daraus. Die Buchstaben „2“ und „He“ im Helium-Symbol sind Umrisse aus der Schrift [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1). Das Helium-Symbol ist ein eigener Entwurf und nicht das Logo des Helium-Projekts. | GPL-3.0-or-later |
 | `mikos-stil` | Plasma-Stil „MikOS“. Die Grafiken sind unveränderte Kopien der deckenden Flächen aus dem Plasma-Stil Breeze ([libplasma](https://invent.kde.org/plasma/libplasma), KDE Visual Design Group), beim Paketbau aus dem installierten libplasma übernommen; `HERKUNFT.md` im Paket nennt die Fassung. | LGPL-2.0-or-later (Grafiken), GPL-3.0-or-later (Rest) |
-| `mikos-sddm` | Fork `SilentSDDM`, Branch `mikos` | GPL-3.0, Schriften OFL-1.1. Das Original bringt Hintergrundbilder und -videos von Wallpaper-Seiten mit; das Paket enthält davon nichts, nur den eigenen Hintergrund. |
+| `mikos-sddm` | Eigenes SDDM-Theme „mikos“ (`branding/sddm/mikos`, seit 15.12.2026; vorher der Fork von SilentSDDM). Der Hintergrund ist das Gipfel-Motiv von MikOS. Die Schrift Inter und die Bildschirmtastatur (Qt Virtual Keyboard) kommen als Arch-Pakete dazu und sind nicht Teil des Pakets. | GPL-3.0-or-later |
 | `mikos-vela` | Fork `vela`, Stand `main` (plus Branches unter `_merge`, derzeit keine) | GPL-3.0-or-later; übernommene Wayland-Protokolle und ein Teil aus wlroots unter MIT |
 | `helium-browser-bin`, `limine-mkinitcpio-hook`, `limine-snapper-sync` | eigene Bauanleitungen in `mikos-repo/pakete/` (Herkunft dort in `pakete/README.md`), die direkt beim Hersteller laden: Helium als fertiges, signiertes Programm von den GitHub-Releases von imputnet; die Limine-Werkzeuge aus dem Quelltext von Zesko (GitLab), übersetzt mit GraalVM | GPL-3.0-only und BSD-3-Clause (Helium), GPL-3.0 (Limine-Werkzeuge). Die Texte dieser gängigen Lizenzen bringt Arch im Paket `licenses` mit. |
 

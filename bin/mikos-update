@@ -70,7 +70,7 @@ step "Von Hand installierte Theme-Dateien beiseitelegen"
 backup="/var/lib/mikos/backup-$(date +%Y%m%d-%H%M%S)"
 moved=0
 for p in \
-  /usr/share/sddm/themes/silent \
+  /usr/share/sddm/themes/silent /usr/share/sddm/themes/mikos \
   /usr/share/themes/Colloid-Dark-Nord /usr/share/themes/Colloid-Dark-Nord-hdpi /usr/share/themes/Colloid-Dark-Nord-xhdpi \
   /usr/share/icons/MikOS-Dark /usr/share/icons/MikOS-Light /usr/share/icons/MikOS-Schnee /usr/share/icons/MikOS-Nacht \
   /usr/share/color-schemes/MikOSDark.colors /usr/share/color-schemes/MikOSLight.colors /usr/share/plasma/desktoptheme/MikOS \

@@ -9,7 +9,7 @@ Zuletzt nachgeführt: 15.12.2026
 
 Mikes eigene Distribution auf Basis von **reinem Arch Linux**: KDE Plasma, Limine als Bootmanager,
 Btrfs mit Snapper (Snapshots im Bootmenü), eigenes Design (eigene Farbschemas, Plasma-Stil, Symbole und Mauszeiger; Breeze als Anwendungsstil; Eisblau `#6CB4EE`,
-Gipfel-Logo), SDDM mit SilentSDDM, Kernel `linux` und `linux-lts`. Dazu die App **MikOS Cockpit**
+Gipfel-Logo), SDDM mit eigenem Theme „mikos“, Kernel `linux` und `linux-lts`. Dazu die App **MikOS Cockpit**
 (Befehl `mikos-cockpit`) für Aussehen, Software, System, Drucker und Vela. Keine Pakete aus dem AUR:
 Was Arch nicht hat (Helium, die Limine-Werkzeuge), baut `mikos-repo` aus eigenen Bauanleitungen;
 OnlyOffice und Orca Slicer kommen als Flatpak.
@@ -20,7 +20,6 @@ OnlyOffice und Orca Slicer kommen als Flatpak.
 |---|---|
 | `erebus04/mikos` | Quelltext: Design, Werkzeuge (`bin/`), Paketbeschreibungen (`packages/`), MikOS Cockpit (`apps/desktop-studio`), ISO-Profil und Installer (`iso/`), Dokumente |
 | `erebus04/mikos-repo` | Bauabläufe (GitHub Actions), eigene Bauanleitungen fremder Software (`pakete/`), Prüfskripte; Ergebnisse als Releases |
-| `erebus04/SilentSDDM` | Fork; MikOS-Anpassungen im Zweig `mikos` (die Colloid-Forks – Symbole, KDE, GTK – werden seit dem 15.12. nicht mehr gebraucht) |
 | `erebus04/vela` | Fork von Vela; `main` folgt dem Original (die deutsche Übersetzung ist dort aufgenommen) |
 
 Gearbeitet wird auf `main`. In `mikos-repo` bleibt zusätzlich `probe-arch` (Probe-Skripte mit

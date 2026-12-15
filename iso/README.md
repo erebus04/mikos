@@ -13,7 +13,7 @@ ist seit dem 14.12.2026 entfallen; sein Stand steht in der Git-Geschichte.)
 | Btrfs | Subvolumes `@`, `@home`, `@root`, `@srv`, `@cache`, `@tmp`, `@log` wie bei CachyOS; Snapper für `@` |
 | Bootmanager | Limine mit `limine-mkinitcpio-hook` und `limine-snapper-sync`: Eintrag „MikOS“ mit den Kerneln und den letzten 5 Snapshots |
 | Kernel | `linux` (Standard) und `linux-lts` (Reserve); Liquorix später über Desktop Studio |
-| Desktop | KDE Plasma (`plasma-meta`) mit Konsole, Dolphin, Kate, Ark, Spectacle, Gwenview, Okular u. a.; SDDM mit SilentSDDM |
+| Desktop | KDE Plasma (`plasma-meta`) mit Konsole, Dolphin, Kate, Ark, Spectacle, Gwenview, Okular u. a.; SDDM mit dem Anmeldebildschirm von MikOS |
 | MikOS | `mikos-desktop`, `mikos-boot` (Design, Helium, FreeCAD, Flatpak, Drucken, MikOS Cockpit; OnlyOffice und Orca Slicer von Flathub beim ersten Start), danach `mikos-apply --sddm` |
 | Hardware | `mikos-apply` richtet nach den Hardware-Regeln ein, was fehlt (Grafik, Ton, Bluetooth, Fingerabdruck …) |
 | Sprache | Deutsch, Tastatur deutsch (ohne Tottasten), Zeitzone Europe/Berlin |

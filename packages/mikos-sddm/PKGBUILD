@@ -1,35 +1,30 @@
-# Anmeldebildschirm: SDDM mit SilentSDDM und MikOS-Preset.
+# MikOS: Anmeldebildschirm. SDDM mit dem eigenen Theme „mikos“ (branding/sddm/mikos) – Sperrbild mit Uhr,
+# Anmeldung mit Benutzerbild, Sitzung, Tastaturbelegung, Bildschirmtastatur, Ein/Aus. Seit dem 15.12.2026
+# eigener Code; davor SilentSDDM (Fork erebus04/SilentSDDM). Dazu der Helfer, mit dem MikOS Cockpit den
+# Hintergrund ändert, und seine Polkit-Regel.
 pkgname=mikos-sddm
 pkgver=1
+epoch=1     # die Fassungen von SilentSDDM (r310…) wären sonst höher
 pkgrel=1
-pkgdesc="MikOS: SDDM-Anmeldebildschirm (SilentSDDM mit MikOS-Preset)"
+pkgdesc="MikOS: Anmeldebildschirm (SDDM-Theme mikos)"
 arch=('any')
-url="https://github.com/erebus04/SilentSDDM"
-# Theme: GPL-3.0 wie das Original (dort ohne den Zusatz „oder später“);
-# mitgelieferte Schriften „Red Hat“: OFL-1.1
-license=('GPL-3.0-only' 'OFL-1.1')
-depends=('sddm' 'layer-shell-qt' 'qt6-svg' 'qt6-virtualkeyboard' 'qt6-multimedia-ffmpeg' 'qt6-imageformats' 'mikos-symbole'
+url="https://github.com/erebus04/mikos"
+license=('GPL-3.0-or-later')
+# layer-shell-qt: Greeter unter Wayland; qt6-virtualkeyboard: Bildschirmtastatur; inter-font: Schrift
+depends=('sddm' 'qt6-declarative' 'qt6-svg' 'qt6-virtualkeyboard' 'layer-shell-qt' 'inter-font' 'mikos-symbole'
          'polkit' 'util-linux')
 makedepends=('git')
 options=('!strip' '!debug')
 backup=('etc/sddm.conf.d/zz-mikos.conf')
 # räumt beim Entfernen auf, was der Helfer angelegt hat
 install=mikos-sddm.install
-# dazu der Helfer, mit dem MikOS Cockpit den Hintergrund ändert, und seine Polkit-Regel
-source=("silentsddm::git+https://github.com/erebus04/SilentSDDM.git#branch=mikos"
-        "sddm-hintergrund"
-        "org.mikos.sddm-hintergrund.policy")
-sha256sums=('SKIP' 'SKIP' 'SKIP')
+source=("sddm-hintergrund" "org.mikos.sddm-hintergrund.policy")
+sha256sums=('SKIP' 'SKIP')
+_root="$startdir/../.."
+_theme="$_root/branding/sddm/mikos"
 
 pkgver() {
-  # r<Commits im Fork>.<Commit>.m<Paketstand>. Der Paketstand zählt die Commits im MikOS-Repo, die
-  # diesen Ordner geändert haben: Ändert sich nur die Bauanleitung, steigt die Fassung trotzdem,
-  # sonst gälte das neue Paket als unverändert und würde nicht veröffentlicht.
-  local pack
-  pack=$(git -C "$startdir" rev-list --count HEAD -- . 2> /dev/null) || pack=0
-  [[ $pack =~ ^[0-9]+$ ]] || pack=0
-  cd silentsddm
-  printf 'r%s.%s.m%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)" "$pack"
+  printf 'r%s' "$(git -C "$_root" rev-list --count HEAD -- branding/sddm packages/mikos-sddm)"
 }
 
 check() {
@@ -38,7 +33,7 @@ check() {
   rm -rf "$t"; install -d "$t/theme/configs" "$t/bilder"
   sed -e "s|^readonly THEME=.*|readonly THEME=$t/theme|" -e "s|^readonly DIR=.*|readonly DIR=$t/var|" \
       -e 's|^\[\[ \$EUID -eq 0 \]\].*||' -e 's/-o root -g root //' "$srcdir/sddm-hintergrund" > "$t/helfer"
-  cp "$srcdir/silentsddm/backgrounds/mikos.png" "$t/bilder/mein bild.png"
+  cp "$_theme/backgrounds/mikos.png" "$t/bilder/mein bild.png"
   echo "kein Bild" > "$t/bilder/falsch.png"
   bash "$t/helfer" setzen "$t/bilder/mein bild.png" > /dev/null \
     && grep -qxF "background = \"$t/var/hintergrund.png\"" "$t/theme/configs/mikos.conf.user" \
@@ -49,62 +44,38 @@ check() {
     || { echo "mikos-sddm: Der Helfer nimmt, was er ablehnen soll." >&2; return 1; }
   bash "$t/helfer" zuruecksetzen && [[ ! -e $t/theme/configs/mikos.conf.user && -z $(ls "$t/var") ]] \
     || { echo "mikos-sddm: Der Helfer setzt nicht zurück." >&2; return 1; }
-  # Das Theme lädt Hintergründe mit absolutem Pfad (für den vom Benutzer gewählten)
-  grep -qF 'function backgroundUrl(name)' "$srcdir/silentsddm/Main.qml" \
-    || { echo "mikos-sddm: Main.qml im Fork kennt keine absoluten Pfade für Hintergründe." >&2; return 1; }
+  # Das Theme: alle Dateien da, das Preset gewählt, Hintergründe mit absolutem Pfad möglich (für den vom
+  # Benutzer gewählten), nur eigenes Bild, keine fremden Module außer denen von Qt
+  local f
+  for f in Main.qml Zeichen.qml Knopf.qml Auswahl.qml Benutzerbild.qml Bildschirmtastatur.qml metadata.desktop configs/mikos.conf backgrounds/mikos.png; do
+    [[ -s $_theme/$f ]] || { echo "mikos-sddm: $f fehlt im Theme." >&2; return 1; }
+  done
+  grep -qx 'ConfigFile=configs/mikos.conf' "$_theme/metadata.desktop" && grep -qx 'QtVersion=6' "$_theme/metadata.desktop" \
+    || { echo "mikos-sddm: metadata.desktop nennt Preset oder Qt-Fassung nicht." >&2; return 1; }
+  grep -qF 'if (name.startsWith("/")) return "file://" + name' "$_theme/Main.qml" \
+    || { echo "mikos-sddm: Main.qml kennt keine absoluten Pfade für Hintergründe." >&2; return 1; }
+  [[ $(ls "$_theme/backgrounds") == mikos.png ]] || { echo "mikos-sddm: In backgrounds liegt mehr als das eigene Bild." >&2; return 1; }
+  ! grep -hoE '^import [A-Za-z.]+' "$_theme"/*.qml | grep -vE '^import (QtQuick|QtQuick\.Controls|QtQuick\.Shapes|QtQuick\.Effects|QtQuick\.VirtualKeyboard|QtQuick\.VirtualKeyboard\.Settings)$' \
+    || { echo "mikos-sddm: Das Theme braucht ein Modul, das nicht von Qt kommt." >&2; return 1; }
 }
 
 package() {
-  local theme="$pkgdir/usr/share/sddm/themes/silent"
-  local src="$srcdir/silentsddm" item preset
-  install -d "$theme/backgrounds" "$theme/configs" "$pkgdir/usr/share/fonts/silent-sddm"
+  local theme="$pkgdir/usr/share/sddm/themes/mikos"
+  install -d "$theme/configs" "$theme/backgrounds"
+  install -m644 -t "$theme" "$_theme"/*.qml "$_theme/metadata.desktop"
+  install -m644 "$_theme/configs/mikos.conf" "$theme/configs/mikos.conf"
+  install -m644 "$_theme/backgrounds/mikos.png" "$theme/backgrounds/mikos.png"
+  install -Dm644 "$_root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 
-  # Nur was das Theme zum Laufen braucht – ausdrücklich aufgezählt, damit nichts Unbesehenes
-  # ins Paket gerät.
-  for item in Main.qml qmldir metadata.desktop components icons fonts README.md; do
-    [[ -e "$src/$item" ]] || { echo "mikos-sddm: $item fehlt im Fork" >&2; return 1; }
-    cp -r "$src/$item" "$theme/"
-  done
-
-  # Hintergrund: nur der eigene. Das Original bringt Bilder und Videos von Wallpaper-Seiten mit,
-  # deren Weitergabe nicht geklärt ist; sie bleiben draußen, ebenso die Presets, die sie brauchen,
-  # und die Vorschaubilder davon (docs/).
-  install -m644 "$src/backgrounds/mikos.png" "$theme/backgrounds/mikos.png"
-  for item in "$src"/configs/*.conf; do
-    preset="${item##*/}"
-    case "${preset%.conf}" in
-      default|default-left|default-right|ken|rei|silvia)
-        sed -i "/^# ConfigFile=configs\/${preset%.conf}\.conf\$/d" "$theme/metadata.desktop" ;;
-      *)
-        install -m644 "$item" "$theme/configs/$preset" ;;
-    esac
-  done
-  # Kein ausgeliefertes Preset darf auf ein Bild verweisen, das fehlt.
-  if grep -hE '^[[:space:]]*(background|animated-background-placeholder)[[:space:]]*=[[:space:]]*"?[^"[:space:]]' "$theme"/configs/*.conf \
-       | grep -vq 'mikos\.png'; then
-    echo "mikos-sddm: Ein Preset verweist auf ein Hintergrundbild, das nicht ausgeliefert wird:" >&2
-    grep -nE '^[[:space:]]*(background|animated-background-placeholder)[[:space:]]*=[[:space:]]*"?[^"[:space:]]' "$theme"/configs/*.conf \
-      | grep -v 'mikos\.png' >&2
-    return 1
-  fi
-  grep -qx 'ConfigFile=configs/mikos.conf' "$theme/metadata.desktop" \
-    || { echo "mikos-sddm: Das MikOS-Preset ist in metadata.desktop nicht gewählt" >&2; return 1; }
-
-  cp -r "$theme"/fonts/* "$pkgdir/usr/share/fonts/silent-sddm/"
-
-  # Lizenz, die Liste der MikOS-Änderungen und die Lizenz der Schriften
-  for item in LICENSE MIKOS.md fonts/OFL.txt; do
-    [[ -f "$src/$item" ]] && install -Dm644 "$src/$item" "$pkgdir/usr/share/licenses/$pkgname/${item##*/}"
-  done
-
-  # "zz-", damit die Datei nach kde_settings.conf gelesen wird und deren Theme-Wahl überstimmt
+  # "zz-", damit die Datei nach kde_settings.conf gelesen wird und deren Theme-Wahl überstimmt.
+  # Die Bildschirmtastatur bindet das Theme selbst ein (Qt Virtual Keyboard als Eingabemethode).
   install -Dm644 /dev/stdin "$pkgdir/etc/sddm.conf.d/zz-mikos.conf" <<CONF
 [General]
 InputMethod=qtvirtualkeyboard
-GreeterEnvironment=QML2_IMPORT_PATH=/usr/share/sddm/themes/silent/components/,QT_IM_MODULE=qtvirtualkeyboard,QT_WAYLAND_SHELL_INTEGRATION=layer-shell
+GreeterEnvironment=QT_IM_MODULE=qtvirtualkeyboard,QT_WAYLAND_SHELL_INTEGRATION=layer-shell
 
 [Theme]
-Current=silent
+Current=mikos
 CursorTheme=MikOS-Schnee
 CONF
   find "$pkgdir" -type d -exec chmod 755 {} + ; find "$pkgdir" -type f -exec chmod 644 {} +

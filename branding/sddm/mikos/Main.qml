@@ -307,9 +307,16 @@ Rectangle {
                         }
                     }
                     onClicked: root.anmelden()
-                    ToolTip.visible: hovered
-                    ToolTip.delay: 600
-                    ToolTip.text: "Anmelden"
+                    ToolTip {
+                        visible: anmeldeKnopf.hovered && !(root.aktuell && !root.aktuell.needsPassword)
+                        delay: 600
+                        text: "Anmelden"
+                        y: -implicitHeight - 8
+                        x: (anmeldeKnopf.width - implicitWidth) / 2
+                        padding: 7
+                        contentItem: Text { text: "Anmelden"; color: root.farben.text; font.family: root.schrift; font.pixelSize: 12 }
+                        background: Rectangle { radius: 7; color: root.farben.surface; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.08) }
+                    }
                 }
             }
 
@@ -436,6 +443,7 @@ Rectangle {
                 visible: sitzungen.count > 1
                 groesse: 38 * root.s
                 farben: root.farben
+                schrift: root.schrift
                 pfad: root.zeichen.sitzung
                 hinweis: "Sitzung: " + (sitzungen.count > 0 && sitzungen.itemAt(root.sitzungIndex) ? sitzungen.itemAt(root.sitzungIndex).name : "")
                 aktiv: sitzungWahl.opened
@@ -462,6 +470,7 @@ Rectangle {
                 visible: keyboard.layouts.length > 1
                 groesse: 38 * root.s
                 farben: root.farben
+                schrift: root.schrift
                 pfad: root.zeichen.sprache
                 hinweis: "Tastaturbelegung: " + (keyboard.layouts.length > 0 ? keyboard.layouts[keyboard.currentLayout].longName : "")
                 aktiv: belegungWahl.opened
@@ -487,6 +496,7 @@ Rectangle {
                 visible: !root.tastaturFehlt
                 groesse: 38 * root.s
                 farben: root.farben
+                schrift: root.schrift
                 pfad: root.zeichen.tastatur
                 hinweis: root.tastaturAn ? "Bildschirmtastatur ausblenden" : "Bildschirmtastatur einblenden"
                 aktiv: root.tastaturAn
@@ -499,6 +509,7 @@ Rectangle {
                 visible: sddm.canPowerOff || sddm.canReboot || sddm.canSuspend
                 groesse: 38 * root.s
                 farben: root.farben
+                schrift: root.schrift
                 pfad: root.zeichen.aus
                 hinweis: "Ausschalten, Neu starten, Bereitschaft"
                 aktiv: ausWahl.opened

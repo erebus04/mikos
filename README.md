@@ -21,7 +21,7 @@ der Git-Geschichte.)
 | `packages/mikos-desktop/` | Meta-Paket: Plasma (ohne Discover), Design, Standardsoftware, Drucken, Firewall |
 | `packages/mikos-boot/` | Meta-Paket für Snapper und Snapshots im Bootmenü (Limine) |
 | `packages/mikos-stil/` | Plasma-Stil „MikOS“: Leiste, Startmenü und Kurzinfos deckend in der Fensterfarbe (Flächen aus Breeze, folgt dem Farbschema) |
-| `packages/mikos-sddm/` | Anmeldebildschirm SilentSDDM mit MikOS-Preset (aus Fork `SilentSDDM`, Branch `mikos`) |
+| `packages/mikos-sddm/` | Anmeldebildschirm: eigenes SDDM-Theme „mikos“ aus `branding/sddm/mikos` |
 | `packages/mikos-vela/` | Vela, eine eigenständige Desktop-Umgebung, als zweite Sitzung neben Plasma (aus Fork `vela`, Stand `main`) – zum Testen; installieren über MikOS Cockpit |
 | `branding/` | Logo, Wortmarken, Plymouth-Theme, Farbschema, Wallpaper, Global Theme, `defaults.conf` |
 | `bin/` | Die Werkzeuge im Quelltext |
@@ -88,7 +88,8 @@ Die Anpassungen an den Themes liegen in den Forks jeweils auf dem Branch `mikos`
 der Standard-Branch bleibt unverändert, damit sich Neuerungen aus dem Original übernehmen lassen.
 Das Farbschema „MikOS Nord“ (Breeze-basiert) bleibt als Rückfalloption installiert.
 
-Der Anmeldebildschirm ist SDDM mit SilentSDDM (Preset `mikos`). `sudo mikos-apply --sddm`
+Der Anmeldebildschirm ist SDDM mit dem eigenen Theme „mikos“ (`branding/sddm/mikos`): Sperrbild mit Uhr,
+Anmeldung mit Benutzerbild, Auswahl von Sitzung und Tastaturbelegung, Bildschirmtastatur, Ein/Aus. `sudo mikos-apply --sddm`
 stellt vom Plasma Login Manager auf SDDM um; wirksam wird das nach einem Neustart.
 Ohne installierten X-Server läuft SDDM dabei unter Wayland.
 
@@ -96,8 +97,8 @@ Ohne installierten X-Server läuft SDDM dabei unter Wayland.
 
 MikOS steht unter der [GPL-3.0-or-later](LICENSE), das Wallpaper „MikOS Gipfel“ unter
 [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt). Es baut auf
-[Arch Linux](https://archlinux.org) auf und verwendet Breeze von [KDE](https://kde.org) (auch für GTK-Programme) und
-[SilentSDDM](https://github.com/uiriansan/SilentSDDM) von uiriansan in einer eigenen Fassung. MikOS
+[Arch Linux](https://archlinux.org) auf und verwendet Breeze von [KDE](https://kde.org) (auch für GTK-Programme). Der
+Anmeldebildschirm war bis Dezember 2026 eine Fassung von [SilentSDDM](https://github.com/uiriansan/SilentSDDM) (uiriansan). MikOS
 ist ein privates Projekt und steht in keiner Verbindung zu diesen Projekten.
 
 Was im Einzelnen von wem stammt, unter welcher Lizenz die verteilten Pakete und das ISO stehen

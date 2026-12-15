@@ -1,7 +1,11 @@
 # Beim Entfernen des Pakets: was der Helfer sddm-hintergrund angelegt hat (der vom Benutzer
 # gewählte Hintergrund), gehört keinem Paket und bliebe sonst liegen.
 post_remove() {
-  rm -f /usr/share/sddm/themes/silent/configs/mikos.conf.user
-  rmdir /usr/share/sddm/themes/silent/configs /usr/share/sddm/themes/silent 2> /dev/null || true
+  local d
+  # (silent: bis zum 15.12.2026)
+  for d in /usr/share/sddm/themes/mikos /usr/share/sddm/themes/silent; do
+    rm -f "$d/configs/mikos.conf.user"
+    rmdir "$d/configs" "$d" 2> /dev/null || true
+  done
   rm -rf /var/lib/mikos-sddm
 }

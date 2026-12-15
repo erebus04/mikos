@@ -101,7 +101,7 @@ mod tests {
     fn stand_setzen_zuruecksetzen() {
         let root = std::env::temp_dir().join(format!("desktop-studio-login-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let theme = root.join("sddm/silent");
+        let theme = root.join("sddm/mikos");
         fs::create_dir_all(theme.join("configs")).unwrap();
         fs::write(theme.join("configs/mikos.conf"), "[LoginScreen]\nbackground = \"mikos.png\"\n").unwrap();
         let tool_path = root.join("sddm-hintergrund");
