@@ -3,8 +3,9 @@
 # eigener Code; davor SilentSDDM (Fork erebus04/SilentSDDM). Dazu der Helfer, mit dem MikOS Cockpit den
 # Hintergrund ändert, und seine Polkit-Regel.
 pkgname=mikos-sddm
-pkgver=1
-epoch=1     # die Fassungen von SilentSDDM (r310…) wären sonst höher
+# Fassung „2.r<Commits>“: die 2 steht für das eigene Theme und ist für pacman neuer als die Fassungen aus
+# SilentSDDM („r310.…“). Kein epoch – sein Doppelpunkt ist in den Dateinamen der Releases nicht erlaubt.
+pkgver=2
 pkgrel=1
 pkgdesc="MikOS: Anmeldebildschirm (SDDM-Theme mikos)"
 arch=('any')
@@ -24,7 +25,7 @@ _root="$startdir/../.."
 _theme="$_root/branding/sddm/mikos"
 
 pkgver() {
-  printf 'r%s' "$(git -C "$_root" rev-list --count HEAD -- branding/sddm packages/mikos-sddm)"
+  printf '2.r%s' "$(git -C "$_root" rev-list --count HEAD -- branding/sddm packages/mikos-sddm)"
 }
 
 check() {
