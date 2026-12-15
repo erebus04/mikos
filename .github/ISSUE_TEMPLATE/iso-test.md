@@ -42,6 +42,8 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] Startmenü und Kurzinfos (Maus über ein Symbol der Leiste) sind deckend, nicht durchscheinend
 - [ ] Programme (Dolphin, Kate, Systemeinstellungen): Knöpfe, Listen und Rollbalken im Breeze-Stil mit MikOS-Farben – Auswahl in Eisblau, nichts grell oder unlesbar
 - [ ] Systemeinstellungen › Farben und Designs: Farbschema „MikOS Dunkel“, Plasma-Stil „MikOS“, Anwendungsstil „Breeze“ sind gewählt
+- [ ] GTK-Programme (z. B. ein Datei-Dialog aus Helium, oder ein GTK-Programm aus Flathub): dunkel mit MikOS-Farben, Auswahl in Eisblau – nicht hellgrau oder im alten Colloid-Look
+- [ ] MikOS Cockpit › Aussehen › Hell: auch GTK-Programme werden hell (offene Programme mit GTK 3 sofort, andere nach einem Neustart)
 - [ ] Netz geht (Browser Helium öffnet eine Seite)
 - [ ] Ton geht (Lautstärke ändern gibt einen Klang)
 - [ ] Ein Terminal (Konsole) öffnet fish und begrüßt mit dem MikOS-Logo

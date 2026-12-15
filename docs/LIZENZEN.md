@@ -43,7 +43,6 @@ beschrieben. Die Lizenz bleibt die des Originals.
 
 | Fork | Original | Lizenz | Was MikOS ändert |
 |---|---|---|---|
-| [erebus04/Colloid-gtk-theme](https://github.com/erebus04/Colloid-gtk-theme/tree/mikos) | [vinceliuice/Colloid-gtk-theme](https://github.com/vinceliuice/Colloid-gtk-theme) | GPL-3.0 | Akzent Eisblau in der Nord-Variante |
 | [erebus04/SilentSDDM](https://github.com/erebus04/SilentSDDM/tree/mikos) | [uiriansan/SilentSDDM](https://github.com/uiriansan/SilentSDDM) | GPL-3.0; der Stil der Bildschirmtastatur stammt von Qt (The Qt Company, GPL-3.0-only); Schriften „Red Hat“ unter OFL-1.1 | MikOS-Preset mit eigenem Hintergrund, deutsche Texte, Videohintergrund nur bei Bedarf |
 | [erebus04/vela](https://github.com/erebus04/vela) | [vela-desktop/vela](https://github.com/vela-desktop/vela) | GPL-3.0-or-later; die Wayland-Protokolldateien unter ihren MIT-artigen Lizenzen | Deutsche Übersetzung – seit 11.12.2026 im Original (#377) |
 
@@ -58,7 +57,6 @@ Verteilt werden sie über [erebus04/mikos-repo](https://github.com/erebus04/miko
 | `mikos-settings`, `mikos-desktop`, `mikos-boot` | dieses Repo | GPL-3.0-or-later; das Wallpaper in `mikos-settings` CC-BY-SA-4.0 |
 | `mikos-cockpit` (die App MikOS Cockpit) | dieses Repo, `apps/desktop-studio` | GPL-3.0-or-later. Eingebaut sind Rust-Bausteine unter MIT, Apache-2.0, Zlib, Unlicense und Unicode-3.0 (darunter [cxx-qt](https://github.com/KDAB/cxx-qt) und [cxx](https://github.com/dtolnay/cxx)); ihre Lizenztexte liegen im Paket unter `/usr/share/licenses/mikos-cockpit`. Qt und KDE Frameworks (LGPL) werden zur Laufzeit vom System geladen und sind nicht Teil des Pakets. |
 | `mikos-symbole` | Eigene Zeichnungen (`branding/symbole/`, `branding/zeiger/`), abgeleitet aus dem Gipfel-Logo; die Namenslisten nennen nur die Symbolnamen von breeze-icons, keine Zeichnungen daraus. Die Buchstaben „2“ und „He“ im Helium-Symbol sind Umrisse aus der Schrift [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1). Das Helium-Symbol ist ein eigener Entwurf und nicht das Logo des Helium-Projekts. | GPL-3.0-or-later |
-| `mikos-theme-gtk` | die Forks oben, Branch `mikos` | GPL-3.0, wie das jeweilige Original |
 | `mikos-stil` | Plasma-Stil „MikOS“. Die Grafiken sind unveränderte Kopien der deckenden Flächen aus dem Plasma-Stil Breeze ([libplasma](https://invent.kde.org/plasma/libplasma), KDE Visual Design Group), beim Paketbau aus dem installierten libplasma übernommen; `HERKUNFT.md` im Paket nennt die Fassung. | LGPL-2.0-or-later (Grafiken), GPL-3.0-or-later (Rest) |
 | `mikos-sddm` | Fork `SilentSDDM`, Branch `mikos` | GPL-3.0, Schriften OFL-1.1. Das Original bringt Hintergrundbilder und -videos von Wallpaper-Seiten mit; das Paket enthält davon nichts, nur den eigenen Hintergrund. |
 | `mikos-vela` | Fork `vela`, Stand `main` (plus Branches unter `_merge`, derzeit keine) | GPL-3.0-or-later; übernommene Wayland-Protokolle und ein Teil aus wlroots unter MIT |

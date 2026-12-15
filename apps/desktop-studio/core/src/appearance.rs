@@ -9,7 +9,8 @@
 //!
 //! - `~/.config/gtk-4.0/{gtk.css,gtk-dark.css,assets}` – libadwaita-Programme (GTK 4) lesen ihr
 //!   Theme nur von dort. Ersetzt wird nur, was eine Kopie eines MikOS-Themes ist; eine eigene
-//!   `gtk.css` bleibt unberührt.
+//!   `gtk.css` bleibt unberührt. Ist das GTK-Theme Breeze (MikOS seit dem 15.12.2026), bleibt der
+//!   Ordner ganz in Plasmas Hand: kde-gtk-config schreibt dort die Farben des Farbschemas hinein.
 //! - `~/.themes/<GTK-Theme>` und die Flatpak-Vorgabe `GTK_THEME` – für Programme aus Flatpak.
 //! - `~/.config/Kvantum/<KVANTUM_DIR>` – eine Kopie des Kvantum-Ordners, ebenfalls für Flatpak.
 //!   Sie hat Vorrang vor dem System und wird für das Theme der Darstellung aufgefrischt.
@@ -130,6 +131,10 @@ fn refresh_kvantum_copy(env: &Env, defaults: &Defaults, theme_name: &str) {
 /// Darstellung – aber nur, wenn dort keine oder die Kopie eines MikOS-Themes liegt.
 /// Gibt einen Hinweis zurück, wenn eine eigene Datei im Weg ist.
 fn replace_gtk4_copy(env: &Env, defaults: &Defaults, target: &Path) -> Option<String> {
+    // Breeze folgt dem Farbschema über die Dateien, die Plasma dort anlegt – eine Kopie würde sie überdecken
+    if target.file_name().and_then(|n| n.to_str()).is_some_and(|n| n == "Breeze" || n == "Breeze-Dark") {
+        return None;
+    }
     let dir = env.config_home.join("gtk-4.0");
     let css = dir.join("gtk.css");
     if let Ok(present) = std::fs::read(&css) {
@@ -528,6 +533,33 @@ mod tests {
         let mut r = RecordingRunner::default();
         assert!(apply(&mut r, &env, Some(&d), false, 1001).0);
         assert!(calls(&r).contains(&"plasma-apply-desktoptheme Stil-dunkel".to_string()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// GTK-Theme Breeze (MikOS seit dem 15.12.2026): Die Dateien, die Plasma in ~/.config/gtk-4.0 anlegt,
+    /// bleiben unberührt, auch beim Wechsel der Darstellung; Flatpak bekommt die Kopie in ~/.themes.
+    #[test]
+    fn mit_breeze_bleibt_gtk4_in_plasmas_hand() {
+        let (env, root) = scratch("breeze-gtk");
+        let text = "COLOR_SCHEME=\"Nacht\"\nPLASMA_THEME=\"Stil-dunkel\"\nICON_THEME=\"Symbole-Dunkel\"\nGTK_THEME=\"Breeze\"\n\
+                    WIDGET_STYLE=\"Breeze\"\nLIGHT_COLOR_SCHEME=\"Tag\"\nLIGHT_PLASMA_THEME=\"Stil-hell\"\n\
+                    LIGHT_ICON_THEME=\"Symbole-Hell\"\nLIGHT_GTK_THEME=\"Breeze\"\n";
+        fs::write(&env.defaults_file, text).unwrap();
+        let share = env.data_dirs[0].clone();
+        fs::create_dir_all(share.join("themes/Breeze/gtk-4.0/assets")).unwrap();
+        fs::write(share.join("themes/Breeze/gtk-4.0/gtk.css"), "/* breeze */").unwrap();
+        let plasma = "@import 'colors.css';\n";
+        fs::write(env.config_home.join("gtk-4.0/gtk.css"), plasma).unwrap();
+        let _ = fs::remove_dir_all(env.config_home.join("gtk-4.0/assets"));
+        let d = Defaults::load(&env.defaults_file).unwrap();
+        let mut r = RecordingRunner::default();
+        let (ok, text) = apply(&mut r, &env, Some(&d), true, 1000);
+        assert!(ok, "{text}");
+        assert!(!text.contains("eigene gtk.css"), "{text}");
+        assert_eq!(fs::read_to_string(env.config_home.join("gtk-4.0/gtk.css")).unwrap(), plasma);
+        assert!(!env.config_home.join("gtk-4.0/assets").exists());
+        assert!(env.home.join(".themes/Breeze/gtk-4.0/gtk.css").is_file(), "Kopie für Flatpak");
+        assert!(calls(&r).contains(&"gsettings set org.gnome.desktop.interface color-scheme default".to_string()));
         fs::remove_dir_all(root).unwrap();
     }
 }

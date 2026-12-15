@@ -20,7 +20,7 @@ OnlyOffice und Orca Slicer kommen als Flatpak.
 |---|---|
 | `erebus04/mikos` | Quelltext: Design, Werkzeuge (`bin/`), Paketbeschreibungen (`packages/`), MikOS Cockpit (`apps/desktop-studio`), ISO-Profil und Installer (`iso/`), Dokumente |
 | `erebus04/mikos-repo` | Bauabläufe (GitHub Actions), eigene Bauanleitungen fremder Software (`pakete/`), Prüfskripte; Ergebnisse als Releases |
-| `erebus04/Colloid-gtk-theme`, `SilentSDDM` | Forks; MikOS-Anpassungen im Zweig `mikos` (die Forks `Colloid-icon-theme` und `Colloid-kde` werden seit dem 15.12. nicht mehr gebraucht) |
+| `erebus04/SilentSDDM` | Fork; MikOS-Anpassungen im Zweig `mikos` (die Colloid-Forks – Symbole, KDE, GTK – werden seit dem 15.12. nicht mehr gebraucht) |
 | `erebus04/vela` | Fork von Vela; `main` folgt dem Original (die deutsche Übersetzung ist dort aufgenommen) |
 
 Gearbeitet wird auf `main`. In `mikos-repo` bleibt zusätzlich `probe-arch` (Probe-Skripte mit
@@ -64,7 +64,7 @@ von Hand, auf Wunsch verschlüsselt), `iso.yml` (ISO, **nur auf Mikes Wunsch**),
 
 **Eigene Symbole und Mauszeiger** (seit 15.12.): `MikOS-Dark`/`MikOS-Light` und die Zeiger `MikOS-Schnee` (Vorgabe)/`MikOS-Nacht` aus dem Paket `mikos-symbole` – Ordner und Orte, 28 Ordner-Themen, Geräte, 14 Programme, Helium, Dateitypen, Embleme, Dialoge, dazu Leiste, Aktionen und Einstellungen als Linie, die dem Farbschema folgt. Das Paket `mikos-icons` (Colloid-Icons) ist entfernt; der Rest erbt von Breeze. Einzelheiten: [SYMBOLE.md](SYMBOLE.md).
 
-**Ohne Colloid-kde und Kvantum** (seit 15.12.): Farbschemas `MikOSDark`/`MikOSLight` (mikos-settings; Quelle `branding/color-schemes/erzeugen.py`), Plasma-Stil `MikOS` (Paket `mikos-stil`: die deckenden Flächen aus dem Breeze-Stil von libplasma, beim Bau kopiert; folgt dem Farbschema, deshalb derselbe Stil für hell und dunkel), Anwendungsstil und Fensterdekoration Breeze. Die Vorgaben nennen kein Kvantum-Theme mehr; MikOS Cockpit behandelt Kvantum als freiwilligen Bestandteil (eigene Themes mit Kvantum gehen weiter). Geblieben von Colloid: das GTK-Theme (`mikos-theme-gtk`).
+**Ohne Colloid-kde und Kvantum** (seit 15.12.): Farbschemas `MikOSDark`/`MikOSLight` (mikos-settings; Quelle `branding/color-schemes/erzeugen.py`), Plasma-Stil `MikOS` (Paket `mikos-stil`: die deckenden Flächen aus dem Breeze-Stil von libplasma, beim Bau kopiert; folgt dem Farbschema, deshalb derselbe Stil für hell und dunkel), Anwendungsstil und Fensterdekoration Breeze. Die Vorgaben nennen kein Kvantum-Theme mehr; MikOS Cockpit behandelt Kvantum als freiwilligen Bestandteil (eigene Themes mit Kvantum gehen weiter). Auch GTK-Programme nutzen seit dem 15.12. Breeze (`breeze-gtk`): kde-gtk-config schreibt die Farben des Farbschemas nach `~/.config/gtk-3.0` und `gtk-4.0` (`colors.css`), deshalb ist das GTK-Theme hell wie dunkel `Breeze`. `mikos-look` und Cockpit kopieren nichts mehr nach `~/.config/gtk-4.0`; das Paket `mikos-theme-gtk` ist entfernt. Von Colloid ist nichts mehr übrig.
 
 Dazu `mikos-cockpit --hinweis`: Symbol in der Taskleiste, wenn Aktualisierungen anstehen
 (Autostart in Plasma).

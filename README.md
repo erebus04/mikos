@@ -21,7 +21,6 @@ der Git-Geschichte.)
 | `packages/mikos-desktop/` | Meta-Paket: Plasma (ohne Discover), Design, Standardsoftware, Drucken, Firewall |
 | `packages/mikos-boot/` | Meta-Paket für Snapper und Snapshots im Bootmenü (Limine) |
 | `packages/mikos-stil/` | Plasma-Stil „MikOS“: Leiste, Startmenü und Kurzinfos deckend in der Fensterfarbe (Flächen aus Breeze, folgt dem Farbschema) |
-| `packages/mikos-theme-gtk/` | Colloid-Nord als GTK-Theme (aus dem Fork `Colloid-gtk-theme`, Branch `mikos`) |
 | `packages/mikos-sddm/` | Anmeldebildschirm SilentSDDM mit MikOS-Preset (aus Fork `SilentSDDM`, Branch `mikos`) |
 | `packages/mikos-vela/` | Vela, eine eigenständige Desktop-Umgebung, als zweite Sitzung neben Plasma (aus Fork `vela`, Stand `main`) – zum Testen; installieren über MikOS Cockpit |
 | `branding/` | Logo, Wortmarken, Plymouth-Theme, Farbschema, Wallpaper, Global Theme, `defaults.conf` |
@@ -97,9 +96,8 @@ Ohne installierten X-Server läuft SDDM dabei unter Wayland.
 
 MikOS steht unter der [GPL-3.0-or-later](LICENSE), das Wallpaper „MikOS Gipfel“ unter
 [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt). Es baut auf
-[Arch Linux](https://archlinux.org) auf und verwendet Breeze von [KDE](https://kde.org), das GTK-Theme
-[Colloid](https://github.com/vinceliuice) von vinceliuice und
-[SilentSDDM](https://github.com/uiriansan/SilentSDDM) von uiriansan in eigenen Fassungen. MikOS
+[Arch Linux](https://archlinux.org) auf und verwendet Breeze von [KDE](https://kde.org) (auch für GTK-Programme) und
+[SilentSDDM](https://github.com/uiriansan/SilentSDDM) von uiriansan in einer eigenen Fassung. MikOS
 ist ein privates Projekt und steht in keiner Verbindung zu diesen Projekten.
 
 Was im Einzelnen von wem stammt, unter welcher Lizenz die verteilten Pakete und das ISO stehen

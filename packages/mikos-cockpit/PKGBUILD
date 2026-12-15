@@ -152,18 +152,19 @@ STUB
   # Hell/Dunkel: die helle Darstellung "installiert", mit den Namen aus den Vorgaben (der Plasma-Stil ist
   # in beiden Darstellungen derselbe)
   install -dm755 "$data/plasma/desktoptheme/MikOS" "$data/icons/MikOS-Light" \
-    "$share/themes/Colloid-Light-Nord/gtk-4.0/assets" "$share/themes/Colloid-Light-Nord/gtk-3.0"
+    "$share/themes/Breeze/gtk-4.0/assets" "$share/themes/Breeze/gtk-3.0"
   cp "$_root/branding/color-schemes/MikOSLight.colors" "$data/color-schemes/MikOSLight.colors"
   printf '[Icon Theme]\nName=MikOS-Light\n' > "$data/icons/MikOS-Light/index.theme"
-  printf '/* hell */\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/gtk.css"
-  printf '/* hell, dunkel */\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/gtk-dark.css"
-  printf 'png\n' > "$share/themes/Colloid-Light-Nord/gtk-4.0/assets/knopf.png"
-  printf '/* hell, GTK 3 */\n' > "$share/themes/Colloid-Light-Nord/gtk-3.0/gtk.css"
+  # GTK: Breeze für beide Darstellungen (folgt dem Farbschema); in ~/.config/gtk-4.0 liegt, was Plasma anlegt
+  printf '/* Breeze */\n' > "$share/themes/Breeze/gtk-4.0/gtk.css"
+  printf 'png\n' > "$share/themes/Breeze/gtk-4.0/assets/knopf.png"
+  printf '/* Breeze, GTK 3 */\n' > "$share/themes/Breeze/gtk-3.0/gtk.css"
+  install -Dm644 /dev/stdin "$srcdir/home/.config/gtk-4.0/gtk.css" <<< "@import 'colors.css';"
   # Profil-Seite: ein vorbereitetes Profil „Abend“ – helle Darstellung, Akzentfarbe Grün, ein anderer
   # Sperrbildschirm und die Leiste oben. Der Selbsttest wendet es an und nimmt den Wechsel zurück.
   local profile="$data/mikos-cockpit/profiles/abend"
   install -dm755 "$profile"
-  printf '{"format":1,"name":"Abend","created":1700000000,"components":{"color-scheme":"MikOSLight","plasma-theme":"MikOS","icons":"MikOS-Light","gtk-theme":"Colloid-Light-Nord","widget-style":"Breeze"},"accent":"#a3be8c","lock":{"plugin":"org.kde.image","image":"file:///abend.png"},"layout":""}\n' \
+  printf '{"format":1,"name":"Abend","created":1700000000,"components":{"color-scheme":"MikOSLight","plasma-theme":"MikOS","icons":"MikOS-Light","gtk-theme":"Breeze","widget-style":"Breeze"},"accent":"#a3be8c","lock":{"plugin":"org.kde.image","image":"file:///abend.png"},"layout":""}\n' \
     > "$profile/profil.json"
   sed 's/^location=4$/location=3/' "$before" > "$profile/plasma-org.kde.plasma.desktop-appletsrc"
   # Ein eigenes Theme, dessen Icons hier fehlen: Die Theme-Seite ermittelt das Paket dazu und
@@ -482,20 +483,20 @@ JSON
     && [[ ! -e "$kv/MikOSAkzent" ]] && grep -qxF 'theme=FrostDark' "$kv/kvantum.kvconfig" \
     && grep -q '#6cb4ee' "$share/Kvantum/Frost/FrostDark.kvconfig" \
     || { cat "$out" "$calls"; ls -R "$kv"; echo "mikos-cockpit: Das Setzen der Akzentfarbe im Selbsttest hat nicht geklappt." >&2; return 1; }
-  # Hell/Dunkel: vier Einstellungen der hellen Darstellung, Flatpak und GNOME-Einstellungen; die Kopien
-  # für GTK-4- und Flatpak-Programme liegen im (umgeleiteten) Benutzerordner, das Wallpaper bleibt.
+  # Hell/Dunkel: vier Einstellungen der hellen Darstellung, Flatpak und GNOME-Einstellungen; die Kopie für
+  # Flatpak-Programme liegt im (umgeleiteten) Benutzerordner, die gtk.css von Plasma für GTK 4 bleibt unberührt.
   local light_calls='plasma-apply-colorscheme MikOSLight
 plasma-apply-desktoptheme MikOS
 plasma-changeicons MikOS-Light
 busctl --user call org.kde.GtkConfig /GtkConfig org.kde.GtkConfig setGtkTheme s
-flatpak override --user --env=GTK_THEME=Colloid-Light-Nord
+flatpak override --user --env=GTK_THEME=Breeze
 gsettings set org.gnome.desktop.interface color-scheme default
-gsettings set org.gnome.desktop.interface gtk-theme Colloid-Light-Nord
+gsettings set org.gnome.desktop.interface gtk-theme Breeze
 gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
   grep -qF 'Selbsttest Darstellung: Die helle Darstellung ist eingestellt.' "$out" \
     && grep -A7 -xF 'plasma-apply-colorscheme MikOSLight' "$calls" | head -n 8 | diff -q - <(echo "$light_calls") > /dev/null \
-    && grep -qx '/\* hell \*/' "$srcdir/home/.config/gtk-4.0/gtk.css" && [[ -f "$srcdir/home/.config/gtk-4.0/assets/knopf.png" ]] \
-    && [[ -f "$srcdir/home/.themes/Colloid-Light-Nord/gtk-3.0/gtk.css" ]] \
+    && grep -qxF "@import 'colors.css';" "$srcdir/home/.config/gtk-4.0/gtk.css" && [[ ! -e "$srcdir/home/.config/gtk-4.0/assets" ]] \
+    && [[ -f "$srcdir/home/.themes/Breeze/gtk-3.0/gtk.css" ]] \
     || { cat "$out" "$calls"; echo "mikos-cockpit: Das Umstellen auf die helle Darstellung im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Profil: gesichert; „Abend“ angewendet – helle Darstellung, Anwendungsstil, Akzentfarbe,
   # Sperrbildschirm, Leisten –, danach zurückgenommen (nur die Leisten sind in den

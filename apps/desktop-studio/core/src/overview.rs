@@ -285,7 +285,7 @@ mod tests {
         d.write("home/.config/kdedefaults/kcminputrc", "[Mouse]\ncursorTheme=MikOS-Schnee\n");
         d.write("home/.config/kdedefaults/kwinrc",
                 "[org.kde.kdecoration2]\nlibrary=org.kde.breeze\ntheme=Breeze\n");
-        d.write("home/.config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Colloid-Dark-Nord\n");
+        d.write("home/.config/gtk-3.0/settings.ini", "[Settings]\ngtk-theme-name=Breeze\n");
         d
     }
 

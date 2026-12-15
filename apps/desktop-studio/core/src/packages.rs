@@ -29,7 +29,6 @@ const KNOWN: &[(&str, &str, &str)] = &[
     // MikOS
     ("color-scheme", "MikOS*", "mikos-settings"),
     ("plasma-theme", "MikOS", "mikos-stil"),
-    ("gtk-theme", "Colloid*", "mikos-theme-gtk"),
     ("icons", "MikOS*", "mikos-symbole"),
     ("cursor", "MikOS*", "mikos-symbole"),
     ("look-and-feel", "org.mikos.desktop", "mikos-settings"),

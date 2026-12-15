@@ -24,7 +24,7 @@ esac
 [[ $EUID -ne 0 ]] || { echo "Bitte ohne sudo starten."; exit 1; }
 
 # Namen kommen aus den MikOS-Vorgaben; die Werte hier gelten nur, falls die Datei fehlt.
-LOOK_AND_FEEL="org.mikos.desktop"; GTK_THEME="Colloid-Dark-Nord"; ICON_THEME="MikOS-Dark"
+LOOK_AND_FEEL="org.mikos.desktop"; GTK_THEME="Breeze"; ICON_THEME="MikOS-Dark"
 CURSOR_THEME="MikOS-Schnee"; LIGHT_COLOR_SCHEME="MikOSLight"
 PLASMA_THEME="MikOS"; COLOR_SCHEME="MikOSDark"; WALLPAPER_PATH="/usr/share/wallpapers/MikOS"
 # shellcheck disable=SC1091
@@ -66,13 +66,15 @@ done
 fresh() { [[ -e "$1" ]] && diff -rq "$1" "$2" >/dev/null 2>&1; }
 T="/usr/share/themes/$GTK_THEME_NAME"
 fresh "$HOME/.themes/$GTK_THEME_NAME" "$T" && rm -r "$HOME/.themes/$GTK_THEME_NAME"
-fresh "$CFG/gtk-4.0/assets" "$T/gtk-4.0/assets" && rm -r "$CFG/gtk-4.0/assets"
-fresh "$CFG/gtk-4.0/gtk.css" "$T/gtk-4.0/gtk.css" && rm "$CFG/gtk-4.0/gtk.css"
-fresh "$CFG/gtk-4.0/gtk-dark.css" "$T/gtk-4.0/gtk-dark.css" && rm "$CFG/gtk-4.0/gtk-dark.css"
-for p in "$HOME/.themes/$GTK_THEME_NAME" \
-  "$CFG/gtk-4.0/assets" "$CFG/gtk-4.0/gtk.css" "$CFG/gtk-4.0/gtk-dark.css"; do
-  aside "$p"
-done
+aside "$HOME/.themes/$GTK_THEME_NAME"
+# Bis zum 15.12.2026 kopierte mikos-look das GTK-Theme (Colloid) auch nach ~/.config/gtk-4.0. Dort schreibt
+# heute Plasma (kde-gtk-config) seine gtk.css mit den Farben des Farbschemas hinein; die alte Kopie würde sie
+# überdecken. Erkennbar ist sie am Ordner assets, den Plasma nie anlegt.
+if [[ -d "$CFG/gtk-4.0/assets" ]]; then
+  for p in "$CFG/gtk-4.0/assets" "$CFG/gtk-4.0/gtk.css" "$CFG/gtk-4.0/gtk-dark.css"; do
+    aside "$p"
+  done
+fi
 if [[ -d "$BACKUP" ]]; then echo "    Sicherung unter $BACKUP"; else echo "    keine gefunden"; fi
 
 if ((FIRST_LOGIN)); then
@@ -110,11 +112,17 @@ if [[ "${1:-}" != "--layout" ]] && ((!FIRST_LOGIN)); then
 fi
 
 echo "==> GTK"
+# GTK-Programme folgen dem Farbschema von Plasma: kde-gtk-config schreibt dessen Farben nach
+# ~/.config/gtk-3.0/colors.css und ~/.config/gtk-4.0/colors.css und bindet sie dort in gtk.css ein
+# (gtk-4.0: auch für libadwaita-Programme). Das GTK-Theme Breeze nimmt diese Farben auf; hell und dunkel
+# wechseln mit dem Farbschema, ohne dass hier etwas kopiert werden muss.
 if [[ -d "/usr/share/themes/$GTK_THEME_NAME" ]]; then
   mkdir -p "$HOME/.themes" "$CFG/gtk-4.0"
+  # Kopie für Flatpak-Programme: sie sehen /usr/share/themes des Systems nicht
   cp -r "/usr/share/themes/$GTK_THEME_NAME" "$HOME/.themes/"
-  # libadwaita-Programme (GTK4) lesen das Theme nur aus ~/.config/gtk-4.0
-  cp -r "/usr/share/themes/$GTK_THEME_NAME/gtk-4.0/"{assets,gtk.css,gtk-dark.css} "$CFG/gtk-4.0/"
+  # Ist die gtk.css für GTK 4 noch nicht da (frisches Profil, oder eben beiseitegelegt), die Zeile anlegen,
+  # die auch Plasma hineinschreibt; Plasma ergänzt sie sonst nur bei einem Wechsel des Farbschemas.
+  [[ -e "$CFG/gtk-4.0/gtk.css" ]] || printf "@import 'colors.css';\n" > "$CFG/gtk-4.0/gtk.css"
   if ! dbus-send --session --print-reply --dest=org.kde.GtkConfig /GtkConfig \
         org.kde.GtkConfig.setGtkTheme string:"$GTK_THEME_NAME" >/dev/null 2>&1; then
     mkdir -p "$CFG/gtk-3.0"
