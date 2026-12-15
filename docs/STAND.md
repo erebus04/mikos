@@ -100,6 +100,7 @@ Stand 15.12.2026. „Bau“ heißt: im Paketbau auf GitHub, in einem Container b
 | System-Seite nach dem Aufteilen (0.31.1) | lädt ohne QML-Meldungen; Kernel- und Snapshot-Teil fotografiert | alle Teile einmal durchklicken |
 | Symbole und Mauszeiger (mikos-symbole r2) | Paketbau 49513193735: 452 Symbole, 1465 Verweise, je 115 Zeigernamen; KDE (`kiconfinder6`) findet 38 Namen aus Leiste, Menüs, Dateitypen und Geräten im Thema, den Rest bei Breeze; Linien mit Qt und ersetztem Farbschema gezeichnet und angesehen (hell und dunkel); Zeiger laden über libXcursor in mehreren Größen | alles in Plasma ansehen: Leiste, Menüs, Dolphin, Systemeinstellungen, Zeiger in allen Formen und am Anmeldebildschirm; GTK-Programme |
 | Design ohne Colloid-kde und Kvantum (15.12.) | Paketbau grün; Probe mit Anmeldung in QEMU (`installer.yml`, Eingabe `desktop`): Arbeitsfläche, Startmenü, Dolphin, Systemeinstellungen und helles Farbschema fotografiert und angesehen – Leiste und Startmenü deckend in der Fensterfarbe, Symbole der Leiste und der Programme sind die von MikOS, Zeiger MikOS-Schnee, Breeze mit MikOS-Farben, hell wie dunkel lesbar | am echten Rechner: Skalierung, Unschärfe-Effekt mit echter Grafikkarte, GTK-Programme, eigene Akzentfarbe; in der Probe ist die Oberfläche englisch (im Container fehlen die deutschen Sprachdaten – am ISO nicht) |
+| GTK mit Breeze (15.12.) | Paketbau grün; Probe mit Anmeldung: Plasma schreibt `colors.css` und `gtk.css` für GTK 3 und 4, nach dem Wechsel auf Hell mit `#f8fafc`/`#3f6fb5` | **GTK-Programme selbst nicht gesehen**: Die Beispielprogramme ließen sich im Abbild der Probe nicht installieren (Signaturen; vermutlich eine Eigenheit der Probe, siehe offene Punkte) |
 | Energie/TLP | Umstellen und zurück | echtes Notebook; Ladegrenze (HP: zurückgestellt) |
 | OnlyOffice-Flatpak, Helium, Firewall mit Netzwerkdrucker | Pakete, Starter | erster Start am Rechner |
 
@@ -118,6 +119,7 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   verwechselt wird. Die großen Dateien sind seit 0.31.1 geteilt (`core/src/system/`,
   `app/qml/System*.qml`, `app/qml/Sys*.qml`).
 - **Symbole, Mauszeiger, Design am Rechner ansehen:** in der Probe mit Anmeldung gesehen (QEMU); offen sind echte Hardware, SVG-Zeiger, Energieprofil am Akku, GTK-Programme (SYMBOLE.md, „Offen“). Die Probe lässt sich jederzeit wiederholen: `installer.yml` mit `desktop`.
+- **Schlüsselbund im Abbild der Probe:** Beim Nachinstallieren der GTK-Beispielprogramme meldete das frisch installierte System „No public key“ für Paketsignaturen von Arch, aber nicht für alle Pakete. Am Rechner prüfen: `sudo pacman -S gtk3-demos gtk4-demos` muss ohne Signaturfehler durchlaufen.
 - **Start-Probe erweitern:** einen Snapshot-Eintrag wirklich starten (Tasten im Bootmenü).
 
 ## Warteliste (bewusst zurückgestellt)
