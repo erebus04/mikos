@@ -110,7 +110,7 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 
 - **Mike:** Test am Notebook (siehe Tabelle); zweiter Rechner oder VM zum Ausprobieren von
   „Wiederherstellen“ und der Verschlüsselung; alte Zweige löschen.
-- **ISO vom 15.12.** (`mikos-2026.12.15-x86_64.iso`, Lauf 49521896681): Cockpit 0.31.6, Installer mit Verschlüsselung, eigene Symbole und Mauszeiger, ohne `mikos-icons`. Das Live-System startet und der Installer fragt richtig (Fotos angesehen); die Probe im ISO-Bau hat aber **nicht installiert** – sie kannte die neue Frage nach der Verschlüsselung nicht und blieb an der Kennwortabfrage stehen (in mikos-repo behoben, wirkt beim nächsten ISO). Dieselbe Installation ohne ISO lief am selben Stand durch (Lauf 49520265037, bis zum Anmeldebildschirm).
+- **ISO vom 15.12., 19:39** (`mikos-2026.12.15-x86_64.iso`, Lauf 49608777671, SHA-256 `01e53b11…ddef61`): Cockpit 0.32.1, eigene Symbole, Mauszeiger, Farbschemas und Plasma-Stil, Breeze für Qt und GTK, ohne Colloid und Kvantum. Probe im ISO-Bau vollständig: Live-System, Installation (ohne Verschlüsselung), erster Start bis zum Anmeldebildschirm (Foto angesehen), Bootmenü mit beiden Kerneln und Snapshot, Bestand vollständig (888 Pakete).
 - **Mauszeiger am Anmeldebildschirm:** in der Probe (QEMU, X11) zeigt SDDM den schwarzen Standardzeiger von X – das war auch mit Colloid schon so; in der Sitzung danach gilt MikOS-Schnee. Am echten Rechner ansehen.
 - **Alte Namen im Quelltext** (`desktop-studio` als Ordner und Name der Rust-Teile,
   `DESKTOP_STUDIO_*`, `io.github.erebus04.desktopstudio`, `/var/lib/desktop-studio`): rund 500
