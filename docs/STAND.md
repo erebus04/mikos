@@ -3,12 +3,12 @@
 Kurzfassung für alle, die hier weiterarbeiten – Mensch oder KI. Nur das, was **jetzt gilt**. Wie es
 dazu kam (CachyOS-Zeit, alte Fassungen, frühere Prüfungen), steht in [GESCHICHTE.md](GESCHICHTE.md).
 
-Zuletzt nachgeführt: 15.12.2026
+Zuletzt nachgeführt: 16.12.2026
 
 ## Was MikOS ist
 
 Mikes eigene Distribution auf Basis von **reinem Arch Linux**: KDE Plasma, Limine als Bootmanager,
-Btrfs mit Snapper (Snapshots im Bootmenü), eigenes Design (eigene Farbschemas, Plasma-Stil, Symbole und Mauszeiger; Breeze als Anwendungsstil; Eisblau `#6CB4EE`,
+Btrfs mit Snapper (Snapshots im Bootmenü), eigenes Theme (eigene Farbschemas, Plasma-Stil, Icons und Mauszeiger; Breeze als Anwendungsstil; Eisblau `#6CB4EE`,
 Gipfel-Logo), SDDM mit eigenem Theme „mikos“, Kernel `linux` und `linux-lts`. Dazu die App **MikOS Cockpit**
 (Befehl `mikos-cockpit`) für Aussehen, Software, System, Drucker und Vela. Keine Pakete aus dem AUR:
 Was Arch nicht hat (Helium, die Limine-Werkzeuge), baut `mikos-repo` aus eigenen Bauanleitungen;
@@ -30,8 +30,11 @@ des Paketbaus, nicht für Rechner), `iso`.
 
 ## Wie eine Änderung auf die Rechner kommt
 
-1. Push nach `mikos` (oder in einen Fork-Zweig `mikos`).
-2. „Pakete bauen“ in `mikos-repo` (`build.yml`; läuft bei Push, zweimal je Stunde und von Hand):
+1. Push nach `mikos` (oder in einen Fork-Zweig `mikos`). Dort läuft **„Prüfen“** (`pruefen.yml`, wenige Minuten):
+   shellcheck, Erzeuger für Icons und Farbschemas, Tests und clippy der App-Logik, Schreibweise der QML-Seiten.
+   Ist das Secret `MIKOS_REPO_TOKEN` hinterlegt, stößt der Ablauf danach den Paketbau an.
+2. „Pakete bauen“ in `mikos-repo` (`build.yml`; läuft bei Push in `mikos-repo`, angestoßen von „Prüfen“,
+   alle sechs Stunden und von Hand; der Bau von MikOS Cockpit nutzt einen Zwischenspeicher für Rust-Bausteine):
    - **Quellen prüfen** – hat sich etwas geändert?
    - **Bauen in die Vorstufe** (`x86_64-vorstufe`); unveränderte Pakete kommen aus dem Bestand.
    - **Vorstufe prüfen** (`scripts/test-repo.sh`): alles installieren, MikOS Cockpit ohne Bildschirm
@@ -43,7 +46,7 @@ des Paketbaus, nicht für Rechner), `iso`.
    - **Veröffentlichen** (`scripts/promote.sh`) – erst jetzt wandern die Pakete nach `x86_64`.
    Scheitert ein Schritt, bleibt die Paketquelle, wie sie war. Derselbe Stand wird höchstens
    zweimal versucht.
-3. Auf dem Rechner: MikOS Cockpit › System › Aktualisierungen (oder `sudo pacman -Syu`). Der
+3. Auf dem Rechner: MikOS Cockpit › System › Updates (oder `sudo pacman -Syu`). Der
    Update-Hinweis in der Taskleiste meldet es.
 
 Weitere Abläufe: `fassungen.yml` (täglich: neue Fassungen von Helium und den Limine-Werkzeugen –
@@ -51,21 +54,23 @@ Helium wird selbst übernommen, Limine als Issue gemeldet), `installer.yml` (Ins
 von Hand, auf Wunsch verschlüsselt), `iso.yml` (ISO, **nur auf Mikes Wunsch**), `probe.yml`
 (Bildschirmfotos, Zweig `probe-arch`).
 
-## MikOS Cockpit – was es kann (0.31.3)
+## MikOS Cockpit – was es kann (0.34.0)
 
 | Reiter | Inhalt |
 |---|---|
 | Start | Überblick, Einrichten-Liste |
 | Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile |
 | Software | Entdecken (Arch, Flathub), Installiert, AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
-| System | Kernel & Start, Hardware (Treiber, Energie und Akku), Aktualisierungen, Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+| System | Kernel & Start, Hardware (Treiber, Energie und Akku), Updates, Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
 | Drucker, Vela, Info | wie gehabt |
 
 **Eigene Symbole und Mauszeiger** (seit 15.12.): `MikOS-Dark`/`MikOS-Light` und die Zeiger `MikOS-Schnee` (Vorgabe)/`MikOS-Nacht` aus dem Paket `mikos-symbole` – Ordner und Orte, 28 Ordner-Themen, Geräte, 14 Programme, Helium, Dateitypen, Embleme, Dialoge, dazu Leiste, Aktionen und Einstellungen als Linie, die dem Farbschema folgt. Das Paket `mikos-icons` (Colloid-Icons) ist entfernt; der Rest erbt von Breeze. Einzelheiten: [SYMBOLE.md](SYMBOLE.md).
 
 **Ohne Colloid-kde und Kvantum** (seit 15.12.): Farbschemas `MikOSDark`/`MikOSLight` (mikos-settings; Quelle `branding/color-schemes/erzeugen.py`), Plasma-Stil `MikOS` (Paket `mikos-stil`: die deckenden Flächen aus dem Breeze-Stil von libplasma, beim Bau kopiert; folgt dem Farbschema, deshalb derselbe Stil für hell und dunkel), Anwendungsstil und Fensterdekoration Breeze. Die Vorgaben nennen kein Kvantum-Theme mehr; MikOS Cockpit behandelt Kvantum als freiwilligen Bestandteil (eigene Themes mit Kvantum gehen weiter). Auch GTK-Programme nutzen seit dem 15.12. Breeze (`breeze-gtk`): kde-gtk-config schreibt die Farben des Farbschemas nach `~/.config/gtk-3.0` und `gtk-4.0` (`colors.css`), deshalb ist das GTK-Theme hell wie dunkel `Breeze`. `mikos-look` und Cockpit kopieren nichts mehr nach `~/.config/gtk-4.0`; das Paket `mikos-theme-gtk` ist entfernt. Gesehen in der Probe mit Anmeldung: Plasma legt in beiden Ordnern `colors.css`, `gtk.css` (eine Zeile `@import 'colors.css';`), `settings.ini`, `window_decorations.css` und `assets` an; nach dem Wechsel auf Hell stehen dort `#f8fafc` und `#3f6fb5`. Von Colloid ist nichts mehr übrig.
 
-Dazu `mikos-cockpit --hinweis`: Symbol immer in der Taskleiste (seit 0.32.3, Wunsch vom 16.12.), mit Punkt und Meldung, wenn Aktualisierungen anstehen
+**Seit der Gesamtprüfung (0.33/0.34, 16.12.):** ohne Kvantum (acht Einstellungen statt neun); Begriffe nach der Wortliste in [VORGABEN.md](VORGABEN.md) (Update, Icon, Theme, Wallpaper); „Mein Desktop“ nennt Werte wie die Systemeinstellungen (Kennung in der Kurzinfo); deutsche Kurztexte für die Empfehlungen; häufige Meldungen fremder Werkzeuge werden erklärt (`system::explain`); Wallpaper › Anmeldebildschirm mit Regler für die Größe (50–200 %, `sddm-hintergrund groesse`); gelesene App-Daten liegen in `~/.cache/mikos-cockpit/software`; `mikos-cockpit --zeiten` misst das Einlesen je Seite, der Paketbau bricht über 400 ms ab.
+
+Dazu `mikos-cockpit --hinweis`: Symbol immer in der Taskleiste (seit 0.32.3, Wunsch vom 16.12.), mit Punkt und Meldung, wenn Updates anstehen
 (Autostart in Plasma).
 
 Regeln für Eingriffe ins System (gelten für alles Neue): erst zeigen, dann tun; Snapshot davor,
@@ -113,16 +118,12 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **ISO vom 15.12., 19:39** (`mikos-2026.12.15-x86_64.iso`, Lauf 49608777671, SHA-256 `01e53b11…ddef61`): Cockpit 0.32.1, eigene Symbole, Mauszeiger, Farbschemas und Plasma-Stil, Breeze für Qt und GTK, ohne Colloid und Kvantum. Probe im ISO-Bau vollständig: Live-System, Installation (ohne Verschlüsselung), erster Start bis zum Anmeldebildschirm (Foto angesehen), Bootmenü mit beiden Kerneln und Snapshot, Bestand vollständig (888 Pakete).
 - **Für das nächste ISO vorbereitet (noch nicht gebaut, nur auf Mikes Wort):** kein Signalton im Bootmenü des ISO (UEFI und BIOS); Live-System wie das installierte – Symbole, Mauszeiger, Farbschemas, Plasma-Stil, Breeze-GTK, MikOS Cockpit und die Einrichtung beim ersten Anmelden (Profil-Probe 49634765414: +27 Pakete, rund 40 MiB); eigener Anmeldebildschirm. Ohne den Begrüßungsassistenten von KDE (`plasma-welcome` seit 16.12. nicht mehr in `mikos-desktop`; auf bestehenden Installationen bleibt er als verwaistes Paket liegen und lässt sich in MikOS Cockpit › System aufräumen).
 - **Mauszeiger am Anmeldebildschirm:** in der Probe (QEMU, X11) zeigt SDDM den schwarzen Standardzeiger von X – das war auch mit Colloid schon so; in der Sitzung danach gilt MikOS-Schnee. Am echten Rechner ansehen.
-- **Alte Namen im Quelltext** (`mikos-cockpit` als Ordner und Name der Rust-Teile,
-  `MIKOS_COCKPIT_*`, `io.github.erebus04.mikoscockpit`, `/var/lib/mikos-cockpit`): rund 500
-  Stellen in zwei Repos und im Zweig `probe-arch`. Bewusst noch nicht umbenannt – erst wenn Mike
-  0.29 bis 0.31 am Rechner geprüft hat, damit ein Fehler dabei nicht mit den neuen Funktionen
-  verwechselt wird. Die großen Dateien sind seit 0.31.1 geteilt (`core/src/system/`,
-  `app/qml/System*.qml`, `app/qml/Sys*.qml`).
+- **Umbenannt (0.33, 16.12.):** Ordner `apps/mikos-cockpit`, Rust-Teile `mikos-cockpit`/`mikos-cockpit-core`, `MIKOS_COCKPIT_*`, QML-Modul `io.github.erebus04.mikoscockpit`, `/var/lib/mikos-cockpit`. Der alte Name „Desktop Studio“ kommt nur noch dort vor, wo Altes übernommen wird (Einstellungsordner, Paket ersetzt `mikos-desktop-studio`) und im Archiv.
 - **Symbole, Mauszeiger, Design am Rechner ansehen:** in der Probe mit Anmeldung gesehen (QEMU); offen sind echte Hardware, SVG-Zeiger, Energieprofil am Akku, GTK-Programme (SYMBOLE.md, „Offen“). Die Probe lässt sich jederzeit wiederholen: `installer.yml` mit `desktop`.
 - **Schlüsselbund im Abbild der Probe:** Beim Nachinstallieren der GTK-Beispielprogramme meldete das frisch installierte System „No public key“ für Paketsignaturen von Arch, aber nicht für alle Pakete. Am Rechner prüfen: `sudo pacman -S gtk3-demos gtk4-demos` muss ohne Signaturfehler durchlaufen.
 - **Fork `erebus04/SilentSDDM`** wird nicht mehr gebraucht (eigener Anmeldebildschirm seit 15.12.) – Mike kann ihn archivieren.
-- **Gesamtprüfung vom 16.12.2026:** Themen und Lösungswege in [PRUEFUNG-2026-12-16.md](PRUEFUNG-2026-12-16.md) – noch nichts davon umgesetzt, Mike entscheidet über Umfang und Reihenfolge.
+- **Gesamtprüfung vom 16.12.2026:** Themen und Lösungswege in [PRUEFUNG-2026-12-16.md](PRUEFUNG-2026-12-16.md); umgesetzt am selben Tag bis auf das Signieren der Pakete (Warteliste) und die Vorschläge F1, F3, F4 – Stand je Punkt steht dort unter „Umsetzung“.
+- **Mike, in GitHub:** Secret `MIKOS_REPO_TOKEN` im Repo `mikos` anlegen (sonst startet der Paketbau erst mit dem Zeitplan), alte Forks archivieren, alte Zweige löschen – Liste im Prüfbericht unter „In GitHub aufzuräumen“.
 - **Start-Probe erweitern:** einen Snapshot-Eintrag wirklich starten (Tasten im Bootmenü).
 
 ## Warteliste (bewusst zurückgestellt)
@@ -139,6 +140,6 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   Mike. GitHub-Einstellungen (Beschreibungen, Secrets) ändert Mike.
 - In der Start-Probe mit serieller Konsole zeigt Plymouth Text statt des Startbilds; die
   verschlüsselte Probe läuft deshalb ohne serielle Konsole.
-- `mikos-boot` zählt in seiner Fassung jeden Commit von `mikos` mit; die Start-Probe richtet sich
-  deshalb nach dem Inhalt des Pakets, nicht nach dem Namen.
+- Die Fassungen von `mikos-boot`, `mikos-desktop` und `mikos-settings` zählen seit dem 16.12. nur noch die Commits,
+  die ihre eigenen Dateien anfassen (`2.r<n>`); die Start-Probe richtet sich weiter nach dem Inhalt des Pakets.
 - Der Update-Hinweis braucht als laufendes Programm rund 45 MiB Arbeitsspeicher (Qt).

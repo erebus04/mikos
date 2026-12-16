@@ -90,7 +90,9 @@ Kirigami.Page {
     function sourceTone(kind) {
         return kind === "mikos" ? Kirigami.Theme.positiveTextColor
              : kind === "chaotic" ? Kirigami.Theme.neutralTextColor
-             : kind === "flathub" ? "#b48ee0" : Kirigami.Theme.highlightColor
+             // Arch: die Schriftfarbe für Hervorgehobenes – lesbar in jedem Farbschema (die Auswahlfarbe ist es
+             // als Schrift nicht immer, etwa bei einer dunklen Akzentfarbe)
+             : kind === "flathub" ? "#b48ee0" : Kirigami.Theme.activeTextColor
     }
 
     function queued(item) {

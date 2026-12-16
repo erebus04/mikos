@@ -544,6 +544,7 @@ pub(crate) fn first_line(text: &str) -> String {
 /// selbst bleibt dahinter stehen – zum Nachschlagen und für Fehlerberichte.
 const EXPLAINED: &[(&str, &str)] = &[
     ("scheduler is not running", "Der Druckdienst (CUPS) läuft nicht"),
+    ("unable to use bonjour", "Der Dienst für die Suche im Netz (Avahi) läuft nicht"),
     ("has not been booted with systemd", "Die Dienste lassen sich hier nicht abfragen – das System läuft ohne systemd"),
     ("failed to connect to bus", "Die Dienste lassen sich hier nicht abfragen – der Systembus ist nicht erreichbar"),
     ("cannot fetch updates", "Die Paketlisten ließen sich nicht laden – ist das Netz da?"),

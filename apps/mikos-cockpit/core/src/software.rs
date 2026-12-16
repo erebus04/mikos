@@ -485,6 +485,23 @@ fn find_icon(dir: &Path, icons: &[(u32, String)], fallback_stem: &str) -> String
     String::new()
 }
 
+/// Icon eines Pakets ohne App-Daten (MikOS-Pakete wie Helium): die Bilddatei, die das installierte
+/// Paket unter `hicolor` ablegt – gesucht unter dem Paketnamen, auch ohne die Endung `-bin`/`-git`.
+/// Leer, wenn nichts da ist (dann zeigt die Liste den Anfangsbuchstaben).
+fn installed_icon(places: &Places, package: &str) -> String {
+    let short = package.strip_suffix("-bin").or_else(|| package.strip_suffix("-git")).unwrap_or(package);
+    let root = places.at("/usr/share/icons/hicolor");
+    for size in ["128x128", "256x256", "64x64", "48x48"] {
+        for stem in [package, short] {
+            let file = root.join(size).join("apps").join(format!("{stem}.png"));
+            if file.is_file() {
+                return file.to_string_lossy().into_owned();
+            }
+        }
+    }
+    String::new()
+}
+
 fn label(kind: &str) -> &'static str {
     match kind {
         "mikos" => "MikOS",
@@ -743,6 +760,7 @@ impl Catalog {
                 id: format!("paket:{package}"),
                 name: name.to_string(),
                 summary: summary.to_string(),
+                icon: installed_icon(places, package),
                 categories: cat_id.into_iter().collect(),
                 sources: vec![pacman_source(package, &sync, "")],
                 recommended: true,
@@ -1253,6 +1271,11 @@ mod tests {
         assert_eq!(names("video-editor", "", ""), ["Kdenlive"], "deutsche Kurzbeschreibung");
         assert_eq!(names("schnitt", "", ""), ["Kdenlive"], "Stichwort der App");
         assert_eq!(names("bildbearbeitung", "", ""), ["GIMP"]);
+        // Helium hat keine App-Daten: das Icon kommt aus dem installierten Paket (hier noch keines da)
+        assert_eq!(c.app("paket:helium-browser-bin").unwrap().icon, "");
+        let png = root.join("usr/share/icons/hicolor/128x128/apps/helium-browser.png");
+        gz(&png, "");
+        assert_eq!(installed_icon(&Places::under(&root), "helium-browser-bin"), png.to_string_lossy());
         // Empfehlung ohne deutsche Kurzbeschreibung in den App-Daten („Launcher“): der Kurztext der Liste
         assert!(c.app("com.valvesoftware.steam").unwrap().summary.starts_with("Spieleplattform von Valve"));
         assert_eq!(c.app("org.kde.kdenlive").unwrap().summary, "Video-Editor", "deutsche App-Daten gehen vor");
