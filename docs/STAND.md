@@ -122,6 +122,7 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **Symbole, Mauszeiger, Design am Rechner ansehen:** in der Probe mit Anmeldung gesehen (QEMU); offen sind echte Hardware, SVG-Zeiger, Energieprofil am Akku, GTK-Programme (SYMBOLE.md, „Offen“). Die Probe lässt sich jederzeit wiederholen: `installer.yml` mit `desktop`.
 - **Schlüsselbund im Abbild der Probe:** Beim Nachinstallieren der GTK-Beispielprogramme meldete das frisch installierte System „No public key“ für Paketsignaturen von Arch, aber nicht für alle Pakete. Am Rechner prüfen: `sudo pacman -S gtk3-demos gtk4-demos` muss ohne Signaturfehler durchlaufen.
 - **Fork `erebus04/SilentSDDM`** wird nicht mehr gebraucht (eigener Anmeldebildschirm seit 15.12.) – Mike kann ihn archivieren.
+- **Gesamtprüfung vom 16.12.2026:** Themen und Lösungswege in [PRUEFUNG-2026-12-16.md](PRUEFUNG-2026-12-16.md) – noch nichts davon umgesetzt, Mike entscheidet über Umfang und Reihenfolge.
 - **Start-Probe erweitern:** einen Snapshot-Eintrag wirklich starten (Tasten im Bootmenü).
 
 ## Warteliste (bewusst zurückgestellt)
