@@ -27,10 +27,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zeichen import TEILE, THEMEN, MEHR, DATEIEN, EMBLEME   # noqa: E402
 import namen as N                                           # noqa: E402
 from ergaenzung import ERGAENZUNG                           # noqa: E402
+from ergaenzung2 import ERGAENZUNG2                         # noqa: E402
 
 # Namen, die die Ergänzung vom 16.12.2026 selbst zeichnet: Die älteren Listen (namen.py, ORDNER, PROGRAMME) geben
 # sie ab, damit jedes Thema sein eigenes Zeichen hat und kein Name doppelt vergeben ist.
-NEU = {n for *_, namen in ERGAENZUNG for n in namen}
+NEU = {n for *_, namen in ERGAENZUNG + ERGAENZUNG2 for n in namen}
 for _gruppe, _kennung, _titel, _stil, _teile, _namen in ERGAENZUNG:
     MEHR["e-" + _kennung] = _teile
     TEILE["e-" + _kennung] = _teile
@@ -353,6 +354,41 @@ def linien():
             klein = [n for n in liste if n not in linie_namen]
             if klein:
                 lege("status", klein[0], form, klein[1:], neu=True)
+    # Teil 2 (16.12.2026): Aktionen und Zustände der Leiste. Die Aktionen sind schon so gezeichnet, dass sie
+    # ausgegraut lesbar bleiben (alles Nötige in der Textfarbe), aktion() ändert an ihnen nichts.
+    for _, kennung, _, stil, form, liste in ERGAENZUNG2:
+        if stil in ("aktion", "zustand"):
+            lege("actions" if stil == "aktion" else "status", liste[0], form, liste[1:], neu=True)
+    # Kleine Fassungen der Ordner (Name-symbolic) und Geräte (gleicher Name, die farbigen gelten erst ab 33 px),
+    # abgeleitet aus den großen: der Umriss des Ordners mit dem Zeichen in der Akzentfarbe.
+    def ordner_linie(zeichen):
+        innen = [({"p": "s"}.get(a, a), d) for a, d in zeichen]
+        return [("p", TEILE["ordner"][0][1]), ("T", (32, 37, .42, innen))]
+    ordner_namen = [(None, ORDNER[None])] + [(k, v) for k, v in ORDNER.items() if k]
+    ordner_namen += [("e-" + k, liste) for _, k, _, stil, _, liste in ERGAENZUNG if stil == "ordner"]
+    for kennung, liste in ordner_namen:
+        klein = [n + "-symbolic" for n in liste if n + "-symbolic" not in namen]
+        if klein:
+            form = [("p", TEILE["ordner"][0][1]), ("s", TEILE["ordner"][1][1])] if kennung is None else ordner_linie(TEILE[kennung])
+            lege("places", klein[0], form, klein[1:], neu=True)
+    for name, form in (("user-trash-symbolic", TEILE["papierkorb"]), ("user-trash-full-symbolic", TEILE["papierkorb"] + [("d", (44, 10, 4.5))])):
+        if name not in namen:
+            lege("places", name, form, [], neu=True)
+    geraete = [(TEILE.get(k) or MEHR[k], liste) for k, liste in N.GERAETE.items()]
+    geraete += [(TEILE["bildschirm"], ["computer"]), (TEILE["platte"], ["drive-harddisk", "drive-harddisk-root", "drive-partition", "drive-multipartition", "drive"])]
+    for form, liste in geraete:
+        klein = [n for n in liste if n not in namen and n not in NEU]
+        if klein:
+            lege("status", klein[0], form, klein[1:], neu=True)
+    # Verweise der Ergänzung auf vorhandene Zeichen
+    for _, kennung, _, stil, ziel, liste in ERGAENZUNG2:
+        if stil == "verweis":
+            if ziel not in namen:
+                raise SystemExit(f"Verweis {kennung}: Ziel {ziel} gibt es nicht")
+            for n in liste:
+                if n in namen:
+                    raise SystemExit(f"Der Name {n} ist doppelt vergeben")
+                namen[n] = namen[ziel]
     for n in sorted(namen):
         if not n.endswith("-symbolic") and n + "-symbolic" not in namen:
             namen[n + "-symbolic"] = namen[n]
@@ -369,6 +405,7 @@ BEREICHE = [  # Ordner, Kontext, kleinste und größte Größe
  # deshalb erst ab 33 Pixel und stehen VOR den Linien: bei gleichem Namen gewinnt der erste passende Ordner.
  ("scalable/devices", "Devices", 33, 512),
  ("symbolic/status", "Status", 8, 512), ("symbolic/actions", "Actions", 8, 512), ("symbolic/categories", "Categories", 8, 512),
+ ("symbolic/places", "Places", 8, 512),
 ]
 
 

@@ -37,7 +37,8 @@ check() {
              scalable/mimetypes/application-pdf scalable/emblems/emblem-symbolic-link scalable/status/dialog-warning symbolic/status/battery-050-charging \
              symbolic/status/network-wireless-connected-100 symbolic/status/audio-volume-muted symbolic/actions/edit-copy symbolic/actions/go-previous-symbolic \
              symbolic/categories/preferences-desktop-display scalable/apps/cups scalable/apps/kwrite scalable/apps/org.freecad.FreeCAD \
-             scalable/places/start-here-kde scalable/devices/memory symbolic/categories/preferences-security symbolic/status/video-display; do
+             scalable/places/start-here-kde scalable/devices/memory symbolic/categories/preferences-security symbolic/status/video-display \
+             symbolic/actions/format-text-bold symbolic/status/device-notifier symbolic/places/folder-music-symbolic symbolic/status/drive-harddisk; do
       [[ -s $t/$n/$f.svg ]] || { echo "$n: $f fehlt" >&2; return 1; }
     done
   done

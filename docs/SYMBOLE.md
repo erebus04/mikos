@@ -79,13 +79,21 @@ am 16.12.2026 freigegeben):
   (`start-here-kde`) zeigt das Logo von MikOS.
 
 Namen, die die Ergänzung zeichnet, geben die älteren Listen ab (`NEU` in `erzeugen.py`), so bleibt jeder Name
-eindeutig. Teil 2 (Aktionen der Programme, Zustände der Leiste) folgt.
+eindeutig.
+
+**Teil 2 (`ergaenzung2.py`, ebenfalls am 16.12.2026 freigegeben):** 150 Zeichen für die Aktionen der KDE-Programme
+(Text und Format, Bearbeiten, Ansicht und Seiten, Fenster, Zeichnen und Ausrichten in Gwenview/Spectacle,
+System und Werkzeuge) und die Zustände der Leiste (Geräteüberwachung, Drucker, Speicherplatz, Feststelltaste,
+Akkus von Tastatur/Maus/Telefon, Kamera, Anwesenheit, Bildschirme umschalten mit Meta+P), 34 Verweise auf
+vorhandene Zeichen, dazu kleine Fassungen aller Ordner (`folder-…-symbolic`: Umriss mit dem Zeichen in der
+Akzentfarbe) und Geräte (gleicher Name, die farbigen gelten erst ab 33 px). Bewusst weiter von Breeze: Mail- und
+Chat-Aktionen, Eingabemethoden für Chinesisch/Japanisch/Koreanisch, Wetter, sehr seltene Aktionen.
 
 Außerdem blendet `mikos-settings` seit dem 16.12.2026 Entwicklerwerkzeuge im Startmenü aus (Qt Assistant, Designer,
 Linguist, D-Bus Viewer, V4L2-Testprogramme, lstopo; pacman-Hook `zz-mikos-menue.hook`).
 
 `erzeugen.py --abdeckung` zeigt, wie viele der Namen von Breeze das Thema selbst mitbringt (Stand
-16.12.: Zustände 566 von 828, Aktionen 374 von 3905, Einstellungen 83 von 230, Dateitypen 234 von 518, Geräte groß 59 von 65).
+16.12., nach Teil 2: Zustände 619 von 828, Aktionen 733 von 3905, Einstellungen 85 von 230, Dateitypen 234 von 518, Geräte klein 120 von 149, groß 59 von 65).
 Der Rest – vor allem seltene Aktionen einzelner Programme – kommt von Breeze und sieht damit etwas
 anders aus (dünnere Linie, einfarbig).
 
