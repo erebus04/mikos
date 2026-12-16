@@ -45,12 +45,14 @@ package() {
   install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-apply" "$_root/bin/mikos-look" "$_root/bin/mikos-info"
   # Für Installationen vom MikOS-ISO: Einrichtung im Installer, beim ersten Start und beim ersten
   # Anmelden. Auf einem bestehenden System bleibt das alles inaktiv (der Dienst ist nicht aktiviert).
-  install -Dm755 -t "$pkgdir/usr/lib/mikos" "$_root/system/installer-setup" "$_root/system/firstboot" "$_root/system/branding"
+  install -Dm755 -t "$pkgdir/usr/lib/mikos" "$_root/system/installer-setup" "$_root/system/firstboot" "$_root/system/branding" "$_root/system/menue-ausblenden"
   # Auslagerung in zram (unter CachyOS aus cachyos-settings)
   install -Dm644 "$_root/system/zram-generator.conf" "$pkgdir/usr/lib/systemd/zram-generator.conf"
   install -Dm644 "$_root/system/99-mikos-zram.conf" "$pkgdir/usr/lib/sysctl.d/99-mikos-zram.conf"
   # MikOS als Name des Systems: pacman-Hook, Terminal-Logo, Hintergrund fürs Bootmenü
   install -Dm644 "$_root/system/zz-mikos-branding.hook" "$pkgdir/usr/share/libalpm/hooks/zz-mikos-branding.hook"
+  # Entwicklerwerkzeuge (Qt, V4L2, lstopo) im Startmenü ausblenden (16.12.2026)
+  install -Dm644 "$_root/system/zz-mikos-menue.hook" "$pkgdir/usr/share/libalpm/hooks/zz-mikos-menue.hook"
   install -Dm644 -t "$pkgdir/usr/share/mikos/fastfetch" "$_root/branding/fastfetch/config.jsonc" "$_root/branding/fastfetch/logo.txt"
   # fish: Begrüßung mit fastfetch (für alle Benutzer; fish liest vendor_conf.d vor der eigenen config.fish)
   install -Dm644 "$_root/system/fish/mikos.fish" "$pkgdir/usr/share/fish/vendor_conf.d/mikos.fish"

@@ -1,0 +1,19 @@
+# Entwicklerwerkzeuge (Qt Assistant, Designer, Linguist, D-Bus Viewer, V4L2-Testprogramme, lstopo) im
+# Startmenü ausblenden – nach jeder Installation oder Aktualisierung ihrer Einträge und von mikos-settings.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/applications/assistant.desktop
+Target = usr/share/applications/designer.desktop
+Target = usr/share/applications/linguist.desktop
+Target = usr/share/applications/qdbusviewer.desktop
+Target = usr/share/applications/qv4l2.desktop
+Target = usr/share/applications/qvidcap.desktop
+Target = usr/share/applications/lstopo.desktop
+Target = usr/lib/mikos/menue-ausblenden
+
+[Action]
+Description = Entwicklerwerkzeuge im Startmenü ausblenden
+When = PostTransaction
+Exec = /usr/lib/mikos/menue-ausblenden
