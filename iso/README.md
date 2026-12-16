@@ -12,7 +12,7 @@ ist seit dem 14.12.2026 entfallen; sein Stand steht in der Git-Geschichte.)
 | Platte | ganze Platte: EFI-Partition 2 GiB unter `/boot`, Rest Btrfs |
 | Btrfs | Subvolumes `@`, `@home`, `@root`, `@srv`, `@cache`, `@tmp`, `@log` wie bei CachyOS; Snapper für `@` |
 | Bootmanager | Limine mit `limine-mkinitcpio-hook` und `limine-snapper-sync`: Eintrag „MikOS“ mit den Kerneln und den letzten 5 Snapshots |
-| Kernel | `linux` (Standard) und `linux-lts` (Reserve); Liquorix später über Desktop Studio |
+| Kernel | `linux` (Standard) und `linux-lts` (Reserve); Liquorix später über MikOS Cockpit |
 | Desktop | KDE Plasma (`plasma-meta`) mit Konsole, Dolphin, Kate, Ark, Spectacle, Gwenview, Okular u. a.; SDDM mit dem Anmeldebildschirm von MikOS |
 | MikOS | `mikos-desktop`, `mikos-boot` (Design, Helium, FreeCAD, Flatpak, Drucken, MikOS Cockpit; OnlyOffice und Orca Slicer von Flathub beim ersten Start), danach `mikos-apply --sddm` |
 | Hardware | `mikos-apply` richtet nach den Hardware-Regeln ein, was fehlt (Grafik, Ton, Bluetooth, Fingerabdruck …) |
@@ -95,7 +95,7 @@ im BIOS), sieht der Kernel sie trotzdem (Modul `vmd`).
   (Flatpak-Apps wie Orca Slicer, Abgleich der Snapshots im Bootmenü) und schaltet sich danach ab.
 - **Erstes Anmelden:** `mikos-look` richtet einmalig GTK- und Flatpak-Programme auf das Design ein.
 - **Updates:** Die Paketquelle `[mikos]` (`x86_64`) ist eingetragen. MikOS-Pakete kommen mit
-  der normalen Systemaktualisierung (Desktop Studio, `mikos-update` oder `sudo pacman -Syu`).
+  der normalen Systemaktualisierung (MikOS Cockpit, `mikos-update` oder `sudo pacman -Syu`).
 
 ## Aufbau
 

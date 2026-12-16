@@ -1,0 +1,44 @@
+//! Programmlogik von MikOS Cockpit, ohne Oberfläche und ohne Qt.
+//!
+//! Was die Oberfläche anzeigt und was sie am System ändert, wird in diesem Teil ermittelt und
+//! lässt sich deshalb ohne Bildschirm prüfen (`cargo test -p mikos-cockpit-core`). Befehle, die
+//! etwas ändern, laufen über [`run::Runner`]; in den Tests steht dort eine Attrappe.
+
+pub mod accent;
+pub mod bundle;
+pub mod appearance;
+pub mod appimage;
+pub mod defaults;
+pub mod desk;
+pub mod env;
+pub mod hardware;
+pub mod ini;
+pub mod layout;
+pub mod login;
+pub mod notice;
+pub mod overview;
+pub mod power;
+pub mod own_layout;
+pub mod packages;
+pub mod printers;
+pub mod profile;
+pub mod report;
+pub mod run;
+pub mod sketch;
+pub mod software;
+pub mod store;
+pub mod system;
+pub mod vela;
+pub mod theme;
+pub mod wallpaper;
+pub mod window;
+
+pub use defaults::Defaults;
+pub use desk::Desk;
+pub use env::Env;
+pub use overview::{Overview, Row, State};
+
+/// Fassung der Anwendung, wie sie in Cargo.toml steht.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Kennung der Anwendung (Desktop-Datei, QML-Modul).
+pub const APP_ID: &str = "org.mikos.cockpit";

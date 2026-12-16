@@ -1,7 +1,7 @@
 # Meta-Paket: zieht die MikOS-Standardsoftware und das Design nach.
 # Snapshots und Bootmenü stecken in mikos-boot.
 pkgname=mikos-desktop
-pkgver=1
+pkgver=2
 pkgrel=1
 pkgdesc="MikOS: Standardsoftware (Meta-Paket)"
 arch=('any')
@@ -42,13 +42,16 @@ depends=(
   # Treiber-Empfehlung. Treiberpakete bewusst nicht – die meisten Drucker brauchen keinen; Desktop
   # Studio (Seite Drucker) zeigt, wenn doch.
   'cups' 'cups-filters' 'ipp-usb' 'nss-mdns' 'print-manager' 'system-config-printer'
-  # Desktop Studio: Wallpaper, Layout und Theme einstellen
+  # MikOS Cockpit: Wallpaper, Layout und Theme einstellen
   'mikos-cockpit'
 )
 _root="$startdir/../.."
 
 pkgver() {
-  printf 'r%s' "$(git -C "$_root" rev-list --count HEAD)"
+  # Nur Änderungen an dem, was in diesem Paket steckt, ergeben eine neue Fassung (seit dem 16.12.2026; davor
+  # zählte jeder Commit des Repos, und jedes Update lud das Paket unverändert neu). Die „2.“ davor macht die
+  # neue Zählung für pacman neuer als die alte („r257“).
+  printf '2.r%s' "$(git -C "$_root" rev-list --count HEAD -- packages/mikos-desktop)"
 }
 
 package() { :; }

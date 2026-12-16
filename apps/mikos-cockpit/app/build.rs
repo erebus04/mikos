@@ -1,0 +1,51 @@
+//! Bindet die Oberfläche ein: Die QML-Dateien werden ins Programm eingebettet (qrc), und aus
+//! src/backend.rs erzeugt cxx-qt die Klasse, über die QML die Rust-Logik anspricht.
+
+use cxx_qt_build::{CxxQtBuilder, QmlModule};
+
+fn main() {
+    CxxQtBuilder::new_qml_module(
+        // Dieselbe Kennung wie mikos_cockpit_core::APP_ID; QML importiert sie unter diesem Namen.
+        QmlModule::new("io.github.erebus04.mikoscockpit").qml_files([
+            "qml/Main.qml",
+            "qml/Card.qml",
+            "qml/PillButton.qml",
+            "qml/StartPage.qml",
+            "qml/SoftwarePage.qml",
+            "qml/AppImagePage.qml",
+            "qml/Hinweis.qml",
+            "qml/OverviewPage.qml",
+            "qml/WallpaperPage.qml",
+            "qml/CropPreview.qml",
+            "qml/LayoutPage.qml",
+            "qml/LayoutSketch.qml",
+            "qml/InfoPage.qml",
+            "qml/ThemePage.qml",
+            "qml/ThemeSketch.qml",
+            "qml/ProfilePage.qml",
+            "qml/SettingSketch.qml",
+            "qml/SystemPage.qml",
+            "qml/SysChip.qml",
+            "qml/SysSection.qml",
+            "qml/SysItemRow.qml",
+            "qml/SysItemBlock.qml",
+            "qml/SysLine.qml",
+            "qml/SystemUpdates.qml",
+            "qml/SystemKernel.qml",
+            "qml/SystemDrivers.qml",
+            "qml/SystemPower.qml",
+            "qml/SystemSources.qml",
+            "qml/SystemSnapshots.qml",
+            "qml/SystemSnapshotNew.qml",
+            "qml/SystemSnapshotRestore.qml",
+            "qml/SystemCleanup.qml",
+            "qml/PrinterPage.qml",
+            "qml/VelaPage.qml",
+        ]),
+    )
+    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/software.rs", "src/appimages.rs", "src/hinweis.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs"])
+    // Bildverarbeitung mit Qt (lesen, zuschneiden, speichern)
+    .include_dir("cpp")
+    .cpp_files(["cpp/imaging.cpp", "cpp/imaging.h"])
+    .build();
+}

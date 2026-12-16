@@ -18,7 +18,7 @@ OnlyOffice und Orca Slicer kommen als Flatpak.
 
 | Repo | Inhalt |
 |---|---|
-| `erebus04/mikos` | Quelltext: Design, Werkzeuge (`bin/`), Paketbeschreibungen (`packages/`), MikOS Cockpit (`apps/desktop-studio`), ISO-Profil und Installer (`iso/`), Dokumente |
+| `erebus04/mikos` | Quelltext: Design, Werkzeuge (`bin/`), Paketbeschreibungen (`packages/`), MikOS Cockpit (`apps/mikos-cockpit`), ISO-Profil und Installer (`iso/`), Dokumente |
 | `erebus04/mikos-repo` | Bauabläufe (GitHub Actions), eigene Bauanleitungen fremder Software (`pakete/`), Prüfskripte; Ergebnisse als Releases |
 | `erebus04/vela` | Fork von Vela; `main` folgt dem Original (die deutsche Übersetzung ist dort aufgenommen) |
 
@@ -113,8 +113,8 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **ISO vom 15.12., 19:39** (`mikos-2026.12.15-x86_64.iso`, Lauf 49608777671, SHA-256 `01e53b11…ddef61`): Cockpit 0.32.1, eigene Symbole, Mauszeiger, Farbschemas und Plasma-Stil, Breeze für Qt und GTK, ohne Colloid und Kvantum. Probe im ISO-Bau vollständig: Live-System, Installation (ohne Verschlüsselung), erster Start bis zum Anmeldebildschirm (Foto angesehen), Bootmenü mit beiden Kerneln und Snapshot, Bestand vollständig (888 Pakete).
 - **Für das nächste ISO vorbereitet (noch nicht gebaut, nur auf Mikes Wort):** kein Signalton im Bootmenü des ISO (UEFI und BIOS); Live-System wie das installierte – Symbole, Mauszeiger, Farbschemas, Plasma-Stil, Breeze-GTK, MikOS Cockpit und die Einrichtung beim ersten Anmelden (Profil-Probe 49634765414: +27 Pakete, rund 40 MiB); eigener Anmeldebildschirm. Ohne den Begrüßungsassistenten von KDE (`plasma-welcome` seit 16.12. nicht mehr in `mikos-desktop`; auf bestehenden Installationen bleibt er als verwaistes Paket liegen und lässt sich in MikOS Cockpit › System aufräumen).
 - **Mauszeiger am Anmeldebildschirm:** in der Probe (QEMU, X11) zeigt SDDM den schwarzen Standardzeiger von X – das war auch mit Colloid schon so; in der Sitzung danach gilt MikOS-Schnee. Am echten Rechner ansehen.
-- **Alte Namen im Quelltext** (`desktop-studio` als Ordner und Name der Rust-Teile,
-  `DESKTOP_STUDIO_*`, `io.github.erebus04.desktopstudio`, `/var/lib/desktop-studio`): rund 500
+- **Alte Namen im Quelltext** (`mikos-cockpit` als Ordner und Name der Rust-Teile,
+  `MIKOS_COCKPIT_*`, `io.github.erebus04.mikoscockpit`, `/var/lib/mikos-cockpit`): rund 500
   Stellen in zwei Repos und im Zweig `probe-arch`. Bewusst noch nicht umbenannt – erst wenn Mike
   0.29 bis 0.31 am Rechner geprüft hat, damit ein Fehler dabei nicht mit den neuen Funktionen
   verwechselt wird. Die großen Dateien sind seit 0.31.1 geteilt (`core/src/system/`,

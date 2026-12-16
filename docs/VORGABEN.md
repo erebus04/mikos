@@ -6,7 +6,7 @@ MikOS hält seine verbindlichen Grundeinstellungen an einer Stelle fest:
 /usr/share/mikos/defaults.conf      (Paket mikos-settings, Quelle: branding/defaults.conf)
 ```
 
-Wer wissen muss, wie MikOS aussieht – `mikos-look`, `mikos-info`, Desktop Studio –, liest
+Wer wissen muss, wie MikOS aussieht – `mikos-look`, `mikos-info`, MikOS Cockpit –, liest
 diese Datei, statt Namen fest einzubauen. Ändert sich in MikOS ein Theme, eine
 Fensterdekoration oder das Wallpaper, ändert sich nur diese Datei; alle Leser ziehen mit.
 
@@ -36,7 +36,7 @@ ersten `=`.
 | `START_ICON` | Icon des Startknopfs |
 | `SPLASH` | Startbild nach der Anmeldung, `none` = keines |
 | `ACCENT_COLOR`, `ACCENT_COLOR_DARK`, `WINDOW_COLOR` | Eisblau hell und dunkel, Fensterhintergrund |
-| `LIGHT_COLOR_SCHEME`, `LIGHT_PLASMA_THEME`, `LIGHT_GTK_THEME`, `LIGHT_ICON_THEME` (und `LIGHT_KVANTUM_THEME`, falls es `KVANTUM_THEME` gibt) | Helle Darstellung: dieselben Einstellungen wie ohne `LIGHT_`, für den Schalter Hell/Dunkel in Desktop Studio. Was keinen `LIGHT_`-Schlüssel hat, gilt in beiden Darstellungen |
+| `LIGHT_COLOR_SCHEME`, `LIGHT_PLASMA_THEME`, `LIGHT_GTK_THEME`, `LIGHT_ICON_THEME` (und `LIGHT_KVANTUM_THEME`, falls es `KVANTUM_THEME` gibt) | Helle Darstellung: dieselben Einstellungen wie ohne `LIGHT_`, für den Schalter Hell/Dunkel in MikOS Cockpit. Was keinen `LIGHT_`-Schlüssel hat, gilt in beiden Darstellungen |
 | `LIGHT_ACCENT_COLOR` | Akzentfarbe der hellen Darstellung (das dunklere MikOS-Blau; Eisblau wäre auf hellem Grund zu blass) |
 | `WALLPAPER_NAME`, `WALLPAPER_PATH` | Anzeigename und Ordner des Standard-Wallpapers |
 | `LAYOUT_COMMAND` | Befehl, der das Standardlayout herstellt |
@@ -48,7 +48,7 @@ ersten `=`.
 
 ## Regeln für Programme auf einem MikOS-System
 
-Gilt für Desktop Studio und jedes andere Werkzeug, das am Aussehen dreht.
+Gilt für MikOS Cockpit und jedes andere Werkzeug, das am Aussehen dreht.
 
 1. **Erkennen:** Ein MikOS-System ist eines, auf dem `/usr/share/mikos/defaults.conf`
    lesbar ist.

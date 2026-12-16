@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # MikOS aktualisieren: das System und die MikOS-Pakete auf den neuesten Stand bringen.
-# Die Pakete kommen fertig gebaut aus der öffentlichen Paketquelle (github.com/erebus04/mikos-repo);
-# gebaut wird auf diesem Rechner nichts mehr, und ein Klon des MikOS-Repos ist nicht nötig.
+# Die Pakete kommen fertig gebaut aus der öffentlichen Paketquelle (github.com/erebus04/mikos-repo).
+# Dasselbe leistet MikOS Cockpit unter System › Updates; dieses Skript ist der Weg über die Konsole und
+# trägt außerdem die Paketquelle ein, falls sie fehlt.
 #
 # Aufruf als normaler Benutzer; sudo wird für pacman benötigt.
 #   mikos-update
@@ -12,7 +13,6 @@ PACKAGE_REPO_URL="https://github.com/erebus04/mikos-repo/releases/download/x86_6
 # shellcheck disable=SC1091
 [[ -r /usr/share/mikos/defaults.conf ]] && . /usr/share/mikos/defaults.conf
 CONF=/etc/pacman.conf
-OLD_REPO_DIR=/var/lib/mikos/repo      # Ablage der früher auf dem Rechner gebauten Pakete
 
 step() { printf '\n==> %s\n' "$*"; }
 die()  { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
@@ -26,29 +26,18 @@ esac
 command -v pacman >/dev/null || die "pacman nicht gefunden – MikOS setzt Arch Linux voraus."
 
 # ---------------------------------------------------------------------------------------------
-step "Voraussetzungen prüfen"
-# MikOS baut auf reinem Arch Linux auf. Auf einem CachyOS-System gilt die Paketquelle …/x86_64 –
-# die Pakete hier passen nicht zu dessen Kernel- und Treiberpaketen.
-if grep -q '^\[cachyos' "$CONF"; then
-  die "In $CONF sind Paketquellen von CachyOS eingetragen. Diese Fassung von MikOS ist für reines
-       Arch Linux; für CachyOS gilt die Paketquelle …/releases/download/x86_64."
-fi
-grep -q '^\[extra\]' "$CONF" || die "In $CONF fehlt die Paketquelle [extra] von Arch Linux."
-echo "    Arch-Linux-Paketquellen vorhanden"
-
-# ---------------------------------------------------------------------------------------------
 step "MikOS-Paketquelle"
+grep -q '^\[extra\]' "$CONF" || die "In $CONF fehlt die Paketquelle [extra] von Arch Linux."
 # Server-Zeile des Abschnitts [mikos], falls es ihn gibt
-current="$(awk '/^\[mikos\]/{s=1;next} /^\[/{s=0} s && /^[[:space:]]*Server[[:space:]]*=/{sub(/^[^=]*=[[:space:]]*/,""); print; exit}' "$CONF")"
+server() { awk '/^\[mikos\]/{s=1;next} /^\[/{s=0} s && /^[[:space:]]*Server[[:space:]]*=/{sub(/^[^=]*=[[:space:]]*/,""); print; exit}' "$CONF"; }
+current="$(server)"
 if ! grep -q '^\[mikos\]' "$CONF"; then
   printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = %s\n' "$PACKAGE_REPO_URL" | sudo tee -a "$CONF" >/dev/null
   echo "    eingetragen: $PACKAGE_REPO_URL"
 elif [[ "$current" != "$PACKAGE_REPO_URL" ]]; then
-  # Umstellung von der lokalen Ablage (file://…) auf die öffentliche Paketquelle
   [[ -e "$CONF.vor-mikos-repo" ]] || sudo cp -p "$CONF" "$CONF.vor-mikos-repo"
   sudo sed -i "/^\[mikos\]/,/^\[/ s|^[[:space:]]*Server[[:space:]]*=.*|Server = $PACKAGE_REPO_URL|" "$CONF"
-  after="$(awk '/^\[mikos\]/{s=1;next} /^\[/{s=0} s && /^[[:space:]]*Server[[:space:]]*=/{sub(/^[^=]*=[[:space:]]*/,""); print; exit}' "$CONF")"
-  [[ "$after" == "$PACKAGE_REPO_URL" ]] || die "Der Abschnitt [mikos] in $CONF ließ sich nicht umstellen.
+  [[ "$(server)" == "$PACKAGE_REPO_URL" ]] || die "Der Abschnitt [mikos] in $CONF ließ sich nicht umstellen.
        Bitte von Hand eintragen:  Server = $PACKAGE_REPO_URL"
   echo "    umgestellt:  ${current:-(kein Server eingetragen)}"
   echo "            ->   $PACKAGE_REPO_URL"
@@ -56,33 +45,6 @@ elif [[ "$current" != "$PACKAGE_REPO_URL" ]]; then
 else
   echo "    $PACKAGE_REPO_URL"
 fi
-if [[ -d "$OLD_REPO_DIR" ]]; then
-  sudo rm -rf -- "$OLD_REPO_DIR"
-  echo "    lokale Paketablage $OLD_REPO_DIR entfernt (wird nicht mehr gebraucht)"
-fi
-
-# ---------------------------------------------------------------------------------------------
-# Von Hand installierte Themes (z. B. durch colloid-nord-setup.sh) liegen an denselben
-# Stellen wie die Pakete und würden die Installation mit "existiert im Dateisystem" abbrechen.
-# zz-silent-theme.conf aus demselben Skript wird nach zz-mikos.conf gelesen und würde die
-# MikOS-Einstellung des Anmeldebildschirms überstimmen.
-step "Von Hand installierte Theme-Dateien beiseitelegen"
-backup="/var/lib/mikos/backup-$(date +%Y%m%d-%H%M%S)"
-moved=0
-for p in \
-  /usr/share/sddm/themes/silent /usr/share/sddm/themes/mikos \
-  /usr/share/themes/Colloid-Dark-Nord /usr/share/themes/Colloid-Dark-Nord-hdpi /usr/share/themes/Colloid-Dark-Nord-xhdpi \
-  /usr/share/icons/MikOS-Dark /usr/share/icons/MikOS-Light /usr/share/icons/MikOS-Schnee /usr/share/icons/MikOS-Nacht \
-  /usr/share/color-schemes/MikOSDark.colors /usr/share/color-schemes/MikOSLight.colors /usr/share/plasma/desktoptheme/MikOS \
-  /etc/sddm.conf.d/zz-silent-theme.conf; do
-  if [[ -e "$p" ]] && ! pacman -Qo "$p" >/dev/null 2>&1; then
-    sudo install -d "$backup$(dirname "$p")"
-    sudo mv "$p" "$backup$p"
-    echo "    verschoben: $p"
-    moved=1
-  fi
-done
-if ((moved)); then echo "    Sicherung unter $backup"; else echo "    nichts zu tun"; fi
 
 # ---------------------------------------------------------------------------------------------
 step "System aktualisieren und MikOS-Pakete installieren"

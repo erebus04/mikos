@@ -1,13 +1,14 @@
 # MikOS Cockpit – die MikOS-App für das Aussehen des Desktops (Rust, Oberfläche mit Kirigami).
-# Baut direkt aus dem Repo-Klon: apps/desktop-studio (keine Downloads außer den Rust-Bausteinen
+# Baut direkt aus dem Repo-Klon: apps/mikos-cockpit (keine Downloads außer den Rust-Bausteinen
 # von crates.io, deren Versionen in Cargo.lock festgeschrieben sind).
 #
 # Die Version ist die der App (Cargo.toml) plus die Zahl der Commits, die die App oder dieses
-# Paket geändert haben. Andere Änderungen im Repo ergeben keine neue Version und keinen Neubau.
+# Paket geändert haben (der Ordner hieß bis zum 16.12.2026 apps/desktop-studio und zählt weiter mit).
+# Andere Änderungen im Repo ergeben keine neue Version und keinen Neubau.
 pkgname=mikos-cockpit
 pkgver=0.1.0.r0
 pkgrel=1
-pkgdesc="MikOS Cockpit (desktop-studio) – Aussehen, Software und System von MikOS verwalten"
+pkgdesc="MikOS Cockpit – Aussehen, Software und System von MikOS verwalten"
 arch=('x86_64')
 url="https://github.com/erebus04/mikos"
 # Das Programm selbst: GPL-3.0-or-later. Die übrigen Angaben gelten für eingebaute Rust-Bausteine.
@@ -38,13 +39,13 @@ _root="$startdir/../.."
 # genannt. Bringt eine Aktualisierung (etwa von Dependabot) einen Baustein mit einer anderen Lizenz
 # mit, bricht der Bau ab, statt ihn stillschweigend auszuliefern.
 _known_licenses=' MIT Apache-2.0 Zlib Unicode-3.0 Unlicense GPL-3.0-or-later '
-_app="$_root/apps/desktop-studio"
+_app="$_root/apps/mikos-cockpit"
 
 pkgver() {
   local version count
   version=$(sed -nE '/^\[workspace\.package\]/,/^\[/ s/^version[[:space:]]*=[[:space:]]*"([0-9]+(\.[0-9]+)+)".*/\1/p' "$_app/Cargo.toml" | head -n 1)
   [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "mikos-cockpit: Version in Cargo.toml nicht gefunden" >&2; return 1; }
-  count=$(git -C "$_root" rev-list --count HEAD -- apps/desktop-studio packages/mikos-cockpit) || return 1
+  count=$(git -C "$_root" rev-list --count HEAD -- apps/desktop-studio apps/mikos-cockpit packages/mikos-cockpit) || return 1
   printf '%s.r%s' "$version" "$count"
 }
 
@@ -54,7 +55,7 @@ _cargo() {
 }
 
 build() {
-  _cargo build --release -p desktop-studio
+  _cargo build --release -p mikos-cockpit
 }
 
 check() {
@@ -62,16 +63,16 @@ check() {
   # makepkg nicht eigens für den eigenen Rechner (-march=native, target-cpu=native), dürfen im
   # Programm keine AVX-512-Befehle stehen.
   if [[ " $CFLAGS $CXXFLAGS $RUSTFLAGS " != *native* ]] && command -v objdump > /dev/null; then
-    if objdump -d "$srcdir/target/release/desktop-studio" | grep -q '%zmm'; then
+    if objdump -d "$srcdir/target/release/mikos-cockpit" | grep -q '%zmm'; then
       echo "mikos-cockpit: Das Programm enthält AVX-512-Befehle, obwohl nicht für den eigenen Rechner gebaut wird." >&2
       return 1
     fi
   fi
 
   # Programmlogik
-  _cargo test --release -p desktop-studio-core
+  _cargo test --release -p mikos-cockpit-core
 
-  local app="$srcdir/target/release/desktop-studio"
+  local app="$srcdir/target/release/mikos-cockpit"
   local out="$srcdir/selftest.log" calls="$srcdir/stubs.log"
   rm -rf "$srcdir/home" "$srcdir/run" "$srcdir/stubs"
   install -dm700 "$srcdir/home" "$srcdir/run"
@@ -198,13 +199,13 @@ JSON
   # Was die Übersicht aus diesen Dateien liest, steht auch in der Textausgabe.
   local printed
   printed=$(HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
-            DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" "$app" --print)
+            MIKOS_COCKPIT_DEFAULTS="$_root/branding/defaults.conf" "$app" --print)
   grep -qxF 'Wallpaper: 3840x2160' <<< "$printed" && grep -qxF 'Layout:    MikOS-Standard (Leiste unten, schwebend)' <<< "$printed" \
     && grep -qxF 'Theme:     Eigene Zusammenstellung' <<< "$printed" \
     || { echo "$printed"; echo "mikos-cockpit: Die Übersicht erkennt Wallpaper, Leisten oder Theme nicht wie erwartet." >&2; return 1; }
   # Der Bericht für die Fehlersuche: Fassung, Sitzung (im Bau keine), die erkannte Leiste – und kein Pfad aus dem Benutzerordner.
   printed=$(HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
-            XDG_CURRENT_DESKTOP= DESKTOP_STUDIO_DEFAULTS="$_root/branding/defaults.conf" "$app" --report)
+            XDG_CURRENT_DESKTOP= MIKOS_COCKPIT_DEFAULTS="$_root/branding/defaults.conf" "$app" --report)
   grep -q '^MikOS Cockpit [0-9]' <<< "$printed" && grep -q 'keine Plasma-Sitzung$' <<< "$printed" \
     && grep -qxF 'Leisten:   bottom · volle Breite · Höhe 44 · schwebend · Ausblenden: none · Inhalt 2/0/2' <<< "$printed" \
     && ! grep -qF "$srcdir" <<< "$printed" \
@@ -248,17 +249,17 @@ JSON
   bash "$_app/testdata/system-beispiel.sh" "$sysdemo"
   # Reiter Software: App-Daten von Arch (vier Apps) und die Paketlisten dazu
   bash "$_app/testdata/software-daten.sh" "$sysdemo"
-  printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --software)
+  printed=$(MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --software)
   grep -qxF 'Apps:            5 (3 installiert)' <<< "$printed" \
     && grep -qxF 'App-Daten:       Arch Linux: ja, Flathub: nein' <<< "$printed" \
     && grep -qxF '  Helium – Schlanker Browser auf Chromium-Basis, ohne Ballast [MikOS (installiert)]' <<< "$printed" \
     && grep -qxF '  Kdenlive – Video-Editor [Arch]' <<< "$printed" \
-    && DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --software bildbearbeitung | grep -qxF '  GIMP – Bildbearbeitung [Arch (installiert)]' \
+    && MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --software bildbearbeitung | grep -qxF '  GIMP – Bildbearbeitung [Arch (installiert)]' \
     || { echo "$printed"; echo "mikos-cockpit: Die Ausgabe von --software sieht nicht aus wie erwartet." >&2; return 1; }
   # nur die Hardware-Regeln als „Werkzeug“, damit die Seite sie liest
   install -Dm644 "$_app/helper/hardware-regeln" "$srcdir/regeln/hardware-regeln"
   printf 'SYSTEM_TOOL_DIR="%s"\n' "$srcdir/regeln" > "$srcdir/regeln.conf"
-  printed=$(DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --system)
+  printed=$(MIKOS_COCKPIT_DEFAULTS="$srcdir/regeln.conf" MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --system)
   grep -qxF 'Kernel:          linux 6.18.1.arch1-2 (läuft) · linux-lts 6.12.60-1 (LTS)' <<< "$printed" \
     && grep -qxF 'Neustart nötig:  nein' <<< "$printed" \
     && grep -qxF 'Grafik:          AMD Navi 21 [Radeon RX 6800/6800 XT / 6900 XT] (1002:73bf) · Treiber amdgpu' <<< "$printed" \
@@ -279,13 +280,13 @@ JSON
     && grep -qxF '  zusätzlich:    Chaotic-AUR – nicht eingebunden' <<< "$printed" \
     && grep -qxF '  zusätzlich:    multilib – nicht eingebunden' <<< "$printed" \
     || { echo "$printed"; echo "mikos-cockpit: Die Ausgabe der System-Seite sieht nicht aus wie erwartet." >&2; return 1; }
-  printed=$(DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --hardware-fehlt)
+  printed=$(MIKOS_COCKPIT_DEFAULTS="$srcdir/regeln.conf" MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --hardware-fehlt)
   [[ $printed == "ton-sof bluetooth" ]] \
     || { echo "$printed"; echo "mikos-cockpit: --hardware-fehlt nennt nicht die erwarteten Regeln." >&2; return 1; }
   "$app" --system > "$srcdir/system-bau.txt" 2>&1 \
     || { cat "$srcdir/system-bau.txt"; echo "mikos-cockpit: mikos-cockpit --system schlägt in der Bauumgebung fehl." >&2; return 1; }
   # Drucker (nur lesend): mit denselben Beispieldaten, und mit dem, was die Bauumgebung hergibt
-  printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --drucker)
+  printed=$(MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --drucker)
   grep -qxF 'Druckdienst:     CUPS 2:2.4.21-1 – bereit (startet bei Bedarf)' <<< "$printed" \
     && grep -qxF 'Druckersuche:    an (Avahi)' <<< "$printed" \
     && grep -qxF 'Druckernamen:    werden aufgelöst (nss-mdns)' <<< "$printed" \
@@ -300,7 +301,7 @@ JSON
   timeout 60 "$app" --drucker > "$srcdir/drucker-bau.txt" 2>&1 \
     || { cat "$srcdir/drucker-bau.txt"; echo "mikos-cockpit: mikos-cockpit --drucker schlägt in der Bauumgebung fehl." >&2; return 1; }
   # Vela (nur lesend): mit denselben Beispieldaten, und mit dem, was die Bauumgebung hergibt
-  printed=$(DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --vela)
+  printed=$(MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --vela)
   grep -qxF 'Installiert:     nein' <<< "$printed" \
     && grep -qxF 'Paketquelle:     mikos-vela 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1' <<< "$printed" \
     && grep -qxF 'Prozessor:       ja – AMD Ryzen 7 5800X 8-Core Processor: kann x86-64-v3' <<< "$printed" \
@@ -319,7 +320,7 @@ JSON
   local nbdemo="$srcdir/system-notebook"
   bash "$_app/testdata/system-notebook.sh" "$nbdemo" > /dev/null
   bash "$_app/testdata/software-daten.sh" "$nbdemo"
-  printed=$(DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" DESKTOP_STUDIO_SYSTEM_ROOT="$nbdemo/root" PATH="$nbdemo/stubs:$PATH" "$app" --system)
+  printed=$(MIKOS_COCKPIT_DEFAULTS="$srcdir/regeln.conf" MIKOS_COCKPIT_SYSTEM_ROOT="$nbdemo/root" PATH="$nbdemo/stubs:$PATH" "$app" --system)
   [[ $(grep -c '^Hardware: .*: eingerichtet$' <<< "$printed") == 11 ]] && ! grep -q '^Hardware: .*fehlt' <<< "$printed" \
     && grep -qxF 'Bootmenü:        MikOS (/boot/limine.conf): linux, linux-lts' <<< "$printed" \
     && grep -qxF 'Verwaist:        keine Pakete' <<< "$printed" \
@@ -330,8 +331,8 @@ JSON
     || { echo "$printed"; echo "mikos-cockpit: Die Notebook-Daten ergeben nicht den erwarteten Stand." >&2; return 1; }
   mkdir -p "$srcdir/home-nb" "$srcdir/run"
   if ! HOME="$srcdir/home-nb" XDG_DATA_HOME="$srcdir/home-nb/.local/share" XDG_CONFIG_HOME="$srcdir/home-nb/.config" \
-       XDG_RUNTIME_DIR="$srcdir/run" PATH="$nbdemo/stubs:$PATH" DESKTOP_STUDIO_SYSTEM_ROOT="$nbdemo/root" \
-       DESKTOP_STUDIO_DEFAULTS="$srcdir/regeln.conf" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+       XDG_RUNTIME_DIR="$srcdir/run" PATH="$nbdemo/stubs:$PATH" MIKOS_COCKPIT_SYSTEM_ROOT="$nbdemo/root" \
+       MIKOS_COCKPIT_DEFAULTS="$srcdir/regeln.conf" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
        timeout 120 "$app" --selftest > "$srcdir/selftest-nb.log" 2>&1 \
      || ! grep -q 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (Intel/i915), 0 verwaiste Pakete' "$srcdir/selftest-nb.log"; then
     cat "$srcdir/selftest-nb.log"
@@ -340,14 +341,14 @@ JSON
   fi
   if ! HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
        XDG_RUNTIME_DIR="$srcdir/run" PATH="$srcdir/stubs:$sysdemo/stubs:$PATH" XDG_DATA_DIRS="$share:/usr/local/share:/usr/share" \
-       DESKTOP_STUDIO_SYSTEM_ROOT="$sysdemo/root" \
-       DESKTOP_STUDIO_SELFTEST_ACCENT='#bf616a' DESKTOP_STUDIO_SELFTEST_APPEARANCE=light \
+       MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" \
+       MIKOS_COCKPIT_SELFTEST_ACCENT='#bf616a' MIKOS_COCKPIT_SELFTEST_APPEARANCE=light \
        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-       DESKTOP_STUDIO_DEFAULTS="$probe_defaults" \
-       DESKTOP_STUDIO_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
-       DESKTOP_STUDIO_SELFTEST_LAYOUT=fokus DESKTOP_STUDIO_SELFTEST_RESET=widget-style DESKTOP_STUDIO_SELFTEST_INSTALL=1 \
-       DESKTOP_STUDIO_SELFTEST_PROFILE=abend DESKTOP_STUDIO_SELFTEST_MISSING=saved:fehlt \
-       DESKTOP_STUDIO_SELFTEST_THEME="$exported" DESKTOP_STUDIO_CHANGE_ICONS="$srcdir/stubs/plasma-changeicons" \
+       MIKOS_COCKPIT_DEFAULTS="$probe_defaults" \
+       MIKOS_COCKPIT_SELFTEST_APPLY="$srcdir/home/Bilder/Mein Testbild.png" \
+       MIKOS_COCKPIT_SELFTEST_LAYOUT=fokus MIKOS_COCKPIT_SELFTEST_RESET=widget-style MIKOS_COCKPIT_SELFTEST_INSTALL=1 \
+       MIKOS_COCKPIT_SELFTEST_PROFILE=abend MIKOS_COCKPIT_SELFTEST_MISSING=saved:fehlt \
+       MIKOS_COCKPIT_SELFTEST_THEME="$exported" MIKOS_COCKPIT_CHANGE_ICONS="$srcdir/stubs/plasma-changeicons" \
        timeout 180 "$app" --selftest > "$out" 2>&1; then
     cat "$out"
     echo "mikos-cockpit: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
@@ -358,7 +359,7 @@ JSON
   if ! HOME="$srcdir/home" XDG_RUNTIME_DIR="$srcdir/run" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
        timeout 60 "$app" --hinweis --selftest > "$hin" 2>&1 \
      || ! grep -q 'Selbsttest Hinweis: geladen; ' "$hin" \
-     || grep -F 'qrc:/qt/qml/io/github/erebus04/desktopstudio/' "$hin"; then
+     || grep -F 'qrc:/qt/qml/io/github/erebus04/mikoscockpit/' "$hin"; then
     cat "$hin"
     echo "mikos-cockpit: Der Update-Hinweis lässt sich nicht laden (siehe oben)." >&2
     return 1
@@ -370,7 +371,7 @@ JSON
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
   # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.
-  if grep -F 'qrc:/qt/qml/io/github/erebus04/desktopstudio/' "$out" \
+  if grep -F 'qrc:/qt/qml/io/github/erebus04/mikoscockpit/' "$out" \
      | grep -vF 'Created graphical object was not placed in the graphics scene'; then
     echo "mikos-cockpit: QML meldet Fehler (siehe oben)." >&2
     return 1
@@ -560,9 +561,7 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
 }
 
 package() {
-  install -Dm755 "$srcdir/target/release/desktop-studio" "$pkgdir/usr/bin/mikos-cockpit"
-  # der frühere Befehl und der frühere Ordner der Werkzeuge bleiben als Verweise (ältere Skripte, Gewohnheit)
-  ln -s mikos-cockpit "$pkgdir/usr/bin/desktop-studio"
+  install -Dm755 "$srcdir/target/release/mikos-cockpit" "$pkgdir/usr/bin/mikos-cockpit"
   # Update-Hinweis: startet mit der Anmeldung in Plasma
   install -Dm644 "$_app/data/org.mikos.cockpit.hinweis.desktop" \
     "$pkgdir/etc/xdg/autostart/org.mikos.cockpit.hinweis.desktop"
@@ -576,7 +575,6 @@ package() {
   install -Dm755 "$_app/helper/system-aendern" "$pkgdir/usr/lib/mikos-cockpit/system-aendern"
   install -Dm755 "$_app/helper/bootmenue-lesen" "$pkgdir/usr/lib/mikos-cockpit/bootmenue-lesen"
   install -Dm644 "$_app/helper/hardware-regeln" "$pkgdir/usr/lib/mikos-cockpit/hardware-regeln"
-  ln -s mikos-cockpit "$pkgdir/usr/lib/desktop-studio"
   install -Dm644 "$_app/helper/org.mikos.cockpit.policy" \
     "$pkgdir/usr/share/polkit-1/actions/org.mikos.cockpit.policy"
 
@@ -586,9 +584,9 @@ package() {
   local lic="$pkgdir/usr/share/licenses/$pkgname" name version license dir f n word
   install -Dm644 "$_root/LICENSE" "$lic/LICENSE"
   install -dm755 "$lic/rust"
-  printf 'Rust-Bausteine in desktop-studio (Name, Fassung, Lizenz). Die Texte liegen in den Ordnern daneben.\n\n' > "$lic/rust/LISTE.txt"
+  printf 'Rust-Bausteine in mikos-cockpit (Name, Fassung, Lizenz). Die Texte liegen in den Ordnern daneben.\n\n' > "$lic/rust/LISTE.txt"
   while read -r name version license; do
-    [[ -n $name && $name != desktop-studio* ]] || continue
+    [[ -n $name && $name != mikos-cockpit* ]] || continue
     version=${version#v}
     [[ -n $license ]] || { echo "mikos-cockpit: Der Baustein $name $version nennt keine Lizenz." >&2; return 1; }
     for word in ${license//[()\/]/ }; do
@@ -612,7 +610,7 @@ package() {
         *) echo "mikos-cockpit: Für den Baustein $name $version liegt kein Lizenztext vor." >&2; return 1 ;;
       esac
     fi
-  done < <(_cargo tree --offline -p desktop-studio -e normal --prefix none --format '{p} {l}' \
+  done < <(_cargo tree --offline -p mikos-cockpit -e normal --prefix none --format '{p} {l}' \
              | sed -E 's/ \((proc-macro|\*|\/[^)]*)\)//g' | sort -u)
   find "$lic" -type d -exec chmod 755 {} + ; find "$lic" -type f -exec chmod 644 {} +
 }

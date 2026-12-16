@@ -15,7 +15,7 @@ der Git-Geschichte.)
 
 | Ordner | Inhalt |
 |---|---|
-| `apps/desktop-studio/` | **MikOS Cockpit** (Befehl `mikos-cockpit`; Rust, Kirigami): Aussehen, Software samt AppImages, System, Drucker, Vela – siehe [apps/desktop-studio/README.md](apps/desktop-studio/README.md) |
+| `apps/mikos-cockpit/` | **MikOS Cockpit** (Befehl `mikos-cockpit`; Rust, Kirigami): Aussehen, Software samt AppImages, System, Drucker, Vela – siehe [apps/mikos-cockpit/README.md](apps/mikos-cockpit/README.md) |
 | `packages/mikos-cockpit/` | Paket der App |
 | `packages/mikos-settings/` | Branding, Plymouth-Theme, Global Theme, Werkzeuge `mikos-update`, `mikos-look`, `mikos-apply`, `mikos-info`, fish mit fastfetch |
 | `packages/mikos-desktop/` | Meta-Paket: Plasma (ohne Discover), Design, Standardsoftware, Drucken, Firewall |

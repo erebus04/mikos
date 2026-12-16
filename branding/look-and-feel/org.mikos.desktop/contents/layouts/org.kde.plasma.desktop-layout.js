@@ -1,5 +1,5 @@
 // MikOS-Standardlayout: eine schwebende Leiste unten, passt auf jede Bildschirmgröße.
-// Weitere Layouts (z. B. für 5120x1440) bringt Desktop Studio mit.
+// Weitere Layouts (z. B. für 5120x1440) bringt MikOS Cockpit mit.
 
 var bar = new Panel;
 bar.location = "bottom";

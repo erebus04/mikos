@@ -1,0 +1,89 @@
+name: Prüfen
+
+# Schnelle Prüfung bei jeder Änderung (seit der Gesamtprüfung vom 16.12.2026): Skripte, Erzeuger für Symbole
+# und Farbschemas, Tests und clippy für MikOS Cockpit, die QML-Seiten. Ist alles in Ordnung, stößt der Lauf
+# den Paketbau in erebus04/mikos-repo an – dafür braucht er das Secret MIKOS_REPO_TOKEN (ein Token mit dem
+# Recht „Actions: Read and write“ für mikos-repo). Fehlt es, bemerkt der Paketbau die Änderung bei seinem
+# nächsten Lauf nach Zeitplan (alle 6 Stunden) oder wenn man ihn von Hand startet.
+# Keine fremden Bausteine außer actions/cache von GitHub selbst.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pruefen-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    name: Skripte, Erzeuger, Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: archlinux:base-devel
+    steps:
+      - name: Werkzeuge und Quelltext
+        run: |
+          pacman -Syu --noconfirm --needed git rust shellcheck python qt6-base qt6-declarative > /dev/null
+          git clone -q "https://github.com/${GITHUB_REPOSITORY}" /mikos
+          git -C /mikos -c advice.detachedHead=false checkout -q "${GITHUB_SHA}"
+          cp /mikos/apps/mikos-cockpit/Cargo.lock "$GITHUB_WORKSPACE/Cargo.lock"
+      - name: Skripte (shellcheck)
+        run: |
+          cd /mikos
+          # SC1111: deutsche Anführungszeichen in Meldungen sind gewollt
+          shellcheck -S warning -e SC1111 bin/* system/firstboot system/installer-setup system/branding system/menue-ausblenden \
+            iso/build.sh iso/lib/*.sh iso/overlay/airootfs/usr/local/bin/* packages/mikos-sddm/sddm-hintergrund \
+            apps/mikos-cockpit/helper/system-aendern apps/mikos-cockpit/helper/bootmenue-lesen apps/mikos-cockpit/helper/snapshots-lesen
+          for f in packages/*/PKGBUILD packages/*/*.install; do bash -n "$f"; done
+      - name: Erzeuger für Symbole und Farbschemas
+        run: |
+          cd /mikos
+          python3 branding/symbole/erzeugen.py /tmp/symbole
+          python3 branding/color-schemes/erzeugen.py > /dev/null
+          git -c safe.directory=/mikos diff --quiet -- branding/color-schemes \
+            || { echo "Die Farbschemas im Repo sind nicht die, die erzeugen.py schreibt."; exit 1; }
+      - name: Zwischenspeicher für Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            /cargo/registry
+            /cargo/git
+            /ziel
+          key: pruefen-${{ hashFiles('Cargo.lock') }}
+          restore-keys: pruefen-
+      - name: MikOS Cockpit – Tests und clippy
+        env:
+          CARGO_HOME: /cargo
+          CARGO_TARGET_DIR: /ziel
+        run: |
+          cd /mikos/apps/mikos-cockpit
+          cargo test --locked -p mikos-cockpit-core
+          cargo clippy --locked -p mikos-cockpit-core --all-targets -- -D warnings
+      - name: QML-Seiten (Schreibweise)
+        run: |
+          # Warnungen zu Bausteinen, die erst das Programm anmeldet, sind hier ohne Belang; Fehler in der
+          # Schreibweise meldet qmllint ohne „Warning“ davor.
+          for d in /mikos/apps/mikos-cockpit/app/qml /mikos/branding/sddm/mikos; do
+            cd "$d"
+            /usr/lib/qt6/bin/qmllint ./*.qml > /tmp/qml.txt 2>&1 || true
+            if grep -E '^[^ ]+\.qml:[0-9]+:[0-9]+: ' /tmp/qml.txt | grep -v '^Warning'; then exit 1; fi
+          done
+      - name: Paketbau anstoßen
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.MIKOS_REPO_TOKEN }}
+        run: |
+          if [[ -z "$TOKEN" ]]; then
+            echo "::notice::Kein Secret MIKOS_REPO_TOKEN – der Paketbau startet nach seinem Zeitplan oder von Hand."
+            exit 0
+          fi
+          code=$(curl -sS -o /tmp/antwort.txt -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" \
+            https://api.github.com/repos/erebus04/mikos-repo/actions/workflows/build.yml/dispatches -d '{"ref":"main"}')
+          if [[ "$code" == 204 ]]; then echo "Paketbau angestoßen."; else echo "::warning::Der Paketbau ließ sich nicht anstoßen (Antwort $code)."; cat /tmp/antwort.txt; fi

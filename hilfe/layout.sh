@@ -6,9 +6,9 @@
 #   curl -sL https://raw.githubusercontent.com/erebus04/mikos/main/hilfe/layout.sh | bash
 set -u
 log="$HOME/layout.log"
-pkill -x mikos-cockpit; pkill -x desktop-studio 2> /dev/null && sleep 1
+pkill -x mikos-cockpit 2> /dev/null && sleep 1
 echo ">>> MikOS Cockpit startet. Bitte JETZT auf „System“ klicken – nach 25 Sekunden endet es von selbst."
-QT_LOGGING_RULES='qt.quick.layouts.debug=true' DESKTOP_STUDIO_DEBUG=1 timeout -k 1 25 mikos-cockpit < /dev/null 2>&1 | tail -n 6000 > "$log"
+QT_LOGGING_RULES='qt.quick.layouts.debug=true' MIKOS_COCKPIT_DEBUG=1 timeout -k 1 25 mikos-cockpit < /dev/null 2>&1 | tail -n 6000 > "$log"
 clear
 echo "== Umgebung =="
 echo "Sitzung: ${XDG_SESSION_TYPE:-?} · Stil: $(kreadconfig6 --group KDE --key widgetStyle 2> /dev/null) · Schrift: $(kreadconfig6 --group General --key font 2> /dev/null | cut -d, -f1-2)"

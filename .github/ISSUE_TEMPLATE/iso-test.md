@@ -54,7 +54,7 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] `sudo pacman -Syu` geht mit dem eigenen Passwort
 
 ### E. MikOS
-- [ ] Desktop Studio startet; Seite System: Kernel linux (läuft) und linux-lts (LTS), Bootmenü gelesen
+- [ ] MikOS Cockpit startet; Seite System: Kernel linux (läuft) und linux-lts (LTS), Bootmenü gelesen
 - [ ] Seite System, Karte „Hardware und Treiber“: nichts rot (in der VM: „VMware: Gastwerkzeuge“ eingerichtet)
 - [ ] Notebook: WLAN und Bluetooth gehen; Ton aus den Lautsprechern; Helligkeitstasten; Zuklappen und Aufwachen
 - [ ] Notebook: Fingerabdruck in den Systemeinstellungen (Benutzer) angelernt; `sudo -k; sudo true` nimmt den Finger an

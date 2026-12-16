@@ -10,10 +10,6 @@ set -euo pipefail
 FIRST_LOGIN=0
 if [[ "${1:-}" == "--first-login" ]]; then
   FIRST_LOGIN=1; set --
-  # Bringt ein anderes Paket doch eigene Voreinstellungen für neue Benutzer mit (früher bei CachyOS:
-  # cachyos-kde-settings), stammt auch die Leiste von dort; dann einmal das MikOS-Layout herstellen.
-  # Beim ersten Anmelden geht dabei nichts verloren.
-  if pacman -Qq cachyos-kde-settings >/dev/null 2>&1; then set -- --layout; fi
 fi
 case "${1:-}" in
   ""|--layout) ;;
@@ -64,7 +60,6 @@ done
 # Diese Kopien legt mikos-look selbst an (für Flatpak). Gesichert werden sie nur, wenn sie vom
 # installierten Stand abweichen, also von Hand oder von einem anderen Skript stammen.
 fresh() { [[ -e "$1" ]] && diff -rq "$1" "$2" >/dev/null 2>&1; }
-T="/usr/share/themes/$GTK_THEME_NAME"
 # Bis zum 15.12.2026 (abends) legte mikos-look das GTK-Theme als Kopie nach ~/.themes, damit Flatpak-Programme es
 # sehen. Bei Breeze ging das schief: Die Kopie hat Vorrang vor dem System, und ihre dunkle Fassung verweist auf
 # ../../Breeze-Dark, das es in ~/.themes nicht gab – GTK-Programme zeigten im dunklen Modus nur noch Text.
@@ -94,7 +89,7 @@ if ((FIRST_LOGIN)); then
 fi
 
 echo "==> Plasma-Design (mikos-settings $(pacman -Q mikos-settings 2>/dev/null | cut -d' ' -f2), mikos-stil $(pacman -Q mikos-stil 2>/dev/null | cut -d' ' -f2))"
-# Eine eigene Akzentfarbe (Systemeinstellungen oder Desktop Studio) rechnet Plasma in jedes
+# Eine eigene Akzentfarbe (Systemeinstellungen oder MikOS Cockpit) rechnet Plasma in jedes
 # Farbschema ein. Zum Auslieferungszustand gehört die Farbe des Schemas selbst.
 kwriteconfig6 --file kdeglobals --group General --key AccentColor --delete 2>/dev/null || true
 if [[ "${1:-}" == "--layout" ]]; then

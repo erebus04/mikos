@@ -3,16 +3,21 @@
 # zurücksetzen. Gehört zum Paket mikos-sddm; MikOS Cockpit ruft es über pkexec auf (Regel
 # org.mikos.sddm-hintergrund, Anmeldung als Verwalter).
 #
-#   sddm-hintergrund setzen BILD     Bild (PNG, JPEG, WebP, höchstens 50 MB) übernehmen
-#   sddm-hintergrund zuruecksetzen   wieder der Hintergrund von MikOS
+#   sddm-hintergrund setzen BILD        Bild (PNG, JPEG, WebP, höchstens 50 MB) übernehmen
+#   sddm-hintergrund zuruecksetzen      wieder der Hintergrund von MikOS
+#   sddm-hintergrund groesse WERT       Größe der Anzeige: 0.5 bis 2 (1 = wie von MikOS berechnet), „standard“ hebt sie auf
 #
 # Das Bild wird nach /var/lib/mikos-sddm kopiert – SDDM läuft als eigener Benutzer und kann
 # Bilder im Benutzerordner nicht lesen. Geprüft wird die Kopie: Größe und Format (an den
 # ersten Bytes: PNG, JPEG, WebP); was nicht passt, wird verworfen. Eingetragen wird es in configs/mikos.conf.user im
 # Theme-Ordner: SDDM liest zur Konfigurationsdatei eines Themes eine gleichnamige Datei mit
 # „.user“ und lässt deren Werte vorgehen (so macht es auch die Einstellungsseite von KDE). Die
-# Dateien des Pakets bleiben unverändert.
+# Dateien des Pakets bleiben unverändert. Die Datei schreibt das Werkzeug jedes Mal vollständig aus dem, was gilt
+# (Hintergrund und Größe) – eine Änderung am einen lässt das andere stehen (bis zum 16.12.2026 ging die Größe
+# beim Setzen des Hintergrunds verloren).
 set -euo pipefail
+export LC_ALL=C
+export PATH=/usr/bin
 
 readonly THEME=/usr/share/sddm/themes/mikos
 readonly CONF="$THEME/configs/mikos.conf.user"
@@ -37,6 +42,28 @@ read_as_caller() {
 [[ $EUID -eq 0 ]] || fail "braucht Verwalterrechte (Aufruf über pkexec)"
 [[ -d $THEME/configs ]] || fail "Der Anmeldebildschirm von MikOS ist nicht installiert ($THEME fehlt)"
 
+# Was gerade gilt: der übernommene Hintergrund (Datei in $DIR) und die Größe (aus der .user-Datei)
+bild_jetzt() { local f; for f in "$DIR"/hintergrund.png "$DIR"/hintergrund.jpg "$DIR"/hintergrund.webp; do [[ -f $f ]] && { echo "$f"; return 0; }; done; return 0; }
+gueltige_groesse() { [[ $1 =~ ^(0\.[5-9][0-9]?|1(\.[0-9]{1,2})?|2(\.0{1,2})?)$ ]]; }
+groesse_jetzt() {
+  local g=""
+  [[ -f $CONF ]] && g=$(awk -F= '/^\[/ { s = ($0 == "[Layout]") } s && $1 ~ /^[[:space:]]*scale[[:space:]]*$/ { gsub(/[[:space:]"]/, "", $2); print $2; exit }' "$CONF")
+  if [[ -n $g ]] && gueltige_groesse "$g"; then echo "$g"; fi
+  return 0
+}
+# Schreibt die .user-Datei neu – oder entfernt sie, wenn nichts Eigenes gilt.
+schreiben() {  # <Bild oder leer> <Größe oder leer>
+  local bild=$1 groesse=$2
+  if [[ -z $bild && -z $groesse ]]; then rm -f -- "$CONF"; return 0; fi
+  {
+    echo "; Von MikOS Cockpit eingetragen (Hintergrund, Größe). Löschen stellt die Vorgaben von MikOS wieder her."
+    [[ -z $bild ]] || printf '[LoginScreen]\nbackground = "%s"\n\n[LockScreen]\nbackground = "%s"\n\n' "$bild" "$bild"
+    [[ -z $groesse ]] || printf '[Layout]\nscale = %s\n' "$groesse"
+  } > "$CONF.neu"
+  chmod 644 -- "$CONF.neu"
+  mv -- "$CONF.neu" "$CONF"
+}
+
 case "${1:-}" in
   setzen)
     [[ $# -eq 2 ]] || fail "Aufruf: sddm-hintergrund setzen BILD"
@@ -57,22 +84,32 @@ case "${1:-}" in
       52494646????????57454250) ext=webp ;;
       *) fail "Nur Bilder im Format PNG, JPEG oder WebP." ;;
     esac
+    groesse=$(groesse_jetzt)
     chmod 644 -- "$tmp"
     rm -f -- "$DIR"/hintergrund.*
     mv -- "$tmp" "$DIR/hintergrund.$ext"
-    {
-      echo "; Vom Benutzer gewählter Hintergrund (MikOS Cockpit). Löschen stellt den von MikOS wieder her."
-      printf '[LoginScreen]\nbackground = "%s"\n\n[LockScreen]\nbackground = "%s"\n' "$DIR/hintergrund.$ext" "$DIR/hintergrund.$ext"
-    } > "$CONF.neu"
-    chmod 644 -- "$CONF.neu"
-    mv -- "$CONF.neu" "$CONF"
+    schreiben "$DIR/hintergrund.$ext" "$groesse"
     echo "$DIR/hintergrund.$ext"
     ;;
   zuruecksetzen)
     [[ $# -eq 1 ]] || fail "Aufruf: sddm-hintergrund zuruecksetzen"
-    rm -f -- "$CONF" "$DIR"/hintergrund.*
+    trap 'rm -f -- "$CONF.neu"' EXIT
+    groesse=$(groesse_jetzt)
+    rm -f -- "$DIR"/hintergrund.*
+    schreiben "" "$groesse"
+    ;;
+  groesse)
+    [[ $# -eq 2 ]] || fail "Aufruf: sddm-hintergrund groesse WERT|standard"
+    trap 'rm -f -- "$CONF.neu"' EXIT
+    if [[ $2 == standard ]]; then
+      schreiben "$(bild_jetzt)" ""
+    else
+      gueltige_groesse "$2" || fail "Die Größe muss zwischen 0.5 und 2 liegen (zum Beispiel 0.8), mit Punkt geschrieben."
+      schreiben "$(bild_jetzt)" "$2"
+    fi
+    echo "Größe: ${2}"
     ;;
   *)
-    fail "Aufruf: sddm-hintergrund setzen BILD | zuruecksetzen"
+    fail "Aufruf: sddm-hintergrund setzen BILD | zuruecksetzen | groesse WERT|standard"
     ;;
 esac

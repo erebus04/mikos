@@ -12,7 +12,7 @@ Haftung, soweit das Gesetz das zulässt – siehe Abschnitte 15 und 16 der [GPL]
 
 | Was | Lizenz |
 |---|---|
-| Alles in diesem Repo, soweit unten nichts anderes steht: Skripte, Paketbeschreibungen, ISO-Profil, Desktop Studio, Dokumentation, Logo und Wortmarke als Bilddateien | [GPL-3.0-or-later](../LICENSE) |
+| Alles in diesem Repo, soweit unten nichts anderes steht: Skripte, Paketbeschreibungen, ISO-Profil, MikOS Cockpit, Dokumentation, Logo und Wortmarke als Bilddateien | [GPL-3.0-or-later](../LICENSE) |
 | Wallpaper „MikOS Gipfel“ (`branding/wallpaper/MikOS`) | [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt) |
 
 Copyright © 2026 erebus04 und Mitwirkende. Große Teile sind mit Unterstützung einer KI (Claude)
@@ -30,10 +30,10 @@ wenn es nicht MikOS ist – wer eine Abwandlung verteilt, gibt ihr bitte einen e
 |---|---|---|
 | `iso/` | Das ISO-Profil entsteht beim Bau aus dem Profil `releng` von [archiso](https://gitlab.archlinux.org/archlinux/archiso) (dem Profil des offiziellen Arch-ISO); `iso/lib/prepare-profile.sh` ändert es, die Dateien unter `iso/overlay` – darunter der Installer `mikos-installieren` – sind eigene. | GPL-3.0-or-later (archiso) |
 | `system/branding`, `system/zz-mikos-branding.hook` | Eigener Code nach dem Vorbild von [cachyos-hooks](https://github.com/CachyOS/cachyos-hooks): ein pacman-Hook trägt den Namen des Systems ein. | – (kein Code übernommen) |
-| `apps/desktop-studio/helper/hardware-regeln` | Eigene Regeln nach dem Vorbild der Profile von [chwd](https://github.com/CachyOS/chwd). Übernommen sind zwei Gerätelisten: die Broadcom-WLAN-Chips für den Treiber `wl` (`profiles/pci/network_drivers`) und die Fingerabdruck-Leser (`ids/fprint.ids`, dort nach fprint.freedesktop.org). | GPL-3.0 (chwd) |
+| `apps/mikos-cockpit/helper/hardware-regeln` | Eigene Regeln nach dem Vorbild der Profile von [chwd](https://github.com/CachyOS/chwd). Übernommen sind zwei Gerätelisten: die Broadcom-WLAN-Chips für den Treiber `wl` (`profiles/pci/network_drivers`) und die Fingerabdruck-Leser (`ids/fprint.ids`, dort nach fprint.freedesktop.org). | GPL-3.0 (chwd) |
 | `packages/mikos-vela/PKGBUILD` | Abgewandelt aus `packaging/arch/PKGBUILD` von [Vela](https://github.com/vela-desktop/vela). | GPL-3.0-or-later |
 | `branding/color-schemes/MikOSDark.colors`, `MikOSLight.colors` und die Farben des Designs | Eigene Farbschemas (Quelle: `erzeugen.py` im selben Ordner). Der Aufbau der Datei ist der von KDE-Farbschemas ([Breeze](https://invent.kde.org/plasma/breeze)); die Meldungsfarben stammen aus der Palette [Nord](https://www.nordtheme.com) von Arctic Ice Studio und Sven Greb, teils aufgehellt oder abgedunkelt, damit der Kontrast reicht. | GPL-3.0-or-later; Nord: MIT |
-| `apps/desktop-studio` | Eigener Code. Nennt Dateinamen aus dem Paket `archlinux-wallpaper`, enthält aber keine Bilder daraus. Vorgänger in Python: das Repo `erebus04/Linux` (am 15.12.2026 gelöscht). Anregung für den Aufbau: [Soplos Theme Manager](https://github.com/SoplosLinux/soplos-theme-manager-3.0) (kein Code übernommen). | – |
+| `apps/mikos-cockpit` | Eigener Code. Nennt Dateinamen aus dem Paket `archlinux-wallpaper`, enthält aber keine Bilder daraus. Vorgänger in Python: das Repo `erebus04/Linux` (am 15.12.2026 gelöscht). Anregung für den Aufbau: [Soplos Theme Manager](https://github.com/SoplosLinux/soplos-theme-manager-3.0) (kein Code übernommen). | – |
 
 ### Forks, aus denen Pakete gebaut werden
 
@@ -53,7 +53,7 @@ Verteilt werden sie über [erebus04/mikos-repo](https://github.com/erebus04/miko
 | Paket | Quelltext | Lizenz |
 |---|---|---|
 | `mikos-settings`, `mikos-desktop`, `mikos-boot` | dieses Repo | GPL-3.0-or-later; das Wallpaper in `mikos-settings` CC-BY-SA-4.0 |
-| `mikos-cockpit` (die App MikOS Cockpit) | dieses Repo, `apps/desktop-studio` | GPL-3.0-or-later. Eingebaut sind Rust-Bausteine unter MIT, Apache-2.0, Zlib, Unlicense und Unicode-3.0 (darunter [cxx-qt](https://github.com/KDAB/cxx-qt) und [cxx](https://github.com/dtolnay/cxx)); ihre Lizenztexte liegen im Paket unter `/usr/share/licenses/mikos-cockpit`. Qt und KDE Frameworks (LGPL) werden zur Laufzeit vom System geladen und sind nicht Teil des Pakets. |
+| `mikos-cockpit` (die App MikOS Cockpit) | dieses Repo, `apps/mikos-cockpit` | GPL-3.0-or-later. Eingebaut sind Rust-Bausteine unter MIT, Apache-2.0, Zlib, Unlicense und Unicode-3.0 (darunter [cxx-qt](https://github.com/KDAB/cxx-qt) und [cxx](https://github.com/dtolnay/cxx)); ihre Lizenztexte liegen im Paket unter `/usr/share/licenses/mikos-cockpit`. Qt und KDE Frameworks (LGPL) werden zur Laufzeit vom System geladen und sind nicht Teil des Pakets. |
 | `mikos-symbole` | Eigene Zeichnungen (`branding/symbole/`, `branding/zeiger/`), abgeleitet aus dem Gipfel-Logo; die Namenslisten nennen nur die Symbolnamen von breeze-icons, keine Zeichnungen daraus. Die Buchstaben „2“ und „He“ im Helium-Symbol sind Umrisse aus der Schrift [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1). Das Helium-Symbol ist ein eigener Entwurf und nicht das Logo des Helium-Projekts. | GPL-3.0-or-later |
 | `mikos-stil` | Plasma-Stil „MikOS“. Die Grafiken sind unveränderte Kopien der deckenden Flächen aus dem Plasma-Stil Breeze ([libplasma](https://invent.kde.org/plasma/libplasma), KDE Visual Design Group), beim Paketbau aus dem installierten libplasma übernommen; `HERKUNFT.md` im Paket nennt die Fassung. | LGPL-2.0-or-later (Grafiken), GPL-3.0-or-later (Rest) |
 | `mikos-sddm` | Eigenes SDDM-Theme „mikos“ (`branding/sddm/mikos`, seit 15.12.2026; vorher der Fork von SilentSDDM). Der Hintergrund ist das Gipfel-Motiv von MikOS. Die Schrift Inter und die Bildschirmtastatur (Qt Virtual Keyboard) kommen als Arch-Pakete dazu und sind nicht Teil des Pakets. | GPL-3.0-or-later |

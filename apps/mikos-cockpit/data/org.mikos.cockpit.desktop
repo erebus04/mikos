@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MikOS Cockpit
+GenericName=Aussehen, Software und System
+Comment=Aussehen des Desktops, Software und System von MikOS verwalten
+Exec=mikos-cockpit
+Icon=mikos-cockpit
+Terminal=false
+Categories=Qt;KDE;Settings;DesktopSettings;
+Keywords=Cockpit;MikOS Cockpit;Theme;Design;Wallpaper;Hintergrund;Layout;Leiste;Software;Apps;Installieren;System;Kernel;Drucker;MikOS;
+StartupWMClass=mikos-cockpit

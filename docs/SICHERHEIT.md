@@ -1,7 +1,7 @@
 # Sicherheit von MikOS Cockpit
 
 Stand: 11.12.2026, Fassung 0.17. Durchgesehen wurden der ganze Quelltext der App
-(`apps/desktop-studio`), das Werkzeug für den Anmeldebildschirm (`packages/mikos-sddm`) und die
+(`apps/mikos-cockpit`), das Werkzeug für den Anmeldebildschirm (`packages/mikos-sddm`) und die
 Rust-Bausteine, die eingebaut werden. Diese Datei hält fest, wovor die App sich schützt, wo sie
 Systemrechte braucht und was bewusst offen bleibt. Bei jeder neuen Stelle mit Systemrechten oder
 fremden Dateien wird sie fortgeschrieben.
@@ -29,7 +29,7 @@ Werkzeug, das nur die Liste der Snapshots liest.
 | Theme/Profil: Fehlendes nachinstallieren | `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar <Pakete>` | Pakete kommen aus einer festen Liste oder aus `pacman -Fqx` zu Dateinamen; jeder Name muss wie ein Paketname aussehen (Kleinbuchstaben, Ziffern, `@._+-`, nicht mit `-` oder `.` am Anfang) – Optionen lassen sich so nicht einschleusen |
 | System: Snapshots lesen (0.13) | `pkexec /usr/lib/mikos-cockpit/snapshots-lesen` | nimmt keine Argumente, führt nur `snapper --jsonout -c root list` aus. Polkit-Regel `org.mikos.cockpit.snapshots`: ohne Passwort, aber nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`, sonst `no`) – die Liste nennt Zeitpunkte und Paketbefehle, nichts Vertrauliches |
 | System: Bootmenü lesen (0.17) | `pkexec /usr/lib/mikos-cockpit/bootmenue-lesen` | nur, wenn der Benutzer limine.conf nicht selbst lesen darf (EFI-Partition meist nur für root). Nimmt keine Argumente; gibt nur die Einstellungen oben (`timeout`, `default_entry`, `remember_last_entry`), die Namen der Einträge der ersten beiden Ebenen und die Kennungen der Kernel aus – keine Kernel-Parameter, keine Pfade. Polkit-Regel `org.mikos.cockpit.bootmenue`: ohne Passwort, nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`) |
-| System: ändern (0.13) | `pkexec /usr/lib/mikos-cockpit/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.cockpit.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts`/`lqx` (fest auf linux, linux-lts bzw. linux-lqx abgebildet – Arch, 0.18; Liquorix siehe unten), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Hardware (0.18, statt der festen Liste der Grafikpakete) nur Regeln aus `hardware-regeln` neben dem Werkzeug – die Datei muss dem ausführenden Benutzer (root) gehören und darf für andere nicht schreibbar sein; Paketnamen und Dienste daraus werden noch einmal geprüft; feste Aktionen nur `nvidia-kms`, `broadcom-wl` und `fprint-sudo` (pam_fprintd als `sufficient` vor den übrigen auth-Zeilen von /etc/pam.d/sudo, Kopie davor unter /var/lib/desktop-studio; erst nach dem Installieren von fprintd); Druckpakete nur aus einer festen Liste (0.15); Drucker einrichten nur mit `dnssd://…._ipp(s)._tcp.local/?uuid=<UUID>` (wie die Suche im Netz sie liefert) und `lpadmin -m everywhere` (ohne Treiber), Druckernamen nur aus Buchstaben, Ziffern, `-` und `_`, nicht mit `-` am Anfang, kein Überschreiben eines vorhandenen Druckers; Vela nur das feste Paket `mikos-vela`, ohne Argumente, Entfernen nicht, solange `vela-compositor` läuft (0.16); Aktualisieren nur `pacman -Syu` und `flatpak --system update`, ohne Argumente (0.17); Bootmenü nur für die drei bekannten Kernel, nur mit den Limine-Werkzeugen, nicht bei eingetragener Prüfsumme der limine.conf (0.17); Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Energie (0.27): `energie` nur `tlp` oder `standard` (feste Pakete tlp, tlp-pd, power-profiles-daemon); `ladegrenze` nur Zahlen (Stopp 50–99, Start darunter) oder `aus`, nur wenn der Kernel am Akku eine Grenze anbietet, geschrieben wird allein `/etc/tlp.d/50-mikos-cockpit.conf` (eine fremde Datei dieses Namens bleibt unangetastet); `vollladen` ohne Argumente. Pakete ohne `-y` (keine halbe Aktualisierung) |
+| System: ändern (0.13) | `pkexec /usr/lib/mikos-cockpit/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.cockpit.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts`/`lqx` (fest auf linux, linux-lts bzw. linux-lqx abgebildet – Arch, 0.18; Liquorix siehe unten), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Hardware (0.18, statt der festen Liste der Grafikpakete) nur Regeln aus `hardware-regeln` neben dem Werkzeug – die Datei muss dem ausführenden Benutzer (root) gehören und darf für andere nicht schreibbar sein; Paketnamen und Dienste daraus werden noch einmal geprüft; feste Aktionen nur `nvidia-kms`, `broadcom-wl` und `fprint-sudo` (pam_fprintd als `sufficient` vor den übrigen auth-Zeilen von /etc/pam.d/sudo, Kopie davor unter /var/lib/mikos-cockpit; erst nach dem Installieren von fprintd); Druckpakete nur aus einer festen Liste (0.15); Drucker einrichten nur mit `dnssd://…._ipp(s)._tcp.local/?uuid=<UUID>` (wie die Suche im Netz sie liefert) und `lpadmin -m everywhere` (ohne Treiber), Druckernamen nur aus Buchstaben, Ziffern, `-` und `_`, nicht mit `-` am Anfang, kein Überschreiben eines vorhandenen Druckers; Vela nur das feste Paket `mikos-vela`, ohne Argumente, Entfernen nicht, solange `vela-compositor` läuft (0.16); Aktualisieren nur `pacman -Syu` und `flatpak --system update`, ohne Argumente (0.17); Bootmenü nur für die drei bekannten Kernel, nur mit den Limine-Werkzeugen, nicht bei eingetragener Prüfsumme der limine.conf (0.17); Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Energie (0.27): `energie` nur `tlp` oder `standard` (feste Pakete tlp, tlp-pd, power-profiles-daemon); `ladegrenze` nur Zahlen (Stopp 50–99, Start darunter) oder `aus`, nur wenn der Kernel am Akku eine Grenze anbietet, geschrieben wird allein `/etc/tlp.d/50-mikos-cockpit.conf` (eine fremde Datei dieses Namens bleibt unangetastet); `vollladen` ohne Argumente. Pakete ohne `-y` (keine halbe Aktualisierung) |
 | Anmeldebildschirm | `pkexec /usr/lib/mikos/sddm-hintergrund setzen BILD` bzw. `zuruecksetzen` | Pfad des Werkzeugs aus den Vorgaben von MikOS; die App nimmt es nur, wenn es ein absoluter Pfad zu einer Datei ist, die nur ihr Besitzer ändern darf. Die Polkit-Regel `org.mikos.sddm-hintergrund` gilt nur für genau dieses Programm (`auth_admin_keep`) |
 
 `pacman` wird nie über die Shell aufgerufen; alle Befehle laufen mit getrennten Argumenten
@@ -89,13 +89,13 @@ eingebaut; das Symbol des Starters aus den Vorgaben darf nur Buchstaben, Ziffern
   den Paket-Zwischenspeicher, `/var/log/pacman.log` (vom Ende höchstens 8 MB), dazu `pacman -Q`,
   `-Qdtq`, `-Qi` und `snapper list` (nur wenn der Benutzer darf). `checkupdates` läuft nur auf
   Knopfdruck; es lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System.
-- Umgebungsvariablen für Tests (`DESKTOP_STUDIO_DEFAULTS`, `DESKTOP_STUDIO_CHANGE_ICONS`,
-  `DESKTOP_STUDIO_SYSTEM_ROOT`, `DESKTOP_STUDIO_SELFTEST_*`) wirken nur für den Benutzer, der sie
+- Umgebungsvariablen für Tests (`MIKOS_COCKPIT_DEFAULTS`, `MIKOS_COCKPIT_CHANGE_ICONS`,
+  `MIKOS_COCKPIT_SYSTEM_ROOT`, `MIKOS_COCKPIT_SELFTEST_*`) wirken nur für den Benutzer, der sie
   setzt, und führen zu keinem Recht, das er nicht schon hat. Die Selbsttest-Abläufe laufen nur
   mit `--selftest`. Zeigen die Vorgaben auf andere Werkzeuge (`SYSTEM_TOOL_DIR`, nur über
-  `DESKTOP_STUDIO_DEFAULTS` möglich), fragt pkexec für diese nach der allgemeinen Regel – mit
+  `MIKOS_COCKPIT_DEFAULTS` möglich), fragt pkexec für diese nach der allgemeinen Regel – mit
   Passwort und ihrem Pfad in der Abfrage; das kann der Benutzer auch ohne die App.
-- `system-aendern` kennt einen Testschalter (`DESKTOP_STUDIO_OHNE_SNAPSHOT=1`, für die Probe im
+- `system-aendern` kennt einen Testschalter (`MIKOS_COCKPIT_OHNE_SNAPSHOT=1`, für die Probe im
   Container ohne Btrfs). Er wirkt nur, wenn das Werkzeug **nicht** über pkexec läuft – also nur für
   root selbst; pkexec gibt solche Variablen ohnehin nicht weiter.
 - Der Bericht für die Fehlersuche (`--report`, „Bericht kopieren“) enthält keine Pfade aus dem
@@ -124,7 +124,7 @@ Aktualisierungen vor ([DEPENDABOT.md](DEPENDABOT.md)); beim Paketbau sind die Fa
   Theme-Archive deshalb nur aus Quellen einspielen, denen man traut – wie bei jedem Theme aus dem
   Netz. Themes aus dem KDE-Store lädt die App bewusst nicht (sie können Code mitbringen).
 - **`LAYOUT_COMMAND` und `APPLY_COMMAND`** aus den Vorgaben werden ausgeführt. Die Vorgaben-Datei
-  gehört root (`/usr/share/mikos/defaults.conf`); eine andere über `DESKTOP_STUDIO_DEFAULTS`
+  gehört root (`/usr/share/mikos/defaults.conf`); eine andere über `MIKOS_COCKPIT_DEFAULTS`
   betrifft nur den, der sie setzt.
 
 ## Chaotic-AUR: zusätzliche Paketquelle auf Wunsch (0.19)
@@ -189,7 +189,7 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
 - **Keine halbe Aktualisierung:** Beim Eintragen lädt das Werkzeug nur die Paketliste von
   liquorix.net (eigene kurze pacman-Konfiguration), nicht alle Listen.
 - **Rückweg:** Mit dem Kernel trägt das Werkzeug Quelle und Schlüssel wieder aus – den Schlüssel
-  nur, wenn es ihn selbst geholt hat (`/var/lib/desktop-studio/liquorix-schluessel`). Eine von Hand
+  nur, wenn es ihn selbst geholt hat (`/var/lib/mikos-cockpit/liquorix-schluessel`). Eine von Hand
   eingetragene Quelle fasst es nicht an.
 - Vor dem Eintragen legt das Werkzeug selbst einen Snapshot an (Quelle und Schlüssel sind keine
   Paketvorgänge, snap-pac sähe sie nicht).
@@ -243,7 +243,7 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   in limine.conf (`default_entry: 2`, `remember_last_entry: no`) und eine Zeile in
   /etc/default/limine (`BOOT_ORDER`). Kernel-Parameter (`KERNEL_CMDLINE`) fasst es nicht an.
 - **Die EFI-Partition erfasst kein Snapshot.** Deshalb vorher eine Kopie von limine.conf und
-  /etc/default/limine unter /var/lib/desktop-studio (und ein Snapshot für /etc). Nach dem Eintragen
+  /etc/default/limine unter /var/lib/mikos-cockpit (und ein Snapshot für /etc). Nach dem Eintragen
   prüft das Werkzeug, ob der gewählte Kernel oben steht und die Einstellungen stimmen; sonst stellt
   es BOOT_ORDER und die beiden Zeilen wieder her und lässt `limine-update` das Menü neu schreiben.
   Eine alte limine.conf kopiert es bewusst nicht zurück: Sie enthält Prüfsummen (BLAKE2) der
