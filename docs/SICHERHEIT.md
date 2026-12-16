@@ -316,7 +316,9 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   vergleicht der Hinweis einmal in der Minute fünf Zeitstempel (Paketdatenbank, Flatpak- und
   AppImage-Ordner) und sucht nur neu, wenn sich dort etwas geändert hat und es eine Minute ruhig
   war – so verschwindet das Symbol nach einem Update von selbst.
-- **Höchstens einmal je Sitzung** (Socket unter `$XDG_RUNTIME_DIR`); abschaltbar über das Menü
+- **Immer sichtbar (seit 0.32.3):** zwei Pfeile, wenn alles aktuell ist, mit Punkt und einer Meldung, wenn
+  Aktualisierungen anstehen. Die Meldung kommt nur, wenn es mehr geworden sind.
+- **Höchstens einmal je Sitzung** (Socket unter `$XDG_RUNTIME_DIR`); ausblendbar über das Menü
   (bis zur nächsten Anmeldung) oder dauerhaft in den Systemeinstellungen unter „Autostart“.
 - **Von außen kommt nur Text an:** Die Zahl der Zeilen aus `checkupdates`/`flatpak` wird gezählt,
   ihr Inhalt nicht ausgeführt und nicht angezeigt.

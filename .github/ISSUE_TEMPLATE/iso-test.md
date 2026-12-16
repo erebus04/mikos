@@ -86,10 +86,10 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] Mauszeiger: MikOS Cockpit › Aussehen › Mauszeiger auf „MikOS-Nacht“ stellen – dunkel mit weißem Rand; zurückstellen geht
 - [ ] Symbole: was MikOS nicht selbst zeichnet (seltene Aktionen), sieht nach Breeze aus – nichts fehlt oder zeigt ein leeres Symbol
 - [ ] MikOS Cockpit › Aussehen: Hell/Dunkel umschalten – die Symbole wechseln mit (MikOS-Light/MikOS-Dark)
-- [ ] Update-Hinweis: stehen Aktualisierungen an, erscheint einige Minuten nach der Anmeldung das MikOS-Cockpit-Symbol in der Taskleiste (sofort prüfen: `mikos-cockpit --hinweis-stand` in der Konsole nennt die Zahlen)
+- [ ] Update-Hinweis: gleich nach der Anmeldung steht in der Taskleiste das Symbol mit den zwei Pfeilen (Kurzinfo: „Sucht in wenigen Minuten …“, danach „Alles ist aktuell.“); stehen Aktualisierungen an, bekommt es einige Minuten nach der Anmeldung einen Punkt und es kommt eine Meldung (sofort prüfen: `mikos-cockpit --hinweis-stand` in der Konsole nennt die Zahlen)
 - [ ] Mauszeiger auf dem Symbol nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Aktualisierungen
-- [ ] Rechtsklick: „Jetzt nachsehen“ und „Hinweis bis zur nächsten Anmeldung beenden“ funktionieren; das Menü zu schließen beendet den Hinweis nicht
-- [ ] nach dem Einspielen der Aktualisierungen verschwindet das Symbol innerhalb weniger Minuten von selbst
+- [ ] Rechtsklick: „Jetzt nachsehen“ und „Bis zur nächsten Anmeldung ausblenden“ funktionieren; das Menü zu schließen blendet das Symbol nicht aus
+- [ ] nach dem Einspielen der Aktualisierungen verliert das Symbol innerhalb weniger Minuten von selbst seinen Punkt
 - [ ] MikOS Cockpit › Software › AppImages: eine AppImage-Datei wählen (oder auf die Fläche ziehen) – Name und Symbol erscheinen, ohne dass das Programm startet
 - [ ] (ab 0.31) Quelle bei Codeberg oder GitLab nachschlagen (Adresse der Projektseite einfügen): Release und Dateien erscheinen; der Hinweis unter der Datei sagt, was nach dem Laden geprüft wird
 - [ ] (ab 0.31) feste Adresse einer .AppImage- oder .AppImage.zsync-Datei einfügen: „Nachschlagen“ zeigt die eine Datei; nach dem Aufnehmen steht die Adresse als Quelle in der Liste

@@ -1,5 +1,6 @@
-// Update-Hinweis in der Taskleiste (mikos-cockpit --hinweis, seit 0.29). Ein Symbol erscheint nur,
-// wenn Aktualisierungen anstehen; ein Klick öffnet MikOS Cockpit bei den Aktualisierungen. Gesucht
+// Update-Hinweis in der Taskleiste (mikos-cockpit --hinweis, seit 0.29). Das Symbol steht seit 0.32.3
+// immer in der Taskleiste: zwei Pfeile, wenn alles aktuell ist, mit Punkt, wenn Aktualisierungen
+// anstehen – dazu eine Meldung, sobald es mehr werden. Ein Klick öffnet MikOS Cockpit bei den Aktualisierungen. Gesucht
 // wird einige Minuten nach der Anmeldung, danach alle sechs Stunden und kurz nachdem etwas
 // installiert oder aktualisiert wurde. Der Hinweis installiert selbst nichts.
 import QtQuick
@@ -25,9 +26,13 @@ QtObject {
     property string seen: ""
 
     readonly property Platform.SystemTrayIcon tray: Platform.SystemTrayIcon {
-        visible: root.backend.total > 0
-        icon.name: "mikos-cockpit"
-        tooltip: "MikOS: " + root.backend.summary
+        visible: true
+        // Namen wie bei Plasma; MikOS zeichnet sie selbst (mikos-symbole), sonst kommen sie von Breeze
+        icon.name: root.backend.total > 0 ? "update-high" : "update-none"
+        tooltip: root.backend.busy && !root.backend.checked ? "MikOS: Sucht nach Aktualisierungen …"
+               : !root.backend.checked ? "MikOS: Sucht in wenigen Minuten nach Aktualisierungen."
+               : root.backend.total > 0 ? "MikOS: " + root.backend.summary + " – Klick zum Ansehen"
+               : "MikOS: " + root.backend.summary
         // Linksklick (und Doppelklick, Mittelklick): öffnen; Rechtsklick: das Menü
         onActivated: reason => {
             if (reason !== Platform.SystemTrayIcon.Context) {
@@ -46,7 +51,7 @@ QtObject {
             }
             Platform.MenuSeparator {}
             Platform.MenuItem {
-                text: "Hinweis bis zur nächsten Anmeldung beenden"
+                text: "Bis zur nächsten Anmeldung ausblenden"
                 onTriggered: Qt.quit()
             }
         }
