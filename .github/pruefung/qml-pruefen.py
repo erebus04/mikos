@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""Prüft QML-Dateien mit qmllint auf Fehler in der Schreibweise – für den Ablauf „Prüfen“ (pruefen.yml).
+"""Prüft QML-Dateien mit qmllint – für den Ablauf „Prüfen“ (pruefen.yml).
 
     qml-pruefen.py [--qmllint PFAD] DATEI.qml …      Dateien prüfen
     qml-pruefen.py [--qmllint PFAD] --selbsttest      prüfen, dass diese Prüfung Fehler wirklich bemerkt
 
-Warum nicht einfach der Rückgabewert von qmllint: Die Bausteine der App (Modul
-io.github.erebus04.mikoscockpit, Kirigami) sind im Ablauf „Prüfen“ nicht da – sie entstehen erst beim
-Übersetzen. qmllint meldet deshalb für jede Datei Warnungen zu Importen und Typen und endet mit einem
-Rückgabewert ungleich 0, auch wenn die Datei in Ordnung ist. Ausgewertet wird darum die Ausgabe als JSON:
+Ausgewertet werden der Rückgabewert von qmllint und sein Ergebnis als JSON (gemessen mit qmllint 6.12.1 von
+Arch, Probe 49801446805):
 
-  - Meldungen der Art „warning“, „info“ oder „hint“ sind hier ohne Belang und werden nur gezählt.
-    (Ob eine Seite wirklich ohne Warnungen lädt, prüft der Paketbau: Er lädt jede Seite mit allen
-    Bausteinen und bricht bei jeder QML-Meldung ab – check() im PKGBUILD von mikos-cockpit.)
-  - Jede andere Art (qmllint meldet Fehler in der Schreibweise als „critical“) ist ein Fehler.
-  - Liefert qmllint keine lesbare Ausgabe, ist das ebenfalls ein Fehler – eine Prüfung, die nicht lief,
-    gilt nicht als bestanden.
+  - Rückgabe 0: Die Datei ist lesbar; Warnungen können trotzdem da sein.
+  - Rückgabe 255 und eine Meldung mit der Kennung „syntax“: Fehler in der Schreibweise.
+  - Jede Meldung hat eine Kennung (Kategorie). Die Bausteine der App (Modul io.github.erebus04.mikoscockpit,
+    Kirigami) sind im Ablauf „Prüfen“ nicht da – sie entstehen erst beim Übersetzen. Deshalb meldet qmllint
+    für jede Seite Warnungen der Kategorien in OHNE_BAUSTEINE; sie sagen hier nichts aus und werden nur
+    gezählt. (Ob eine Seite mit allen Bausteinen ohne Warnung lädt, prüft der Paketbau: check() im PKGBUILD
+    von mikos-cockpit lädt jede Seite und bricht bei jeder QML-Meldung ab.)
+  - Jede andere Kategorie ist eine echte Auffälligkeit im eigenen Code und gilt als Fehler – sie ist zu
+    beheben oder, mit Begründung, in ERLAUBT aufzunehmen.
+  - Liefert qmllint keine lesbare Ausgabe oder eine Rückgabe ungleich 0 ohne erkennbaren Grund, ist das
+    ebenfalls ein Fehler – eine Prüfung, die nicht lief, gilt nicht als bestanden.
+
+Ältere Fassungen von qmllint (6.4) kennen keine Kennungen und enden auch bei bloßen Import-Warnungen mit 255;
+dort zählt die Art der Meldung („critical“ = Fehler in der Schreibweise).
 
 Rückgabe: 0 in Ordnung, 1 Fehler in einer Datei, 2 die Prüfung selbst ließ sich nicht ausführen.
 """
@@ -24,7 +30,13 @@ import subprocess
 import sys
 import tempfile
 
+# Arten von Meldungen, die für sich kein Fehler sind
 HARMLOS = {"warning", "info", "hint"}
+# Kategorien, die im Ablauf „Prüfen“ nur daran liegen, dass die Bausteine der App nicht übersetzt sind
+OHNE_BAUSTEINE = {"import", "unresolved-type", "missing-property", "unqualified", "missing-type", "unresolved-alias",
+                  "import-file-selector", "restricted-type", "incompatible-type", "unused-imports"}
+# Kategorien, die bewusst hingenommen werden: Kennung → Begründung (leer: keine)
+ERLAUBT = {}
 
 
 def pruefe(qmllint, datei):
@@ -43,14 +55,23 @@ def pruefe(qmllint, datei):
             text = (lauf.stderr or lauf.stdout or "").strip().splitlines()
             return [], [], f"qmllint lieferte keine lesbare Ausgabe (Rückgabe {lauf.returncode}): {text[0] if text else 'keine Meldung'}"
     fehler, warnungen = [], []
+    kennungen = False
     for eintrag in eintraege:
         for m in eintrag.get("warnings", []):
             art = str(m.get("type", "")).lower()
+            kennung = m.get("id") or ""
+            kennungen = kennungen or bool(kennung)
             zeile = f"{datei}:{m.get('line', '?')}:{m.get('column', '?')}: {m.get('message', '')}"
-            (warnungen if art in HARMLOS else fehler).append((art or "unbekannt", m.get("id") or "", zeile))
-    # Rückgabe 0 und trotzdem ein Fehler, oder eine Rückgabe, die qmllint sonst nicht kennt: nicht durchwinken
-    if lauf.returncode not in (0, 255, 1) and not fehler:
-        return [], warnungen, f"qmllint endete mit der unerwarteten Rückgabe {lauf.returncode}"
+            if kennung == "syntax" or art not in HARMLOS:
+                fehler.append((kennung or art or "unbekannt", zeile))
+            elif kennung and kennung not in OHNE_BAUSTEINE and kennung not in ERLAUBT:
+                fehler.append((kennung, zeile))
+            else:
+                warnungen.append((kennung, zeile))
+    # Rückgabe ungleich 0 ohne erkannten Fehler: Mit Kennungen (qmllint ab 6.5) heißt 0 „lesbar“ – alles andere
+    # darf nicht durchgehen. Ohne Kennungen (6.4) endet qmllint auch bei Import-Warnungen mit 255.
+    if lauf.returncode != 0 and not fehler and (kennungen or not warnungen or lauf.returncode != 255):
+        return [], warnungen, f"qmllint endete mit der Rückgabe {lauf.returncode}, ohne dass eine Meldung den Grund nennt"
     return fehler, warnungen, ""
 
 
@@ -63,16 +84,16 @@ def laufe(qmllint, dateien):
             print(f"GESTÖRT  {datei}: {stoerung}")
             continue
         arten = {}
-        for _, kennung, _ in warnungen:
+        for kennung, _ in warnungen:
             arten[kennung or "ohne Kennung"] = arten.get(kennung or "ohne Kennung", 0) + 1
         zusatz = ", ".join(f"{n}× {k}" for k, n in sorted(arten.items())) if arten else "keine"
         if fehler:
             schlecht += 1
             print(f"FEHLER   {datei}")
-            for art, _, zeile in fehler:
-                print(f"           [{art}] {zeile}")
+            for kennung, zeile in fehler:
+                print(f"           [{kennung}] {zeile}")
         else:
-            print(f"in Ordnung  {datei}  (Warnungen ohne Belang: {zusatz})")
+            print(f"in Ordnung  {datei}  (ohne die Bausteine der App nicht prüfbar: {zusatz})")
     print(f"{len(dateien)} Dateien geprüft: {schlecht} mit Fehlern, {gestoert} nicht prüfbar.")
     return 2 if gestoert else 1 if schlecht else 0
 
@@ -102,7 +123,7 @@ def selbsttest(qmllint):
         ok = False
         print("Selbsttest: Ein fehlendes qmllint gilt als bestandene Prüfung.")
     if ok:
-        print(f"Selbsttest bestanden: gültige Datei in Ordnung, fehlerhafter Testfall erkannt ({f_schlecht[0][2].split(': ', 1)[-1]}), fehlendes qmllint bemerkt.")
+        print(f"Selbsttest bestanden: gültige Datei in Ordnung, fehlerhafter Testfall erkannt ({f_schlecht[0][1].split(': ', 1)[-1]}), fehlendes qmllint bemerkt.")
     return 0 if ok else 2
 
 

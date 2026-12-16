@@ -18,7 +18,9 @@ makedepends=('git' 'python' 'librsvg' 'xorg-xcursorgen')
 _root="$startdir/../.."
 
 pkgver() {
-  printf 'r%s' "$(git -C "$_root" rev-list --count HEAD -- branding/symbole branding/zeiger packages/mikos-symbole)"
+  # Gezählt wird jeder Pfad, aus dem das Paket Dateien nimmt – auch LICENSE. Das prüft
+  # .github/pruefung/paketversionen.py; die Zählung darf nie sinken (keinen Pfad herausnehmen).
+  printf 'r%s' "$(git -C "$_root" rev-list --count HEAD -- branding/symbole branding/zeiger packages/mikos-symbole docs/SYMBOLE.md LICENSE)"
 }
 
 build() {

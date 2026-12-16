@@ -42,10 +42,12 @@ _known_licenses=' MIT Apache-2.0 Zlib Unicode-3.0 Unlicense GPL-3.0-or-later '
 _app="$_root/apps/mikos-cockpit"
 
 pkgver() {
+  # Gezählt wird jeder Pfad, aus dem das Paket Dateien nimmt – auch LICENSE. Das prüft
+  # .github/pruefung/paketversionen.py; die Zählung darf nie sinken (keinen Pfad herausnehmen).
   local version count
   version=$(sed -nE '/^\[workspace\.package\]/,/^\[/ s/^version[[:space:]]*=[[:space:]]*"([0-9]+(\.[0-9]+)+)".*/\1/p' "$_app/Cargo.toml" | head -n 1)
   [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "mikos-cockpit: Version in Cargo.toml nicht gefunden" >&2; return 1; }
-  count=$(git -C "$_root" rev-list --count HEAD -- apps/desktop-studio apps/mikos-cockpit packages/mikos-cockpit) || return 1
+  count=$(git -C "$_root" rev-list --count HEAD -- apps/desktop-studio apps/mikos-cockpit packages/mikos-cockpit LICENSE) || return 1
   printf '%s.r%s' "$version" "$count"
 }
 

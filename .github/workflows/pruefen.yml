@@ -65,6 +65,21 @@ jobs:
           cd /mikos/apps/mikos-cockpit
           cargo test --locked -p mikos-cockpit-core
           cargo clippy --locked -p mikos-cockpit-core --all-targets -- -D warnings
+      - name: Paketversionen
+        run: |
+          # Zählt jedes Paket alle Pfade mit, aus denen es Dateien nimmt? Steigt die Version bei einer Änderung dort –
+          # und nur dann? Und liegt keine Zählung unter der veröffentlichten? (Näheres im Skript.)
+          cd /mikos
+          liste=/tmp/veroeffentlicht.txt
+          if curl -fsSL --retry 3 --retry-delay 5 --max-time 120 -o /tmp/mikos.db \
+               https://github.com/erebus04/mikos-repo/releases/download/x86_64/mikos.db \
+             && bsdtar -xOf /tmp/mikos.db '*/desc' | awk '/^%NAME%$/ { getline n } /^%VERSION%$/ { getline v; print n, v }' > "$liste" \
+             && [ -s "$liste" ]; then
+            python3 .github/pruefung/paketversionen.py --veroeffentlicht "$liste"
+          else
+            echo "::warning::Die Paketquelle ließ sich nicht laden – der Vergleich mit den veröffentlichten Versionen entfällt in diesem Lauf."
+            python3 .github/pruefung/paketversionen.py
+          fi
       - name: QML-Seiten (Schreibweise)
         run: |
           # Erst die Prüfung selbst prüfen (lässt Gültiges durch, bemerkt den abgelegten fehlerhaften Testfall),

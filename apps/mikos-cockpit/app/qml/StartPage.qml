@@ -100,7 +100,13 @@ Kirigami.ScrollablePage {
         Accessible.name: label + ": " + value + ". " + detail
         // ohne Reiter als Ziel (Firewall): die Kachel meldet sich selbst
         signal activated()
-        onClicked: tile.main.length > 0 ? page.goRequested(tile.main, tile.sub) : tile.activated()
+        onClicked: {
+            if (tile.main.length > 0) {
+                page.goRequested(tile.main, tile.sub)
+            } else {
+                tile.activated()
+            }
+        }
 
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.smallSpacing

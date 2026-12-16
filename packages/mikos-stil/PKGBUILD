@@ -25,8 +25,10 @@ _quelle=/usr/share/plasma/desktoptheme/default
 _flaechen=(widgets/panel-background dialogs/background widgets/tooltip)
 
 pkgver() {
+  # Gezählt wird jeder Pfad, aus dem das Paket Dateien nimmt – auch LICENSE. Das prüft
+  # .github/pruefung/paketversionen.py; die Zählung darf nie sinken (keinen Pfad herausnehmen).
   # Stand der Bauanleitung und Fassung von libplasma: ändert sich eines von beiden, entsteht das Paket neu
-  printf 'r%s.plasma%s' "$(git -C "$_root" rev-list --count HEAD -- packages/mikos-stil)" "$(pacman -Q libplasma | cut -d' ' -f2 | cut -d- -f1)"
+  printf 'r%s.plasma%s' "$(git -C "$_root" rev-list --count HEAD -- packages/mikos-stil LICENSE)" "$(pacman -Q libplasma | cut -d' ' -f2 | cut -d- -f1)"
 }
 
 build() {
