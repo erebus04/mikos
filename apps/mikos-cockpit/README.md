@@ -157,12 +157,12 @@ Fassung 0.10:
   Installiert wird mit `pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar <Pakete>`;
   Paketnamen werden geprüft, nichts davon kommt aus Benutzereingaben.
 - **Themes samt Dateien** (`core/src/bundle.rs`) – Archiv mit `theme.json` und den Bestandteilen
-  unter `share/…` und `config/Kvantum/…`; kein Globales Design (QML), keine Programmteile.
+  unter `share/…` (bis 0.32 auch `config/Kvantum/…`); kein Globales Design (QML), keine Programmteile.
   Verknüpfungen, die aus ihrem Bestandteil hinauszeigen, werden beim Export durch ihren Inhalt
   ersetzt. Der Import prüft das Verzeichnis des Archivs (nur Dateien, Ordner und Verknüpfungen
   innerhalb ihres Bestandteils, nur die erlaubten Orte, höchstens 1 GB / 200 000 Einträge),
-  entpackt in einen leeren Ordner, prüft noch einmal und richtet dann unter `~/.local/share` und
-  `~/.config/Kvantum` ein, ohne Vorhandenes zu ersetzen.
+  entpackt in einen leeren Ordner, prüft noch einmal und richtet dann unter `~/.local/share`
+  ein, ohne Vorhandenes zu ersetzen.
 
 Fassung 0.9:
 
@@ -179,10 +179,9 @@ Fassung 0.9:
 
 Fassung 0.8:
 
-- **Einstellungen als Kacheln** (Übersicht) – die neun Einstellungen mit kleiner Zeichnung aus
+- **Einstellungen als Kacheln** (Übersicht) – die Einstellungen (seit 0.33 acht, ohne Kvantum) mit kleiner Zeichnung aus
   den installierten Dateien (`core/src/sketch.rs`): Vorschaubild des Globalen Designs; Farben des
-  Farbschemas, eines Plasma-Stils mit eigener `colors`-Datei, eines Kvantum-Themes
-  (`[GeneralColors]` der `.kvconfig`) und eines GTK-Themes (`@define-color theme_…` in
+  Farbschemas, eines Plasma-Stils mit eigener `colors`-Datei und eines GTK-Themes (`@define-color theme_…` in
   `gtk.css`); vier Symbole aus dem Icon-Theme. Was sich nicht ablesen lässt, zeichnet die
   Oberfläche in den Farben des Farbschemas.
 - **Fenstergröße** – Breite, Höhe und „maximiert“ in `~/.config/mikos-cockpitrc` (`[Fenster]`).
@@ -219,15 +218,13 @@ Fassung 0.7:
 Fassung 0.6 (Stand 0.6.1):
 
 - **Hell oder dunkel** (Theme-Seite) – schaltet zwischen den beiden Darstellungen von MikOS um:
-  Farbschema, Plasma-Stil, Icons und GTK (und Kvantum, falls die Vorgaben eines nennen – MikOS seit
-  0.32 nicht mehr) nach den `LIGHT_`-Werten der Vorgaben
+  Farbschema, Plasma-Stil, Icons und GTK nach den `LIGHT_`-Werten der Vorgaben
   (docs/VORGABEN.md); Globales Design, Anwendungsstil, Mauszeiger, Fensterrahmen, Wallpaper und
   Leisten bleiben. Vorher wird geprüft, ob alle Teile installiert sind. Mitgezogen werden die
   Kopien, die `mikos-look` für GTK-4- und Flatpak-Programme anlegt: `~/.config/gtk-4.0` (nur wenn
   dort keine eigene `gtk.css` liegt), `~/.themes/<GTK-Theme>` und die Flatpak-Vorgabe
   `GTK_THEME` (nur wenn es Flatpak gibt), dazu `gsettings` (`color-scheme`, `gtk-theme`,
-  `icon-theme`). Die Kopie des Kvantum-Ordners im Benutzerordner wird für das Theme der
-  Darstellung aufgefrischt, weil sie Vorrang vor dem System hat. Die Übersicht vergleicht in der
+  `icon-theme`). Die Übersicht vergleicht in der
   hellen Darstellung mit deren Vorgaben; die Vorgabe der Akzentfarbe ist dort `LIGHT_ACCENT_COLOR`.
 
 - **Akzentfarbe** (Theme-Seite) – die Farbe für Auswahl, Markierungen und Knöpfe, unabhängig vom
@@ -235,11 +232,10 @@ Fassung 0.6 (Stand 0.6.1):
   beliebige. Plasma rechnet sie ins Farbschema ein (`plasma-apply-colorscheme --accent-color`);
   damit sie einen Wechsel des Schemas übersteht, steht sie in `kdeglobals`
   (`[General] AccentColor`). Qt-Programme zeichnet auf MikOS Breeze, das dem Farbschema folgt.
-  Nur wenn die Vorgaben ein Kvantum-Theme nennen (`KVANTUM_DIR`, bei MikOS bis zum 15.12.2026),
-  entsteht daraus eine Fassung in dieser Farbe unter `~/.config/Kvantum/MikOSAkzent` – die
-  Vorlage im System bleibt unberührt. GTK-Programme und die Ordner-Icons haben ihre Farbe fest
+  (Bis 0.32 entstand zusätzlich ein Kvantum-Theme in dieser Farbe; seit 0.33 kennt die App Kvantum
+  nicht mehr.) GTK-Programme und die Ordner-Icons haben ihre Farbe fest
   eingebaut und bleiben, wie sie sind. Zurücknehmen löscht den Eintrag in `kdeglobals`, rechnet
-  die Farbe der Vorgaben wieder ein (und stellt ein erzeugtes Kvantum-Theme auf die Vorlage zurück).
+  die Farbe der Vorgaben wieder ein.
 
 - **Allgemein** – Kommt das Fenster wieder nach vorn, lesen Übersicht und offene Seite den Stand
   des Systems neu ein. Läuft die App nicht in einer Plasma-Sitzung (`$XDG_CURRENT_DESKTOP` nennt
@@ -253,8 +249,8 @@ Fassung 0.6 (Stand 0.6.1):
   Farbschemas; daneben der Vergleich mit den Vorgaben von MikOS (`/usr/share/mikos/defaults.conf`)
   in Worten. Drei Kacheln führen zu Wallpaper, Layout und Theme. Was von den Vorgaben abweicht,
   steht einzeln da und lässt sich einzeln zurücksetzen („Vorgabe übernehmen“, über dieselben
-  Werkzeuge wie die Theme-Seite); die ganze Liste der neun Einstellungen (Globales Design,
-  Farbschema, Plasma-Stil, Anwendungsstil, Kvantum, GTK, Icons, Mauszeiger, Fensterdekoration)
+  Werkzeuge wie die Theme-Seite); die ganze Liste der acht Einstellungen (Globales Design,
+  Farbschema, Plasma-Stil, Anwendungsstil, GTK, Icons, Mauszeiger, Fensterdekoration)
   klappt auf Wunsch auf. „Als Theme sichern“ und „Zurück zur MikOS-Vorgabe“ sind dieselben
   Vorgänge wie auf der Theme-Seite. Der Name in der Layout-Kachel ergibt sich aus der Form der
   Leisten, nicht aus ihrem Inhalt.
@@ -315,7 +311,7 @@ nach `backend.rs`, zuletzt als Seite nach `qml/`.
 ## Benutzen
 
 ```bash
-sudo pacman -S mikos-desktop-studio     # aus der MikOS-Paketquelle
+sudo pacman -S mikos-cockpit           # aus der MikOS-Paketquelle
 mikos-cockpit                          # Oberfläche (auch im Startmenü: MikOS Cockpit)
 mikos-cockpit --print                  # dieselbe Übersicht als Text im Terminal
 mikos-cockpit --system                 # Kernel, Treiber, Aufräumen, Aktualisierungen (nur lesend)
@@ -350,6 +346,6 @@ Vorgaben-Datei.
 GPL-3.0-or-later, siehe [LICENSE](../../LICENSE). Ins Programm eingebaut sind Rust-Bausteine
 anderer Projekte unter MIT, Apache-2.0 und ähnlichen Lizenzen, allen voran
 [cxx-qt](https://github.com/KDAB/cxx-qt) von KDAB und [cxx](https://github.com/dtolnay/cxx); das
-Paket bringt ihre Lizenztexte unter `/usr/share/licenses/mikos-desktop-studio` mit. Qt und KDE
+Paket bringt ihre Lizenztexte unter `/usr/share/licenses/mikos-cockpit` mit. Qt und KDE
 Frameworks (LGPL) lädt das Programm zur Laufzeit vom System. Mehr in
 [docs/LIZENZEN.md](../../docs/LIZENZEN.md).

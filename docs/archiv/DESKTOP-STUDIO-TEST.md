@@ -9,7 +9,6 @@ Desktop Studio ist die MikOS-App für das Aussehen des Desktops, neu geschrieben
 Kirigami-Oberfläche. Stand: 11.12.2026, Fassung 0.15 – Übersicht, Wallpaper, Layout, Theme,
 Profile, System und Drucker.
 
-**Checkliste zum Abhaken:** [Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=desktop-studio-test.md)
 – einmal auf „Create“ klicken, danach lassen sich die Kästchen anklicken.
 
 Die **Übersicht** zeigt, was eingestellt ist, und vergleicht es mit den Vorgaben von MikOS; sie

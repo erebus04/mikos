@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::run::Runner;
 use crate::system::{Places, Plan};
@@ -180,7 +180,7 @@ pub fn to_json<T: Serialize>(value: &T) -> String {
 // --- App-Daten lesen ---------------------------------------------------------------------------
 
 /// Eine App, wie sie in einer AppStream-Datei steht.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Raw {
     id: String,
     pkgname: String,
@@ -395,6 +395,66 @@ fn parse_catalog<R: BufRead>(input: R) -> Result<(String, Vec<Raw>), String> {
     Ok((origin, out))
 }
 
+/// Eine gelesene AppStream-Datei im Zwischenspeicher des Benutzers. Gilt, solange Fassung der App,
+/// Pfad, Größe und Änderungszeit der Datei dieselben sind.
+#[derive(Serialize, Deserialize)]
+struct Stored {
+    app: String,
+    file: String,
+    len: u64,
+    mtime: u128,
+    origin: String,
+    apps: Vec<Raw>,
+}
+
+/// Wo die gelesenen App-Daten zwischengespeichert werden (`$XDG_CACHE_HOME`, sonst `~/.cache`).
+pub fn cache_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(PathBuf::from).filter(|p| p.is_absolute()).map(|h| h.join(".cache")))?;
+    Some(base.join("mikos-cockpit").join("software"))
+}
+
+fn stamp(file: &Path) -> Option<(u64, u128)> {
+    let meta = std::fs::metadata(file).ok()?;
+    let mtime = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
+    Some((meta.len(), mtime))
+}
+
+/// Wie `read_gz`, aber mit Zwischenspeicher: Das Entpacken und Lesen der App-Daten (bei Flathub
+/// rund 50 MB XML) entfällt, solange sich die Datei nicht geändert hat. Jeder Fehler am
+/// Zwischenspeicher führt nur dazu, dass frisch gelesen wird.
+fn read_gz_cached(file: &Path, cache: Option<&Path>) -> Result<(String, Vec<Raw>), String> {
+    let (Some(dir), Some((len, mtime))) = (cache, stamp(file)) else { return read_gz(file) };
+    let key = file.to_string_lossy().to_string();
+    let name: String = key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
+    let stored_at = dir.join(format!("{name}.json"));
+    let app = env!("CARGO_PKG_VERSION");
+    if let Ok(f) = std::fs::File::open(&stored_at) {
+        if let Ok(s) = serde_json::from_reader::<_, Stored>(std::io::BufReader::with_capacity(1 << 16, f)) {
+            if s.app == app && s.file == key && s.len == len && s.mtime == mtime {
+                return Ok((s.origin, s.apps));
+            }
+        }
+    }
+    let (origin, apps) = read_gz(file)?;
+    let stored = Stored { app: app.to_string(), file: key, len, mtime, origin, apps };
+    let tmp = dir.join(format!("{name}.json.{}", std::process::id()));
+    let written = std::fs::create_dir_all(dir)
+        .and_then(|_| std::fs::File::create(&tmp))
+        .and_then(|f| {
+            let mut w = std::io::BufWriter::with_capacity(1 << 16, f);
+            serde_json::to_writer(&mut w, &stored).map_err(std::io::Error::other)?;
+            std::io::Write::flush(&mut w)
+        })
+        .and_then(|_| std::fs::rename(&tmp, &stored_at));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    Ok((stored.origin, stored.apps))
+}
+
 fn read_gz(file: &Path) -> Result<(String, Vec<Raw>), String> {
     let f = std::fs::File::open(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let gz = flate2::read::MultiGzDecoder::new(std::io::BufReader::new(f));
@@ -493,6 +553,11 @@ fn pacman_source(package: &str, sync: &BTreeMap<String, (String, bool, String)>,
 impl Catalog {
     /// Liest App-Daten und Stand: welche Pakete es gibt, was installiert ist.
     pub fn read(runner: &mut dyn Runner, places: &Places) -> Catalog {
+        Self::read_with_cache(runner, places, None)
+    }
+
+    /// Wie `read`; `cache` nennt den Ordner, in dem gelesene App-Daten zwischengespeichert werden.
+    pub fn read_with_cache(runner: &mut dyn Runner, places: &Places, cache: Option<&Path>) -> Catalog {
         let mut notes = Vec::new();
         let sync = match runner.run("pacman", &["-Sl".to_string()]) {
             Ok(out) if out.code == 0 => parse_sync_list(&out.text),
@@ -518,7 +583,7 @@ impl Catalog {
             let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().ends_with(".xml.gz")).collect();
             files.sort();
             for file in files {
-                match read_gz(&file) {
+                match read_gz_cached(&file, cache) {
                     Ok((origin, apps)) => {
                         let icons = icons_root.join(&origin);
                         arch.push((origin, apps, icons));
@@ -539,7 +604,7 @@ impl Catalog {
         let flat_dir = places.at("/var/lib/flatpak/appstream/flathub/x86_64/active");
         let flat_file = flat_dir.join("appstream.xml.gz");
         let (flathub, flat_apps) = if flat_file.is_file() {
-            match read_gz(&flat_file) {
+            match read_gz_cached(&flat_file, cache) {
                 Ok((_, apps)) => (true, apps),
                 Err(e) => {
                     notes.push(e);
@@ -1042,6 +1107,62 @@ mod tests {
         let mut fake = Fake { sync, flatpaks: "com.usebottles.bottles\n".into() };
         let catalog = Catalog::read(&mut fake, &Places::under(&root));
         (root, catalog)
+    }
+
+    #[test]
+    fn zwischenspeicher_gilt_bis_sich_die_datei_aendert() {
+        let dir = std::env::temp_dir().join(format!("mikos-cockpit-swcache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (file, cache) = (dir.join("extra.xml.gz"), dir.join("cache"));
+        let xml = |name: &str| format!("<components origin=\"archlinux-arch-extra\"><component type=\"desktop-application\"><id>a.b.C</id><pkgname>c</pkgname><name>{name}</name></component></components>");
+        gz(&file, &xml("Eins"));
+        let first = read_gz_cached(&file, Some(&cache)).unwrap();
+        assert_eq!((first.0.as_str(), first.1[0].name.as_str()), ("archlinux-arch-extra", "Eins"));
+        let stored: Vec<_> = std::fs::read_dir(&cache).unwrap().flatten().map(|e| e.path()).collect();
+        assert_eq!(stored.len(), 1, "{stored:?}");
+        // zweites Lesen kommt aus dem Zwischenspeicher: Die Ablage wird verändert, der Stempel der Quelle nicht
+        let text = std::fs::read_to_string(&stored[0]).unwrap().replace("Eins", "Zwischen");
+        std::fs::write(&stored[0], text).unwrap();
+        assert_eq!(read_gz_cached(&file, Some(&cache)).unwrap().1[0].name, "Zwischen");
+        // geänderte Quelle (andere Größe): frisch gelesen, Ablage erneuert
+        gz(&file, &xml("Zweitens"));
+        assert_eq!(read_gz_cached(&file, Some(&cache)).unwrap().1[0].name, "Zweitens");
+        assert!(std::fs::read_to_string(&stored[0]).unwrap().contains("Zweitens"));
+        // kaputte Ablage und nicht beschreibbarer Ort: es wird einfach gelesen
+        std::fs::write(&stored[0], "{kaputt").unwrap();
+        assert_eq!(read_gz_cached(&file, Some(&cache)).unwrap().1[0].name, "Zweitens");
+        assert_eq!(read_gz_cached(&file, Some(Path::new("/proc/nichts/da"))).unwrap().1[0].name, "Zweitens");
+        assert_eq!(read_gz_cached(&file, None).unwrap().1[0].name, "Zweitens");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[ignore = "Messung: cargo test --release -- --ignored messung_zwischenspeicher --nocapture"]
+    fn messung_zwischenspeicher() {
+        let dir = std::env::temp_dir().join(format!("mikos-cockpit-swmess-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut xml = String::from("<components origin=\"flatpak\">");
+        for i in 0..4000 {
+            xml.push_str(&format!("<component type=\"desktop-application\"><id>org.beispiel.App{i}</id><name>App {i}</name><name xml:lang=\"de\">App {i}</name><summary>Eine Beispiel-App</summary><summary xml:lang=\"fr\">Une application</summary><description><p>Ein längerer Text, der beschreibt, was die App kann &amp; was nicht.</p>"));
+            for lang in ["de", "fr", "es", "it", "pl", "ru", "ja", "zh", "pt", "nl", "sv", "tr"] {
+                xml.push_str(&format!("<p xml:lang=\"{lang}\">Ein längerer Text, der beschreibt, was die App kann &amp; was nicht – in einer anderen Sprache.</p>"));
+            }
+            xml.push_str("</description><categories><category>Utility</category></categories><icon type=\"cached\" height=\"64\">a.png</icon><releases><release version=\"1.2\"><description><p>Neu</p></description></release></releases></component>");
+        }
+        xml.push_str("</components>");
+        let (file, cache) = (dir.join("appstream.xml.gz"), dir.join("cache"));
+        gz(&file, &xml);
+        let t = std::time::Instant::now();
+        let a = read_gz(&file).unwrap();
+        let frisch = t.elapsed();
+        read_gz_cached(&file, Some(&cache)).unwrap();
+        let t = std::time::Instant::now();
+        let b = read_gz_cached(&file, Some(&cache)).unwrap();
+        println!("{} MB XML, {} Apps: frisch {:?}, aus dem Zwischenspeicher {:?}", xml.len() >> 20, a.1.len(), frisch, t.elapsed());
+        assert_eq!(a, b);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

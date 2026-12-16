@@ -147,7 +147,7 @@ die CachyOS-Fassung (Mikes Notebook).
   **Das ISO vom 13.12. (sha256 c550ea…) installiert Discover noch** – sein Installer ist der alte.
   Neues ISO erst auf Mikes Wort.
 - **Durchsicht des Codes (13.12., Desktop Studio 0.19.4):** Befunde, Behobenes und offene
-  Vorschläge in `docs/DESKTOP-STUDIO-PRUEFUNG.md`. Wichtigster Fund: Absturz beim Beenden
+  Vorschläge in `docs/archiv/DESKTOP-STUDIO-PRUEFUNG.md`. Wichtigster Fund: Absturz beim Beenden
   (Abbau-Reihenfolge in `main`). Designvorschläge für die App: Design-Artefakt
   „Desktop Studio – Designvorschläge“ (Mike wählt).
 - **Bestandsprüfung (13.12.):** Die ISO-Probe prüft nach der Installation die Platte: Pakete,
@@ -562,7 +562,7 @@ Anmeldung, 5 Snapshots eingestellt.
    (`plasma-org.kde.plasma.desktop-appletsrc`, `plasmashellrc`; gelesen so, wie plasma-workspace,
    `shell/panelview.cpp`, Stand 12/2026, sie schreibt). Plasma schreibt diese Dateien mit Verzug;
    nach einem Wechsel kann „Neu einlesen“ nötig sein.
-   Test durch Mike: [DESKTOP-STUDIO-TEST.md](DESKTOP-STUDIO-TEST.md), Checkliste als
+   Test durch Mike: [DESKTOP-STUDIO-TEST.md](archiv/DESKTOP-STUDIO-TEST.md), Checkliste als
    Issue-Vorlage.
    Mögliche nächste Schritte: Themes samt ihrer Dateien exportieren (bisher nur die Namen),
    Vorschaubild für eigene Themes aus einem Bildschirmfoto, Wallpaper und Layout wahlweise ins

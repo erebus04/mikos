@@ -109,7 +109,7 @@ impl qobject::Software {
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
             trace("Software: Einlesen beginnt");
-            let catalog = Catalog::read(&mut SystemRunner, &Places::system());
+            let catalog = Catalog::read_with_cache(&mut SystemRunner, &Places::system(), software::cache_dir().as_deref());
             trace(&format!("Software: {} Apps gelesen", catalog.len()));
             let _ = qt_thread.queue(move |mut this| {
                 this.as_mut().rust_mut().catalog = Some(catalog);
@@ -185,7 +185,7 @@ impl qobject::Software {
             };
             let result = system::apply_lines(&mut SystemRunner, &tools(), &plan, &mut on_line);
             // danach den neuen Stand lesen: Was installiert ist, hat sich geändert
-            let catalog = Catalog::read(&mut SystemRunner, &Places::system());
+            let catalog = Catalog::read_with_cache(&mut SystemRunner, &Places::system(), software::cache_dir().as_deref());
             let _ = qt_thread.queue(move |mut this| {
                 let (ok, text) = match result {
                     Ok(text) => (true, text),

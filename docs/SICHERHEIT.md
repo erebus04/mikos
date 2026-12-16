@@ -60,7 +60,7 @@ der Datei.
 **Theme-Archive (`.tar.gz`, seit 0.10).** Bewusst nicht enthalten: Globale Designs (sie bringen
 QML- und JavaScript-Code mit, den Plasma ausführt), Programmteile (Fensterdekorationen als
 Bibliothek, Anwendungsstile). Erlaubt sind nur Daten: Farbschemata, Plasma-Stile, Icons,
-GTK-Themes, Aurorae-Dekorationen, Kvantum-Themes. Beim Import:
+GTK-Themes, Aurorae-Dekorationen (bis 0.32 auch Kvantum-Themes). Beim Import:
 
 - höchstens 500 MB groß, `tar` läuft mit Zeitgrenze (5 Minuten);
 - das Verzeichnis des Archivs wird **vor** dem Auspacken geprüft: nur Dateien, Ordner und

@@ -76,10 +76,90 @@ Aufruf: mikos-cockpit [Option]
                   Bild für einen Bildschirm der Größe BxH zuschneiden (z. B. 5120x1440) und im
                   eigenen Wallpaper-Ordner ablegen, ohne es zu setzen. LAGE verschiebt den
                   Ausschnitt: -100 (oben/links) bis 100 (unten/rechts), 0 = mittig
+  --zeiten        messen, wie lange das Einlesen der Seiten dauert (Millisekunden je Seite).
+                  Mit MIKOS_COCKPIT_ZEITGRENZE_MS=N: Rückgabe 1, wenn eine Seite, die im
+                  Vordergrund liest, länger als N ms braucht
   --version       Fassung ausgeben
   --help          diese Hilfe
   --selftest      Oberfläche laden, jede Seite einmal öffnen, beenden (Prüfung im Paketbau)
 ";
+
+/// `--zeiten`: liest ein, was die Seiten beim Öffnen einlesen, und nennt die Dauer. Die ersten fünf
+/// lesen im Vordergrund (das Fenster wartet darauf) – für sie gilt die Grenze aus
+/// `MIKOS_COCKPIT_ZEITGRENZE_MS`. Die übrigen lesen im Hintergrund und stehen zum Vergleich dabei.
+fn zeiten() -> i32 {
+    use mikos_cockpit_core::run::SystemRunner;
+    use mikos_cockpit_core::system::{Places, Tools};
+    use mikos_cockpit_core::{accent, appearance, layout, login, own_layout, profile, sketch, software, theme, wallpaper, Defaults};
+    use std::time::Instant;
+
+    let limit: Option<u128> = std::env::var("MIKOS_COCKPIT_ZEITGRENZE_MS").ok().and_then(|v| v.parse().ok());
+    let env = Env::from_system();
+    let defaults = Defaults::load(&env.defaults_file);
+    let d = defaults.as_ref();
+    let mut rows: Vec<(&str, bool, u128, String)> = Vec::new();
+    let mut take = |name: &'static str, front: bool, job: &mut dyn FnMut() -> String| {
+        let t = Instant::now();
+        let note = job();
+        rows.push((name, front, t.elapsed().as_millis(), note));
+    };
+    take("Mein Desktop", true, &mut || {
+        let overview = Overview::read(&env);
+        let _ = Desk::read(&env, &overview).to_json();
+        let _ = sketch::json(&sketch::for_rows(&env, &overview.rows));
+        format!("{} Einstellungen", overview.rows.len())
+    });
+    take("Wallpaper", true, &mut || {
+        let entries = wallpaper::catalog(&env, d, (1920, 1080));
+        let _ = (wallpaper::describe_current(&env, &entries), login::state_json(d), wallpaper::catalog_json(&entries));
+        format!("{} Bilder", entries.len())
+    });
+    take("Theme", true, &mut || {
+        let entries = theme::catalog(&env, d);
+        let _ = (theme::catalog_json(&entries), accent::state_json(&env, d), appearance::state_json(&env, d));
+        format!("{} Themes", entries.len())
+    });
+    take("Profile", true, &mut || {
+        let _ = profile::state_json(&env, d);
+        String::new()
+    });
+    take("Layout", true, &mut || {
+        let mut entries = layout::catalog(d);
+        layout::mark_current(&mut entries, &env, d);
+        let _ = (layout::catalog_json(&entries), own_layout::list_json(&own_layout::list(&env)), layout::backups(&env).len());
+        format!("{} Layouts", entries.len())
+    });
+    let tools = Tools::find(d);
+    take("System", false, &mut || {
+        let _ = mikos_cockpit_core::system::read(&mut SystemRunner, &Places::system(), &tools);
+        String::new()
+    });
+    take("Drucker", false, &mut || {
+        let _ = mikos_cockpit_core::printers::read(&mut SystemRunner, &Places::system(), &tools);
+        String::new()
+    });
+    take("Software (frisch gelesen)", false, &mut || format!("{} Apps", software::Catalog::read(&mut SystemRunner, &Places::system()).len()));
+    let cache = software::cache_dir();
+    let _ = software::Catalog::read_with_cache(&mut SystemRunner, &Places::system(), cache.as_deref());
+    take("Software (Zwischenspeicher)", false, &mut || format!("{} Apps", software::Catalog::read_with_cache(&mut SystemRunner, &Places::system(), cache.as_deref()).len()));
+
+    let mut code = 0;
+    for (name, front, ms, note) in &rows {
+        let over = *front && limit.is_some_and(|l| *ms > l);
+        if over {
+            code = 1;
+        }
+        println!(
+            "{:<28} {:>6} ms  {}{}{}",
+            name,
+            ms,
+            if *front { "Vordergrund" } else { "Hintergrund" },
+            if note.is_empty() { String::new() } else { format!(", {note}") },
+            if over { "  ← über der Grenze" } else { "" }
+        );
+    }
+    code
+}
 
 /// Hält fest, dass der Update-Hinweis in dieser Sitzung läuft: ein Socket im Laufzeit-Ordner des
 /// Benutzers. `None`: Es läuft schon einer. (Ein liegengebliebener Socket ohne Programm dahinter
@@ -258,9 +338,13 @@ fn main() {
     }
 
     if let Some(pos) = args.iter().position(|a| a == "--software") {
-        let catalog = mikos_cockpit_core::software::Catalog::read(&mut mikos_cockpit_core::run::SystemRunner, &mikos_cockpit_core::system::Places::system());
+        let catalog = mikos_cockpit_core::software::Catalog::read_with_cache(&mut mikos_cockpit_core::run::SystemRunner, &mikos_cockpit_core::system::Places::system(), mikos_cockpit_core::software::cache_dir().as_deref());
         println!("{}", catalog.text(args.get(pos + 1).map(String::as_str).unwrap_or("")));
         return;
+    }
+
+    if has("--zeiten") {
+        std::process::exit(zeiten());
     }
 
     if has("--hinweis-stand") {

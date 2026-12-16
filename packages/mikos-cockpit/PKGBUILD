@@ -54,8 +54,27 @@ _cargo() {
   CARGO_TARGET_DIR="$srcdir/target" CARGO_HOME="$srcdir/cargo-home" cargo "$@" --locked --manifest-path "$_app/Cargo.toml"
 }
 
+_zwischenspeicher() {
+  # Der Paketbau auf GitHub reicht mit MIKOS_CARGO_SPEICHER einen Ordner herein, der von Lauf zu Lauf
+  # erhalten bleibt (fertig übersetzte Bausteine, geladene Quelltexte). target und cargo-home zeigen
+  # dann dorthin; die Pfade im Bauverzeichnis bleiben dieselben. Ohne die Angabe: alles im Bauverzeichnis.
+  local speicher=${MIKOS_CARGO_SPEICHER:-} teil
+  [[ -n $speicher && -d $speicher && -w $speicher ]] || return 0
+  for teil in target cargo-home; do
+    [[ -e "$srcdir/$teil" || -L "$srcdir/$teil" ]] && continue
+    mkdir -p "$speicher/$teil" && ln -s "$speicher/$teil" "$srcdir/$teil"
+  done
+}
+
 build() {
-  _cargo build --release -p mikos-cockpit
+  _zwischenspeicher
+  if ! _cargo build --release -p mikos-cockpit; then
+    # Ein übernommener Zwischenspeicher kann unbrauchbar sein: einmal ohne ihn versuchen
+    [[ -L "$srcdir/target" ]] || return 1
+    echo "mikos-cockpit: Bau mit Zwischenspeicher gescheitert – noch einmal von vorn." >&2
+    find "$(readlink -f "$srcdir/target")" -mindepth 1 -delete
+    _cargo build --release -p mikos-cockpit
+  fi
 }
 
 check() {
@@ -241,6 +260,20 @@ JSON
   bash "$_app/testdata/system-beispiel.sh" "$sysdemo"
   # Reiter Software: App-Daten von Arch (vier Apps) und die Paketlisten dazu
   bash "$_app/testdata/software-daten.sh" "$sysdemo"
+  # Ladezeiten: Seiten, die im Vordergrund einlesen, dürfen das Fenster nicht aufhalten. Die Grenze ist
+  # weit gesteckt (die Bauumgebung schwankt) – sie fängt grobe Rückschritte ab, etwa ein Programm, das
+  # beim Einlesen gestartet wird. Der zweite Lauf zählt (der erste wärmt den Dateipuffer an).
+  local zeiten
+  zeiten() { HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" XDG_CACHE_HOME="$srcdir/home/.cache" \
+             MIKOS_COCKPIT_DEFAULTS="$_root/branding/defaults.conf" MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" \
+             MIKOS_COCKPIT_ZEITGRENZE_MS=400 "$app" --zeiten; }
+  zeiten > /dev/null 2>&1 || true
+  zeiten > "$srcdir/zeiten.txt" 2>&1 \
+    || { cat "$srcdir/zeiten.txt"; echo "mikos-cockpit: Eine Seite braucht beim Einlesen zu lange (--zeiten)." >&2; return 1; }
+  sed 's/^/  Ladezeit: /' "$srcdir/zeiten.txt"
+  [[ $(grep -c 'Vordergrund' "$srcdir/zeiten.txt") == 5 ]] && grep -q '^Software (Zwischenspeicher) .* 5 Apps' "$srcdir/zeiten.txt" \
+    && compgen -G "$srcdir/home/.cache/mikos-cockpit/software/*.json" > /dev/null \
+    || { cat "$srcdir/zeiten.txt"; echo "mikos-cockpit: Die Ausgabe von --zeiten sieht nicht aus wie erwartet." >&2; return 1; }
   printed=$(MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --software)
   grep -qxF 'Apps:            5 (3 installiert)' <<< "$printed" \
     && grep -qxF 'App-Daten:       Arch Linux: ja, Flathub: nein' <<< "$printed" \

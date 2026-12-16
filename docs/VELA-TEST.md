@@ -25,7 +25,7 @@ dazu, die an der Anmeldung gewählt wird. Geht etwas schief, meldest du dich wie
 
 ## A. Voraussetzungen prüfen
 
-Einfacher seit Desktop Studio 0.16: Die Seite **Vela** prüft Prozessor, Grafik und Kernel, zeigt,
+Einfacher mit MikOS Cockpit: Die Seite **Vela** prüft Prozessor, Grafik und Kernel, zeigt,
 was dazukäme, und installiert bzw. entfernt Vela per Knopf (mit Snapshot davor). Die Befehle unten
 sind der Weg von Hand und die Gegenprobe.
 
@@ -101,7 +101,7 @@ Durchsehen und im Protokoll notieren, was englisch geblieben, abgeschnitten oder
 
 Abmelden, an der Anmeldung wieder **Plasma** wählen. Plasma muss aussehen wie vorher.
 
-Vela wieder entfernen (oder in Desktop Studio, Seite Vela, „Vela entfernen“ – das geht nicht,
+Vela wieder entfernen (oder in MikOS Cockpit, Seite Vela, „Vela entfernen“ – das geht nicht,
 solange jemand in Vela angemeldet ist):
 ```bash
 sudo pacman -Rns mikos-vela
