@@ -469,10 +469,15 @@ pub fn read_header(path: &Path) -> std::io::Result<Header> {
         f.read_exact(&mut buf).ok()?;
         Some(buf)
     };
-    let Some(table) = read_at(shoff, shentsize * shnum) else {
+    // shentsize ist 64, shnum höchstens 256: die Tabelle ist höchstens 16 KiB groß. shoff stammt aus der Datei
+    // und kann jeden Wert haben – gerechnet wird deshalb so, dass ein Überlauf „keine Angabe“ ergibt.
+    let table_len = shentsize * shnum;
+    let Some(payload) = shoff.checked_add(table_len) else {
         return Ok(Header { kind, ..Header::default() });
     };
-    let payload = shoff + shentsize * shnum;
+    let Some(table) = read_at(shoff, table_len) else {
+        return Ok(Header { kind, ..Header::default() });
+    };
     let section = |i: u64| &table[(i * 64) as usize..(i * 64 + 64) as usize];
     // Namen der Abschnitte
     let strtab = section(shstrndx);
@@ -619,15 +624,55 @@ fn is_image(p: &Path) -> bool {
     matches!(p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(), Some("png" | "svg"))
 }
 
-/// Packt aus einem AppImage vom Typ 2 nur Starter und Symbole der obersten Ebene nach `dir`.
-/// `true`, wenn ein Starter herauskam.
-fn unpack_meta(runner: &mut dyn Runner, path: &Path, payload: u64, dir: &Path, extra: &[String]) -> bool {
-    let mut a = args(&["-q", "-n", "-f", "-no-xattrs", "-o", &payload.to_string(), "-d", &dir.to_string_lossy(), &path.to_string_lossy()]);
-    if extra.is_empty() {
-        a.extend(args(&["*.desktop", ".DirIcon", "*.png", "*.svg"]));
-    } else {
-        a.extend(extra.iter().cloned());
+/// Was das Auspacken der Metadaten höchstens anlegen darf. Ein AppImage hat auf der obersten Ebene einen
+/// Starter, `.DirIcon` und ein, zwei Bilder; alles darüber ist Unsinn oder Absicht (eine winzige Datei, die
+/// beim Auspacken die Platte füllt).
+const MAX_META_FILES: usize = 200;
+const MAX_META_BYTES: u64 = 64 << 20;
+
+/// Liest die Ausgabe von `unsquashfs -lls`: Zahl der Einträge und Summe der Dateigrößen. `None`, wenn darin
+/// etwas anderes vorkommt als Dateien, Ordner und Verknüpfungen (Gerätedateien, Pipes, Sockets) oder sich
+/// keine einzige Zeile lesen lässt.
+///
+/// Eine Zeile sieht aus wie bei `ls -l`: `-rw-r--r-- root/root  1234 2024-05-03 10:00 squashfs-root/a.png`.
+fn listed(text: &str) -> Option<(usize, u64)> {
+    let (mut count, mut bytes) = (0usize, 0u64);
+    for line in text.lines() {
+        let mut parts = line.split_whitespace();
+        let (Some(mode), Some(_owner), Some(size)) = (parts.next(), parts.next(), parts.next()) else { continue };
+        // nur Zeilen, die mit zehn Zeichen Rechten beginnen (alles andere sind Meldungen des Programms)
+        if mode.len() != 10 || !mode[1..].bytes().all(|b| b"rwxsStT-".contains(&b)) {
+            continue;
+        }
+        match mode.as_bytes()[0] {
+            b'd' => continue,
+            b'-' => bytes = bytes.saturating_add(size.parse::<u64>().ok()?),
+            b'l' => {}
+            _ => return None,
+        }
+        count += 1;
     }
+    (count > 0).then_some((count, bytes))
+}
+
+/// Packt aus einem AppImage vom Typ 2 nur Starter und Symbole der obersten Ebene nach `dir`.
+/// `true`, wenn ein Starter herauskam. Vorher wird aufgelistet, was die Muster treffen: Sind es zu viele
+/// Einträge oder zusammen zu viele Bytes, wird nichts ausgepackt – die Datei gilt dann als AppImage ohne
+/// lesbare Angaben (nur der Dateiname zählt).
+fn unpack_meta(runner: &mut dyn Runner, path: &Path, payload: u64, dir: &Path, extra: &[String]) -> bool {
+    let patterns: Vec<String> = if extra.is_empty() { args(&["*.desktop", ".DirIcon", "*.png", "*.svg"]) } else { extra.to_vec() };
+    let mut look = args(&["-lls", "-o", &payload.to_string(), "-d", &dir.to_string_lossy(), &path.to_string_lossy()]);
+    look.extend(patterns.iter().cloned());
+    let fits = match runner.run("unsquashfs", &look) {
+        Ok(out) => listed(&out.text).is_some_and(|(count, bytes)| count <= MAX_META_FILES && bytes <= MAX_META_BYTES),
+        Err(_) => false,
+    };
+    if !fits {
+        crate::run::trace("AppImage: Die Metadaten werden nicht ausgepackt (nichts gefunden, zu viel oder unerwartete Einträge)");
+        return false;
+    }
+    let mut a = args(&["-q", "-n", "-f", "-no-xattrs", "-o", &payload.to_string(), "-d", &dir.to_string_lossy(), &path.to_string_lossy()]);
+    a.extend(patterns);
     // Der Rückgabewert sagt wenig (fehlende Muster zählen als Fehler) – es zählt, was da liegt.
     let _ = runner.run("unsquashfs", &a);
     fs::read_dir(dir).is_ok_and(|d| d.flatten().any(|e| e.path().extension().is_some_and(|x| x == "desktop")))
@@ -955,8 +1000,44 @@ fn place(paths: &Paths, from: &Path, name: &str, moving: bool) -> Result<PathBuf
             format!("Die Datei lässt sich nicht nach {} kopieren: {e}", dest.display())
         })?;
     }
-    make_executable(&dest)?;
+    if let Err(e) = make_executable(&dest) {
+        // nichts Halbes liegen lassen: Beim Verschieben geht die Datei zurück an ihren Ort, eine Kopie verschwindet
+        if moving {
+            let _ = fs::rename(&dest, from);
+        } else {
+            let _ = fs::remove_file(&dest);
+        }
+        return Err(e);
+    }
     Ok(dest)
+}
+
+/// Schritte an Dateien, die sich zurücknehmen lassen, solange der neue Eintrag noch nicht geschrieben ist.
+/// Scheitert das Ablegen oder Eintragen, steht danach alles wie vorher: Die bisherige Datei liegt wieder an
+/// ihrem Ort, die aufgehobene vorige Fassung auch, und die neue Datei ist weg.
+#[derive(Default)]
+struct Undo {
+    /// Umbenennungen (von, nach) in der Reihenfolge, in der sie geschahen
+    moves: Vec<(PathBuf, PathBuf)>,
+    /// neu angelegte Dateien
+    created: Vec<PathBuf>,
+}
+
+impl Undo {
+    fn rename(&mut self, from: &Path, to: &Path) -> std::io::Result<()> {
+        fs::rename(from, to)?;
+        self.moves.push((from.to_path_buf(), to.to_path_buf()));
+        Ok(())
+    }
+
+    fn rollback(self) {
+        for file in &self.created {
+            let _ = fs::remove_file(file);
+        }
+        for (from, to) in self.moves.iter().rev() {
+            let _ = fs::rename(to, from);
+        }
+    }
 }
 
 /// Aus einer gelesenen Datei den Eintrag bauen (ohne Quelle und Stand).
@@ -986,12 +1067,14 @@ pub fn add_file(runner: &mut dyn Runner, paths: &Paths, file: &Path) -> Result<E
     let dest = place(paths, file, &seen.file_name, false)?;
     // erst nach dem Kopieren noch einmal lesen? Nein: derselbe Inhalt. Nur der Pfad ist neu.
     let mut entry = entry_from(paths, &seen, &dest);
+    // die vorvorige Datei: Sie verschwindet erst, wenn der neue Eintrag geschrieben ist
+    let mut obsolete = String::new();
     match &old {
         Some(o) => {
             entry.source = o.source.clone().or(seen.source.clone());
             entry.embedded = if o.source.is_some() { o.embedded } else { seen.source.is_some() };
             if o.path != entry.path {
-                remove_owned(paths, &o.previous);
+                obsolete = o.previous.clone();
                 entry.previous = o.path.clone();
                 entry.previous_tag = o.release_tag.clone();
             } else {
@@ -1004,7 +1087,17 @@ pub fn add_file(runner: &mut dyn Runner, paths: &Paths, file: &Path) -> Result<E
             entry.source = seen.source.clone();
         }
     }
-    save(paths, &entry)?;
+    if let Err(e) = save(paths, &entry) {
+        // Der Eintrag ließ sich nicht schreiben: Die eben angelegte Kopie wieder entfernen (nicht die Datei,
+        // die schon in ~/Applications lag), alles andere ist unberührt.
+        if dest != file && fs::canonicalize(&dest).ok() != fs::canonicalize(file).ok() {
+            let _ = fs::remove_file(&dest);
+        }
+        return Err(e);
+    }
+    if obsolete != entry.previous && obsolete != entry.path {
+        remove_owned(paths, &obsolete);
+    }
     Ok(entry)
 }
 
@@ -1491,15 +1584,41 @@ fn download(runner: &mut dyn Runner, paths: &Paths, source: &Source, asset: &Ass
         .run(
             "curl",
             &args(&[
-                "-sS", "-f", "-L", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "15", "--max-filesize", &MAX_DOWNLOAD.to_string(), "-A", "mikos-cockpit", "-o",
+                "-sS", "-f", "-L", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "15",
+                // eine Verbindung, die stockt (unter 1 KiB/s über eine Minute), gilt als abgebrochen
+                "--speed-limit", "1024", "--speed-time", "60", "--max-filesize", &MAX_DOWNLOAD.to_string(), "-A", "mikos-cockpit", "-o",
                 &part.to_string_lossy(), &asset.url,
             ]),
         )
         .map_err(|e| format!("curl fehlt: {e}"))?;
     if out.code != 0 {
-        return fail(format!("Der Download ist gescheitert ({}).", clean(out.text.lines().last().unwrap_or("kein Netz?"), 160)));
+        // die häufigen Rückgabewerte von curl in Worten; die Meldung von curl bleibt dahinter
+        let why = match out.code {
+            6 | 7 => "kein Netz oder der Server ist nicht erreichbar",
+            18 => "die Verbindung brach mitten in der Datei ab",
+            22 => "der Server lehnt die Anfrage ab oder die Datei gibt es nicht mehr",
+            23 => "die Datei ließ sich nicht schreiben – ist der Datenträger voll oder ~/Applications nicht beschreibbar?",
+            28 => "keine Antwort oder die Verbindung stockte zu lange",
+            35 | 60 => "die verschlüsselte Verbindung kam nicht zustande",
+            63 => "die Datei ist größer als 4 GiB",
+            _ => "",
+        };
+        let said = clean(out.text.lines().last().unwrap_or(""), 160);
+        return fail(match (why.is_empty(), said.is_empty()) {
+            (true, true) => format!("Der Download ist gescheitert (curl, Rückgabe {}).", out.code),
+            (true, false) => format!("Der Download ist gescheitert ({said})."),
+            (false, true) => format!("Der Download ist gescheitert: {why}."),
+            (false, false) => format!("Der Download ist gescheitert: {why} ({said})."),
+        });
     }
     let size = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+    // nennt der Server keine Größe, greift --max-filesize nicht: hier nachmessen
+    if size > MAX_DOWNLOAD {
+        return fail("Die geladene Datei ist größer als 4 GiB – verworfen.".into());
+    }
+    if size == 0 {
+        return fail("Die geladene Datei ist leer – verworfen.".into());
+    }
     if asset.size > 0 && size != asset.size {
         return fail(format!("Die geladene Datei hat {size} Byte, {service} nennt {} – verworfen.", asset.size));
     }
@@ -1559,24 +1678,40 @@ fn take_in(runner: &mut dyn Runner, paths: &Paths, source: &Source, release: &Re
     }
     let old = known.cloned().or_else(|| find(paths, &id).ok());
     // Die alte Datei aus dem Weg, falls sie genauso heißt wie die neue
-    // (eine alte Datei, die fehlt, wird nicht als vorige Fassung geführt)
+    // (eine alte Datei, die fehlt, wird nicht als vorige Fassung geführt). Alles ab hier lässt sich
+    // zurücknehmen, bis der neue Eintrag geschrieben ist – scheitert ein Schritt, steht alles wie vorher.
     let mut previous = old.as_ref().map(|o| o.path.clone()).filter(|p| Path::new(p).is_file()).unwrap_or_default();
     let target = paths.apps.join(safe_file_name(&asset.name));
+    let mut undo = Undo::default();
+    // die bisher aufgehobene vorige Fassung, falls sie dem Beiseitelegen im Weg liegt: bis zum Schluss aufheben
+    let mut parked: Option<PathBuf> = None;
+    let give_up = |undo: Undo, part: &Path, text: String| {
+        undo.rollback();
+        let _ = fs::remove_file(part);
+        Err(text)
+    };
     if let Some(o) = &old {
         if Path::new(&o.path) == target && target.is_file() && in_apps(paths, &target) {
             let aside = paths.apps.join(format!("{}.vorige", safe_file_name(&asset.name)));
-            let _ = fs::remove_file(&aside);
-            fs::rename(&target, &aside).map_err(|e| format!("Die bisherige Datei lässt sich nicht beiseitelegen: {e}"))?;
+            if aside.exists() {
+                let park = paths.apps.join(format!(".{}.vorige.alt", safe_file_name(&asset.name)));
+                let _ = fs::remove_file(&park);
+                if let Err(e) = undo.rename(&aside, &park) {
+                    return give_up(undo, &part, format!("Die aufgehobene vorige Datei lässt sich nicht beiseitelegen: {e}"));
+                }
+                parked = Some(park);
+            }
+            if let Err(e) = undo.rename(&target, &aside) {
+                return give_up(undo, &part, format!("Die bisherige Datei lässt sich nicht beiseitelegen: {e}"));
+            }
             previous = aside.to_string_lossy().into_owned();
         }
     }
     let dest = match place(paths, &part, &asset.name, true) {
         Ok(d) => d,
-        Err(e) => {
-            let _ = fs::remove_file(&part);
-            return Err(e);
-        }
+        Err(e) => return give_up(undo, &part, e),
     };
+    undo.created.push(dest.clone());
     let mut seen = seen;
     seen.id = id;
     if !seen.read {
@@ -1592,13 +1727,21 @@ fn take_in(runner: &mut dyn Runner, paths: &Paths, source: &Source, release: &Re
     entry.release = marker(source, release, asset);
     entry.release_tag = release.tag.clone();
     if let Some(o) = &old {
-        if previous != o.previous {
-            remove_owned(paths, &o.previous);
-        }
-        entry.previous = previous;
+        entry.previous = previous.clone();
         entry.previous_tag = o.release_tag.clone();
     }
-    save(paths, &entry)?;
+    if let Err(e) = save(paths, &entry) {
+        return give_up(undo, &part, e);
+    }
+    // Der neue Stand gilt. Erst jetzt verschwindet, was niemand mehr braucht: die vorvorige Datei.
+    if let Some(park) = parked {
+        let _ = fs::remove_file(park);
+    }
+    if let Some(o) = &old {
+        if previous != o.previous && o.previous != entry.path {
+            remove_owned(paths, &o.previous);
+        }
+    }
     forget_state(paths, &entry.id);
     Ok((entry, checked))
 }
@@ -1838,10 +1981,20 @@ mod tests {
         code: &'static str,
         payload: Vec<u8>,
         sum: String,
+        /// Antwort auf `unsquashfs -lls` (was die Muster im AppImage treffen)
+        listing: String,
+        /// Datei, die beim Auspacken verschwindet (stellt ein gescheitertes Ablegen nach)
+        vanish: Option<PathBuf>,
+        /// Rückgabewert von curl beim Download (0: klappt)
+        curl_code: i32,
     }
+    const LISTING: &str = "drwxr-xr-x root/root                54 2026-12-01 10:00 squashfs-root\n\
+                           -rw-r--r-- root/root               120 2026-12-01 10:00 squashfs-root/demo.desktop\n\
+                           -rw-r--r-- root/root                 3 2026-12-01 10:00 squashfs-root/demo.png\n\
+                           lrwxrwxrwx root/root                 8 2026-12-01 10:00 squashfs-root/.DirIcon -> demo.png\n";
     impl Fake {
         fn new() -> Self {
-            Self { calls: vec![], desktop: Some("[Desktop Entry]\nName=Demo App\nName[de]=Demo-Programm\nComment=Zum Testen\nIcon=demo\nCategories=Utility;\nX-AppImage-Version=1.2.3\n".into()), release: String::new(), code: "200", payload: vec![], sum: String::new() }
+            Self { calls: vec![], desktop: Some("[Desktop Entry]\nName=Demo App\nName[de]=Demo-Programm\nComment=Zum Testen\nIcon=demo\nCategories=Utility;\nX-AppImage-Version=1.2.3\n".into()), release: String::new(), code: "200", payload: vec![], sum: String::new(), listing: LISTING.into(), vanish: None, curl_code: 0 }
         }
     }
     impl Runner for Fake {
@@ -1850,7 +2003,11 @@ mod tests {
             call.extend(a.iter().cloned());
             self.calls.push(call);
             match program {
+                "unsquashfs" if a.iter().any(|x| x == "-lls") => Ok(Output { code: 0, text: self.listing.clone() }),
                 "unsquashfs" => {
+                    if let Some(gone) = &self.vanish {
+                        let _ = fs::remove_file(gone);
+                    }
                     let dir = PathBuf::from(&a[a.iter().position(|x| x == "-d").unwrap() + 1]);
                     if let Some(d) = &self.desktop {
                         fs::create_dir_all(&dir).unwrap();
@@ -1861,6 +2018,11 @@ mod tests {
                 }
                 "curl" => {
                     if let Some(o) = a.iter().position(|x| x == "-o") {
+                        if self.curl_code != 0 {
+                            // ein abgebrochener Download hinterlässt ein Stück der Datei
+                            fs::write(&a[o + 1], &self.payload[..self.payload.len() / 2]).unwrap();
+                            return Ok(Output { code: self.curl_code, text: "curl: (nachgestellt)".into() });
+                        }
                         fs::write(&a[o + 1], &self.payload).unwrap();
                         Ok(Output { code: 0, text: String::new() })
                     } else {
@@ -1943,6 +2105,232 @@ mod tests {
     }
 
     #[test]
+    fn beschaedigte_koepfe_ohne_absturz() {
+        let dir = Scratch::new("kaputt");
+        let f = dir.0.join("a.AppImage");
+        let gut = fake_appimage("gh-releases-zsync|demo|app|latest|Demo-*x86_64.AppImage.zsync", 2);
+        // leer, winzig, nur der Anfang, mitten in den Abschnittsköpfen abgeschnitten
+        for len in [0usize, 1, 3, 4, 16, 63, 64, 65, gut.len() - 80, gut.len() - 19] {
+            fs::write(&f, &gut[..len]).unwrap();
+            let h = read_header(&f).unwrap();
+            assert!(h.update_info.is_empty() || len >= gut.len() - 19, "Länge {len}: {h:?}");
+            assert_eq!(h.kind == 0, len < 64, "Länge {len}");
+        }
+        // 32 Bit und Big Endian: als ELF erkannt, aber ohne Einzelheiten
+        for (at, value) in [(4usize, 1u8), (5, 2)] {
+            let mut x = gut.clone();
+            x[at] = value;
+            fs::write(&f, &x).unwrap();
+            assert_eq!(read_header(&f).unwrap(), Header { kind: 2, ..Header::default() });
+        }
+        // unsinnige Größen und Verweise: Abschnittsgröße, Zahl der Abschnitte, Verweis auf die Namen
+        for (at, value) in [(0x3ausize, 0u16), (0x3a, 63), (0x3a, 65), (0x3c, 0), (0x3c, 257), (0x3e, 3), (0x3e, 0xffff)] {
+            let mut x = gut.clone();
+            x[at..at + 2].copy_from_slice(&value.to_le_bytes());
+            fs::write(&f, &x).unwrap();
+            assert_eq!(read_header(&f).unwrap(), Header { kind: 2, ..Header::default() }, "Stelle {at:#x} = {value}");
+        }
+        // Lage der Abschnittsköpfe: hinter dem Dateiende, am Rand des Zahlenbereichs (Überlauf beim Addieren)
+        for shoff in [gut.len() as u64, 1 << 40, i64::MAX as u64, u64::MAX - 100, u64::MAX] {
+            let mut x = gut.clone();
+            x[0x28..0x30].copy_from_slice(&shoff.to_le_bytes());
+            fs::write(&f, &x).unwrap();
+            assert_eq!(read_header(&f).unwrap(), Header { kind: 2, ..Header::default() }, "shoff {shoff}");
+        }
+        // Namen und Update-Angabe hinter dem Dateiende oder mit Steuerzeichen: die Datei bleibt ein AppImage, nur ohne Angabe
+        let shoff = u64::from_le_bytes(gut[0x28..0x30].try_into().unwrap()) as usize;
+        for (section, field, value) in [(1usize, 0x18usize, u64::MAX), (1, 0x18, 1 << 50), (1, 0x20, u64::MAX), (2, 0x18, u64::MAX - 5), (2, 0x20, u64::MAX), (2, 0, 0xffff_ffff)] {
+            let mut x = gut.clone();
+            let at = shoff + section * 64 + field;
+            let bytes = value.to_le_bytes();
+            let n = if field == 0 { 4 } else { 8 };
+            x[at..at + n].copy_from_slice(&bytes[..n]);
+            fs::write(&f, &x).unwrap();
+            let h = read_header(&f).unwrap();
+            assert_eq!(h.kind, 2, "Abschnitt {section}, Feld {field:#x}");
+            assert!(h.update_info.is_empty() || (section, field) == (2, 0x20), "Abschnitt {section}, Feld {field:#x}: {h:?}");
+        }
+        let mut x = gut.clone();
+        let info_at = 64 + b"\0.shstrtab\0.upd_info\0".len();
+        x[info_at + 3] = 0x1b;
+        fs::write(&f, &x).unwrap();
+        assert_eq!(read_header(&f).unwrap().update_info, "", "Steuerzeichen in der Update-Angabe");
+        // jedes einzelne Byte verdreht: nie ein Absturz (im Test sind Überläufe beim Rechnen ein Absturz)
+        for at in 0..gut.len() {
+            for value in [0x00u8, 0x7f, 0x80, 0xff] {
+                let mut x = gut.clone();
+                x[at] = value;
+                fs::write(&f, &x).unwrap();
+                let h = read_header(&f).unwrap();
+                assert!(h.payload <= x.len() as u64, "Byte {at} = {value:#x}: Das Dateisystem begänne hinter dem Dateiende");
+            }
+        }
+    }
+
+    #[test]
+    fn metadaten_nur_in_vernuenftiger_menge() {
+        // die Ausgabe von unsquashfs -lls lesen
+        assert_eq!(listed(LISTING), Some((3, 123)));
+        assert_eq!(listed("Parallel unsquashfs: Using 8 processors\n1 inodes (1 blocks) to write\n"), None, "keine einzige Zeile");
+        assert_eq!(listed(""), None);
+        assert_eq!(listed("-rw-r--r-- 0/0 12 2026-12-01 10:00 squashfs-root/a b.png\n"), Some((1, 12)), "Leerzeichen im Namen");
+        assert_eq!(listed("crw-r--r-- root/root 1, 3 2026-12-01 10:00 squashfs-root/null.png\n-rw-r--r-- root/root 5 2026-12-01 10:00 squashfs-root/a.png\n"), None, "Gerätedatei");
+        assert_eq!(listed("prw-r--r-- root/root 0 2026-12-01 10:00 squashfs-root/x.png\n"), None, "Pipe");
+        assert_eq!(listed("-rw-r--r-- root/root viel 2026-12-01 10:00 squashfs-root/a.png\n"), None, "Größe ist keine Zahl");
+        assert_eq!(listed("-rw-r--r-- root/root 18446744073709551615 2026-12-01 10:00 x/a.png\n-rw-r--r-- root/root 9 2026-12-01 10:00 x/b.png\n"), Some((2, u64::MAX)), "die Summe läuft nicht über");
+
+        let dir = Scratch::new("menge");
+        let paths = Paths::under(&dir.0);
+        let file = dir.0.join("Bombe-x86_64.AppImage");
+        fs::write(&file, fake_appimage("", 2)).unwrap();
+        // ein einzelnes „Bild“ von 100 GiB, tausend kleine Bilder, eine Gerätedatei, eine unlesbare Liste:
+        // jedes Mal wird nichts ausgepackt, und die Datei gilt als AppImage ohne lesbare Angaben
+        let viele: String = (0..1000).map(|i| format!("-rw-r--r-- root/root 10 2026-12-01 10:00 squashfs-root/b{i}.png\n")).collect();
+        for (was, listing) in [
+            ("riesig", "-rw-r--r-- root/root 107374182400 2026-12-01 10:00 squashfs-root/a.png\n".to_string()),
+            ("zu viele", viele),
+            ("Gerät", "brw-r--r-- root/root 8, 0 2026-12-01 10:00 squashfs-root/sda.png\n".to_string()),
+            ("unlesbar", "unsquashfs: etwas ging schief\n".to_string()),
+        ] {
+            let mut fake = Fake::new();
+            fake.listing = listing;
+            let seen = inspect(&mut fake, &paths, &file).unwrap();
+            assert!(!seen.read && seen.icon.is_empty(), "{was}");
+            assert_eq!(seen.name, "Bombe", "{was}: der Name kommt aus dem Dateinamen");
+            assert_eq!(fake.calls.iter().filter(|c| c[0] == "unsquashfs").count(), 1, "{was}: nur aufgelistet, nicht ausgepackt");
+            assert!(!paths.cache.join("appimage-lesen").exists() || fs::read_dir(paths.cache.join("appimage-lesen")).unwrap().next().is_none(), "{was}");
+        }
+        // an der Grenze: 64 MiB zusammen gehen noch
+        let mut fake = Fake::new();
+        fake.listing = format!("-rw-r--r-- root/root {} 2026-12-01 10:00 squashfs-root/demo.png\n-rw-r--r-- root/root 100 2026-12-01 10:00 squashfs-root/demo.desktop\n", MAX_META_BYTES - 100);
+        assert!(inspect(&mut fake, &paths, &file).unwrap().read);
+        // unsquashfs fehlt: keine Angaben, kein Fehler
+        let mut none = RecordingRunner { missing: vec!["unsquashfs".into()], ..RecordingRunner::default() };
+        assert!(!inspect(&mut none, &paths, &file).unwrap().read);
+    }
+
+    /// Was in ~/Applications liegt, mit Inhalt – zum Vergleich vor und nach einem gescheiterten Vorgang.
+    fn bestand(paths: &Paths) -> Vec<(String, Vec<u8>)> {
+        let mut all: Vec<(String, Vec<u8>)> = fs::read_dir(&paths.apps)
+            .map(|d| d.flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), fs::read(e.path()).unwrap_or_default())).collect())
+            .unwrap_or_default();
+        all.sort();
+        all
+    }
+
+    #[test]
+    fn gescheitertes_update_laesst_alles_wie_es_war() {
+        let dir = Scratch::new("zurueck");
+        let paths = Paths::under(&dir.0);
+        let mut fake = Fake::new();
+        // drei Fassungen über einen festen Kanal: Die Datei heißt jedes Mal gleich, die alte geht nach „….vorige“
+        let datei = "Demo-x86_64.AppImage";
+        let fassung = |n: u8| {
+            let mut bytes = fake_appimage("", 2);
+            bytes.push(n);
+            bytes
+        };
+        let source = Source { channel: "continuous".into(), ..parse_source("demo/app").unwrap() };
+        let hole = |fake: &mut Fake, n: u8| {
+            fake.payload = fassung(n);
+            fake.release = release_json("continuous", &[(datei, fake.payload.len(), "")]).replace("2026-12-01T10:00:00Z", &format!("2026-12-0{n}T10:00:00Z"));
+        };
+        hole(&mut fake, 1);
+        let (e1, _) = install(&mut fake, &paths, &source, datei).unwrap();
+        hole(&mut fake, 2);
+        let (e2, _) = update(&mut fake, &paths, &e1.id, "").unwrap();
+        assert_eq!((e2.path.as_str(), fs::read(&e2.path).unwrap(), fs::read(&e2.previous).unwrap()), (e1.path.as_str(), fassung(2), fassung(1)));
+        let vorher = (bestand(&paths), fs::read_to_string(paths.entry_file(&e2.id)).unwrap());
+        assert_eq!(vorher.0.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), [datei, "Demo-x86_64.AppImage.vorige"]);
+
+        // 1. Das Ablegen scheitert (die geladene Datei verschwindet vor dem Umbenennen): Die bisherige Datei liegt
+        //    wieder an ihrem Ort, die aufgehobene vorige auch, nichts Halbes bleibt liegen.
+        hole(&mut fake, 3);
+        fake.vanish = Some(part_file(&paths));
+        let err = update(&mut fake, &paths, &e2.id, "").unwrap_err();
+        assert!(err.contains("lässt sich nicht nach"), "{err}");
+        assert_eq!((bestand(&paths), fs::read_to_string(paths.entry_file(&e2.id)).unwrap()), vorher, "nach gescheitertem Ablegen");
+        fake.vanish = None;
+
+        // 2. Der Eintrag lässt sich nicht schreiben (an seiner Stelle steht ein Ordner): dasselbe
+        let entry_file = paths.entry_file(&e2.id);
+        let entry_text = fs::read_to_string(&entry_file).unwrap();
+        let geparkt = dir.0.join("eintrag.sicher");
+        fs::rename(&entry_file, &geparkt).unwrap();
+        fs::create_dir(&entry_file).unwrap();
+        fs::write(entry_file.join("blockiert"), "x").unwrap();
+        // (ohne lesbaren Eintrag kennt update() die App nicht – deshalb direkt mit dem bekannten Eintrag)
+        let release = fetch_release(&mut fake, &source).unwrap();
+        let err = take_in(&mut fake, &paths, &source, &release, &release.assets[0], Some(&e2)).unwrap_err();
+        assert!(err.contains("lässt sich nicht schreiben"), "{err}");
+        fs::remove_dir_all(&entry_file).unwrap();
+        fs::rename(&geparkt, &entry_file).unwrap();
+        assert_eq!((bestand(&paths), fs::read_to_string(&entry_file).unwrap()), (vorher.0.clone(), entry_text), "nach gescheitertem Eintragen");
+
+        // 3. Der Download bricht ab (curl 18), der Datenträger ist voll (23), die Verbindung stockt (28):
+        //    verständliche Meldung, das angefangene Stück ist weg, alles andere unberührt
+        for (code, satz) in [(18, "brach mitten in der Datei ab"), (23, "Datenträger voll"), (28, "stockte zu lange"), (6, "kein Netz"), (63, "größer als 4 GiB"), (99, "curl: (nachgestellt)")] {
+            fake.curl_code = code;
+            let err = update(&mut fake, &paths, &e2.id, "").unwrap_err();
+            assert!(err.starts_with("Der Download ist gescheitert") && err.contains(satz), "curl {code}: {err}");
+            assert!(!part_file(&paths).exists(), "curl {code}: das Stück bleibt liegen");
+            assert_eq!(bestand(&paths), vorher.0, "curl {code}");
+        }
+        fake.curl_code = 0;
+        // der Download übergibt die Grenze für stockende Verbindungen
+        let dl = fake.calls.iter().rfind(|c| c[0] == "curl" && c.contains(&"-o".to_string())).unwrap();
+        assert!(dl.windows(2).any(|w| w == ["--speed-limit", "1024"]) && dl.windows(2).any(|w| w == ["--speed-time", "60"]));
+
+        // 4. leere Datei vom Server (Größe unbekannt): verworfen
+        fake.payload = Vec::new();
+        fake.release = release_json("continuous", &[(datei, 0, "")]).replace("2026-12-01T10:00:00Z", "2026-12-09T10:00:00Z");
+        assert!(update(&mut fake, &paths, &e2.id, "").unwrap_err().contains("leer"));
+        assert_eq!(bestand(&paths), vorher.0);
+
+        // 5. Und danach klappt ein Update wie immer: Fassung 3 liegt da, Fassung 2 ist die vorige, Fassung 1 ist weg
+        hole(&mut fake, 3);
+        let (e3, _) = update(&mut fake, &paths, &e2.id, "").unwrap();
+        assert_eq!((fs::read(&e3.path).unwrap(), fs::read(&e3.previous).unwrap()), (fassung(3), fassung(2)));
+        assert_eq!(bestand(&paths).iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), [datei, "Demo-x86_64.AppImage.vorige"], "kein Rest, auch keine verborgene Datei");
+    }
+
+    #[test]
+    fn gescheitertes_aufnehmen_laesst_nichts_liegen() {
+        let dir = Scratch::new("aufnehmen");
+        let paths = Paths::under(&dir.0);
+        let downloads = dir.0.join("Downloads");
+        fs::create_dir_all(&downloads).unwrap();
+        let file = downloads.join("Demo-1.0-x86_64.AppImage");
+        fs::write(&file, fake_appimage("", 2)).unwrap();
+        let mut fake = Fake::new();
+        // Der Eintrag lässt sich nicht schreiben: Die Kopie in ~/Applications verschwindet wieder, das Original bleibt
+        let entry_file = paths.entry_file("demo-programm");
+        fs::create_dir_all(entry_file.join("blockiert")).unwrap();
+        let err = add_file(&mut fake, &paths, &file).unwrap_err();
+        assert!(err.contains("lässt sich nicht schreiben"), "{err}");
+        assert!(bestand(&paths).is_empty() && file.is_file(), "{:?}", bestand(&paths));
+        fs::remove_dir_all(&entry_file).unwrap();
+        // eine Datei, die schon in ~/Applications liegt, bleibt bei demselben Fehler liegen (sie gehört dem Benutzer)
+        let eigen = paths.apps.join("Demo-1.0-x86_64.AppImage");
+        fs::copy(&file, &eigen).unwrap();
+        fs::create_dir_all(entry_file.join("blockiert")).unwrap();
+        assert!(add_file(&mut fake, &paths, &eigen).is_err());
+        assert!(eigen.is_file());
+        fs::remove_dir_all(&entry_file).unwrap();
+        // leere und winzige Dateien, Textdateien: klare Absage, nichts angelegt
+        for (inhalt, satz) in [(&b""[..], "kein AppImage"), (b"\x7fEL", "kein AppImage"), (b"#!/bin/sh\n", "kein AppImage")] {
+            let klein = downloads.join("klein.AppImage");
+            fs::write(&klein, inhalt).unwrap();
+            assert!(add_file(&mut fake, &paths, &klein).unwrap_err().contains(satz));
+        }
+        assert_eq!(bestand(&paths).len(), 1);
+        // ~/Applications lässt sich nicht anlegen (dort liegt eine Datei): verständliche Meldung
+        let voll = Paths { apps: dir.0.join("belegt"), ..Paths::under(&dir.0) };
+        fs::write(&voll.apps, "keine Ordner").unwrap();
+        assert!(add_file(&mut fake, &voll, &file).unwrap_err().contains("lässt sich nicht anlegen"));
+    }
+
+    #[test]
     fn namen_muster_und_auswahl() {
         assert_eq!(slug("Demo-Programm 2 (Beta)"), "demo-programm-2-beta");
         assert_eq!(slug("Größe"), "groesse");
@@ -1994,10 +2382,13 @@ mod tests {
         assert!(seen.read && !seen.replaces);
         assert_eq!((seen.name.as_str(), seen.id.as_str(), seen.version.as_str(), seen.comment.as_str()), ("Demo-Programm", "demo-programm", "1.2.3", "Zum Testen"));
         assert!(seen.icon.ends_with("demo.png"));
-        // unsquashfs bekam die Stelle hinter dem ELF-Kopf und nur Muster der obersten Ebene
-        let call = &fake.calls[0];
-        assert_eq!(call[0], "unsquashfs");
-        assert!(call.contains(&read_header(&file).unwrap().payload.to_string()) && call.ends_with(&args(&["*.desktop", ".DirIcon", "*.png", "*.svg"])));
+        // unsquashfs bekam die Stelle hinter dem ELF-Kopf und nur Muster der obersten Ebene – erst zum Auflisten,
+        // dann zum Auspacken
+        for (i, first) in [(0, "-lls"), (1, "-q")] {
+            let call = &fake.calls[i];
+            assert_eq!((call[0].as_str(), call[1].as_str()), ("unsquashfs", first));
+            assert!(call.contains(&read_header(&file).unwrap().payload.to_string()) && call.ends_with(&args(&["*.desktop", ".DirIcon", "*.png", "*.svg"])));
+        }
 
         let e = add_file(&mut fake, &paths, &file).unwrap();
         assert_eq!(e.path, paths.apps.join("Demo_App-1.2.3-x86_64.AppImage").to_string_lossy());
