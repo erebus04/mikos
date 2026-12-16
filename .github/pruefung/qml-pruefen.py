@@ -36,7 +36,14 @@ HARMLOS = {"warning", "info", "hint"}
 OHNE_BAUSTEINE = {"import", "unresolved-type", "missing-property", "unqualified", "missing-type", "unresolved-alias",
                   "import-file-selector", "restricted-type", "incompatible-type", "unused-imports"}
 # Kategorien, die bewusst hingenommen werden: Kennung → Begründung (leer: keine)
-ERLAUBT = {}
+ERLAUBT = {
+    # Eine Bindung soll neu rechnen, wenn sich ein Zähler ändert; dafür steht er als bloße Anweisung am Anfang
+    # des Blocks („backend.revision“, „printerTick“). Gewollt – und im Paketbau ohne Meldung.
+    "confusing-expression-statement": "Abhängigkeit einer Bindung als bloße Anweisung",
+    # Delegaten eines Repeaters mit „required property … modelData“: Der Repeater setzt die Eigenschaft; qmllint
+    # sieht das nicht, weil es den Typ des Delegaten (Kirigami.InlineMessage) hier nicht kennt.
+    "required": "modelData setzt der Repeater",
+}
 
 
 def pruefe(qmllint, datei):
@@ -86,14 +93,14 @@ def laufe(qmllint, dateien):
         arten = {}
         for kennung, _ in warnungen:
             arten[kennung or "ohne Kennung"] = arten.get(kennung or "ohne Kennung", 0) + 1
-        zusatz = ", ".join(f"{n}× {k}" for k, n in sorted(arten.items())) if arten else "keine"
+        zusatz = ", ".join(f"{n}× {k}{' (erlaubt)' if k in ERLAUBT else ''}" for k, n in sorted(arten.items())) if arten else "keine"
         if fehler:
             schlecht += 1
             print(f"FEHLER   {datei}")
             for kennung, zeile in fehler:
                 print(f"           [{kennung}] {zeile}")
         else:
-            print(f"in Ordnung  {datei}  (ohne die Bausteine der App nicht prüfbar: {zusatz})")
+            print(f"in Ordnung  {datei}  (Warnungen ohne Belang: {zusatz})")
     print(f"{len(dateien)} Dateien geprüft: {schlecht} mit Fehlern, {gestoert} nicht prüfbar.")
     return 2 if gestoert else 1 if schlecht else 0
 
