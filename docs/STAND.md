@@ -35,15 +35,22 @@ des Paketbaus, nicht für Rechner), `iso`.
    Ist das Secret `MIKOS_REPO_TOKEN` hinterlegt, stößt der Ablauf danach den Paketbau an.
 2. „Pakete bauen“ in `mikos-repo` (`build.yml`; läuft bei Push in `mikos-repo`, angestoßen von „Prüfen“,
    alle sechs Stunden und von Hand; der Bau von MikOS Cockpit nutzt einen Zwischenspeicher für Rust-Bausteine):
-   - **Quellen prüfen** – hat sich etwas geändert?
-   - **Bauen in die Vorstufe** (`x86_64-vorstufe`); unveränderte Pakete kommen aus dem Bestand.
+   - **Quellen prüfen** – hat sich etwas geändert? Dazu shellcheck und zwei nachgestellte Tests
+     (`test-vorstufe.sh`, `test-iso-freigabe.sh`).
+   - **Bauen** – ohne Schreibrecht und ohne Token; genau die Commits, die vorher festgehalten wurden.
+     Das Ergebnis geht als Artefakt weiter.
+   - **In die Vorstufe legen** (`scripts/vorstufe.sh`) – prüft Namen und Prüfsummen jeder Datei gegen die
+     Paketdatenbank und lädt erst dann nach `x86_64-vorstufe`; unveränderte Pakete liegen dort schon.
    - **Vorstufe prüfen** (`scripts/test-repo.sh`): alles installieren, MikOS Cockpit ohne Bildschirm
      starten, Werkzeuge echt ausführen (Paketquellen, TLP, AppImages, Update-Hinweis …).
    - **Start-Probe** (`scripts/test-installation.sh`) – nur wenn sich der Inhalt eines Boot-Pakets
-     geändert hat (`limine-mkinitcpio-hook`, `limine-snapper-sync`, `mikos-boot`): MikOS mit dem
-     Installer auf ein Platten-Abbild installieren und in QEMU starten, einmal unverschlüsselt,
-     einmal verschlüsselt. Geprüft: Bootmenü mit beiden Kerneln und Snapshot-Eintrag, SDDM läuft.
-   - **Veröffentlichen** (`scripts/promote.sh`) – erst jetzt wandern die Pakete nach `x86_64`.
+     geändert hat (`limine-mkinitcpio-hook`, `limine-snapper-sync`, `mikos-boot`) oder `mikos-apply`
+     (richtet Initramfs und Bootmenü ein): MikOS mit dem Installer auf ein Platten-Abbild installieren
+     und in QEMU starten, einmal unverschlüsselt, einmal verschlüsselt. Geprüft: Bootmenü mit beiden
+     Kerneln und Snapshots, SDDM läuft; **Start aus einem Snapshot** (im Bootmenü gewählt: älterer Stand,
+     beschreibbar, kein Dienst mehr gescheitert als sonst), danach wieder gewöhnlicher Start, `btrfs check`.
+   - **Veröffentlichen** (`scripts/promote.sh`) – erst jetzt wandern die Pakete nach `x86_64`. Eine
+     veröffentlichte Datei gleichen Namens mit anderem Inhalt wird nur beim erzwungenen Bau ersetzt.
    Scheitert ein Schritt, bleibt die Paketquelle, wie sie war. Derselbe Stand wird höchstens
    zweimal versucht.
 3. Auf dem Rechner: MikOS Cockpit › System › Updates (oder `sudo pacman -Syu`). Der
@@ -51,10 +58,18 @@ des Paketbaus, nicht für Rechner), `iso`.
 
 Weitere Abläufe: `fassungen.yml` (täglich: neue Fassungen von Helium und den Limine-Werkzeugen –
 Helium wird selbst übernommen, Limine als Issue gemeldet), `installer.yml` (Installation und Start
-von Hand, auf Wunsch verschlüsselt), `iso.yml` (ISO, **nur auf Mikes Wunsch**), `probe.yml`
+von Hand, auf Wunsch verschlüsselt, mit Snapshot-Start oder Bildern der Arbeitsfläche), `iso.yml` (ISO,
+**nur auf Mikes Wunsch**), `iso-pruefen.yml` (prüft das veröffentlichte ISO, verändert nichts), `probe.yml`
 (Bildschirmfotos, Zweig `probe-arch`).
 
-## MikOS Cockpit – was es kann (0.35.0)
+**Ein ISO wird nur geprüft veröffentlicht** (seit 16.12.2026, `iso.yml`): fester Commit für den ganzen Lauf →
+Start-Probe (unverschlüsselt und verschlüsselt, mit Snapshot-Start) → Bauen ohne Zugangsdaten → Prüfen
+(`scripts/iso-probe.sh`: Inhalt und Prüfsumme, Start in QEMU mit UEFI, das Live-System meldet sich,
+Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein zweiter Anlauf) →
+Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
+Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
+
+## MikOS Cockpit – was es kann (0.35.1)
 
 | Reiter | Inhalt |
 |---|---|
@@ -87,18 +102,20 @@ scheitert an QML-Warnungen) und in den Proben fotografiert.
 ## Installer (`mikos-installieren` im Live-System)
 
 Ganze Platte, UEFI, EFI-Partition 2 GiB unter `/boot`, Btrfs mit Subvolumes, Snapper, Limine,
-Deutsch. **Auf Wunsch verschlüsselt** (LUKS2, Kennwort beim Start; `/boot` bleibt offen). Secure
+Deutsch. Start aus einem Snapshot mit beschreibbarer Schicht im Arbeitsspeicher (Hook `sd-btrfs-overlayfs`,
+von `mikos-apply` eingetragen). **Auf Wunsch verschlüsselt** (LUKS2, Kennwort beim Start; `/boot` bleibt offen). Secure
 Boot ist nicht eingerichtet.
 
 ## Was geprüft ist – und was nicht
 
-Stand 15.12.2026. „Bau“ heißt: im Paketbau auf GitHub, in einem Container bzw. in QEMU.
+Stand 16.12.2026. „Bau“ heißt: im Paketbau auf GitHub, in einem Container bzw. in QEMU.
 
 | Thema | Im Bau geprüft | Offen (nur am echten Rechner zu sehen) |
 |---|---|---|
 | Paketbau mit Vorstufe | sechs Läufe am 15.12.; ein gescheiterter Stand (fehlendes fakeroot) blieb unveröffentlicht | – |
-| Start-Probe | Installation, Bootmenü mit beiden Kerneln und Snapshot-Eintrag, erster Start bis SDDM | Start eines Snapshot-Eintrags |
-| Verschlüsselung | Installation; Kennwortabfrage im MikOS-Startbild (Bild angesehen); Kennwort mit deutscher Tastenbelegung getippt (y, z, -), entsperrt, SDDM erreicht | echte Hardware; Start eines Snapshot-Eintrags |
+| Start-Probe | Installation, Bootmenü mit beiden Kerneln und Snapshots, erster Start bis SDDM; seit 16.12. **Start aus einem Snapshot** (über die Tastatur im Bootmenü gewählt): älterer Stand läuft, System beschreibbar, nur das erwartete „Remount Root“ scheitert, Snapshot unverändert, `/home` unberührt; danach gewöhnlicher Start, `btrfs check` ohne Befund (Lauf 49832721226) | Anmelden und Arbeiten in einem Snapshot-Start; „Wiederherstellen“ |
+| Verschlüsselung | Installation; Kennwortabfrage im MikOS-Startbild (Bild angesehen); Kennwort mit deutscher Tastenbelegung getippt (y, z, -), entsperrt, SDDM erreicht; Snapshot-Start wie oben mit verschlüsselter Platte | echte Hardware |
+| ISO-Prüfung (`iso-probe.sh`, 16.12.) | gegen das ISO vom 15.12. (Lauf 49822032402): Start mit UEFI, Live-System meldet SDDM, Plasma, Begrüßung, Netz; Installation über die Tastatur in 4 Minuten; erster Start, Bestand vollständig. Richtig beanstandet: Dem alten ISO fehlen die MikOS-Pakete im Live-System (kamen erst danach). Gegenproben: beschädigtes ISO und Start ohne Medium → gescheitert; ohne QEMU → „nicht geprüft“ | – |
 | Update-Hinweis | lädt, zählt wie `checkupdates`, läuft nur einmal je Sitzung, 45 MiB | Symbol, Kurzinfo, Menü, Meldung in Plasma; Verschwinden nach dem Update |
 | Snapshots in Cockpit | Seite fotografiert (Liste, „im Bootmenü“); Rückfragen; anlegen, ablehnen, löschen, aufräumen mit echtem snapper auf Btrfs | Seite bedienen; „Wiederherstellen“ (Werkzeug von Limine); Verhalten, wenn aus einem Snapshot gestartet |
 | AppImages, Quellen 2. Stufe | echte Abfragen bei Codeberg und GitLab; ein AppImage von Codeberg geladen und aufgenommen (OpenRGB); zsync und feste Adresse nur mit nachgestellten Antworten | Laden von GitLab; zsync-Adresse und feste Adresse an echten Servern; Seite bedienen |
@@ -126,7 +143,13 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **Fork `erebus04/SilentSDDM`** wird nicht mehr gebraucht (eigener Anmeldebildschirm seit 15.12.) – Mike kann ihn archivieren.
 - **Gesamtprüfung vom 16.12.2026:** Themen und Lösungswege in [PRUEFUNG-2026-12-16.md](PRUEFUNG-2026-12-16.md); umgesetzt am selben Tag bis auf das Signieren der Pakete (Warteliste); F1, F3, F4 kamen mit 0.35 dazu – Stand je Punkt steht dort unter „Umsetzung“.
 - **Mike, in GitHub:** Secret `MIKOS_REPO_TOKEN` im Repo `mikos` anlegen (sonst startet der Paketbau erst mit dem Zeitplan), alte Forks archivieren – Liste im Prüfbericht unter „In GitHub aufzuräumen“.
-- **Start-Probe erweitern:** einen Snapshot-Eintrag wirklich starten (Tasten im Bootmenü).
+- **Technischer Umsetzungsauftrag vom 16.12.2026** (zwölf Arbeitspakete aus einer statischen Prüfung): Stand je
+  Paket, Abweichungen und Abschlussbericht in [UMSETZUNG-2026-12-16.md](UMSETZUNG-2026-12-16.md).
+- **„Wiederherstellen“ aus einem Snapshot** (`limine-snapper-restore`) ist nicht im Bau geprüft: Das Werkzeug
+  fragt im Dialog; das gehört an einen Testrechner oder in eine VM (Checkliste „ISO-Test“).
+- **Paketquelle während eines Updates:** Wird genau dann veröffentlicht, wenn ein Rechner aktualisiert, kann der
+  Rechner eine Datei verlangen, die eben ersetzt wurde (Fehler 404; in den Proben am 16.12. einmal gesehen).
+  Ein zweiter Versuch hilft. Lösung für später: die vorige Fassung eine Veröffentlichung lang liegen lassen.
 
 ## Warteliste (bewusst zurückgestellt)
 

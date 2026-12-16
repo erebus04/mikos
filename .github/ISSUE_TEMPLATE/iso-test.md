@@ -75,6 +75,7 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] „Jetzt aufräumen“: läuft durch, die Meldung nennt die Zahl vorher und jetzt
 - [ ] (nur auf einem Testrechner oder in der VM) „Wiederherstellen …“ öffnet das Werkzeug von Limine in einem Konsolenfenster; dort lässt sich abbrechen, ohne dass etwas geschieht
 - [ ] (nur Testrechner/VM) im Bootmenü unter „Snapshots“ einen Stand starten: MikOS Cockpit › System › Snapshots zeigt oben den Hinweis „läuft gerade aus Snapshot …“, Anlegen und Löschen sind gesperrt
+- [ ] (nur Testrechner/VM) in diesem Snapshot-Start: Anmelden klappt, Plasma läuft wie gewohnt; eine Testdatei unter `/etc` lässt sich anlegen und ist nach dem nächsten gewöhnlichen Start wieder weg (Schicht im Arbeitsspeicher), eine Datei im Benutzerordner bleibt
 - [ ] Icons: Ordner in Dolphin sind die eisblauen MikOS-Ordner (Lasche schräg), Persönlicher Ordner, Downloads, Bilder … tragen ihr Zeichen; Papierkorb leer/voll unterscheidbar
 - [ ] Icons: im Startmenü sind Konsole, Dolphin, Systemeinstellungen, Kate, Ark, Spectacle, Gwenview, Okular, KCalc und Helium („He“) blaue Kacheln; in 22 px in der Leiste noch erkennbar
 - [ ] Icons: Rechtsklick auf einen Ordner › Eigenschaften › Icon › Suche „mikos“ zeigt die Themen (3D-Druck, Rechnungen …); eines zuweisen

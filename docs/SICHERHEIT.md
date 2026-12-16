@@ -256,6 +256,14 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   der EFI-Partition wieder her und sichert vorher den jetzigen Stand. MikOS Cockpit baut das
   nicht nach – ein zweiter Weg an derselben Stelle wäre eine zweite Fehlerquelle.
 
+- **Start aus einem Snapshot: beschreibbar nur im Arbeitsspeicher (seit 16.12.2026).** Snapshots sind nur
+  lesbar. `mikos-apply` trägt deshalb den Hook der Limine-Werkzeuge in die Initramfs ein
+  (`sd-btrfs-overlayfs`, Drop-in `/etc/mkinitcpio.conf.d/40-mikos-snapshot-start.conf`): Wird aus einem nur
+  lesbaren Snapshot gestartet, liegt eine Schicht im Arbeitsspeicher darüber (overlayfs). Ohne sie scheitern
+  Dienste, die schreiben müssen – darunter die Anmeldeverwaltung. Was in einer solchen Sitzung am System
+  geändert wird, ist nach dem Neustart weg; der Snapshot bleibt, wie er war. `/home` ist ein eigenes
+  Subvolume und wird wie immer geschrieben. Der gewöhnliche Start ist nicht betroffen.
+
 Dass der Start aus einem Snapshot wirklich funktioniert, prüft die Start-Probe in `mikos-repo`
 (`scripts/test-installation.sh` mit `MIKOS_SNAPSHOT=1`, auch mit verschlüsselter Platte) bei jeder
 Änderung an den Boot-Paketen und vor jedem ISO: zwei Snapshots, dazwischen eine erkennbare

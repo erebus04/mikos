@@ -107,10 +107,14 @@ ln -s /usr/lib/systemd/system/sddm.service "$units/display-manager.service"
 # Uhrzeit des Live-Systems: deutsche Zeit statt UTC
 [[ -L $etc/localtime ]] || die "etc/localtime fehlt im releng-Profil."
 ln -sfn /usr/share/zoneinfo/Europe/Berlin "$etc/localtime"
-# Hintergrundbild von MikOS
-install -d "$out/airootfs/usr/share/wallpapers"
-cp -R "$mikos/branding/wallpaper/MikOS" "$out/airootfs/usr/share/wallpapers/MikOS"
-[[ -f $out/airootfs/usr/share/wallpapers/MikOS/contents/images/3840x2160.png ]] || die "Hintergrundbild fehlt (branding/wallpaper/MikOS)."
+# Das Hintergrundbild von MikOS bringt das Paket mikos-settings mit (iso/live-pakete.txt). Bis zum 16.12.2026 lag
+# es zusätzlich als Kopie im Profil – seit die MikOS-Pakete zum Live-System gehören, brach mkarchiso daran ab
+# („exists in filesystem“; gefunden vom ersten Probe-ISO). Im Profil darf deshalb nichts liegen, was ein
+# MikOS-Paket selbst mitbringt.
+grep -qxE '[[:space:]]*mikos-settings[[:space:]]*(#.*)?' "$mikos/iso/live-pakete.txt" \
+  || die "iso/live-pakete.txt nennt mikos-settings nicht – von dort kommt das Hintergrundbild des Live-Systems."
+[[ ! -e $out/airootfs/usr/share/wallpapers/MikOS && ! -e $out/airootfs/usr/share/mikos && ! -e $out/airootfs/usr/bin/mikos-cockpit ]] \
+  || die "Im Profil liegt eine Datei, die ein MikOS-Paket selbst mitbringt (Hintergrundbild, /usr/share/mikos oder MikOS Cockpit)."
 # Design wie nach der Installation: Beim Anmelden richtet mikos-look das MikOS-Theme ein (derselbe Autostart wie
 # beim ersten Anmelden eines installierten Systems; mikos-look entfernt ihn danach selbst).
 install -Dm644 "$mikos/system/first-login.desktop" "$out/airootfs/home/liveuser/.config/autostart/mikos-first-login.desktop"
