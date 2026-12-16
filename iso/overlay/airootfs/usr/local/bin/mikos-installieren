@@ -122,7 +122,12 @@ live_dev=""
 if src=$(findmnt -no SOURCE /run/archiso/bootmnt 2> /dev/null); then
   live_dev=$(lsblk -no PKNAME "$src" 2> /dev/null | head -n 1)
 fi
-mapfile -t disks < <(lsblk -dpno NAME,TYPE,RO | awk '$2 == "disk" && $3 == 0 { print $1 }' | grep -v "/dev/${live_dev:-NICHTS}$" || true)
+# Zur Wahl stehen nur wirkliche Platten: nicht das Medium, von dem das Live-System läuft, und keine Geräte im
+# Arbeitsspeicher (zram, ram). Seit das Live-System die MikOS-Pakete mitbringt, gibt es dort ein zram-Gerät
+# (Auslagerung im Arbeitsspeicher, von mikos-settings eingerichtet) – es stand am 16.12.2026 als „Platte 1“ in
+# der Liste, und die Vorgabe bei nur einer Platte entfiel (gefunden von der ISO-Prüfung).
+mapfile -t disks < <(lsblk -dpno NAME,TYPE,RO | awk '$2 == "disk" && $3 == 0 { print $1 }' \
+                       | grep -vE '^/dev/(zram|ram|loop|fd|sr)[0-9]' | grep -v "/dev/${live_dev:-NICHTS}$" || true)
 target_dev="${A[ZIEL]:-}"
 if [[ -z $target_dev ]]; then
   (( ${#disks[@]} )) || die "Keine Platte gefunden, auf die MikOS passt."
