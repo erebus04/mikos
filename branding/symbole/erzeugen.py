@@ -26,6 +26,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zeichen import TEILE, THEMEN, MEHR, DATEIEN, EMBLEME   # noqa: E402
 import namen as N                                           # noqa: E402
+from ergaenzung import ERGAENZUNG                           # noqa: E402
+
+# Namen, die die Ergänzung vom 16.12.2026 selbst zeichnet: Die älteren Listen (namen.py, ORDNER, PROGRAMME) geben
+# sie ab, damit jedes Thema sein eigenes Zeichen hat und kein Name doppelt vergeben ist.
+NEU = {n for *_, namen in ERGAENZUNG for n in namen}
+for _gruppe, _kennung, _titel, _stil, _teile, _namen in ERGAENZUNG:
+    MEHR["e-" + _kennung] = _teile
+    TEILE["e-" + _kennung] = _teile
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 
@@ -233,7 +241,11 @@ def farbig():
     """Die farbigen Symbole: {Ordner/Name.svg: SVG} und {Verweis: Ziel im selben Ordner}."""
     svg, verweise = {}, {}
 
-    def lege(ordnername, namen, inhalt):
+    def lege(ordnername, namen, inhalt, neu=False):
+        if not neu:
+            namen = [n for n in namen if n not in NEU]
+            if not namen:
+                return
         svg[f"{ordnername}/{namen[0]}.svg"] = inhalt
         for n in namen[1:]:
             if f"{ordnername}/{n}.svg" not in svg:
@@ -263,6 +275,16 @@ def farbig():
     for kennung, namen in PROGRAMME.items():
         lege("apps", namen, eis(kennung))
     lege("apps", ["helium-browser", "helium"], helium())
+    # Ergänzung vom 16.12.2026: Programme, Geräte, Orte; der Startknopf als Logo von MikOS
+    for _, kennung, _, stil, _, namen in ERGAENZUNG:
+        if stil == "eis":
+            lege("apps", namen, eis("e-" + kennung), neu=True)
+        elif stil == "geraet":
+            lege("devices", namen, geraet("e-" + kennung), neu=True)
+        elif stil == "ordner":
+            lege("places", namen, ordner("e-" + kennung), neu=True)
+    with open(os.path.join(HIER, "..", "mikos-logo.svg"), encoding="utf-8") as f:
+        lege("places", ["start-here-kde", "start-here-kde-plasma", "start-here", "distributor-logo-mikos"], f.read().strip())
     # Dateitypen: erst die festen Namen aller Arten, dann die Muster über die Namen von Breeze
     vergeben = set()
     arten = {name: (farbe, teile) for name, farbe, teile in DATEIEN}
@@ -289,7 +311,12 @@ def linien():
     """Die einfarbigen Symbole: {Ordner/Name.svg: Teile} und {Verweis: Ziel im selben Ordner}. Jeder Name auch mit -symbolic."""
     teile, verweise, namen = {}, {}, {}
 
-    def lege(ordnername, name, form, mehr):
+    def lege(ordnername, name, form, mehr, neu=False):
+        if not neu:
+            alle = [n for n in [name] + list(mehr) if n not in NEU]
+            if not alle:
+                return
+            name, mehr = alle[0], alle[1:]
         teile[f"{ordnername}/{name}.svg"] = form
         for n in [name] + list(mehr):
             if n in namen and namen[n] != (ordnername, name):
@@ -301,12 +328,21 @@ def linien():
         lege("status", name, form, mehr)
         if muster:
             for n in status:
-                if re.fullmatch(muster + ("" if muster.endswith(".*") or muster.endswith("-rtl") else ".*"), n) and n not in namen:
+                if re.fullmatch(muster + ("" if muster.endswith(".*") or muster.endswith("-rtl") else ".*"), n) and n not in namen and n not in NEU:
                     namen[n] = ("status", name)
     for name, form, mehr in N.AKT:
         lege("actions", name, N.aktion(name, form), mehr)
     for name, form, mehr in N.BEREICHE:
         lege("categories", name, form, mehr)
+    # Ergänzung vom 16.12.2026: Einstellungen und Kategorien als Linie; Geräte klein ebenfalls als Linie
+    linie_namen = {n for _, _, _, stil, _, liste in ERGAENZUNG if stil == "linie" for n in liste}
+    for _, kennung, _, stil, form, liste in ERGAENZUNG:
+        if stil == "linie":
+            lege("categories", liste[0], form, liste[1:], neu=True)
+        elif stil == "geraet":
+            klein = [n for n in liste if n not in linie_namen]
+            if klein:
+                lege("status", klein[0], form, klein[1:], neu=True)
     for n in sorted(namen):
         if not n.endswith("-symbolic") and n + "-symbolic" not in namen:
             namen[n + "-symbolic"] = namen[n]

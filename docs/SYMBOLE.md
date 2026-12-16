@@ -58,8 +58,34 @@ Entschieden hat Mike am 15.12.2026 (Entwürfe: Zeichenfläche „MikOS-Symbole �
 - **Kategorien des Startmenüs:** Büro, Dienstprogramme, Entwicklung, Grafik, Internet, Lernprogramme,
   Multimedia, Spiele, System, Wissenschaft.
 
+**Ergänzung vom 16.12.2026 (Teil 1, `ergaenzung.py`):** Ein installiertes MikOS wurde danach abgefragt, welche
+Symbole Startmenü, Systemeinstellungen, Infozentrum und Plasma wirklich anfordern (Proben `probe-menue.sh`,
+`probe-kcm.sh`, `probe-symbolnutzung.sh` in mikos-repo). Dabei teilten sich viele Themen ein Zeichen – CUPS und
+Druckeinstellungen, „Sicherheit“ und VPN, Internet und „Region & Sprache“, Arbeitsspeicher und Prozessor, Kate und
+KWrite. 108 neue Zeichen geben jedem Thema sein eigenes (Entwurfsbogen „MikOS-Symbole – Ergänzung Teil 1“, von Mike
+am 16.12.2026 freigegeben):
+
+- **Einstellungen:** rund 50 Module der Systemeinstellungen und des Infozentrums (Schnelleinstellungen, Globales
+  Design, Plasma-Stil, Fensterdekoration, Mauszeiger, Bildschirmsperre, Kurzbefehle, Firewall, Benutzer, Datum &
+  Zeit, Energie, Proxy, Sensoren, Wayland, X-Server …).
+- **Kategorien** der Systemeinstellungen und des Startmenüs (Internet, Netzwerk, System, alle Anwendungen,
+  Spielarten, Übersetzung, Web-Entwicklung …), dazu Linien unter den `-symbolic`-Namen, nach denen das Startmenü fragt.
+- **Programme:** KWrite, Infozentrum, Menü-Editor, Absturz-Betrachter, Emoji-Auswahl, Druckerverwaltung (CUPS),
+  Druckeinstellungen, Tresore, Sicherungen, „Über dieses System“ und – als eigene Entwürfe ohne Projektlogos –
+  FreeCAD, OnlyOffice und Orca Slicer.
+- **Orte und Geräte:** Wurzelordner, Temporär, Protokolle, Comics, Entschlüsselt, Server, Netzwerk; Bildschirm und
+  Fernseher getrennt, Arbeitsspeicher, Tablet, Musikspieler, Webcam, Videokamera, Diskette, USV, Hotspot,
+  Ziffernblock, mehrere Laufwerke, Sound- und Netzwerkkarte, Grafiktablett, Touchscreen. Der Startknopf
+  (`start-here-kde`) zeigt das Logo von MikOS.
+
+Namen, die die Ergänzung zeichnet, geben die älteren Listen ab (`NEU` in `erzeugen.py`), so bleibt jeder Name
+eindeutig. Teil 2 (Aktionen der Programme, Zustände der Leiste) folgt.
+
+Außerdem blendet `mikos-settings` seit dem 16.12.2026 Entwicklerwerkzeuge im Startmenü aus (Qt Assistant, Designer,
+Linguist, D-Bus Viewer, V4L2-Testprogramme, lstopo; pacman-Hook `zz-mikos-menue.hook`).
+
 `erzeugen.py --abdeckung` zeigt, wie viele der Namen von Breeze das Thema selbst mitbringt (Stand
-15.12.: Zustände 560 von 828, Aktionen 349 von 3905, Dateitypen 234 von 518, Geräte groß 58 von 65).
+16.12.: Zustände 566 von 828, Aktionen 374 von 3905, Einstellungen 83 von 230, Dateitypen 234 von 518, Geräte groß 59 von 65).
 Der Rest – vor allem seltene Aktionen einzelner Programme – kommt von Breeze und sieht damit etwas
 anders aus (dünnere Linie, einfarbig).
 
