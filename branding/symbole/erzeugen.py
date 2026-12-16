@@ -73,8 +73,20 @@ def linie(teile, hell=False, breite=5.2):
     Flächen werden, verbietet jede Linie die Füllung ebenso nachdrücklich. Qt liest diese Angabe nicht und nimmt
     die Füllung vom umgebenden Rahmen (keine) – beides geprüft am 15.12.2026 mit Qt 6 und librsvg."""
     text, akzent = ("#2E3440", "#3F6FB5") if hell else ("#ECEFF4", "#6CB4EE")
+    return (KOPF + '<defs><style type="text/css" id="current-color-scheme">'
+            f'.ColorScheme-Text {{ color: {text}; }} .ColorScheme-Highlight {{ color: {akzent}; }} .ColorScheme-NegativeText {{ color: {WARN}; }}</style></defs>'
+            f'<g fill="none" stroke-width="{breite}" stroke-linecap="round" stroke-linejoin="round">' + linien_teile(teile, breite) + "</g></svg>")
+
+
+def linien_teile(teile, breite):
+    """Die Elemente einer Linie. ("T", (x, y, s, teile)): Teile verkleinert auf s an die Stelle x, y (etwa das
+    Zeichen auf einem Ordner); die Linie bleibt dabei so kräftig wie sie ist."""
     out = []
     for art, d in teile:
+        if art == "T":
+            x, y, s, innen = d
+            out.append(f'<g transform="translate({x - 32 * s:.2f} {y - 32 * s:.2f}) scale({s})" stroke-width="{breite / s * .8:.2f}">{linien_teile(innen, breite)}</g>')
+            continue
         klasse = {"p": "Text", "o": "Text", "do": "Text", "dt": "Text", "s": "Highlight", "d": "Highlight", "fs": "Highlight", "fo": "Highlight"}.get(art, "NegativeText")
         blass = ' opacity=".35"' if art in ("o", "do") else (' opacity=".5"' if art == "fo" else "")
         if art in ("d", "do", "dt", "wd"):
@@ -84,9 +96,7 @@ def linie(teile, hell=False, breite=5.2):
             out.append(f'<path d="{d}" class="ColorScheme-{klasse}" style="fill:currentColor;stroke:none"{blass}/>')
         else:
             out.append(f'<path d="{d}" class="ColorScheme-{klasse}" style="stroke:currentColor;fill:none !important"{blass}/>')
-    return (KOPF + '<defs><style type="text/css" id="current-color-scheme">'
-            f'.ColorScheme-Text {{ color: {text}; }} .ColorScheme-Highlight {{ color: {akzent}; }} .ColorScheme-NegativeText {{ color: {WARN}; }}</style></defs>'
-            f'<g fill="none" stroke-width="{breite}" stroke-linecap="round" stroke-linejoin="round">' + "".join(out) + "</g></svg>")
+    return "".join(out)
 
 
 def marke(kennung, farbe, cx=32, cy=38.5, s=.34, breite=7):
