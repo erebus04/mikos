@@ -1,6 +1,6 @@
-//! Kleine Zeichnungen für die neun Einstellungen der Übersicht: was sich aus den installierten
+//! Kleine Zeichnungen für die acht Einstellungen der Übersicht: was sich aus den installierten
 //! Dateien über eine Einstellung ablesen lässt – das Vorschaubild eines Globalen Designs, die Farben
-//! eines Farbschemas, Plasma-Stils, Kvantum- oder GTK-Themes, ein paar Symbole aus dem Icon-Theme.
+//! eines Farbschemas, Plasma-Stils oder GTK-Themes, ein paar Symbole aus dem Icon-Theme.
 //! Was sich nicht ablesen lässt (Anwendungsstil, Mauszeiger, Fensterrahmen), zeichnet die
 //! Oberfläche schematisch in den Farben des Farbschemas.
 
@@ -9,7 +9,6 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::ini::Ini;
 use crate::overview::Row;
 use crate::{accent, theme, Env};
 
@@ -52,7 +51,7 @@ pub struct Sketch {
 /// Symbole, die das Icon-Theme in der Zeichnung zeigt (in dieser Reihenfolge).
 const SAMPLE_ICONS: [&str; 4] = ["folder", "user-trash", "utilities-terminal", "preferences-system"];
 
-/// `#rrggbb` aus einer Farbangabe in CSS oder Kvantum: `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(…)`, `rgba(…)`.
+/// `#rrggbb` aus einer Farbangabe in CSS: `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(…)`, `rgba(…)`.
 fn css_color(value: &str) -> Option<String> {
     let v = value.trim().trim_end_matches(';').trim();
     if let Some(hex) = v.strip_prefix('#') {
@@ -72,20 +71,6 @@ fn css_color(value: &str) -> Option<String> {
         [r, g, b] => Some(format!("#{r:02x}{g:02x}{b:02x}")),
         _ => None,
     }
-}
-
-/// Farben eines Kvantum-Themes aus seiner `.kvconfig`.
-pub fn kvantum_palette(text: &str) -> Option<Palette> {
-    let ini = Ini::parse(text);
-    let get = |key: &str| ini.get("GeneralColors", key).and_then(css_color);
-    let window = get("window.color")?;
-    Some(Palette {
-        view: get("base.color").unwrap_or_else(|| window.clone()),
-        text: get("text.color").or_else(|| get("window.text.color"))?,
-        accent: get("highlight.color")?,
-        header: get("button.color").unwrap_or_else(|| window.clone()),
-        window,
-    })
 }
 
 /// Farben eines GTK-Themes aus seiner `gtk.css` (die öffentlichen Farben `@define-color theme_…`).
@@ -172,16 +157,6 @@ fn cached_sample_icons(theme_dir: &Path) -> Vec<String> {
     found
 }
 
-fn kvantum_file(env: &Env, name: &str) -> Option<std::path::PathBuf> {
-    let mut roots = vec![env.config_home.join("Kvantum")];
-    roots.extend(theme::data_roots(env).into_iter().map(|d| d.join("Kvantum")));
-    roots.iter().find_map(|root| {
-        std::fs::read_dir(root).into_iter().flatten().flatten()
-            .map(|dir| dir.path().join(format!("{name}.kvconfig")))
-            .find(|p| p.is_file())
-    })
-}
-
 /// Die Zeichnungen für die Zeilen der Übersicht (dieselbe Reihenfolge).
 pub fn for_rows(env: &Env, rows: &[Row]) -> Vec<Sketch> {
     let value = |id: &str| rows.iter().find(|r| r.id == id).map(|r| r.current.clone()).unwrap_or_default();
@@ -206,7 +181,6 @@ pub fn for_rows(env: &Env, rows: &[Row]) -> Vec<Sketch> {
             // ein Plasma-Stil ohne eigene Farben folgt dem Farbschema
             "plasma-theme" if plain(v) => theme::find_in_data(env, &format!("plasma/desktoptheme/{v}/colors"))
                 .and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| theme::parse_colors(&t)).map(Palette::from),
-            "kvantum" if plain(v) => kvantum_file(env, v).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| kvantum_palette(&t)),
             "gtk-theme" if plain(v) => ["gtk-3.0/gtk.css", "gtk-4.0/gtk.css"].iter()
                 .find_map(|f| theme::find_in_data(env, &format!("themes/{v}/{f}")))
                 .and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| gtk_palette(&t)),
@@ -235,13 +209,11 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn farben_aus_css_und_kvantum() {
+    fn farben_aus_css() {
         assert_eq!(css_color("#ABC").as_deref(), Some("#aabbcc"));
         assert_eq!(css_color("#242932ff").as_deref(), Some("#242932"));
         assert_eq!(css_color(" rgba(36, 41, 50, 0.9);").as_deref(), Some("#242932"));
         assert_eq!(css_color("mix(#fff, #000, 0.5)"), None);
-        let kv = kvantum_palette("[GeneralColors]\nwindow.color=#242932\nbase.color=#1e222a\ntext.color=#d8dee9\nhighlight.color=#6cb4ee\nbutton.color=#2e3440\n").unwrap();
-        assert_eq!((kv.window.as_str(), kv.view.as_str(), kv.accent.as_str(), kv.header.as_str()), ("#242932", "#1e222a", "#6cb4ee", "#2e3440"));
         let gtk = gtk_palette("/* x */\n@define-color theme_fg_color #D8DEE9;\n@define-color theme_bg_color rgb(36,41,50);\n\
                                @define-color theme_selected_bg_color #6cb4ee;\n@define-color theme_bg_color #ffffff;\n").unwrap();
         assert_eq!((gtk.window.as_str(), gtk.text.as_str(), gtk.accent.as_str()), ("#242932", "#d8dee9", "#6cb4ee"), "die erste Angabe gilt");
@@ -265,7 +237,6 @@ mod tests {
         write("color-schemes/Nacht.colors", "[Colors:Window]\nBackgroundNormal=36,41,50\nForegroundNormal=216,222,233\n[Colors:Selection]\nBackgroundNormal=108,180,238\n");
         write("plasma/look-and-feel/org.mikos.desktop/contents/previews/preview.png", "bild");
         write("plasma/desktoptheme/Frost/metadata.json", "{}");
-        write("Kvantum/Frost/FrostDark.kvconfig", "[GeneralColors]\nwindow.color=#1e222a\ntext.color=#eceff4\nhighlight.color=#88c0d0\n");
         write("themes/Gtk-Nacht/gtk-3.0/gtk.css", "@define-color theme_bg_color #111111;\n@define-color theme_fg_color #eeeeee;\n@define-color theme_selected_bg_color #222222;\n");
         write("icons/Eis/index.theme", "");
         write("icons/Eis/places/16/folder.svg", "klein");
@@ -278,10 +249,8 @@ mod tests {
         write("icons/Eis-Hell/apps/scalable/preferences-system.svg", "gross");
         std::os::unix::fs::symlink(share.join("icons/Eis-Hell/apps/scalable"), share.join("icons/Eis/apps/scalable")).unwrap();
         fs::write(config.join("kdeglobals"), "[General]\nColorScheme=Nacht\nAccentColor=191,97,106\n[Icons]\nTheme=Eis\n\
-                                              [KDE]\nLookAndFeelPackage=org.mikos.desktop\nwidgetStyle=kvantum\n").unwrap();
+                                              [KDE]\nLookAndFeelPackage=org.mikos.desktop\nwidgetStyle=Breeze\n").unwrap();
         fs::write(config.join("plasmarc"), "[Theme]\nname=Frost\n").unwrap();
-        fs::create_dir_all(config.join("Kvantum")).unwrap();
-        fs::write(config.join("Kvantum/kvantum.kvconfig"), "[General]\ntheme=FrostDark\n").unwrap();
         fs::create_dir_all(config.join("gtk-3.0")).unwrap();
         fs::write(config.join("gtk-3.0/settings.ini"), "[Settings]\ngtk-theme-name=Gtk-Nacht\n").unwrap();
 
@@ -295,8 +264,6 @@ mod tests {
         // ein Plasma-Stil ohne eigene Farben folgt dem Farbschema
         assert!(!get("plasma-theme").own_colors);
         assert_eq!(get("plasma-theme").colors.as_ref().unwrap().window, "#242932");
-        assert!(get("kvantum").own_colors);
-        assert_eq!(get("kvantum").colors.as_ref().unwrap().accent, "#88c0d0");
         assert_eq!(get("gtk-theme").colors.as_ref().unwrap().window, "#111111");
         let icons = &get("icons").icons;
         assert_eq!(icons.len(), 3, "{icons:?}");

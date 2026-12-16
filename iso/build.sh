@@ -43,7 +43,7 @@ command -v pacman >/dev/null || die "pacman nicht gefunden – das ISO wird auf 
 clean_work() {
   [[ -e "$WORK" ]] || return 0
   [[ "$WORK" == "$ISO_DIR/work" && "$WORK" == /*/iso/work ]] || die "Unerwarteter Arbeitsordner: $WORK"
-  if findmnt -rno TARGET | grep -q "^$WORK\(/\|$\)"; then
+  if grep -q "^$WORK\(/\|$\)" < <(findmnt -rno TARGET); then
     die "Unter $WORK sind noch Dateisysteme eingehängt (abgebrochener Bau?). Bitte den Rechner neu starten
        oder sie aushängen (findmnt | grep iso/work) und dann erneut starten."
   fi

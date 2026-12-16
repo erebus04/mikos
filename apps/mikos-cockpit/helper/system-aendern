@@ -354,7 +354,7 @@ software_teilen() {  # <Einträge …> → füllt SW_PAKETE und SW_FLATPAKS
   done
 }
 
-flathub_da() { command -v flatpak > /dev/null && flatpak remotes --system --columns=name 2> /dev/null | grep -qx flathub; }
+flathub_da() { command -v flatpak > /dev/null && grep -qx flathub < <(flatpak remotes --system --columns=name 2> /dev/null); }
 
 software_installieren() {
   software_teilen "$@"
@@ -473,7 +473,7 @@ menu_kernels() {  # <limine.conf> – Kennungen der Kernel unter dem Eintrag die
   menu_entries "$1" | awk -F '\t' -v os="$os" '$1 == os { print $2 }'
 }
 
-menu_has() { menu_kernels "$1" | grep -qxF "$2"; }  # <limine.conf> <Kernel>
+menu_has() { grep -qxF "$2" < <(menu_kernels "$1"); }  # <limine.conf> <Kernel>
 
 # Der erste Eintrag oben ist der des Systems und aufgeklappt („/+Name“): Dann ist Eintrag 2 sein
 # erster Kernel – so zählt default_entry von CachyOS.
@@ -905,7 +905,7 @@ drucker_einrichten() {  # <dnssd-Adresse> <Name>
     fail "Der Drucker ließ sich nicht einrichten (${out#lpadmin: }) – ist er eingeschaltet und im selben Netz?"
   fi
   echo "Drucker $name eingerichtet."
-  if ! lpstat -d 2> /dev/null | grep -q '^system default destination:'; then
+  if ! grep -q '^system default destination:' < <(lpstat -d 2> /dev/null); then
     lpadmin -d "$name"
     echo "Hinweis: „$name“ ist jetzt der Standarddrucker."
   fi
@@ -1032,7 +1032,7 @@ energie() {  # tlp|standard
       installed tlp && weg+=(tlp)
       "${PACMAN[@]}" -R "${weg[@]}" \
         || fail "TLP ließ sich nicht entfernen (ein anderes Paket braucht es, etwa tlpui oder tlp-rdw) – erst dieses entfernen."
-      if [[ -f $TLP_CONF ]] && head -n 1 "$TLP_CONF" | grep -qF "$TLP_MARK"; then
+      if [[ -f $TLP_CONF ]] && grep -qF "$TLP_MARK" < <(head -n 1 "$TLP_CONF"); then
         rm -f "$TLP_CONF"
       fi
       "${PACMAN[@]}" -S --needed power-profiles-daemon
@@ -1050,7 +1050,7 @@ ladegrenze() {  # <Start> <Stopp> | aus
   if [[ $1 == aus ]]; then
     (( $# == 1 )) || fail "ladegrenze START STOP|aus"
     if [[ -f $TLP_CONF ]]; then
-      head -n 1 "$TLP_CONF" | grep -qF "$TLP_MARK" || fail "$TLP_CONF stammt nicht von MikOS Cockpit – das bleibt, wie es ist."
+      grep -qF "$TLP_MARK" < <(head -n 1 "$TLP_CONF") || fail "$TLP_CONF stammt nicht von MikOS Cockpit – das bleibt, wie es ist."
       snapshot_before "dem Aufheben der Ladegrenze" selbst
       rm -f "$TLP_CONF"
     fi
@@ -1064,7 +1064,7 @@ ladegrenze() {  # <Start> <Stopp> | aus
   [[ $start =~ ^[0-9]{1,2}$ && $stop =~ ^[0-9]{2}$ ]] || fail "Ungültige Ladegrenze: $start $stop"
   (( stop >= 50 && stop <= 99 && start < stop )) || fail "Ungültige Ladegrenze: $start $stop (Stopp 50 bis 99, Start darunter)"
   if [[ -f $TLP_CONF ]]; then
-    head -n 1 "$TLP_CONF" | grep -qF "$TLP_MARK" || fail "$TLP_CONF stammt nicht von MikOS Cockpit – das bleibt, wie es ist."
+    grep -qF "$TLP_MARK" < <(head -n 1 "$TLP_CONF") || fail "$TLP_CONF stammt nicht von MikOS Cockpit – das bleibt, wie es ist."
   fi
   snapshot_before "dem Eintragen der Ladegrenze" selbst
   install -d -m 755 /etc/tlp.d

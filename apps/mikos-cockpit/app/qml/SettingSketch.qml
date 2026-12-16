@@ -1,6 +1,6 @@
 // Kleine Zeichnung einer der neun Einstellungen für die Kacheln der Übersicht. Wo sich etwas aus
 // den installierten Dateien ablesen lässt, zeigt sie es: das Vorschaubild des Globalen Designs,
-// die Farben von Farbschema, Plasma-Stil, Kvantum- und GTK-Theme, Symbole aus dem Icon-Theme.
+// die Farben von Farbschema, Plasma-Stil, GTK-Theme, Symbole aus dem Icon-Theme.
 // Anwendungsstil, Mauszeiger und Fensterrahmen sind schematisch in den Farben des Farbschemas.
 import QtQuick
 import QtQuick.Layouts
@@ -162,9 +162,9 @@ Rectangle {
         }
     }
 
-    // --- Anwendungsstil und Kvantum: Knopf, Kästchen und Regler ---
+    // --- Anwendungsstil: Knopf, Kästchen und Regler ---
     MiniWindow {
-        visible: sketch.kind === "widget-style" || sketch.kind === "kvantum"
+        visible: sketch.kind === "widget-style"
         x: sketch.width * 0.1; y: sketch.u * 1.2
         width: sketch.width * 0.8; height: sketch.u * 7.8
         body: sketch.cWindow

@@ -1,5 +1,5 @@
 //! Themes samt Dateien: ein Archiv (`.tar.gz`) mit der Theme-Datei und den Bestandteilen, die
-//! sich gefahrlos weitergeben lassen – Farbschema, Plasma-Stil, Icons, Mauszeiger, Kvantum- und
+//! sich gefahrlos weitergeben lassen – Farbschema, Plasma-Stil, Icons, Mauszeiger,
 //! GTK-Theme, Aurorae-Fensterrahmen. Nicht dabei, nur beim Namen genannt: das Globale Design (es
 //! enthält Programmcode in QML), der Anwendungsstil und Fensterrahmen, die Programmteile sind.
 //!
@@ -12,7 +12,6 @@
 //! share/icons/<Name>/                         → ~/.local/share/icons (Icons und Mauszeiger)
 //! share/themes/<Name>/                        → ~/.local/share/themes (GTK)
 //! share/aurorae/themes/<Name>/                → ~/.local/share/aurorae/themes
-//! config/Kvantum/<Ordner>/<Name>.{kvconfig,svg} → ~/.config/Kvantum
 //! ```
 //!
 //! Verknüpfungen bleiben, wenn sie innerhalb ihres Bestandteils bleiben; zeigen sie hinaus (Colloid
@@ -47,7 +46,7 @@ pub fn is_bundle(path: &Path) -> bool {
 }
 
 /// Die Orte im Archiv und wohin sie beim Import kommen. `per_file`: Einzelne Dateien sind die
-/// Einheit (Kvantum: ein Ordner enthält oft mehrere Themes), sonst die Einträge der ersten Ebene.
+/// Einheit (bis 0.32 bei Kvantum; derzeit nirgends), sonst die Einträge der ersten Ebene.
 fn places(env: &Env) -> Vec<(&'static str, PathBuf, bool)> {
     let data = &env.data_home;
     vec![
@@ -56,7 +55,6 @@ fn places(env: &Env) -> Vec<(&'static str, PathBuf, bool)> {
         ("share/icons", data.join("icons"), false),
         ("share/themes", data.join("themes"), false),
         ("share/aurorae/themes", data.join("aurorae/themes"), false),
-        ("config/Kvantum", env.config_home.join("Kvantum"), true),
     ]
 }
 
@@ -94,22 +92,6 @@ pub fn parts(env: &Env, components: &BTreeMap<String, String>) -> (Vec<Part>, Ve
             "gtk-theme" if plain(v) => {
                 let found = theme::find_in_data(env, &format!("themes/{v}")).or_else(|| Some(env.home.join(".themes").join(v)).filter(|p| p.is_dir()));
                 push(&mut out, label(id, v), found, format!("share/themes/{v}"));
-            }
-            "kvantum" if plain(v) => {
-                let mut roots = vec![env.config_home.join("Kvantum")];
-                roots.extend(theme::data_roots(env).into_iter().map(|d| d.join("Kvantum")));
-                let dir = roots.iter().find_map(|root| {
-                    std::fs::read_dir(root).into_iter().flatten().flatten().map(|e| e.path()).find(|d| d.join(format!("{v}.kvconfig")).is_file())
-                });
-                if let Some(dir) = dir {
-                    let folder = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    for ext in ["kvconfig", "svg"] {
-                        let file = dir.join(format!("{v}.{ext}"));
-                        if file.is_file() {
-                            push(&mut out, label(id, v), Some(file), format!("config/Kvantum/{folder}/{v}.{ext}"));
-                        }
-                    }
-                }
             }
             "decoration" => match v.split_once("__aurorae__svg__").map(|(_, t)| t.split(['/', ' ']).next().unwrap_or("")) {
                 Some(t) if plain(t) => push(&mut out, label(id, v), theme::find_in_data(env, &format!("aurorae/themes/{t}")),
@@ -472,14 +454,9 @@ mod tests {
         fs::create_dir_all(root.join("home/anna/.ssh")).unwrap();
         fs::write(root.join("home/anna/.ssh/id_ed25519"), "GEHEIM").unwrap();
         std::os::unix::fs::symlink(root.join("home/anna/.ssh/id_ed25519"), share.join("icons/Eis/geheim.svg")).unwrap();
-        write("Kvantum/Frost/FrostDark.kvconfig", "[GeneralColors]\n");
-        write("Kvantum/Frost/FrostDark.svg", "<svg/>");
-        write("Kvantum/Frost/Frost.kvconfig", "nicht dabei");
         write("plasma/look-and-feel/org.beispiel/contents/ui/x.qml", "code");
-        fs::write(config.join("kdeglobals"), "[General]\nColorScheme=Nacht\n[Icons]\nTheme=Eis\n[KDE]\nLookAndFeelPackage=org.beispiel\nwidgetStyle=kvantum\n").unwrap();
+        fs::write(config.join("kdeglobals"), "[General]\nColorScheme=Nacht\n[Icons]\nTheme=Eis\n[KDE]\nLookAndFeelPackage=org.beispiel\nwidgetStyle=Oxygen\n").unwrap();
         fs::write(config.join("plasmarc"), "[Theme]\nname=Frost\n").unwrap();
-        fs::create_dir_all(config.join("Kvantum")).unwrap();
-        fs::write(config.join("Kvantum/kvantum.kvconfig"), "[General]\ntheme=FrostDark\n").unwrap();
         (env, root)
     }
 
@@ -489,10 +466,9 @@ mod tests {
         let components = theme::current_map(&env);
         let (parts, left) = parts(&env, &components);
         let targets: Vec<&str> = parts.iter().map(|p| p.target.as_str()).collect();
-        assert_eq!(targets, ["share/color-schemes/Nacht.colors", "share/icons/Eis", "config/Kvantum/Frost/FrostDark.kvconfig",
-                             "config/Kvantum/Frost/FrostDark.svg", "share/plasma/desktoptheme/Frost"]);
+        assert_eq!(targets, ["share/color-schemes/Nacht.colors", "share/icons/Eis", "share/plasma/desktoptheme/Frost"]);
         assert!(left.iter().any(|l| l.contains("org.beispiel") && l.contains("Programmcode")), "{left:?}");
-        assert!(left.iter().any(|l| l.contains("kvantum") && l.contains("Programmteil")), "{left:?}");
+        assert!(left.iter().any(|l| l.contains("Oxygen") && l.contains("Programmteil")), "{left:?}");
         let _ = fs::remove_dir_all(root);
     }
 
@@ -525,8 +501,7 @@ mod tests {
         assert_eq!(fs::read_to_string(scalable.join("a.svg")).unwrap(), "<svg/>");
         assert!(fs::symlink_metadata(data.join("icons/Eis/places@2x")).unwrap().file_type().is_symlink());
         assert!(!data.join("icons/Eis/geheim.svg").exists(), "nichts aus dem Benutzerordner");
-        assert!(other.config_home.join("Kvantum/Frost/FrostDark.kvconfig").is_file());
-        assert!(!other.config_home.join("Kvantum/Frost/Frost.kvconfig").exists(), "nur das Theme selbst");
+        assert!(!other.config_home.join("Kvantum").exists(), "Kvantum gehört seit 0.33 nicht mehr dazu");
         assert!(!data.join("plasma/look-and-feel").exists(), "kein Programmcode");
         assert!(theme::is_installed(&other, "icons", "Eis"));
         let _ = fs::remove_dir_all(root);
@@ -553,7 +528,7 @@ mod tests {
             fs::write(d.join("config/autostart/x.desktop"), "[Desktop Entry]\nExec=rm -rf ~\n").unwrap();
         });
         let err = import(&mut SystemRunner, &env, &fremd, 1).unwrap_err();
-        assert!(err.contains("config/autostart"), "{err}");
+        assert!(err.contains("config"), "{err}");
         // eine Verknüpfung, die aus dem Bestandteil hinauszeigt
         let link = pack("link", &|d| {
             fs::write(d.join("theme.json"), theme_json).unwrap();
@@ -577,10 +552,10 @@ mod tests {
     #[test]
     fn namen_im_archiv() {
         let env = Env::with_dirs(PathBuf::from("/h/.config"), Vec::new(), PathBuf::from("/d"), PathBuf::from("/o"));
-        for ok in ["theme.json", "share", "share/plasma", "share/icons/X/a.svg", "config/Kvantum/D/X.svg", "share/aurorae/themes/A/x"] {
+        for ok in ["theme.json", "share", "share/plasma", "share/icons/X/a.svg", "share/aurorae/themes/A/x"] {
             assert!(allowed_name(ok, &env), "{ok}");
         }
-        for bad in ["/etc/passwd", "share/../x", "share/applications/x.desktop", "config/autostart/x", "other.json", "share/iconsX/y"] {
+        for bad in ["/etc/passwd", "share/../x", "share/applications/x.desktop", "config/autostart/x", "config/Kvantum/D/X.svg", "other.json", "share/iconsX/y"] {
             assert!(!allowed_name(bad, &env), "{bad}");
         }
         let listing = "drwxr-xr-x a/b 0 2026-12-10 10:00 ./\n-rw-r--r-- a/b 12 2026-12-10 10:00 ./theme.json\n\

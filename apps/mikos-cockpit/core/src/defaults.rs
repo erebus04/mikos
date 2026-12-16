@@ -85,7 +85,7 @@ mod tests {
                     "ICON_THEME", "CURSOR_THEME", "DECORATION_LIBRARY", "DECORATION_THEME", "APPLY_COMMAND"] {
             assert!(d.get(key).is_some(), "Schlüssel {key} fehlt in branding/defaults.conf");
         }
-        // seit dem 15.12.2026 ohne Kvantum: Breeze zeichnet die Qt-Programme
+        // Breeze zeichnet die Qt-Programme (Kvantum gibt es seit dem 15.12.2026 nicht mehr)
         assert_eq!(d.get("WIDGET_STYLE"), Some("Breeze"));
         assert!(d.get("KVANTUM_THEME").is_none() && d.get("KVANTUM_DIR").is_none() && d.get("LIGHT_KVANTUM_THEME").is_none());
     }

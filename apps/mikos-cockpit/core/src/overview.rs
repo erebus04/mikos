@@ -87,8 +87,6 @@ const SETTINGS: &[Setting] = &[
               places: &[("plasmarc", "Theme", "name")], defaults: &["PLASMA_THEME"] },
     Setting { id: "widget-style", label: "Anwendungsstil",
               places: &[("kdeglobals", "KDE", "widgetStyle")], defaults: &["WIDGET_STYLE"] },
-    Setting { id: "kvantum", label: "Kvantum-Theme",
-              places: &[("Kvantum/kvantum.kvconfig", "General", "theme")], defaults: &["KVANTUM_THEME"] },
     Setting { id: "gtk-theme", label: "GTK-Theme",
               places: &[("gtk-3.0/settings.ini", "Settings", "gtk-theme-name")], defaults: &["GTK_THEME"] },
     Setting { id: "icons", label: "Icons",
@@ -155,7 +153,7 @@ impl Overview {
             };
             Row { id: s.id, label: s.label, current: join(&current), expected: join(&expected), state }
         })
-        // Auf MikOS: was die Vorgaben nicht nennen und was auch nicht eingestellt ist (Kvantum), steht nicht in der Liste
+        // Auf MikOS: was die Vorgaben nicht nennen und was auch nicht eingestellt ist, steht nicht in der Liste
         .filter(|r: &Row| !(defaults.is_some() && r.state == State::Plain && r.current.is_empty()))
         .collect();
 
@@ -273,7 +271,7 @@ mod tests {
     }
 
     /// Ein System, wie es nach `mikos-look` aussieht: Plasma hat die Werte des Global Theme in
-    /// kdedefaults abgelegt, Kvantum und GTK sind gesetzt.
+    /// kdedefaults abgelegt, GTK ist gesetzt.
     fn mikos_system(name: &str) -> Dir {
         let d = Dir::new(name);
         d.write("usr/share/mikos/defaults.conf", &repo_defaults());
@@ -329,13 +327,9 @@ mod tests {
         let d = Dir::new("systemweit");
         d.write("usr/share/mikos/defaults.conf", &repo_defaults());
         d.write("etc/xdg/kdeglobals", "[KDE]\nLookAndFeelPackage=org.mikos.desktop\n");
-        d.write("etc/xdg/Kvantum/kvantum.kvconfig", "[General]\ntheme=Eigenes\n");
         let o = Overview::read(&d.env());
         let row = |id: &str| o.rows.iter().find(|r| r.id == id).unwrap().clone();
         assert_eq!(row("look-and-feel").state, State::Match);
-        // Kvantum nennen die Vorgaben nicht mehr: Ein eingestelltes Theme wird gezeigt, aber nicht verglichen
-        assert_eq!(row("kvantum").state, State::Plain);
-        assert_eq!(row("kvantum").current, "Eigenes");
         assert_eq!(row("icons").state, State::Unset);
         assert_eq!(row("icons").current, "");
         assert_eq!(o.system_name, "Linux");
@@ -381,9 +375,7 @@ mod tests {
         assert_eq!(first["label"], "Globales Design");
         assert_eq!(first["current"], "org.mikos.desktop");
         assert_eq!(first["state"], "match");
-        // alle Einstellungen außer Kvantum: Die Vorgaben nennen es nicht, und eingestellt ist auch keines
-        assert_eq!(v.as_array().unwrap().len(), SETTINGS.len() - 1);
-        assert!(v.as_array().unwrap().iter().all(|r| r["id"] != "kvantum"));
+        assert_eq!(v.as_array().unwrap().len(), SETTINGS.len());
     }
 
     /// Die Vorgaben-Datei und das Global Theme im Repo müssen zu dem passen, was die Übersicht
@@ -392,7 +384,7 @@ mod tests {
     #[test]
     fn passt_zu_vorgaben_datei_und_global_theme_im_repo() {
         let defaults = Defaults::parse(&repo_defaults());
-        for s in SETTINGS.iter().filter(|s| s.id != "kvantum") {
+        for s in SETTINGS {
             for key in s.defaults {
                 assert!(defaults.get(key).is_some(), "{}: Schlüssel {key} fehlt in branding/defaults.conf", s.label);
             }

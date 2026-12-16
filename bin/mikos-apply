@@ -247,7 +247,7 @@ CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --loc
 CONF
       ok "kein X-Server gefunden – SDDM auf Wayland gestellt (zzz-mikos-wayland.conf)"
     fi
-    if systemctl list-unit-files plasmalogin.service 2>/dev/null | grep -q plasmalogin; then
+    if grep -q plasmalogin < <(systemctl list-unit-files plasmalogin.service 2>/dev/null); then
       systemctl disable plasmalogin.service >/dev/null 2>&1 || true
       ok "plasmalogin deaktiviert (Paket bleibt installiert)"
     fi
@@ -333,7 +333,7 @@ else
   needed_by=$(LC_ALL=C pacman -Qi discover | sed -n 's/^Required By *: //p')
   drop=(discover)
   pacman -Q plasma-meta > /dev/null 2>&1 && drop=(plasma-meta discover)
-  if ! LC_ALL=C pacman -Qi mikos-desktop 2> /dev/null | sed -n '/^Depends On/,/^Optional Deps/p' | grep -qw plasma-desktop; then
+  if ! grep -qw plasma-desktop < <(LC_ALL=C pacman -Qi mikos-desktop 2> /dev/null | sed -n '/^Depends On/,/^Optional Deps/p'); then
     ok "Discover bleibt vorerst: mikos-desktop ist noch nicht auf dem Stand, der Plasma selbst mitbringt (sudo pacman -Syu)"
   elif [[ $needed_by != None && $needed_by != plasma-meta ]]; then
     ok "Discover bleibt: Es wird noch gebraucht von $needed_by"

@@ -1,5 +1,5 @@
-//! Theme: das Aussehen des Desktops als Ganzes – Farbschema, Plasma-Stil, Anwendungsstil, Kvantum,
-//! GTK, Icons, Mauszeiger und Fensterdekoration, dieselben neun Einstellungen wie in der Übersicht.
+//! Theme: das Aussehen des Desktops als Ganzes – Farbschema, Plasma-Stil, Anwendungsstil,
+//! GTK, Icons, Mauszeiger und Fensterdekoration, dieselben acht Einstellungen wie in der Übersicht.
 //! Wallpaper und Leisten gehören nicht dazu; dafür gibt es die eigenen Seiten.
 //!
 //! Drei Arten von Einträgen:
@@ -179,15 +179,6 @@ pub fn is_installed(env: &Env, id: &str, value: &str) -> bool {
         "gtk-theme" => find_in_data(env, &format!("themes/{value}")).is_some(),
         "icons" => find_in_data(env, &format!("icons/{value}/index.theme")).is_some(),
         "cursor" => find_in_data(env, &format!("icons/{value}/cursors")).is_some(),
-        "kvantum" => {
-            // Kvantum-Themes liegen in einem Ordner, der anders heißen kann als das Theme selbst.
-            let mut roots = vec![env.config_home.join("Kvantum")];
-            roots.extend(data_roots(env).into_iter().map(|d| d.join("Kvantum")));
-            value == "Default" || roots.iter().any(|root| {
-                std::fs::read_dir(root).into_iter().flatten().flatten()
-                    .any(|dir| dir.path().join(format!("{value}.kvconfig")).is_file())
-            })
-        }
         _ => true,
     }
 }
@@ -524,7 +515,6 @@ pub(crate) fn apply_component(runner: &mut dyn Runner, env: &Env, id: &str, valu
             None => kwrite(runner, "kdeglobals", "Icons", "Theme", value),
         },
         "widget-style" => kwrite(runner, "kdeglobals", "KDE", "widgetStyle", value),
-        "kvantum" => kwrite(runner, "Kvantum/kvantum.kvconfig", "General", "theme", value),
         "gtk-theme" => {
             // Der Dienst von KDE stellt GTK 3 und 4 gemeinsam um; ohne ihn bleibt die Datei für GTK 3.
             let via_service = run_ok(runner, "busctl", &["--user", "call", "org.kde.GtkConfig", "/GtkConfig", "org.kde.GtkConfig",
@@ -549,8 +539,8 @@ pub(crate) fn apply_component(runner: &mut dyn Runner, env: &Env, id: &str, valu
 }
 
 /// Reihenfolge beim Anwenden eines eigenen Themes.
-pub(crate) const APPLY_ORDER: [&str; 9] = ["look-and-feel", "color-scheme", "plasma-theme", "icons", "cursor", "widget-style",
-                                "kvantum", "gtk-theme", "decoration"];
+pub(crate) const APPLY_ORDER: [&str; 8] = ["look-and-feel", "color-scheme", "plasma-theme", "icons", "cursor", "widget-style",
+                                "gtk-theme", "decoration"];
 
 pub(crate) const RESTART_HINT: &str = "Bereits geöffnete Programme übernehmen es zum Teil erst nach einem Neustart des Programms.";
 
@@ -687,24 +677,22 @@ mod tests {
         let root = std::env::temp_dir().join(format!("mikos-cockpit-theme-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let config = root.join("home/anna/.config");
-        fs::create_dir_all(config.join("Kvantum")).unwrap();
+        fs::create_dir_all(&config).unwrap();
         fs::write(root.join("defaults.conf"), DEFAULTS).unwrap();
         let mut env = Env::with_dirs(config.clone(), Vec::new(), root.join("defaults.conf"), root.join("os-release"));
         let share = root.join("usr/share");
         env.data_dirs = vec![share.clone()];
-        fs::write(config.join("kdeglobals"), "[General]\nColorScheme=Nordlicht\n[Icons]\nTheme=Eiszapfen\n[KDE]\nLookAndFeelPackage=org.mikos.desktop\nwidgetStyle=kvantum\n").unwrap();
+        fs::write(config.join("kdeglobals"), "[General]\nColorScheme=Nordlicht\n[Icons]\nTheme=Eiszapfen\n[KDE]\nLookAndFeelPackage=org.mikos.desktop\nwidgetStyle=Breeze\n").unwrap();
         fs::write(config.join("plasmarc"), "[Theme]\nname=Frost\n").unwrap();
         fs::write(config.join("kcminputrc"), "[Mouse]\ncursorTheme=Zeiger\n").unwrap();
         fs::write(config.join("kwinrc"), "[org.kde.kdecoration2]\nlibrary=org.kde.kwin.aurorae\ntheme=Rahmen\n").unwrap();
-        fs::write(config.join("Kvantum/kvantum.kvconfig"), "[General]\ntheme=FrostKv\n").unwrap();
-        for dir in ["color-schemes", "plasma/desktoptheme/Frost", "icons/Eiszapfen", "icons/Zeiger/cursors", "Kvantum/Frost",
+        for dir in ["color-schemes", "plasma/desktoptheme/Frost", "icons/Eiszapfen", "icons/Zeiger/cursors",
                     "plasma/look-and-feel/org.mikos.desktop/contents/previews", "plasma/look-and-feel/org.beispiel.hell/contents"] {
             fs::create_dir_all(share.join(dir)).unwrap();
         }
         fs::write(share.join("color-schemes/Nordlicht.colors"), SCHEME).unwrap();
         fs::write(share.join("color-schemes/Hell.colors"), SCHEME.replace("36,41,50", "250,250,250")).unwrap();
         fs::write(share.join("icons/Eiszapfen/index.theme"), "[Icon Theme]\nName=Eiszapfen\n").unwrap();
-        fs::write(share.join("Kvantum/Frost/FrostKv.kvconfig"), "").unwrap();
         fs::write(share.join("plasma/look-and-feel/org.mikos.desktop/metadata.json"), r#"{"KPlugin":{"Id":"org.mikos.desktop","Name":"MikOS"}}"#).unwrap();
         fs::write(share.join("plasma/look-and-feel/org.mikos.desktop/contents/previews/preview.png"), "bild").unwrap();
         fs::write(share.join("plasma/look-and-feel/org.beispiel.hell/metadata.json"),
@@ -744,7 +732,7 @@ mod tests {
         assert_eq!((own.name.as_str(), own.origin, own.missing, own.current), ("Mein Winter", "saved", 0, true));
         let value = |id: &str| own.components.iter().find(|c| c.id == id).unwrap().value.clone();
         assert_eq!(value("decoration"), "org.kde.kwin.aurorae / Rahmen");
-        assert_eq!(value("kvantum"), "FrostKv");
+        assert_eq!(value("widget-style"), "Breeze");
         assert_eq!(value("gtk-theme"), "", "nicht eingestellt, also nicht gesichert");
 
         let global = &entries[2];
@@ -829,8 +817,7 @@ mod tests {
             "plasma-apply-desktoptheme Frost",
             "kwriteconfig6 --file kdeglobals --group Icons --key Theme Eiszapfen",
             "plasma-apply-cursortheme Zeiger",
-            "kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle kvantum",
-            "kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme FrostKv",
+            "kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Breeze",
             "kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae",
             "kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme Rahmen",
             "busctl --user call org.kde.KWin /KWin org.kde.KWin reconfigure",

@@ -271,7 +271,7 @@ fn entry(env: &Env, defaults: Option<&Defaults>, slug: String, path: &Path, file
 
     let labels = overview::setting_labels();
     let missing = file.components.iter()
-        .filter(|(id, v)| !(id.as_str() == "kvantum" && v.starts_with(accent::GENERATED)) && !theme::is_installed(env, id, v))
+        .filter(|(id, v)| !theme::is_installed(env, id, v))
         .map(|(id, v)| format!("{} „{v}“", labels.iter().find(|(i, _)| *i == id.as_str()).map_or(id.as_str(), |(_, l)| *l)))
         .collect();
 
@@ -367,10 +367,6 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, sl
         if current.get(step) == Some(value) || by_appearance.get(step) == Some(value) {
             continue;
         }
-        // die Kvantum-Fassung in der Akzentfarbe entsteht im nächsten Schritt
-        if step == "kvantum" && value.starts_with(accent::GENERATED) && file.accent.is_some() {
-            continue;
-        }
         if !theme::is_installed(env, step, value) {
             skipped.push(format!("{} „{value}“", label(step)));
             continue;
@@ -380,11 +376,9 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, sl
         }
     }
 
-    // 3. Akzentfarbe – nicht noch einmal, wenn sie schon gilt und sich an Darstellung und Kvantum nichts geändert hat
-    let kvantum_now = theme::current_map(env).get("kvantum").cloned();
+    // 3. Akzentfarbe – nicht noch einmal, wenn sie schon gilt und sich an der Darstellung nichts geändert hat
     let accent_result = match (&file.accent, accent::chosen(env)) {
-        (Some(color), Some(cur)) if *color == cur && by_appearance.is_empty()
-            && file.components.get("kvantum").is_none_or(|k| Some(k) == kvantum_now.as_ref()) => None,
+        (Some(color), Some(cur)) if *color == cur && by_appearance.is_empty() => None,
         (Some(color), _) => Some(accent::apply(runner, env, defaults, color)),
         (None, Some(_)) => Some(accent::reset(runner, env, defaults)),
         (None, None) => None,
@@ -619,8 +613,8 @@ mod tests {
 
     #[test]
     fn helle_und_dunkle_darstellung_erkennen() {
-        let d = Defaults::parse("COLOR_SCHEME=\"Nacht\"\nPLASMA_THEME=\"a\"\nICON_THEME=\"b\"\nKVANTUM_THEME=\"c\"\nGTK_THEME=\"d\"\n\
-                                 LIGHT_COLOR_SCHEME=\"Tag\"\nLIGHT_PLASMA_THEME=\"e\"\nLIGHT_ICON_THEME=\"f\"\nLIGHT_KVANTUM_THEME=\"g\"\nLIGHT_GTK_THEME=\"h\"\n");
+        let d = Defaults::parse("COLOR_SCHEME=\"Nacht\"\nPLASMA_THEME=\"a\"\nICON_THEME=\"b\"\nGTK_THEME=\"d\"\n\
+                                 LIGHT_COLOR_SCHEME=\"Tag\"\nLIGHT_PLASMA_THEME=\"e\"\nLIGHT_ICON_THEME=\"f\"\nLIGHT_GTK_THEME=\"h\"\n");
         let with = |s: &str| BTreeMap::from([("color-scheme".to_string(), s.to_string())]);
         assert_eq!(appearance::mode_of(Some(&d), &with("Tag")), Some(true));
         assert_eq!(appearance::mode_of(Some(&d), &with("Nacht")), Some(false));

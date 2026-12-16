@@ -642,7 +642,7 @@ Kirigami.ScrollablePage {
 
         title: page.selected ? "„" + page.selected.name + "“ exportieren" : ""
         subtitle: "Nur die Namen: eine kleine Textdatei; auf einem anderen Rechner müssen die Bestandteile installiert sein.\n\n"
-                  + "Samt Dateien: ein Archiv mit Farbschema, Plasma-Stil, Icons, Mauszeiger, Kvantum- und GTK-Theme, "
+                  + "Samt Dateien: ein Archiv mit Farbschema, Plasma-Stil, Icons, Mauszeiger und GTK-Theme, "
                   + "so wie sie hier installiert sind. Das Globale Design und Programmteile (Anwendungsstil, manche "
                   + "Fensterrahmen) kommen nur beim Namen mit – sie können Programmcode enthalten."
         standardButtons: Kirigami.Dialog.NoButton

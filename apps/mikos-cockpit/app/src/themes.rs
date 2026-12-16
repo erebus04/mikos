@@ -46,8 +46,7 @@ pub mod qobject {
         #[qinvokable]
         fn apply(self: Pin<&mut Self>, id: &QString);
 
-        /// Die Akzentfarbe setzen (`#rrggbb`): für Plasma und KDE-Programme sofort, für Qt-Programme
-        /// über ein erzeugtes Kvantum-Theme.
+        /// Die Akzentfarbe setzen (`#rrggbb`): Plasma, KDE- und Qt-Programme zeigen sie sofort.
         #[qinvokable]
         #[cxx_name = "applyAccent"]
         fn apply_accent(self: Pin<&mut Self>, color: &QString);

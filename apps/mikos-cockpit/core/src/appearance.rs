@@ -1,6 +1,6 @@
 //! Hell oder dunkel: die beiden Darstellungen von MikOS.
 //!
-//! Die Vorgaben nennen für fünf Einstellungen eine helle Fassung (`LIGHT_COLOR_SCHEME` …, siehe
+//! Die Vorgaben nennen für vier Einstellungen eine helle Fassung (`LIGHT_COLOR_SCHEME` …, siehe
 //! docs/VORGABEN.md); alles andere – Globales Design, Anwendungsstil, Mauszeiger,
 //! Fensterdekoration, Wallpaper und Leisten – bleibt beim Wechsel, wie es ist.
 //!
@@ -13,8 +13,6 @@
 //!   Ordner ganz in Plasmas Hand: kde-gtk-config schreibt dort die Farben des Farbschemas hinein.
 //! - `~/.themes/<GTK-Theme>` und die Flatpak-Vorgabe `GTK_THEME` – für Programme aus Flatpak; nicht bei
 //!   Breeze (dort nimmt Flatpak die Erweiterung von Flathub, und `GTK_THEME` wird zurückgenommen).
-//! - `~/.config/Kvantum/<KVANTUM_DIR>` – eine Kopie des Kvantum-Ordners, ebenfalls für Flatpak.
-//!   Sie hat Vorrang vor dem System und wird für das Theme der Darstellung aufgefrischt.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -22,15 +20,14 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::run::Runner;
-use crate::{accent, overview, theme, Defaults, Env};
+use crate::{overview, theme, Defaults, Env};
 
 /// Was der Schalter umstellt: Kennung wie in der Übersicht, Schlüssel der Vorgaben (ohne `LIGHT_`),
 /// Bezeichnung. In dieser Reihenfolge wird angewendet.
-const PARTS: [(&str, &str, &str); 5] = [
+const PARTS: [(&str, &str, &str); 4] = [
     ("color-scheme", "COLOR_SCHEME", "Farbschema"),
     ("plasma-theme", "PLASMA_THEME", "Plasma-Stil"),
     ("icons", "ICON_THEME", "Icons"),
-    ("kvantum", "KVANTUM_THEME", "Kvantum-Theme"),
     ("gtk-theme", "GTK_THEME", "GTK-Theme"),
 ];
 
@@ -43,16 +40,10 @@ pub struct State {
     pub current: &'static str,
 }
 
-/// Gehört dieser Teil zu den Vorgaben? Kvantum ist freiwillig: MikOS zeichnet Qt-Programme seit dem
-/// 15.12.2026 mit Breeze, das dem Farbschema folgt; nennen die Vorgaben kein Kvantum-Theme, bleibt es außen vor.
-fn part_wanted(defaults: &Defaults, id: &str, key: &str) -> bool {
-    id != "kvantum" || defaults.get(key).is_some() || defaults.get(&format!("{}{key}", overview::LIGHT_PREFIX)).is_some()
-}
-
 /// Nennen die Vorgaben beide Darstellungen vollständig?
 pub fn available(defaults: Option<&Defaults>) -> bool {
     defaults.is_some_and(|d| {
-        PARTS.iter().filter(|(id, key, _)| part_wanted(d, id, key))
+        PARTS.iter()
             .all(|(_, key, _)| d.get(key).is_some() && d.get(&format!("{}{key}", overview::LIGHT_PREFIX)).is_some())
     })
 }
@@ -73,7 +64,7 @@ pub fn state(env: &Env, defaults: Option<&Defaults>) -> State {
     State { available: true, current }
 }
 
-/// Was die Darstellung einstellt: Kennung → Wert (das Kvantum-Theme in der Fassung ohne Akzentfarbe).
+/// Was die Darstellung einstellt: Kennung → Wert.
 pub(crate) fn targets(defaults: &Defaults, light: bool) -> BTreeMap<String, String> {
     PARTS.iter()
         .filter_map(|(id, key, _)| overview::expected_value(defaults, key, light).map(|v| ((*id).to_string(), v.to_string())))
@@ -107,25 +98,6 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
-}
-
-/// Frischt in der Kopie des Kvantum-Ordners im Benutzerordner (von `mikos-look`) das Theme der
-/// Darstellung auf. Nach einem Update des Theme-Pakets stünde dort sonst der alte Stand – und die
-/// Kopie hat Vorrang vor dem System.
-fn refresh_kvantum_copy(env: &Env, defaults: &Defaults, theme_name: &str) {
-    let Some((source, dir)) = accent::kvantum_source(env, Some(defaults)) else { return };
-    let copy = env.config_home.join("Kvantum").join(dir);
-    if !copy.is_dir() {
-        return;
-    }
-    for ext in ["kvconfig", "svg"] {
-        let file = format!("{theme_name}.{ext}");
-        if let Ok(content) = std::fs::read(source.join(&file)) {
-            if std::fs::read(copy.join(&file)).ok().as_deref() != Some(content.as_slice()) {
-                let _ = std::fs::write(copy.join(&file), content);
-            }
-        }
-    }
 }
 
 /// Ersetzt die Kopie für libadwaita-Programme (`~/.config/gtk-4.0`) durch die des Themes der
@@ -209,8 +181,7 @@ fn switch(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, light
         return (false, "Die Vorgaben nennen keine helle und dunkle Darstellung; nichts geändert.".to_string());
     };
     let name = if light { "helle" } else { "dunkle" };
-    let mut targets: Vec<(&str, &str, String)> = PARTS.iter()
-        .filter(|(id, key, _)| part_wanted(d, id, key))
+    let targets: Vec<(&str, &str, String)> = PARTS.iter()
         .map(|(id, key, label)| (*id, *label, overview::expected_value(d, key, light).unwrap_or_default().to_string()))
         .collect();
 
@@ -222,18 +193,6 @@ fn switch(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, light
     if !missing.is_empty() {
         return (false, format!("Die {name} Darstellung ist auf diesem Rechner nicht vollständig installiert (es fehlt: {}). \
                                 Nichts geändert – bitte zuerst das System aktualisieren (sudo pacman -Syu).", missing.join(", ")));
-    }
-
-    // Mit eigener Akzentfarbe: das Kvantum-Theme in dieser Farbe, frisch aus der Vorlage der Darstellung
-    if let Some(kvantum) = targets.iter().position(|(id, _, _)| *id == "kvantum") {
-        refresh_kvantum_copy(env, d, &targets[kvantum].2);
-        if let Some(color) = accent::chosen(env) {
-            if let Ok(made) = accent::generate_kvantum(env, Some(d), &color) {
-                if let Some((_, generated)) = made.into_iter().find(|(from, _)| *from == targets[kvantum].2) {
-                    targets[kvantum].2 = generated;
-                }
-            }
-        }
     }
 
     let mut target_map: BTreeMap<String, String> = theme::current_map(env);
@@ -304,24 +263,23 @@ mod tests {
     use std::path::PathBuf;
 
     const DEFAULTS: &str = "COLOR_SCHEME=\"Nacht\"\nPLASMA_THEME=\"Stil-dunkel\"\nICON_THEME=\"Symbole-Dunkel\"\n\
-                            KVANTUM_DIR=\"Frost\"\nKVANTUM_THEME=\"FrostDark\"\nGTK_THEME=\"Gtk-Dunkel\"\nWIDGET_STYLE=\"kvantum\"\n\
+                            GTK_THEME=\"Gtk-Dunkel\"\nWIDGET_STYLE=\"Breeze\"\n\
                             ACCENT_COLOR=\"#6cb4ee\"\n\
                             LIGHT_COLOR_SCHEME=\"Tag\"\nLIGHT_PLASMA_THEME=\"Stil-hell\"\nLIGHT_ICON_THEME=\"Symbole-Hell\"\n\
-                            LIGHT_KVANTUM_THEME=\"Frost\"\nLIGHT_GTK_THEME=\"Gtk-Hell\"\nLIGHT_ACCENT_COLOR=\"#3f6fb5\"\n";
+                            LIGHT_GTK_THEME=\"Gtk-Hell\"\nLIGHT_ACCENT_COLOR=\"#3f6fb5\"\n";
 
     /// Ein MikOS im Auslieferungszustand (dunkel), beide Darstellungen installiert, die Kopien
-    /// von `mikos-look` im Benutzerordner – der Kvantum-Ordner dort im alten Stand.
+    /// von `mikos-look` im Benutzerordner.
     fn scratch(name: &str) -> (Env, PathBuf) {
         let root = std::env::temp_dir().join(format!("mikos-cockpit-appearance-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let config = root.join("home/anna/.config");
         let share = root.join("usr/share");
-        for dir in ["color-schemes", "plasma/desktoptheme/Stil-dunkel", "plasma/desktoptheme/Stil-hell", "Kvantum/Frost",
+        for dir in ["color-schemes", "plasma/desktoptheme/Stil-dunkel", "plasma/desktoptheme/Stil-hell",
                     "themes/Gtk-Dunkel/gtk-4.0/assets", "themes/Gtk-Hell/gtk-4.0/assets", "themes/Gtk-Hell/gtk-3.0",
                     "icons/Symbole-Dunkel", "icons/Symbole-Hell"] {
             fs::create_dir_all(share.join(dir)).unwrap();
         }
-        fs::create_dir_all(config.join("Kvantum/Frost")).unwrap();
         fs::write(root.join("defaults.conf"), DEFAULTS).unwrap();
         let mut env = Env::with_dirs(config.clone(), Vec::new(), root.join("defaults.conf"), root.join("os-release"));
         env.data_dirs = vec![share.clone()];
@@ -332,25 +290,18 @@ mod tests {
         for icons in ["Symbole-Dunkel", "Symbole-Hell"] {
             fs::write(share.join(format!("icons/{icons}/index.theme")), "").unwrap();
         }
-        fs::write(share.join("Kvantum/Frost/FrostDark.kvconfig"), "highlight.color=#6cb4ee\n").unwrap();
-        fs::write(share.join("Kvantum/Frost/FrostDark.svg"), "<svg fill=\"#6cb4ee\"/>").unwrap();
-        fs::write(share.join("Kvantum/Frost/Frost.kvconfig"), "highlight.color=#3f6fb5\n").unwrap();
-        fs::write(share.join("Kvantum/Frost/Frost.svg"), "<svg fill=\"#3f6fb5\"/>").unwrap();
         for (theme, css) in [("Gtk-Dunkel", "dunkel"), ("Gtk-Hell", "hell")] {
             fs::write(share.join(format!("themes/{theme}/gtk-4.0/gtk.css")), format!("/* {css} */")).unwrap();
             fs::write(share.join(format!("themes/{theme}/gtk-4.0/gtk-dark.css")), format!("/* {css}, dunkel */")).unwrap();
             fs::write(share.join(format!("themes/{theme}/gtk-4.0/assets/knopf.png")), css).unwrap();
         }
         fs::write(share.join("themes/Gtk-Hell/gtk-3.0/gtk.css"), "/* hell 3 */").unwrap();
-        // Kopien von mikos-look: Kvantum im alten Stand, GTK 4 dunkel
-        fs::write(config.join("Kvantum/Frost/Frost.kvconfig"), "highlight.color=#5e81ac\n").unwrap();
-        fs::write(config.join("Kvantum/Frost/FrostDark.kvconfig"), "highlight.color=#6cb4ee\n").unwrap();
+        // Kopie von mikos-look: GTK 4 dunkel
         fs::create_dir_all(config.join("gtk-4.0/assets")).unwrap();
         fs::write(config.join("gtk-4.0/gtk.css"), "/* dunkel */").unwrap();
         fs::write(config.join("gtk-4.0/assets/knopf.png"), "dunkel").unwrap();
         fs::write(config.join("gtk-4.0/assets/alt.png"), "von früher").unwrap();
         fs::write(config.join("kdeglobals"), "[General]\nColorScheme=Nacht\n[Icons]\nTheme=Symbole-Dunkel\n").unwrap();
-        fs::write(config.join("Kvantum/kvantum.kvconfig"), "[General]\ntheme=FrostDark\n").unwrap();
         (env, root)
     }
 
@@ -388,7 +339,6 @@ mod tests {
             "plasma-apply-colorscheme Tag",
             "plasma-apply-desktoptheme Stil-hell",
             "kwriteconfig6 --file kdeglobals --group Icons --key Theme Symbole-Hell",
-            "kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme Frost",
             "busctl --user call org.kde.GtkConfig /GtkConfig org.kde.GtkConfig setGtkTheme s Gtk-Hell",
             "flatpak override --user --env=GTK_THEME=Gtk-Hell",
             "gsettings set org.gnome.desktop.interface color-scheme default",
@@ -403,9 +353,6 @@ mod tests {
         assert!(!config.join("gtk-4.0/assets/alt.png").exists());
         // Flatpak: Kopie des GTK-Themes in ~/.themes
         assert_eq!(fs::read_to_string(env.home.join(".themes/Gtk-Hell/gtk-3.0/gtk.css")).unwrap(), "/* hell 3 */");
-        // Kvantum: die Kopie im Benutzerordner hat jetzt den Stand des Systems
-        assert_eq!(fs::read_to_string(config.join("Kvantum/Frost/Frost.kvconfig")).unwrap(), "highlight.color=#3f6fb5\n");
-        assert_eq!(fs::read_to_string(config.join("Kvantum/Frost/Frost.svg")).unwrap(), "<svg fill=\"#3f6fb5\"/>");
         // der Stand davor ist festgehalten, das Wallpaper ist nicht angefasst
         let previous = theme::saved(&env).into_iter().find(|(slug, _)| slug == "vor-dem-letzten-wechsel").unwrap();
         assert_eq!(previous.1.components.get("color-scheme").map(String::as_str), Some("Nacht"));
@@ -431,10 +378,9 @@ mod tests {
         let mut r = RecordingRunner { missing: vec!["flatpak".into(), "gsettings".into()], ..Default::default() };
         let (ok, text) = apply(&mut r, &env, Some(&d), true, 1000);
         assert!(ok, "{text}");
-        // Qt-Programme: das Kvantum-Theme in der eigenen Farbe, aus der hellen Vorlage
-        assert!(calls(&r).contains(&"kwriteconfig6 --file Kvantum/kvantum.kvconfig --group General --key theme MikOSAkzent".to_string()), "{:?}", calls(&r));
-        assert_eq!(fs::read_to_string(env.config_home.join("Kvantum/MikOSAkzent/MikOSAkzent.kvconfig")).unwrap(),
-                   "highlight.color=#bf616a\n");
+        // Qt-Programme zeichnet Breeze mit dem Farbschema: nichts mit Kvantum
+        assert!(calls(&r).iter().all(|c| !c.contains("Kvantum")), "{:?}", calls(&r));
+        assert!(!env.config_home.join("Kvantum").exists());
         // die eigene gtk.css bleibt, und die Meldung sagt es; ohne Flatpak keine Kopie in ~/.themes
         assert_eq!(fs::read_to_string(env.config_home.join("gtk-4.0/gtk.css")).unwrap(), "/* meine eigene */");
         assert!(text.contains("eigene gtk.css"), "{text}");
@@ -477,9 +423,7 @@ mod tests {
         assert_eq!((row("color-scheme").expected.as_str(), row("color-scheme").state), ("Tag", crate::State::Match));
         assert_eq!((row("icons").expected.as_str(), row("icons").state), ("Symbole-Hell", crate::State::Match));
         // was keinen hellen Wert hat, wird mit dem gemeinsamen verglichen
-        assert_eq!(row("widget-style").expected, "kvantum");
-        // Kvantum steht noch auf dunkel: das ist in der hellen Darstellung eine Abweichung
-        assert_eq!((row("kvantum").expected.as_str(), row("kvantum").state), ("Frost", crate::State::Differs));
+        assert_eq!(row("widget-style").expected, "Breeze");
         assert!(o.to_text().contains(", helle Darstellung"));
         fs::remove_dir_all(root).unwrap();
     }
@@ -493,7 +437,6 @@ mod tests {
         assert_eq!(fs::read_to_string(config.join("gtk-4.0/gtk.css")).unwrap(), "/* hell */");
         // so, wie Plasma die Dateien nach dem Umstellen hinterlässt
         fs::write(config.join("kdeglobals"), "[General]\nColorScheme=Tag\n[Icons]\nTheme=Symbole-Hell\n").unwrap();
-        fs::write(config.join("Kvantum/kvantum.kvconfig"), "[General]\ntheme=Frost\n").unwrap();
 
         // „Rückgängig“ auf der Theme-Seite: der Stand davor, mit dem Schalter für GTK 4 und Flatpak
         let mut r = RecordingRunner::default();
@@ -509,11 +452,10 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
-    /// Wie MikOS seit dem 15.12.2026: kein Kvantum in den Vorgaben, der Plasma-Stil ist in beiden
-    /// Darstellungen derselbe. Der Schalter gibt es trotzdem, Kvantum bleibt unberührt, und der schon
-    /// geltende Plasma-Stil wird nicht noch einmal gesetzt.
+    /// Wie MikOS seit dem 15.12.2026: Der Plasma-Stil ist in beiden Darstellungen derselbe. Den Schalter
+    /// gibt es trotzdem, und der schon geltende Plasma-Stil wird nicht noch einmal gesetzt.
     #[test]
-    fn ohne_kvantum_und_mit_einem_plasma_stil_fuer_beide() {
+    fn mit_einem_plasma_stil_fuer_beide() {
         let (env, root) = scratch("breeze");
         let text = "COLOR_SCHEME=\"Nacht\"\nPLASMA_THEME=\"Stil-dunkel\"\nICON_THEME=\"Symbole-Dunkel\"\nGTK_THEME=\"Gtk-Dunkel\"\n\
                     WIDGET_STYLE=\"Breeze\"\nLIGHT_COLOR_SCHEME=\"Tag\"\nLIGHT_PLASMA_THEME=\"Stil-dunkel\"\n\
@@ -522,7 +464,6 @@ mod tests {
         let d = Defaults::load(&env.defaults_file).unwrap();
         fs::write(env.config_home.join("plasmarc"), "[Theme]\nname=Stil-dunkel\n").unwrap();
         assert_eq!(state(&env, Some(&d)), State { available: true, current: "dark" });
-        assert!(!targets(&d, true).contains_key("kvantum"));
         let mut r = RecordingRunner::default();
         let (ok, text) = apply(&mut r, &env, Some(&d), true, 1000);
         assert!(ok, "{text}");
@@ -533,8 +474,6 @@ mod tests {
             "busctl --user call org.kde.GtkConfig /GtkConfig org.kde.GtkConfig setGtkTheme s Gtk-Hell",
         ]);
         assert!(made.iter().all(|c| !c.contains("Kvantum") && !c.contains("desktoptheme")), "{made:?}");
-        // die Kvantum-Einstellung des Benutzers bleibt, wie sie war
-        assert_eq!(fs::read_to_string(env.config_home.join("Kvantum/kvantum.kvconfig")).unwrap(), "[General]\ntheme=FrostDark\n");
         // ein anderer Plasma-Stil als der der Vorgaben wird dagegen umgestellt
         fs::write(env.config_home.join("plasmarc"), "[Theme]\nname=Fremd\n").unwrap();
         let mut r = RecordingRunner::default();

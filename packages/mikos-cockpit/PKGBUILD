@@ -140,16 +140,8 @@ STUB
   printf '[Colors:Window]\nBackgroundNormal=36,41,50\nForegroundNormal=216,222,233\n[Colors:View]\nBackgroundNormal=46,52,64\n[Colors:Selection]\nBackgroundNormal=108,180,238\n' \
     > "$data/color-schemes/Probe.colors"
   printf '[Icon Theme]\nName=ProbeIcons\n' > "$data/icons/ProbeIcons/index.theme"
-  # Ein Kvantum-Theme, das sich jemand selbst eingerichtet hat (MikOS bringt seit dem 15.12.2026 keines mehr mit):
-  # Es gehört zum eingestellten Aussehen und wandert beim Export „samt Dateien“ mit ins Archiv. Die Akzentfarbe
-  # fasst es nicht an – die Vorgaben nennen kein Kvantum-Theme mehr.
-  local share="$srcdir/share" kv="$srcdir/home/.config/Kvantum"
+  local share="$srcdir/share"
   rm -rf "$share"
-  install -dm755 "$share/Kvantum/Frost" "$kv"
-  printf '[GeneralColors]\nwindow.color=#242932\nhighlight.color=#6cb4ee\ninactive.highlight.color=#6cb4ee\nhighlight.text.color=#1e222a\n' \
-    > "$share/Kvantum/Frost/FrostDark.kvconfig"
-  printf '<svg><rect style="fill:#6cb4ee"/><rect style="fill:#6CB4EE;stroke:#242932"/></svg>\n' > "$share/Kvantum/Frost/FrostDark.svg"
-  printf '[General]\ntheme=FrostDark\n' > "$kv/kvantum.kvconfig"
   # Hell/Dunkel: die helle Darstellung "installiert", mit den Namen aus den Vorgaben (der Plasma-Stil ist
   # in beiden Darstellungen derselbe)
   install -dm755 "$data/plasma/desktoptheme/MikOS" "$data/icons/MikOS-Light" \
@@ -450,7 +442,7 @@ JSON
               "samt Dateien exportieren: Exportiert nach $archive – samt Dateien" \
               'importieren: „Selbsttest“ ist importiert' \
               'löschen: Das Theme ist gelöscht.' \
-              'samt Dateien importieren: „Selbsttest“ ist importiert und steht unter den eigenen Themes. Eingerichtet: ~/.config/Kvantum/Frost/FrostDark.kvconfig' \
+              'samt Dateien importieren: „Selbsttest“ ist importiert und steht unter den eigenen Themes.' \
               'fehlt: {"packages":["mikos-symbole"],"unknown":[],"count":1}' \
               'Fehlendes installieren: Installiert: „mikos-symbole“.'; do
     grep -qF "Selbsttest Theme $line" "$out" \
@@ -458,14 +450,13 @@ JSON
   done
   grep -qF '"color-scheme": "Probe"' "$exported" && grep -qF '"icons": "ProbeIcons"' "$exported" \
     || { cat "$exported"; echo "mikos-cockpit: Die exportierte Theme-Datei stimmt nicht." >&2; return 1; }
-  # das Archiv: Theme-Datei, Farbschema, Icons, das selbst eingerichtete Kvantum-Theme – und nichts vom Globalen Design
+  # das Archiv: Theme-Datei, Farbschema, Icons – und nichts vom Globalen Design oder von Kvantum (seit 0.33)
   local listing
   listing=$(tar -tzf "$archive")
   grep -qxF './theme.json' <<< "$listing" && grep -qxF './share/color-schemes/Probe.colors' <<< "$listing" \
     && grep -qxF './share/icons/ProbeIcons/index.theme' <<< "$listing" \
-    && grep -qxF './config/Kvantum/Frost/FrostDark.kvconfig' <<< "$listing" \
+    && ! grep -q 'Kvantum' <<< "$listing" \
     && ! grep -q 'look-and-feel' <<< "$listing" \
-    && [[ -f "$kv/Frost/FrostDark.svg" ]] \
     && grep -qxF 'pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar mikos-symbole' "$calls" \
     || { echo "$listing"; echo "mikos-cockpit: Das Archiv samt Dateien sieht nicht aus wie erwartet." >&2; return 1; }
   # (dazu der Stand, den die Übersicht vor dem Zurücksetzen festgehalten hat)
@@ -476,14 +467,13 @@ JSON
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle Fusion' "$calls" \
     || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe beim Anwenden des Themes." >&2; return 1; }
   # Die Akzentfarbe: für Plasma festgehalten und eingerechnet. Qt-Programme zeichnet Breeze, das dem Farbschema
-  # folgt – es entsteht kein Kvantum-Theme, und das selbst eingerichtete bleibt eingestellt und unberührt.
+  # folgt; unter ~/.config/Kvantum entsteht nichts.
   grep -qF 'Selbsttest Akzentfarbe: Die Akzentfarbe ist jetzt #bf616a.' "$out" \
     && grep -qxF 'kwriteconfig6 --file kdeglobals --group General --key AccentColor 191,97,106' "$calls" \
     && grep -qxF 'plasma-apply-colorscheme --accent-color #bf616a' "$calls" \
     && ! grep -qF 'MikOSAkzent' "$calls" && ! grep -F 'Selbsttest Akzentfarbe' "$out" | grep -qF 'Kvantum' \
-    && [[ ! -e "$kv/MikOSAkzent" ]] && grep -qxF 'theme=FrostDark' "$kv/kvantum.kvconfig" \
-    && grep -q '#6cb4ee' "$share/Kvantum/Frost/FrostDark.kvconfig" \
-    || { cat "$out" "$calls"; ls -R "$kv"; echo "mikos-cockpit: Das Setzen der Akzentfarbe im Selbsttest hat nicht geklappt." >&2; return 1; }
+    && [[ ! -e "$srcdir/home/.config/Kvantum" ]] \
+    || { cat "$out" "$calls"; echo "mikos-cockpit: Das Setzen der Akzentfarbe im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Hell/Dunkel: vier Einstellungen der hellen Darstellung, Flatpak und GNOME-Einstellungen; in ~/.themes entsteht
   # keine Kopie (sie hätte Vorrang vor dem System), die gtk.css von Plasma für GTK 4 bleibt unberührt.
   local light_calls='plasma-apply-colorscheme MikOSLight
@@ -550,14 +540,13 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
     && grep -qxF 'Selbsttest Vela ändern: geklappt – Vela ist installiert. Zum Ausprobieren abmelden und im Anmeldebildschirm die Sitzung „Vela“ wählen.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern vela-installieren" "$calls" \
     || { cat "$out" "$calls"; echo "mikos-cockpit: Die Vela-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
-  # (Seit dem 15.12.2026 vier weniger als zuvor: Die Vorgaben nennen kein Kvantum-Theme mehr – je einer bei der
-  # Akzentfarbe und der hellen Darstellung, zwei beim Profil.)
-  # 17 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 8 für die helle Darstellung, 1 für das
+  # (Seit 0.33 ohne Kvantum: einer weniger beim Anwenden des Themes.)
+  # 16 Aufrufe für Übersicht, Wallpaper, Layout und Theme, 8 für die helle Darstellung, 1 für das
   # Zurücknehmen des Wallpapers, 4 für die Diashow, 3 für das eigene Layout, 1 für das Nachinstallieren,
   # 16 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 1 für die Suche nach Updates,
   # 1 für das Entfernen eines verwaisten Pakets, 1 für den Standard-Kernel, 1 für das Einrichten eines
   # Druckers, 1 für Vela, 1 für die installierten Flatpak-Apps (Reiter Software, nur lesend)
-  [[ $(wc -l < "$calls") == 61 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 61)." >&2; return 1; }
+  [[ $(wc -l < "$calls") == 60 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 60)." >&2; return 1; }
 }
 
 package() {

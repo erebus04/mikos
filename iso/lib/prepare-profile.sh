@@ -109,7 +109,7 @@ ln -s /usr/lib/systemd/system/sddm.service "$units/display-manager.service"
 ln -sfn /usr/share/zoneinfo/Europe/Berlin "$etc/localtime"
 # Hintergrundbild von MikOS
 install -d "$out/airootfs/usr/share/wallpapers"
-cp -r "$mikos/branding/wallpaper/MikOS" "$out/airootfs/usr/share/wallpapers/MikOS"
+cp -R "$mikos/branding/wallpaper/MikOS" "$out/airootfs/usr/share/wallpapers/MikOS"
 [[ -f $out/airootfs/usr/share/wallpapers/MikOS/contents/images/3840x2160.png ]] || die "Hintergrundbild fehlt (branding/wallpaper/MikOS)."
 # Design wie nach der Installation: Beim Anmelden richtet mikos-look das MikOS-Design ein (derselbe Autostart wie
 # beim ersten Anmelden eines installierten Systems; mikos-look entfernt ihn danach selbst).

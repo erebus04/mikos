@@ -75,7 +75,6 @@ fn file_pattern(id: &str, value: &str) -> Option<String> {
         "icons" => format!("^usr/share/icons/{v}/index\\.theme$"),
         "cursor" => format!("^usr/share/icons/{v}/cursors/left_ptr$"),
         "gtk-theme" => format!("^usr/share/themes/{v}/(index\\.theme|gtk-3\\.0/gtk\\.css)$"),
-        "kvantum" => format!("^usr/share/Kvantum/[^/]+/{v}\\.kvconfig$"),
         "decoration" => {
             let theme = value.split_once("__aurorae__svg__")?.1.split(['/', ' ']).next()?;
             format!("^usr/share/aurorae/themes/{}/metadata\\.(json|desktop)$", escape(theme))
@@ -100,8 +99,7 @@ pub fn missing(runner: &mut dyn Runner, env: &Env, components: &BTreeMap<String,
     let labels = overview::setting_labels();
     let mut out = Missing::default();
     for (id, value) in components {
-        // die Kvantum-Fassung in der eigenen Akzentfarbe erzeugt MikOS Cockpit selbst
-        if value.is_empty() || theme::is_installed(env, id, value) || (id == "kvantum" && value.starts_with(crate::accent::GENERATED)) {
+        if value.is_empty() || theme::is_installed(env, id, value) {
             continue;
         }
         out.count += 1;

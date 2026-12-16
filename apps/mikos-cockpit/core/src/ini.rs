@@ -226,9 +226,9 @@ mod tests {
 
     #[test]
     fn liest_gruppen_und_werte() {
-        let ini = Ini::parse("[General]\nColorScheme=ColloidDarkNord\n\n[KDE]\nwidgetStyle = kvantum\n# Kommentar\nLookAndFeelPackage=org.mikos.desktop\n");
-        assert_eq!(ini.get("General", "ColorScheme"), Some("ColloidDarkNord"));
-        assert_eq!(ini.get("KDE", "widgetStyle"), Some("kvantum"));
+        let ini = Ini::parse("[General]\nColorScheme=MikOSDark\n\n[KDE]\nwidgetStyle = Breeze\n# Kommentar\nLookAndFeelPackage=org.mikos.desktop\n");
+        assert_eq!(ini.get("General", "ColorScheme"), Some("MikOSDark"));
+        assert_eq!(ini.get("KDE", "widgetStyle"), Some("Breeze"));
         assert_eq!(ini.get("KDE", "LookAndFeelPackage"), Some("org.mikos.desktop"));
         assert_eq!(ini.get("KDE", "fehlt"), None);
         assert_eq!(ini.get("Fehlt", "widgetStyle"), None);
