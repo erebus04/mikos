@@ -56,7 +56,7 @@ check() {
   grep -qF 'if (name.startsWith("/")) return "file://" + name' "$_theme/Main.qml" \
     || { echo "mikos-sddm: Main.qml kennt keine absoluten Pfade für Hintergründe." >&2; return 1; }
   [[ $(ls "$_theme/backgrounds") == mikos.png ]] || { echo "mikos-sddm: In backgrounds liegt mehr als das eigene Bild." >&2; return 1; }
-  ! grep -hoE '^import [A-Za-z.]+' "$_theme"/*.qml | grep -vE '^import (QtQuick|QtQuick\.Controls|QtQuick\.Shapes|QtQuick\.Effects|QtQuick\.VirtualKeyboard|QtQuick\.VirtualKeyboard\.Settings)$' \
+  ! grep -hoE '^import [A-Za-z.]+' "$_theme"/*.qml | grep -vE '^import (QtQuick|QtQuick\.Controls|QtQuick\.Window|QtQuick\.Shapes|QtQuick\.Effects|QtQuick\.VirtualKeyboard|QtQuick\.VirtualKeyboard\.Settings)$' \
     || { echo "mikos-sddm: Das Theme braucht ein Modul, das nicht von Qt kommt." >&2; return 1; }
 }
 

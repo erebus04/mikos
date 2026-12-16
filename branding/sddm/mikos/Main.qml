@@ -6,6 +6,7 @@
 // gewählten Hintergrund ein). Eigene Arbeit von MikOS, GPL-3.0-or-later.
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Window
 
 Rectangle {
     id: root
@@ -27,7 +28,17 @@ Rectangle {
         return Qt.resolvedUrl("backgrounds/" + name)
     }
 
-    readonly property real s: Math.max(0.6, Math.min(width / 1280, height / 800))
+    // Größe: nach der echten Pixeldichte des Bildschirms, damit alles überall etwa gleich groß aussieht (110 dpi =
+    // Faktor 1; ein 49-Zoll mit 5120×1440 bleibt bei 1, ein 14-Zoll-Notebook mit 1920×1200 kommt auf rund 1,5).
+    // Meldet der Bildschirm keine glaubhafte Größe (virtuelle Maschine), zählt die Höhe (1080 Pixel = 1).
+    // Layout/scale in mikos.conf(.user) vergrößert oder verkleinert zusätzlich. Höchstens so groß, dass alles passt.
+    readonly property real dpi: Screen.pixelDensity * 25.4
+    readonly property real s: {
+        var f = (dpi >= 60 && dpi <= 400) ? dpi / 110 : height / 1080
+        var extra = Number(wert("Layout/scale", "1"))
+        if (!(extra > 0)) extra = 1
+        return Math.max(0.7, Math.min(f * extra, height / 700, width / 1000))
+    }
     readonly property string schrift: wert("Font/family", "Inter")
     readonly property QtObject farben: QtObject {
         readonly property color background: root.wert("Colors/background", "#1f232b")
@@ -243,6 +254,8 @@ Rectangle {
                 id: eingabe
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 6 * root.s
+                // links so viel Platz wie der Knopf rechts braucht: dann steht das Passwortfeld genau unter dem Namen
+                leftPadding: passwort.visible ? spacing + anmeldeKnopf.width : 0
                 visible: !root.beschaeftigt
                 transform: Translate { id: verschiebung }
 
