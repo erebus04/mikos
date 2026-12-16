@@ -67,23 +67,41 @@ jobs:
           cargo clippy --locked -p mikos-cockpit-core --all-targets -- -D warnings
       - name: QML-Seiten (Schreibweise)
         run: |
-          # Warnungen zu Bausteinen, die erst das Programm anmeldet, sind hier ohne Belang; Fehler in der
-          # Schreibweise meldet qmllint ohne „Warning“ davor.
-          for d in /mikos/apps/mikos-cockpit/app/qml /mikos/branding/sddm/mikos; do
-            cd "$d"
-            /usr/lib/qt6/bin/qmllint ./*.qml > /tmp/qml.txt 2>&1 || true
-            if grep -E '^[^ ]+\.qml:[0-9]+:[0-9]+: ' /tmp/qml.txt | grep -v '^Warning'; then exit 1; fi
-          done
+          # Erst die Prüfung selbst prüfen (lässt Gültiges durch, bemerkt den abgelegten fehlerhaften Testfall),
+          # dann alle Seiten. Ausgewertet wird das Ergebnis von qmllint als JSON, nicht sein Rückgabewert –
+          # warum, steht im Skript.
+          cd /mikos
+          python3 .github/pruefung/qml-pruefen.py --selbsttest
+          python3 .github/pruefung/qml-pruefen.py apps/mikos-cockpit/app/qml/*.qml branding/sddm/mikos/*.qml
       - name: Paketbau anstoßen
         if: github.event_name == 'push'
+        shell: bash
         env:
           TOKEN: ${{ secrets.MIKOS_REPO_TOKEN }}
         run: |
+          # Ohne Secret: kein Fehler – der Paketbau bemerkt die Änderung dann nach seinem Zeitplan.
           if [[ -z "$TOKEN" ]]; then
-            echo "::notice::Kein Secret MIKOS_REPO_TOKEN – der Paketbau startet nach seinem Zeitplan oder von Hand."
+            echo "::notice::Kein Secret MIKOS_REPO_TOKEN – der Paketbau startet nach seinem Zeitplan (alle 6 Stunden) oder von Hand."
             exit 0
           fi
-          code=$(curl -sS -o /tmp/antwort.txt -w '%{http_code}' -X POST \
+          # Mit Secret muss das Anstoßen gelingen (GitHub antwortet dann mit 204). Alles andere ist ein Fehler dieses
+          # Laufs: Sonst sähe er grün aus, und die Änderung käme stundenlang nicht bei den Rechnern an.
+          code=$(curl -sS -o /tmp/antwort.txt -w '%{http_code}' --max-time 60 --retry 2 --retry-delay 5 -X POST \
             -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" \
-            https://api.github.com/repos/erebus04/mikos-repo/actions/workflows/build.yml/dispatches -d '{"ref":"main"}')
-          if [[ "$code" == 204 ]]; then echo "Paketbau angestoßen."; else echo "::warning::Der Paketbau ließ sich nicht anstoßen (Antwort $code)."; cat /tmp/antwort.txt; fi
+            https://api.github.com/repos/erebus04/mikos-repo/actions/workflows/build.yml/dispatches -d '{"ref":"main"}') || code="${code:-000}"
+          if [[ "$code" == 204 ]]; then
+            echo "Paketbau in erebus04/mikos-repo angestoßen (Antwort 204)."
+            exit 0
+          fi
+          case "$code" in
+            000) grund="keine Antwort von api.github.com (Netz oder Zeitüberschreitung)" ;;
+            401) grund="das Token wird nicht angenommen – abgelaufen oder widerrufen? Neues Token erzeugen und als Secret MIKOS_REPO_TOKEN hinterlegen" ;;
+            403) grund="dem Token fehlt das Recht „Actions: Read and write“ für mikos-repo" ;;
+            404) grund="das Token sieht mikos-repo oder den Ablauf build.yml nicht – gilt es für dieses Repo?" ;;
+            422) grund="GitHub lehnt die Anfrage ab – gibt es den Zweig main und den Auslöser workflow_dispatch in build.yml noch?" ;;
+            *)   grund="unerwartete Antwort" ;;
+          esac
+          echo "::error::Der Paketbau ließ sich nicht anstoßen (Antwort $code): $grund. Er startet nach seinem Zeitplan oder von Hand (mikos-repo › Actions › Pakete bauen › Run workflow)."
+          # die Antwort von GitHub zum Nachlesen (enthält kein Token)
+          head -c 600 /tmp/antwort.txt 2> /dev/null || true
+          exit 1

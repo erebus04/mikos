@@ -1,0 +1,11 @@
+// Absichtlich fehlerhafter Testfall für .github/pruefung/qml-pruefen.py (Selbsttest): Der Rectangle wird
+// nicht geschlossen. Liegt als .txt hier, damit keine andere Prüfung die Datei als QML-Seite aufgreift.
+import QtQuick
+
+Item {
+    width: 10
+
+    Rectangle {
+        color: "red"
+
+}
