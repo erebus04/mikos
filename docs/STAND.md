@@ -123,7 +123,7 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **Schlüsselbund im Abbild der Probe:** Beim Nachinstallieren der GTK-Beispielprogramme meldete das frisch installierte System „No public key“ für Paketsignaturen von Arch, aber nicht für alle Pakete. Am Rechner prüfen: `sudo pacman -S gtk3-demos gtk4-demos` muss ohne Signaturfehler durchlaufen.
 - **Fork `erebus04/SilentSDDM`** wird nicht mehr gebraucht (eigener Anmeldebildschirm seit 15.12.) – Mike kann ihn archivieren.
 - **Gesamtprüfung vom 16.12.2026:** Themen und Lösungswege in [PRUEFUNG-2026-12-16.md](PRUEFUNG-2026-12-16.md); umgesetzt am selben Tag bis auf das Signieren der Pakete (Warteliste) und die Vorschläge F1, F3, F4 – Stand je Punkt steht dort unter „Umsetzung“.
-- **Mike, in GitHub:** Secret `MIKOS_REPO_TOKEN` im Repo `mikos` anlegen (sonst startet der Paketbau erst mit dem Zeitplan), alte Forks archivieren, alte Zweige löschen – Liste im Prüfbericht unter „In GitHub aufzuräumen“.
+- **Mike, in GitHub:** Secret `MIKOS_REPO_TOKEN` im Repo `mikos` anlegen (sonst startet der Paketbau erst mit dem Zeitplan), alte Forks archivieren – Liste im Prüfbericht unter „In GitHub aufzuräumen“.
 - **Start-Probe erweitern:** einen Snapshot-Eintrag wirklich starten (Tasten im Bootmenü).
 
 ## Warteliste (bewusst zurückgestellt)
