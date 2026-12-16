@@ -86,6 +86,10 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] Mauszeiger: MikOS Cockpit › Aussehen › Mauszeiger auf „MikOS-Nacht“ stellen – dunkel mit weißem Rand; zurückstellen geht
 - [ ] Icons: was MikOS nicht selbst zeichnet (seltene Aktionen), sieht nach Breeze aus – nichts fehlt oder zeigt ein leeres Icon
 - [ ] MikOS Cockpit › Aussehen: Hell/Dunkel umschalten – die Icons wechseln mit (MikOS-Light/MikOS-Dark)
+- [ ] MikOS Cockpit › Start: sechs Kacheln (System, Updates, Firmware, Snapshots, Aufräumen, Firewall); „Firewall“ zeigt „Eingeschaltet“ und öffnet die Firewall-Seite der Systemeinstellungen
+- [ ] System › Updates › „Nach Updates suchen“: darunter steht der Abschnitt „Firmware“ mit einem Satz (aktuell, n Updates oder warum es nicht ging); die Kachel „Firmware“ auf der Startseite zieht mit
+- [ ] (nur wenn Firmware angeboten wird, am Netzteil) „Firmware einspielen …“: Rückfrage nennt Gerät, alte und neue Fassung; nach dem Bestätigen fragt fwupd nach dem Passwort, die Ausgabe läuft mit; Neustart selbst
+- [ ] Geänderte Vorgaben: erscheint nach einem Update von mikos-settings oben auf der Startseite der Hinweis „MikOS hat … geändert“, stellen „Übernehmen“ bzw. „So lassen“ ihn ab (kommt nur vor, wenn MikOS eine Vorgabe ändert)
 - [ ] Update-Hinweis: gleich nach der Anmeldung steht in der Taskleiste das Icon mit den zwei Pfeilen (Kurzinfo: „Sucht in wenigen Minuten …“, danach „Alles ist aktuell.“); stehen Updates an, bekommt es einige Minuten nach der Anmeldung einen Punkt und es kommt eine Meldung (sofort prüfen: `mikos-cockpit --hinweis-stand` in der Konsole nennt die Zahlen)
 - [ ] Mauszeiger auf dem Icon nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Updates
 - [ ] Rechtsklick: „Jetzt nachsehen“ und „Bis zur nächsten Anmeldung ausblenden“ funktionieren; das Menü zu schließen blendet das Icon nicht aus

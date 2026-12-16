@@ -51,6 +51,7 @@ Aufruf: mikos-cockpit [Option]
   --seite SEITE[/TEIL]
                   die Oberfläche gleich bei einer Seite öffnen, etwa system/updates oder
                   software/appimages
+  --firmware      nach Firmware-Updates suchen (fwupd; braucht das Netz, ändert nichts)
   --hinweis       Update-Hinweis: läuft ohne Fenster und zeigt ein Icon in der Taskleiste, wenn
                   Updates anstehen (startet mit der Anmeldung von selbst)
   --hinweis-stand einmal nach Updates suchen und den Stand ausgeben (Netz)
@@ -302,6 +303,12 @@ fn main() {
         let state = mikos_cockpit_core::system::read(&mut mikos_cockpit_core::run::SystemRunner, &mikos_cockpit_core::system::Places::system(), &tools);
         println!("{}", state.text(now));
         return;
+    }
+
+    if has("--firmware") {
+        let found = mikos_cockpit_core::firmware::check(&mut mikos_cockpit_core::run::SystemRunner, &mikos_cockpit_core::system::Places::system());
+        println!("{}", mikos_cockpit_core::firmware::text(&found));
+        std::process::exit(if found.is_ok() { 0 } else { 1 });
     }
 
     if has("--hardware-fehlt") {

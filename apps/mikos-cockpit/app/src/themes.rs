@@ -67,6 +67,12 @@ pub mod qobject {
         #[cxx_name = "applyDefault"]
         fn apply_default(self: Pin<&mut Self>, setting: &QString);
 
+        /// Geänderte MikOS-Vorgaben übernehmen – für die Einstellungen, die noch auf der alten Vorgabe
+        /// stehen (im Hintergrund, siehe `core::changes`).
+        #[qinvokable]
+        #[cxx_name = "applyChanges"]
+        fn apply_changes(self: Pin<&mut Self>);
+
         /// Den jetzigen Stand unter diesem Namen als eigenes Theme sichern.
         #[qinvokable]
         #[cxx_name = "saveCurrent"]
@@ -244,6 +250,25 @@ impl qobject::Themes {
     /// Die eigene Akzentfarbe zurücknehmen (im Hintergrund).
     pub fn reset_accent(self: Pin<&mut Self>) {
         self.work(|env, defaults| accent::reset(&mut SystemRunner, env, defaults));
+    }
+
+    /// Geänderte MikOS-Vorgaben übernehmen (im Hintergrund).
+    pub fn apply_changes(mut self: Pin<&mut Self>) {
+        if *self.busy() {
+            return;
+        }
+        self.as_mut().set_busy(true);
+        self.as_mut().set_message(QString::default());
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let (ok, text) = mikos_cockpit_core::changes::apply(&mut SystemRunner, &Env::from_system(), now());
+            let _ = qt_thread.queue(move |mut this| {
+                this.as_mut().set_message_ok(ok);
+                this.as_mut().set_message(QString::from(&text));
+                this.as_mut().set_busy(false);
+                this.load();
+            });
+        });
     }
 
     /// Eine einzelne Einstellung auf die Vorgabe setzen (im Hintergrund).

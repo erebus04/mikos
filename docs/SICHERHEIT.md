@@ -382,3 +382,29 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   keine Angaben, meldet die App nie ein Update.
 - **Eine eingebettete zsync-Adresse** (aus dem AppImage) wird wie jede eingebettete Quelle
   angezeigt, bevor die Datei aufgenommen wird; über http lehnt die App sie ab.
+
+## Firmware, Firewall-Anzeige, geänderte Vorgaben (seit 0.35, 16.12.2026)
+
+**Firmware-Updates (System › Updates).** Gesucht wird mit `fwupdmgr refresh` und
+`fwupdmgr get-updates --json` – ohne Verwalterrechte, ändert nichts. Eingespielt wird mit dem festen
+Befehl `fwupdmgr update --assume-yes --no-reboot-check`: keine Angabe kommt aus der Oberfläche oder
+aus einer Datei, eine Auswahl einzelner Geräte gibt es bewusst nicht. Anders als die übrigen
+Eingriffe läuft das **nicht** über `system-aendern` und `pkexec`: Die Rechte prüft der Dienst fwupd
+selbst (seine eigene Polkit-Abfrage), MikOS Cockpit startet nur den Befehl als Benutzer. Einen
+Snapshot davor gibt es nicht, weil Firmware nicht im Dateisystem liegt – ein Snapshot könnte sie
+nicht zurückholen. Dafür zeigt die Rückfrage jedes Gerät mit alter und neuer Fassung und warnt vor
+dem Ausschalten. Den Neustart macht der Benutzer selbst. Was die Firmware taugt, verantwortet der
+Hersteller; fwupd prüft die Signaturen des Linux Vendor Firmware Service.
+
+**Firewall (Startseite).** Nur lesend und aus Dateien (`/etc/ufw/ufw.conf`, Verknüpfungen unter
+`/etc/systemd/system/*.wants`); kein Programm wird gestartet. Gezeigt wird deshalb, was beim Start
+des Systems gilt – ob gerade Regeln geladen sind, ließe sich nur mit Verwalterrechten fragen. Die
+Kachel öffnet die Firewall-Seite der Systemeinstellungen; MikOS Cockpit selbst ändert an der
+Firewall nichts.
+
+**Geänderte Vorgaben (Startseite).** MikOS Cockpit merkt sich je Benutzer die zuletzt gesehenen
+Vorgaben (`~/.local/share/mikos-cockpit/vorgaben-gesehen.conf`, nur Namen von Themes). Die Datei
+gehört dem Benutzer; wer sie ändert, erreicht höchstens, dass eine Frage erscheint oder ausbleibt.
+Umgestellt wird nur nach „Übernehmen“, nur für Einstellungen, die noch auf der alten Vorgabe
+stehen, und über dieselben Werkzeuge wie auf der Theme-Seite; die neuen Werte stammen aus der
+Vorgaben-Datei des Pakets `mikos-settings`, nicht aus der gemerkten Datei.

@@ -20,6 +20,9 @@ pub mod qobject {
         #[qproperty(bool, checking)]
         #[qproperty(bool, checked)]
         #[qproperty(QString, updates_message, cxx_name = "updatesMessage")]
+        #[qproperty(QString, firmware_json, cxx_name = "firmwareJson")]
+        #[qproperty(QString, firmware_message, cxx_name = "firmwareMessage")]
+        #[qproperty(bool, firmware_checked, cxx_name = "firmwareChecked")]
         #[qproperty(bool, working)]
         #[qproperty(QString, result_text, cxx_name = "resultText")]
         #[qproperty(bool, result_ok, cxx_name = "resultOk")]
@@ -34,6 +37,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "checkUpdates"]
         fn check_updates(self: Pin<&mut Self>);
+
+        /// Die angebotenen Firmware-Updates einspielen (`fwupdmgr update`, im Hintergrund). Die Rechte
+        /// prüft fwupd selbst; die Ausgabe läuft wie bei den anderen Eingriffen mit.
+        #[qinvokable]
+        #[cxx_name = "updateFirmware"]
+        fn update_firmware(self: Pin<&mut Self>);
 
         /// Was ein Eingriff tun würde (JSON, siehe `system::plan_json`) – für die Rückfrage.
         #[qinvokable]
@@ -83,6 +92,12 @@ pub struct SystemInfoRust {
     checked: bool,
     /// Ergebnis der Suche in Worten, oder warum sie nicht ging
     updates_message: QString,
+    /// Firmware-Updates als JSON-Liste (`mikos_cockpit_core::firmware::Update`)
+    firmware_json: QString,
+    /// Ergebnis der Firmware-Suche in Worten, oder warum sie nicht ging (leer: fwupdmgr fehlt)
+    firmware_message: QString,
+    /// Wurde nach Firmware gesucht (seit dem Öffnen) und fwupdmgr ist da?
+    firmware_checked: bool,
     /// Läuft gerade ein Eingriff?
     working: bool,
     /// Meldung zum letzten Eingriff (leer: keine)
@@ -241,6 +256,58 @@ impl qobject::SystemInfo {
         }
     }
 
+    /// Das Ergebnis einer Firmware-Suche in die Eigenschaften übernehmen.
+    fn apply_firmware(mut self: Pin<&mut Self>, found: Result<Option<Vec<mikos_cockpit_core::firmware::Update>>, String>) {
+        let (json, text, checked) = match found {
+            Ok(None) => ("[]".to_string(), String::new(), false),
+            Ok(Some(list)) => {
+                let text = match list.len() {
+                    0 => "Die Firmware ist auf dem neuesten Stand.".to_string(),
+                    1 => "Ein Firmware-Update steht aus.".to_string(),
+                    n => format!("{n} Firmware-Updates stehen aus."),
+                };
+                (mikos_cockpit_core::firmware::to_json(&list), text, true)
+            }
+            Err(e) => ("[]".to_string(), e, false),
+        };
+        self.as_mut().set_firmware_json(QString::from(&json));
+        self.as_mut().set_firmware_message(QString::from(&text));
+        self.as_mut().set_firmware_checked(checked);
+    }
+
+    /// Firmware-Updates einspielen.
+    pub fn update_firmware(mut self: Pin<&mut Self>) {
+        if *self.working() {
+            return;
+        }
+        self.as_mut().set_result_text(QString::default());
+        self.as_mut().rust_mut().log_lines.clear();
+        self.as_mut().set_log_text(QString::default());
+        self.as_mut().set_working(true);
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let lines_thread = qt_thread.clone();
+            let mut on_line = move |line: &str| {
+                let line = line.to_string();
+                let _ = lines_thread.queue(move |mut this| this.as_mut().append_log(line));
+            };
+            let result = mikos_cockpit_core::firmware::update(&mut SystemRunner, &Places::system(), &mut on_line);
+            // danach neu fragen, was noch aussteht (ohne die Liste der Hersteller neu zu laden, wäre es dasselbe –
+            // die Abfrage ist schnell und zeigt, was erst nach dem Neustart erledigt ist)
+            let after = mikos_cockpit_core::firmware::check(&mut SystemRunner, &Places::system());
+            let _ = qt_thread.queue(move |mut this| {
+                let (ok, text) = match result {
+                    Ok(text) => (true, text),
+                    Err(text) => (false, text),
+                };
+                this.as_mut().apply_firmware(after);
+                this.as_mut().set_result_ok(ok);
+                this.as_mut().set_result_text(QString::from(&text));
+                this.as_mut().set_working(false);
+            });
+        });
+    }
+
     /// Die Meldung schließen.
     pub fn dismiss_result(mut self: Pin<&mut Self>) {
         self.as_mut().set_result_text(QString::default());
@@ -265,7 +332,10 @@ impl qobject::SystemInfo {
                 }
                 Err(e) => ("[]".to_string(), e),
             };
+            // Firmware: dieselbe Suche fragt auch fwupd (wenn installiert); ein Fehler dort ist ein eigener Satz
+            let firmware = mikos_cockpit_core::firmware::check(&mut SystemRunner, &Places::system());
             let _ = qt_thread.queue(move |mut this| {
+                this.as_mut().apply_firmware(firmware);
                 this.as_mut().set_updates_json(QString::from(&json));
                 this.as_mut().set_updates_message(QString::from(&text));
                 this.as_mut().set_checked(true);

@@ -99,4 +99,50 @@ SysSection {
               + "„Jetzt aktualisieren“ tut dasselbe wie „sudo pacman -Syu“ – mit Snapshot davor"
               + (page.can.flatpak ? " –, danach kommen die Flatpak-Apps dran." : ".")
     }
+
+    // --- Firmware (fwupd): UEFI/BIOS, SSDs, Docks – was der Hersteller bereitstellt ---
+    Kirigami.Separator {
+        Layout.fillWidth: true
+        visible: page.can.firmware
+    }
+    SysLine {
+        visible: page.can.firmware
+        font.weight: Font.DemiBold
+        text: "Firmware"
+    }
+    SysLine {
+        visible: page.can.firmware
+        color: page.firmware.length > 0 ? Kirigami.Theme.neutralTextColor
+             : page.backend.firmwareMessage.length > 0 && !page.backend.firmwareChecked ? Kirigami.Theme.negativeTextColor
+             : Kirigami.Theme.textColor
+        text: page.backend.checking ? "Suche läuft …"
+            : page.backend.firmwareMessage.length > 0 ? page.backend.firmwareMessage
+            : "Noch nicht gesucht – „Nach Updates suchen“ fragt auch nach Firmware für die Geräte dieses Rechners."
+    }
+    Repeater {
+        model: page.can.firmware ? page.firmware : []
+
+        delegate: SysLine {
+            required property var modelData
+
+            text: modelData.name + (modelData.vendor.length > 0 ? " (" + modelData.vendor + ")" : "") + "  "
+                  + (modelData.from.length > 0 ? modelData.from : "?") + " → " + modelData.to
+                  + (modelData.summary.length > 0 ? " – " + modelData.summary : "")
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
+    }
+    PillButton {
+        visible: page.can.firmware && page.firmware.length > 0
+        enabled: !page.backend.working && !page.backend.busy && !page.backend.checking
+        icon.name: "system-software-update"
+        text: "Firmware einspielen …"
+        onClicked: page.askFirmware()
+    }
+    SysLine {
+        visible: page.can.firmware
+        color: Kirigami.Theme.disabledTextColor
+        text: "Firmware kommt vom Hersteller über fwupd (Linux Vendor Firmware Service). Nicht jedes Gerät wird versorgt – "
+              + "steht hier nichts, bietet der Hersteller nichts an. Eingespielt wird nur nach Rückfrage."
+    }
 }

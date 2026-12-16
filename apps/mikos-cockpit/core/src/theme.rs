@@ -661,6 +661,26 @@ pub fn apply_default(runner: &mut dyn Runner, env: &Env, id: &str, now: u64) -> 
     }
 }
 
+/// Einstellungen auf genannte Werte setzen – für [`crate::changes`], das die neuen Vorgaben selbst
+/// bestimmt (nach einer Umbenennung des hellen Farbschemas erkennt die Übersicht die Darstellung
+/// erst wieder, wenn das Farbschema umgestellt ist). Der jetzige Stand wird vorher einmal
+/// festgehalten. Je Einstellung: Bezeichnung und, wenn es nicht klappte, der Grund.
+pub(crate) fn apply_values(runner: &mut dyn Runner, env: &Env, items: &[(&str, &str, &str)], now: u64) -> Vec<(String, Option<String>)> {
+    let mut target = current_map(env);
+    for (id, _, value) in items {
+        target.insert((*id).to_string(), (*value).to_string());
+    }
+    remember_previous(env, &target, now);
+    items.iter().map(|(id, label, value)| {
+        let failed = if is_installed(env, id, value) {
+            apply_component(runner, env, id, value).map(|why| format!("„{label}“ ließ sich nicht auf „{value}“ setzen: {why}"))
+        } else {
+            Some(format!("Die neue Vorgabe für „{label}“ („{value}“) ist auf diesem Rechner nicht installiert."))
+        };
+        ((*label).to_string(), failed)
+    }).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

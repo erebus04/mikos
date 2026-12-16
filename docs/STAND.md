@@ -54,14 +54,14 @@ Helium wird selbst übernommen, Limine als Issue gemeldet), `installer.yml` (Ins
 von Hand, auf Wunsch verschlüsselt), `iso.yml` (ISO, **nur auf Mikes Wunsch**), `probe.yml`
 (Bildschirmfotos, Zweig `probe-arch`).
 
-## MikOS Cockpit – was es kann (0.34.0)
+## MikOS Cockpit – was es kann (0.35.0)
 
 | Reiter | Inhalt |
 |---|---|
-| Start | Überblick, Einrichten-Liste |
+| Start | Überblick in sechs Kacheln (System, Updates, Firmware, Snapshots, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Einrichten-Liste |
 | Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile |
 | Software | Entdecken (Arch, Flathub), Installiert, AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
-| System | Kernel & Start, Hardware (Treiber, Energie und Akku), Updates, Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+| System | Kernel & Start, Hardware (Treiber, Energie und Akku), Updates (Pakete, Flatpak und **Firmware** über fwupd), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
 | Drucker, Vela, Info | wie gehabt |
 
 **Eigene Symbole und Mauszeiger** (seit 15.12.): `MikOS-Dark`/`MikOS-Light` und die Zeiger `MikOS-Schnee` (Vorgabe)/`MikOS-Nacht` aus dem Paket `mikos-symbole` – Ordner und Orte, 28 Ordner-Themen, Geräte, 14 Programme, Helium, Dateitypen, Embleme, Dialoge, dazu Leiste, Aktionen und Einstellungen als Linie, die dem Farbschema folgt. Das Paket `mikos-icons` (Colloid-Icons) ist entfernt; der Rest erbt von Breeze. Einzelheiten: [SYMBOLE.md](SYMBOLE.md).
@@ -69,6 +69,8 @@ von Hand, auf Wunsch verschlüsselt), `iso.yml` (ISO, **nur auf Mikes Wunsch**),
 **Ohne Colloid-kde und Kvantum** (seit 15.12.): Farbschemas `MikOSDark`/`MikOSLight` (mikos-settings; Quelle `branding/color-schemes/erzeugen.py`), Plasma-Stil `MikOS` (Paket `mikos-stil`: die deckenden Flächen aus dem Breeze-Stil von libplasma, beim Bau kopiert; folgt dem Farbschema, deshalb derselbe Stil für hell und dunkel), Anwendungsstil und Fensterdekoration Breeze. Die Vorgaben nennen kein Kvantum-Theme mehr; MikOS Cockpit behandelt Kvantum als freiwilligen Bestandteil (eigene Themes mit Kvantum gehen weiter). Auch GTK-Programme nutzen seit dem 15.12. Breeze (`breeze-gtk`): kde-gtk-config schreibt die Farben des Farbschemas nach `~/.config/gtk-3.0` und `gtk-4.0` (`colors.css`), deshalb ist das GTK-Theme hell wie dunkel `Breeze`. `mikos-look` und Cockpit kopieren nichts mehr nach `~/.config/gtk-4.0`; das Paket `mikos-theme-gtk` ist entfernt. Gesehen in der Probe mit Anmeldung: Plasma legt in beiden Ordnern `colors.css`, `gtk.css` (eine Zeile `@import 'colors.css';`), `settings.ini`, `window_decorations.css` und `assets` an; nach dem Wechsel auf Hell stehen dort `#f8fafc` und `#3f6fb5`. Von Colloid ist nichts mehr übrig.
 
 **Seit der Gesamtprüfung (0.33/0.34, 16.12.):** ohne Kvantum (acht Einstellungen statt neun); Begriffe nach der Wortliste in [VORGABEN.md](VORGABEN.md) (Update, Icon, Theme, Wallpaper); „Mein Desktop“ nennt Werte wie die Systemeinstellungen (Kennung in der Kurzinfo); deutsche Kurztexte für die Empfehlungen; häufige Meldungen fremder Werkzeuge werden erklärt (`system::explain`); Wallpaper › Anmeldebildschirm mit Regler für die Größe (50–200 %, `sddm-hintergrund groesse`); gelesene App-Daten liegen in `~/.cache/mikos-cockpit/software`; `mikos-cockpit --zeiten` misst das Einlesen je Seite, der Paketbau bricht über 400 ms ab.
+
+**0.35 (16.12.):** Firewall-Kachel (nur lesend, aus Dateien: `core/src/firewall.rs`); Firmware-Updates suchen und nach Rückfrage einspielen (`core/src/firmware.rs`, `mikos-cockpit --firmware`; fester Befehl `fwupdmgr update`, die Rechte prüft fwupd); geänderte MikOS-Vorgaben werden auf der Startseite angeboten, nur für Einstellungen, die noch auf der alten Vorgabe stehen (`core/src/changes.rs`, gemerkt in `~/.local/share/mikos-cockpit/vorgaben-gesehen.conf`). Am echten Rechner noch nicht gesehen: Firmware-Suche mit laufendem fwupd, Einspielen, Öffnen der Firewall-Seite.
 
 Dazu `mikos-cockpit --hinweis`: Symbol immer in der Taskleiste (seit 0.32.3, Wunsch vom 16.12.), mit Punkt und Meldung, wenn Updates anstehen
 (Autostart in Plasma).
@@ -122,7 +124,7 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **Symbole, Mauszeiger, Design am Rechner ansehen:** in der Probe mit Anmeldung gesehen (QEMU); offen sind echte Hardware, SVG-Zeiger, Energieprofil am Akku, GTK-Programme (SYMBOLE.md, „Offen“). Die Probe lässt sich jederzeit wiederholen: `installer.yml` mit `desktop`.
 - **Schlüsselbund im Abbild der Probe:** Beim Nachinstallieren der GTK-Beispielprogramme meldete das frisch installierte System „No public key“ für Paketsignaturen von Arch, aber nicht für alle Pakete. Am Rechner prüfen: `sudo pacman -S gtk3-demos gtk4-demos` muss ohne Signaturfehler durchlaufen.
 - **Fork `erebus04/SilentSDDM`** wird nicht mehr gebraucht (eigener Anmeldebildschirm seit 15.12.) – Mike kann ihn archivieren.
-- **Gesamtprüfung vom 16.12.2026:** Themen und Lösungswege in [PRUEFUNG-2026-12-16.md](PRUEFUNG-2026-12-16.md); umgesetzt am selben Tag bis auf das Signieren der Pakete (Warteliste) und die Vorschläge F1, F3, F4 – Stand je Punkt steht dort unter „Umsetzung“.
+- **Gesamtprüfung vom 16.12.2026:** Themen und Lösungswege in [PRUEFUNG-2026-12-16.md](PRUEFUNG-2026-12-16.md); umgesetzt am selben Tag bis auf das Signieren der Pakete (Warteliste); F1, F3, F4 kamen mit 0.35 dazu – Stand je Punkt steht dort unter „Umsetzung“.
 - **Mike, in GitHub:** Secret `MIKOS_REPO_TOKEN` im Repo `mikos` anlegen (sonst startet der Paketbau erst mit dem Zeitplan), alte Forks archivieren – Liste im Prüfbericht unter „In GitHub aufzuräumen“.
 - **Start-Probe erweitern:** einen Snapshot-Eintrag wirklich starten (Tasten im Bootmenü).
 

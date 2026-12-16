@@ -29,6 +29,13 @@ Kirigami.ScrollablePage {
     readonly property bool checked: sys !== null && sys.backend.checked
     readonly property int pending: checked ? sys.pending.length : -1
     readonly property int issues: notes.length + hardwareMissing.length + (kernels.reboot ? 1 : 0)
+    readonly property var firewall: loaded ? sys.firewall : ({ state: "", name: "", detail: "" })
+    readonly property bool firmwareAvailable: loaded && sys.can.firmware === true
+    readonly property bool firmwareChecked: sys !== null && sys.backend.firmwareChecked
+    readonly property int firmwareCount: firmwareChecked ? sys.firmware.length : -1
+    // Vorgaben, die MikOS mit einem Update geändert hat und auf denen dieser Desktop noch steht
+    readonly property var changes: JSON.parse(studio.changesJson.length > 0 ? studio.changesJson : "[]")
+    property string settingsError: ""
     readonly property var extraSources: loaded ? sys.sources.offers.filter(o => o.enabled) : []
     readonly property string userName: studio.userName()
     // eingerichtete Drucker (Namen); neu gelesen bei jedem Wiederkommen auf die Seite
@@ -91,7 +98,9 @@ Kirigami.ScrollablePage {
         Layout.preferredWidth: Kirigami.Units.gridUnit * 10
         showClickFeedback: true
         Accessible.name: label + ": " + value + ". " + detail
-        onClicked: page.goRequested(tile.main, tile.sub)
+        // ohne Reiter als Ziel (Firewall): die Kachel meldet sich selbst
+        signal activated()
+        onClicked: tile.main.length > 0 ? page.goRequested(tile.main, tile.sub) : tile.activated()
 
         contentItem: ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
@@ -231,10 +240,68 @@ Kirigami.ScrollablePage {
             }
         }
 
-        // --- Zustand in vier Kacheln ------------------------------------------------------------
+        // --- MikOS hat Vorgaben geändert: anbieten, nicht umstellen ----------------------------------
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.changes.length > 0
+            type: Kirigami.MessageType.Information
+            text: "MikOS hat mit einem Update " + (page.changes.length === 1 ? "eine Vorgabe" : page.changes.length + " Vorgaben") + " geändert; dein Desktop steht noch auf dem bisherigen Stand:\n"
+                  + page.changes.map(c => "• " + c.label + ": " + c.oldName + " → " + c.newName + (c.installed ? "" : " (nicht installiert)")).join("\n")
+                  + "\nÜbernehmen stellt nur diese Einstellungen um; der jetzige Stand bleibt unter den eigenen Themes als „Stand vor dem letzten Wechsel“."
+            actions: [
+                Kirigami.Action {
+                    text: "Übernehmen"
+                    icon.name: "dialog-ok-apply"
+                    enabled: !page.files.busy
+                    onTriggered: page.files.applyChanges()
+                },
+                Kirigami.Action {
+                    text: "So lassen"
+                    icon.name: "dialog-cancel"
+                    enabled: !page.files.busy
+                    onTriggered: page.studio.keepChanges()
+                }
+            ]
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.files.message.length > 0
+            type: page.files.messageOk ? Kirigami.MessageType.Positive : Kirigami.MessageType.Error
+            text: page.files.message
+            actions: [
+                Kirigami.Action {
+                    text: "Schließen"
+                    onTriggered: page.files.dismissMessage()
+                }
+            ]
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.settingsError.length > 0
+            type: Kirigami.MessageType.Warning
+            text: page.settingsError
+            actions: [
+                Kirigami.Action {
+                    text: "Schließen"
+                    onTriggered: page.settingsError = ""
+                }
+            ]
+        }
+        // nach dem Übernehmen den Stand neu lesen (die Meldung oben verschwindet dann)
+        Connections {
+            target: page.files
+
+            function onBusyChanged() {
+                if (!page.files.busy) {
+                    page.studio.refresh()
+                }
+            }
+        }
+
+        // --- Zustand in sechs Kacheln -----------------------------------------------------------
         GridLayout {
             Layout.fillWidth: true
-            columns: page.width >= Kirigami.Units.gridUnit * 44 ? 4 : 2
+            columns: page.width >= Kirigami.Units.gridUnit * 44 ? 3 : 2
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true
@@ -266,6 +333,19 @@ Kirigami.ScrollablePage {
                 sub: "updates"
             }
             Tile {
+                label: "Firmware"
+                iconName: "cpu-symbolic"
+                value: !page.loaded ? "…" : !page.firmwareAvailable ? "Nicht verfügbar"
+                     : page.firmwareCount > 0 ? page.firmwareCount + " bereit" : page.firmwareCount === 0 ? "Aktuell" : "Nicht geprüft"
+                detail: !page.loaded ? "UEFI, SSD, Docks"
+                      : !page.firmwareAvailable ? "fwupd ist nicht installiert"
+                      : page.firmwareCount > 0 ? "vom Hersteller, über fwupd"
+                      : page.firmwareCount === 0 ? "nichts vom Hersteller offen" : "wird mit den Updates gesucht"
+                level: page.firmwareCount > 0 ? 1 : page.firmwareCount === 0 ? 0 : 2
+                main: "system"
+                sub: "updates"
+            }
+            Tile {
                 readonly property var snaps: page.cleanup.snapshots
 
                 label: "Snapshots"
@@ -289,6 +369,21 @@ Kirigami.ScrollablePage {
                 level: !page.loaded ? 2 : page.cleanup.orphans.length === 0 ? 0 : 1
                 main: "system"
                 sub: "cleanup"
+            }
+            Tile {
+                label: "Firewall"
+                iconName: "security-high-symbolic"
+                value: !page.loaded ? "…" : page.firewall.state === "on" ? "Eingeschaltet" : page.firewall.state === "off" ? "Aus"
+                     : page.firewall.state === "half" ? "Unvollständig" : "Keine"
+                detail: !page.loaded ? "Schutz vor Zugriffen aus dem Netz"
+                      : (page.firewall.name.length > 0 ? page.firewall.name + ": " : "") + page.firewall.detail
+                level: !page.loaded ? 2 : page.firewall.state === "on" ? 0 : 1
+                // kein Reiter in MikOS Cockpit: Bedient wird die Firewall in den Systemeinstellungen
+                onActivated: {
+                    if (!page.studio.openFirewall()) {
+                        page.settingsError = "Die Firewall-Einstellungen ließen sich nicht öffnen (kcmshell6 oder systemsettings fehlt)."
+                    }
+                }
             }
         }
 

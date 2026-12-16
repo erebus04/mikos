@@ -16,6 +16,7 @@ pub mod qobject {
         #[qproperty(QString, system_name, cxx_name = "systemName")]
         #[qproperty(QString, defaults_version, cxx_name = "defaultsVersion")]
         #[qproperty(QString, rows_json, cxx_name = "rowsJson")]
+        #[qproperty(QString, changes_json, cxx_name = "changesJson")]
         #[qproperty(QString, desk_json, cxx_name = "deskJson")]
         #[qproperty(QString, sketches_json, cxx_name = "sketchesJson")]
         #[qproperty(i32, saved_width, cxx_name = "savedWidth")]
@@ -68,6 +69,16 @@ pub mod qobject {
         #[cxx_name = "printerNames"]
         fn printer_names(self: &Studio) -> QString;
 
+        /// Geänderte MikOS-Vorgaben so lassen: merken, ohne etwas umzustellen (siehe `core::changes`).
+        #[qinvokable]
+        #[cxx_name = "keepChanges"]
+        fn keep_changes(self: Pin<&mut Studio>);
+
+        /// Die Firewall-Einstellungen von Plasma öffnen (kcmshell6, sonst Systemeinstellungen). `false`: ging nicht.
+        #[qinvokable]
+        #[cxx_name = "openFirewall"]
+        fn open_firewall(self: &Studio) -> bool;
+
         /// Anrede für die Startseite: der volle Name des Benutzers, sonst sein Anmeldename.
         #[qinvokable]
         #[cxx_name = "userName"]
@@ -90,6 +101,8 @@ pub struct StudioRust {
     defaults_version: QString,
     /// Zeilen der Übersicht als JSON-Liste
     rows_json: QString,
+    /// Geänderte MikOS-Vorgaben, die diesen Desktop betreffen, als JSON-Liste (`core::changes::Change`)
+    changes_json: QString,
     /// Das Gesamtbild für Vorschau und Kacheln der Übersicht als JSON (`mikos_cockpit_core::Desk`)
     desk_json: QString,
     /// Zeichnungen der neun Einstellungen als JSON (`mikos_cockpit_core::sketch::Sketch`)
@@ -175,6 +188,7 @@ impl Default for StudioRust {
             system_name: QString::from(&overview.system_name),
             defaults_version: QString::from(&overview.defaults_version),
             rows_json: QString::from(&overview.rows_json_named(&env)),
+            changes_json: QString::from(&mikos_cockpit_core::changes::pending_json(&env)),
             desk_json: QString::from(&Desk::read(&env, &overview).to_json()),
             deviations: overview.deviations() as i32,
             all_match: overview.all_match(),
@@ -209,6 +223,27 @@ impl qobject::Studio {
     /// Meldungen ohne Terminal ins Systemprotokoll statt in die Ausgabe schreibt.
     pub fn report(&self, message: &QString) {
         println!("{message}");
+    }
+
+    /// Geänderte Vorgaben so lassen.
+    pub fn keep_changes(mut self: Pin<&mut Self>) {
+        let env = Env::from_system();
+        let _ = mikos_cockpit_core::changes::acknowledge(&env);
+        self.as_mut().set_changes_json(QString::from(&mikos_cockpit_core::changes::pending_json(&env)));
+    }
+
+    /// Die Firewall-Einstellungen öffnen.
+    pub fn open_firewall(&self) -> bool {
+        for (program, args) in [("kcmshell6", ["kcm_firewall"]), ("systemsettings", ["kcm_firewall"])] {
+            if let Ok(mut child) = std::process::Command::new(program).args(args).stdin(std::process::Stdio::null()).spawn() {
+                // auf das Ende warten, damit kein Zombie zurückbleibt – ohne das Fenster aufzuhalten
+                std::thread::spawn(move || {
+                    let _ = child.wait();
+                });
+                return true;
+            }
+        }
+        false
     }
 
     /// Die Meldung eines abgestürzten Hintergrundvorgangs (siehe `crate::crash`), einmal.
@@ -246,6 +281,10 @@ impl qobject::Studio {
         self.as_mut().set_system_name(QString::from(&overview.system_name));
         self.as_mut().set_defaults_version(QString::from(&overview.defaults_version));
         self.as_mut().set_rows_json(QString::from(&overview.rows_json_named(&env)));
+        let changes = mikos_cockpit_core::changes::pending_json(&env);
+        if self.changes_json().to_string() != changes {
+            self.as_mut().set_changes_json(QString::from(&changes));
+        }
         self.as_mut().set_desk_json(QString::from(&Desk::read(&env, &overview).to_json()));
         self.as_mut().set_sketches_json(QString::from(&sketch::json(&sketch::for_rows(&env, &overview.rows))));
         self.as_mut().set_deviations(overview.deviations() as i32);

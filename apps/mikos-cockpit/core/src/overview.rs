@@ -151,13 +151,18 @@ pub fn current_values(env: &Env) -> Vec<(&'static str, &'static str, String)> {
     }).collect()
 }
 
+/// Kennung, Bezeichnung und die Schlüssel der Vorgaben aller Einstellungen (für [`crate::changes`]).
+pub(crate) fn setting_defaults() -> Vec<(&'static str, &'static str, &'static [&'static str])> {
+    SETTINGS.iter().map(|s| (s.id, s.label, s.defaults)).collect()
+}
+
 /// Kennung und Bezeichnung aller Einstellungen, in der Reihenfolge der Übersicht.
 pub fn setting_labels() -> Vec<(&'static str, &'static str)> {
     SETTINGS.iter().map(|s| (s.id, s.label)).collect()
 }
 
 /// Mehrteilige Werte (Fensterdekoration: Bibliothek und Theme) werden so zusammengesetzt angezeigt.
-fn join(parts: &[Option<String>]) -> String {
+pub(crate) fn join(parts: &[Option<String>]) -> String {
     if parts.iter().all(Option::is_none) {
         return String::new();
     }

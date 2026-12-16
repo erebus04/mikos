@@ -28,7 +28,10 @@ Kirigami.ScrollablePage {
     readonly property var drivers: info.drivers ?? ({ gpus: [], unbound: [], nvidiaMissing: [], nvidiaFix: [] })
     readonly property var hardware: info.hardware ?? ({ rules: false, items: [], wifi: [], bluetooth: [], firmwareMissing: [], journal: false })
     readonly property var hardwareMissing: hardware.items.filter(i => !i.ok)
-    readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false })
+    readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false, firmware: false })
+    // Firewall (nur lesend) und Firmware-Updates (fwupd; gefüllt nach „Nach Updates suchen“)
+    readonly property var firewall: info.firewall ?? ({ state: "", name: "", detail: "" })
+    readonly property var firmware: JSON.parse(backend.firmwareJson.length > 0 ? backend.firmwareJson : "[]")
     // Knöpfe, die etwas ändern: nur mit Werkzeug, nicht während etwas läuft
     readonly property bool changeable: can.change && !backend.working && !backend.busy
     // AppImages mit neuerer Fassung (Main.qml setzt die Zahl) und der Weg zu ihrer Seite
@@ -83,6 +86,10 @@ Kirigami.ScrollablePage {
     }
 
     // Erst zeigen, dann tun: den Plan holen und die Rückfrage öffnen.
+    function askFirmware() {
+        firmwareDialog.open()
+    }
+
     function ask(kind, items) {
         const plan = JSON.parse(backend.planFor(kind, JSON.stringify(items)))
         backend.dismissResult()
@@ -439,6 +446,34 @@ Kirigami.ScrollablePage {
     }
 
     // Erst zeigen, dann tun: was der Eingriff im Einzelnen macht, und was man vorher wissen sollte.
+    // Firmware: eigene Rückfrage – kein Snapshot (Firmware liegt nicht im Dateisystem), die Rechte prüft fwupd selbst
+    Kirigami.PromptDialog {
+        id: firmwareDialog
+
+        title: page.firmware.length === 1 ? "Firmware-Update einspielen?" : page.firmware.length + " Firmware-Updates einspielen?"
+        subtitle: page.firmware.map(f => "• " + f.name + ": " + (f.from.length > 0 ? f.from : "?") + " → " + f.to).join("\n")
+                  + "\n\nNotebook ans Netzteil anschließen. Den Rechner währenddessen und beim folgenden Neustart nicht ausschalten – "
+                  + "eine unterbrochene Firmware-Aktualisierung kann ein Gerät unbrauchbar machen. Viele Updates werden erst beim "
+                  + "Neustart geschrieben; den Neustart machst du danach selbst. Einen Snapshot gibt es hierfür nicht: Firmware liegt "
+                  + "nicht auf der Festplatte des Systems.\n\nDanach fragt das System nach dem Passwort eines Verwalters."
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Abbrechen"
+                icon.name: "dialog-cancel"
+                onTriggered: firmwareDialog.close()
+            },
+            Kirigami.Action {
+                text: "Einspielen"
+                icon.name: "dialog-ok-apply"
+                onTriggered: {
+                    firmwareDialog.close()
+                    page.backend.updateFirmware()
+                }
+            }
+        ]
+    }
+
     Kirigami.PromptDialog {
         id: confirmDialog
 

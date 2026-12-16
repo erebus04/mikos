@@ -260,6 +260,12 @@ JSON
   bash "$_app/testdata/system-beispiel.sh" "$sysdemo"
   # Reiter Software: App-Daten von Arch (vier Apps) und die Paketlisten dazu
   bash "$_app/testdata/software-daten.sh" "$sysdemo"
+  # Firewall und Firmware (seit 0.35): im nachgestellten System ist weder ufw noch fwupdmgr da – die Ausgabe sagt
+  # das, und es wird nichts gestartet.
+  printed=$(MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --system)
+  grep -q '^Firewall:        ' <<< "$printed" \
+    && [[ $(MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --firmware) == 'Firmware: fwupdmgr ist nicht installiert (Paket fwupd).' ]] \
+    || { echo "$printed"; echo "mikos-cockpit: Firewall-Zeile oder --firmware sehen nicht aus wie erwartet." >&2; return 1; }
   # Ladezeiten: Seiten, die im Vordergrund einlesen, dürfen das Fenster nicht aufhalten. Die Grenze ist
   # weit gesteckt (die Bauumgebung schwankt) – sie fängt grobe Rückschritte ab, etwa ein Programm, das
   # beim Einlesen gestartet wird. Der zweite Lauf zählt (der erste wärmt den Dateipuffer an).

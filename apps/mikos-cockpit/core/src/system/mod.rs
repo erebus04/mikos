@@ -368,6 +368,8 @@ pub struct State {
     pub power: crate::power::Power,
     /// Updates
     pub updates: Updates,
+    /// Firewall: eingeschaltet? (nur lesend, seit 0.35)
+    pub firewall: crate::firewall::Firewall,
     /// Was sich nicht lesen ließ
     pub notes: Vec<String>,
     /// Was die Seite ändern kann
@@ -387,6 +389,8 @@ pub struct Abilities {
     pub paccache: bool,
     /// `flatpak` ist da – „Jetzt aktualisieren“ bringt dann auch die Flatpak-Apps auf Stand.
     pub flatpak: bool,
+    /// `fwupdmgr` ist da – Firmware-Updates lassen sich suchen und einspielen (seit 0.35).
+    pub firmware: bool,
 }
 
 /// Die beiden Werkzeuge, die über pkexec laufen. Sie gehören zum Paket mikos-cockpit;
@@ -469,6 +473,7 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
         change: tools.change.is_some(),
         paccache: places.at("/usr/bin/paccache").is_file(),
         flatpak: places.at("/usr/bin/flatpak").is_file(),
+        firmware: crate::firmware::available(places),
     };
     let boot = read_boot(runner, places, tools);
     let mut cleanup = cleanup;
@@ -480,7 +485,8 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     }
     let sources = read_sources(&conf);
     let power = crate::power::read(places, &installed);
-    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, notes, can, installed };
+    let firewall = crate::firewall::read(places, &installed);
+    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, firewall, notes, can, installed };
     offers(&mut state);
     state
 }
@@ -543,6 +549,9 @@ pub(crate) fn first_line(text: &str) -> String {
 /// Häufige Meldungen fremder Werkzeuge (pacman, lpstat, systemctl, curl …) auf Deutsch. Die Meldung
 /// selbst bleibt dahinter stehen – zum Nachschlagen und für Fehlerberichte.
 const EXPLAINED: &[(&str, &str)] = &[
+    ("failed to connect to daemon", "Der Firmware-Dienst (fwupd) ist nicht erreichbar"),
+    ("system battery is not at least", "Der Akku ist zu leer – erst ans Netzteil anschließen"),
+    ("system power is too low", "Der Akku ist zu leer – erst ans Netzteil anschließen"),
     ("scheduler is not running", "Der Druckdienst (CUPS) läuft nicht"),
     ("unable to use bonjour", "Der Dienst für die Suche im Netz (Avahi) läuft nicht"),
     ("has not been booted with systemd", "Die Dienste lassen sich hier nicht abfragen – das System läuft ohne systemd"),
@@ -1428,6 +1437,7 @@ impl State {
                 format!("{} Uhr ({} Pakete{days})", u.last_upgrade_text, u.last_upgrade_packages)
             }
         ));
+        out.push(self.firewall.text());
         for n in &self.notes {
             out.push(format!("Hinweis:         {n}"));
         }
@@ -1691,6 +1701,7 @@ mod tests {
         assert!(text.contains("Verwaist:        2 Pakete, 2,0 MiB (alt-lib, noch-eins)"), "{text}");
         assert!(text.contains("Letztes Update: 09.12.2026, 20:15 Uhr (1 Pakete, vor 3 Tagen)"), "{text}");
         assert!(text.contains("Snapshots:       nur mit Verwalterrechten lesbar"), "{text}");
+        assert!(text.contains("Firewall:        keine – weder ufw noch firewalld ist installiert"), "{text}");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1901,7 +1912,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         // vulkan-radeon fehlt: die Hardware-Regel bietet Einrichten an
         assert_eq!(state.hardware.missing(), ["firmware", "grafik-amd"]);
         let json = state.to_json();
-        assert!(json.contains("\"can\":{\"change\":true,\"paccache\":true,\"flatpak\":false}") && !json.contains("installed\":{"), "{json}");
+        assert!(json.contains("\"can\":{\"change\":true,\"paccache\":true,\"flatpak\":false,\"firmware\":false}") && !json.contains("installed\":{"), "{json}");
         let _ = fs::remove_dir_all(&root);
 
         // nur ein Kernel: Er bleibt, LTS wird angeboten; die Intel-Grafikpakete fehlen
