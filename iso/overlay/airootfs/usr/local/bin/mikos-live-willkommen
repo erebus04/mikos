@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # MikOS Live: Begrüßung in der grafischen Oberfläche. Läuft als Benutzer liveuser in einem
-# Konsole-Fenster (Autostart und Symbol „MikOS installieren“ auf dem Desktop).
+# Konsole-Fenster (Autostart und Icon „MikOS installieren“ auf dem Desktop).
 #
 #   mikos-live-willkommen                 Begrüßung, Netz prüfen, fragen, ob installiert werden soll
 #   mikos-live-willkommen --installieren  ohne die Frage gleich zum Installer
@@ -37,7 +37,7 @@ cat <<'TEXT'
 TEXT
 
 until net_ok; do
-  printf '%s  Kein Netz.%s Netzwerkkabel einstecken oder WLAN verbinden: Netzwerk-Symbol unten\n' "$bold" "$off"
+  printf '%s  Kein Netz.%s Netzwerkkabel einstecken oder WLAN verbinden: Netzwerk-Icon unten\n' "$bold" "$off"
   printf '  rechts in der Leiste. Danach hier die Eingabetaste drücken (a = abbrechen): '
   read -r answer || finish
   [[ $answer == [aA]* ]] && finish
@@ -48,7 +48,7 @@ if [[ ${1:-} != --installieren ]]; then
   printf '%sMikOS jetzt installieren?%s [j/N] ' "$bold" "$off"
   read -r answer || finish
   if [[ $answer != [jJ]* ]]; then
-    printf 'Später über das Symbol „MikOS installieren“ auf dem Desktop.\n'
+    printf 'Später über das Icon „MikOS installieren“ auf dem Desktop.\n'
     finish
   fi
 fi

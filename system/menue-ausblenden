@@ -2,7 +2,7 @@
 # Blendet Entwicklerwerkzeuge im Startmenü aus, die mit Qt und anderen Paketen mitkommen (Mikes Wahl,
 # 16.12.2026): Sie bleiben installiert und über die Suche oder die Konsole erreichbar, stehen aber nicht
 # zwischen den Programmen des Alltags. Setzt NoDisplay=true im Abschnitt [Desktop Entry]. Läuft als
-# pacman-Hook nach jeder Installation und Aktualisierung dieser Einträge (zz-mikos-menue.hook).
+# pacman-Hook nach jeder Installation und jedem Update dieser Einträge (zz-mikos-menue.hook).
 # Wieder einblenden: einzeln im Menü-Editor (gilt dann für den eigenen Benutzer).
 set -u
 EINTRAEGE=(assistant designer linguist qdbusviewer qv4l2 qvidcap lstopo)

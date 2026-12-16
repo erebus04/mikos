@@ -39,7 +39,7 @@ Aufruf: mikos-cockpit [Option]
   (ohne Option)   Oberfläche öffnen
   --print         Übersicht als Text ausgeben
   --report        Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht)
-  --system        Kernel, Hardware und Treiber, Aufräumen, Stand der Aktualisierungen ausgeben (nur lesend)
+  --system        Kernel, Hardware und Treiber, Aufräumen, Stand der Updates ausgeben (nur lesend)
   --hardware-fehlt
                   die Kennungen der Hardware-Regeln ausgeben, bei denen etwas fehlt (eine Zeile;
                   leer, wenn nichts fehlt) – für „system-aendern hardware-einrichten“
@@ -51,9 +51,9 @@ Aufruf: mikos-cockpit [Option]
   --seite SEITE[/TEIL]
                   die Oberfläche gleich bei einer Seite öffnen, etwa system/updates oder
                   software/appimages
-  --hinweis       Update-Hinweis: läuft ohne Fenster und zeigt ein Symbol in der Taskleiste, wenn
-                  Aktualisierungen anstehen (startet mit der Anmeldung von selbst)
-  --hinweis-stand einmal nach Aktualisierungen suchen und den Stand ausgeben (Netz)
+  --hinweis       Update-Hinweis: läuft ohne Fenster und zeigt ein Icon in der Taskleiste, wenn
+                  Updates anstehen (startet mit der Anmeldung von selbst)
+  --hinweis-stand einmal nach Updates suchen und den Stand ausgeben (Netz)
   --appimages [prüfen]
                   die aufgenommenen AppImages mit Quelle und Stand; mit „prüfen“ vorher bei den
                   Quellen nach neuen Fassungen fragen (Netz)
@@ -202,7 +202,7 @@ fn appimage_command(args: &[String]) -> Option<i32> {
     if let Some(file) = value("--appimage") {
         return done(appimage::inspect(&mut SystemRunner, &paths, std::path::Path::new(&file)).map(|s| {
             format!(
-                "Name:      {}\nKennung:   {}\nFassung:   {}\nTyp:       {}\nGelesen:   {}\nSymbol:    {}\nQuelle:    {}\nEingebettet: {}",
+                "Name:      {}\nKennung:   {}\nFassung:   {}\nTyp:       {}\nGelesen:   {}\nIcon:      {}\nQuelle:    {}\nEingebettet: {}",
                 s.name,
                 s.id,
                 if s.version.is_empty() { "–" } else { &s.version },

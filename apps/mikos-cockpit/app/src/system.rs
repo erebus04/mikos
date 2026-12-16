@@ -1,5 +1,5 @@
 //! System-Seite: die Verbindung zur Oberfläche. Was gelesen und geändert wird, steht in
-//! `mikos_cockpit_core::system`. Einlesen, die Suche nach Aktualisierungen und Eingriffe laufen in
+//! `mikos_cockpit_core::system`. Einlesen, die Suche nach Updates und Eingriffe laufen in
 //! einem eigenen Thread, damit das Fenster dabei bedienbar bleibt. Eingriffe gehen nur über das
 //! Werkzeug `system-aendern` (pkexec, Passwort eines Verwalters) und erst nach einer Rückfrage.
 
@@ -30,7 +30,7 @@ pub mod qobject {
         #[qinvokable]
         fn load(self: Pin<&mut Self>);
 
-        /// Nach Aktualisierungen suchen (im Hintergrund, braucht das Netz).
+        /// Nach Updates suchen (im Hintergrund, braucht das Netz).
         #[qinvokable]
         #[cxx_name = "checkUpdates"]
         fn check_updates(self: Pin<&mut Self>);
@@ -75,9 +75,9 @@ pub struct SystemInfoRust {
     state_json: QString,
     /// Wird gerade eingelesen?
     busy: bool,
-    /// ausstehende Aktualisierungen als JSON-Liste
+    /// ausstehende Updates als JSON-Liste
     updates_json: QString,
-    /// Läuft die Suche nach Aktualisierungen?
+    /// Läuft die Suche nach Updates?
     checking: bool,
     /// Wurde schon gesucht (seit dem Öffnen)?
     checked: bool,
@@ -201,7 +201,7 @@ impl qobject::SystemInfo {
                 this.as_mut().rust_mut().last = Some(state);
                 this.as_mut().set_state_json(QString::from(&json));
                 if update && ok {
-                    // die Liste der ausstehenden Aktualisierungen ist erledigt
+                    // die Liste der ausstehenden Updates ist erledigt
                     this.as_mut().set_updates_json(QString::from("[]"));
                     this.as_mut().set_updates_message(QString::default());
                     this.as_mut().set_checked(false);
@@ -246,7 +246,7 @@ impl qobject::SystemInfo {
         self.as_mut().set_result_text(QString::default());
     }
 
-    /// Nach Aktualisierungen suchen.
+    /// Nach Updates suchen.
     pub fn check_updates(mut self: Pin<&mut Self>) {
         if *self.checking() {
             return;
@@ -258,8 +258,8 @@ impl qobject::SystemInfo {
                 Ok(list) => {
                     let text = match list.len() {
                         0 => "Das System ist auf dem neuesten Stand.".to_string(),
-                        1 => "Eine Aktualisierung steht aus.".to_string(),
-                        n => format!("{n} Aktualisierungen stehen aus."),
+                        1 => "Ein Update steht aus.".to_string(),
+                        n => format!("{n} Updates stehen aus."),
                     };
                     (system::pending_json(&list), text)
                 }

@@ -19,7 +19,7 @@ pub trait Runner {
     fn run(&mut self, program: &str, args: &[String]) -> Result<Output, String>;
 
     /// Wie [`Runner::run`], gibt aber jede Zeile der Ausgabe schon während des Laufs an `on_line`
-    /// (für lange Vorgänge wie eine Aktualisierung). Ohne eigene Umsetzung: erst am Ende.
+    /// (für lange Vorgänge wie ein Update). Ohne eigene Umsetzung: erst am Ende.
     fn run_lines(&mut self, program: &str, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<Output, String> {
         let out = self.run(program, args)?;
         for line in out.text.lines() {

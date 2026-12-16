@@ -319,17 +319,14 @@ Kirigami.ScrollablePage {
             ]
         }
 
-        Repeater {
-            model: page.info.notes ?? []
+        // Hinweise aus dem Einlesen: ein Balken, bei mehreren als Liste
+        Kirigami.InlineMessage {
+            readonly property var notes: page.info.notes ?? []
 
-            delegate: Kirigami.InlineMessage {
-                required property string modelData
-
-                Layout.fillWidth: true
-                visible: true
-                type: Kirigami.MessageType.Warning
-                text: modelData
-            }
+            Layout.fillWidth: true
+            visible: notes.length > 0
+            type: Kirigami.MessageType.Warning
+            text: notes.length === 1 ? notes[0] : "Beim Einlesen ist nicht alles gelungen:\n• " + notes.join("\n• ")
         }
 
         Kirigami.InlineMessage {

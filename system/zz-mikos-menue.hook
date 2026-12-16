@@ -1,5 +1,5 @@
 # Entwicklerwerkzeuge (Qt Assistant, Designer, Linguist, D-Bus Viewer, V4L2-Testprogramme, lstopo) im
-# Startmenü ausblenden – nach jeder Installation oder Aktualisierung ihrer Einträge und von mikos-settings.
+# Startmenü ausblenden – nach jeder Installation oder jedem Update ihrer Einträge und von mikos-settings.
 [Trigger]
 Operation = Install
 Operation = Upgrade

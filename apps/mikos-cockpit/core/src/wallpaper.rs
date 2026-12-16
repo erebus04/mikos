@@ -518,7 +518,7 @@ pub fn install_extra(runner: &mut dyn Runner) -> (bool, String) {
         .iter().map(|a| (*a).to_string()).collect();
     match runner.run("pkexec", &args) {
         Err(why) => (false, format!("Das Installieren ließ sich nicht starten: {why}.")),
-        Ok(out) if out.code == 0 => (true, format!("„{EXTRA_PACKAGE}“ ist installiert. Die neuen Hintergründe stehen jetzt in der Auswahl.")),
+        Ok(out) if out.code == 0 => (true, format!("„{EXTRA_PACKAGE}“ ist installiert. Die neuen Wallpaper stehen jetzt in der Auswahl.")),
         // pkexec: 126 = Passwortabfrage geschlossen, 127 = Anmeldung nicht möglich oder abgelehnt
         Ok(out) if out.code == 126 => (false, "Abgebrochen – es wurde nichts installiert.".to_string()),
         Ok(out) if out.code == 127 => (false, "Die Anmeldung als Verwalter hat nicht geklappt – es wurde nichts installiert.".to_string()),
@@ -796,13 +796,13 @@ for (var i = 0; i < alle.length; i++) {
 /// danach. Gibt Erfolg und einen Text für die Oberfläche zurück.
 pub fn undo(runner: &mut dyn Runner, env: &Env) -> (bool, String) {
     let Some(previous) = previous(env) else {
-        return (false, "Es gibt keinen vorherigen Hintergrund, der sich zurückholen ließe.".to_string());
+        return (false, "Es gibt kein vorheriges Wallpaper, das sich zurückholen ließe.".to_string());
     };
     if !previous.desktops.is_empty() {
         let list = serde_json::to_string(&previous.desktops).unwrap_or_else(|_| "[]".to_string());
         let script = UNDO_SCRIPT.replace("VORHER", &list);
         if let Some(why) = crate::layout::evaluate_script(runner, &script) {
-            return (false, format!("Der vorherige Hintergrund ließ sich nicht zurückholen: {why}"));
+            return (false, format!("Das vorherige Wallpaper ließ sich nicht zurückholen: {why}"));
         }
     }
     for call in lock_calls(&previous.lock, &lock_values(env)) {
@@ -815,7 +815,7 @@ pub fn undo(runner: &mut dyn Runner, env: &Env) -> (bool, String) {
         }
     }
     let _ = std::fs::remove_file(previous_file(env));
-    (true, "Der vorherige Hintergrund ist wieder gesetzt – auf dem Desktop und auf dem Sperrbildschirm.".to_string())
+    (true, "Das vorherige Wallpaper ist wieder gesetzt – auf dem Desktop und auf dem Sperrbildschirm.".to_string())
 }
 
 /// Das Ergebnis in einem Satz: ob alles geklappt hat, und der Text für die Anzeige.

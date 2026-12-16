@@ -20,7 +20,7 @@ pub mod qobject {
         #[qproperty(bool, self_test, cxx_name = "selfTest")]
         type Hinweis = super::HinweisRust;
 
-        /// Nach Aktualisierungen suchen (Netz). Läuft schon eine Suche, geschieht nichts.
+        /// Nach Updates suchen (Netz). Läuft schon eine Suche, geschieht nichts.
         #[qinvokable]
         fn check(self: Pin<&mut Self>);
 
@@ -29,7 +29,7 @@ pub mod qobject {
         #[qinvokable]
         fn stamp(self: &Hinweis) -> QString;
 
-        /// MikOS Cockpit bei den Aktualisierungen öffnen.
+        /// MikOS Cockpit bei den Updates öffnen.
         #[qinvokable]
         fn open(self: &Hinweis);
     }
@@ -49,7 +49,7 @@ use mikos_cockpit_core::run::{trace, SystemRunner};
 
 /// Die Daten hinter dem Objekt `Hinweis`.
 pub struct HinweisRust {
-    /// wie viele Aktualisierungen anstehen
+    /// wie viele Updates anstehen
     total: i32,
     /// der Stand in einem Satz
     summary: QString,
@@ -62,7 +62,7 @@ pub struct HinweisRust {
 
 impl Default for HinweisRust {
     fn default() -> Self {
-        Self { total: 0, summary: QString::from("Noch nicht nach Aktualisierungen gesucht."), busy: false, checked: false, self_test: std::env::args().any(|a| a == "--selftest") }
+        Self { total: 0, summary: QString::from("Noch nicht nach Updates gesucht."), busy: false, checked: false, self_test: std::env::args().any(|a| a == "--selftest") }
     }
 }
 

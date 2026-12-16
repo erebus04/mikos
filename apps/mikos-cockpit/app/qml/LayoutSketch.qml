@@ -23,8 +23,9 @@ Rectangle {
     property color headerColor: Kirigami.ColorUtils.linearInterpolation(windowColor, textColor, 0.12)
     property color textColor: Kirigami.Theme.textColor
     property color accentColor: Kirigami.Theme.highlightColor
-    property color panelColor: Kirigami.Theme.textColor
-    property color itemColor: Kirigami.Theme.backgroundColor
+    // Leisten in der Fensterfarbe des Farbschemas (so zeichnet sie der Plasma-Stil von MikOS), ihr Inhalt in der Textfarbe
+    property color panelColor: Kirigami.Theme.backgroundColor
+    property color itemColor: Kirigami.Theme.textColor
     // Hintergrundbild (Adresse einer Bilddatei), leer für die einfarbige Fläche
     property url image: ""
     // im Fenster Textzeilen und einen Knopf andeuten
@@ -149,7 +150,10 @@ Rectangle {
                         : (modelData.edge === "top" ? inset : sketch.height - thick - inset)
             radius: modelData.floating ? Math.round(thick * 0.3) : 0
             color: sketch.panelColor
-            opacity: modelData.hiding === "none" ? 0.9 : 0.5
+            // feine Kante: hebt die Leiste von einer Fläche in ähnlicher Farbe ab
+            border.width: 1
+            border.color: Kirigami.ColorUtils.linearInterpolation(sketch.panelColor, sketch.itemColor, 0.3)
+            opacity: modelData.hiding === "none" ? 0.95 : 0.5
 
             Row {
                 visible: !panel.vertical

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=MikOS-Design einrichten
-Comment=Richtet beim ersten Anmelden GTK- und Flatpak-Programme auf das MikOS-Design ein
+Name=MikOS-Theme einrichten
+Comment=Richtet beim ersten Anmelden GTK- und Flatpak-Programme auf das MikOS-Theme ein
 Exec=mikos-look --first-login
 Icon=mikos-logo
 OnlyShowIn=KDE;

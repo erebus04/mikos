@@ -111,7 +111,7 @@ ln -sfn /usr/share/zoneinfo/Europe/Berlin "$etc/localtime"
 install -d "$out/airootfs/usr/share/wallpapers"
 cp -R "$mikos/branding/wallpaper/MikOS" "$out/airootfs/usr/share/wallpapers/MikOS"
 [[ -f $out/airootfs/usr/share/wallpapers/MikOS/contents/images/3840x2160.png ]] || die "Hintergrundbild fehlt (branding/wallpaper/MikOS)."
-# Design wie nach der Installation: Beim Anmelden richtet mikos-look das MikOS-Design ein (derselbe Autostart wie
+# Design wie nach der Installation: Beim Anmelden richtet mikos-look das MikOS-Theme ein (derselbe Autostart wie
 # beim ersten Anmelden eines installierten Systems; mikos-look entfernt ihn danach selbst).
 install -Dm644 "$mikos/system/first-login.desktop" "$out/airootfs/home/liveuser/.config/autostart/mikos-first-login.desktop"
 grep -qx 'Exec=mikos-look --first-login' "$out/airootfs/home/liveuser/.config/autostart/mikos-first-login.desktop" \

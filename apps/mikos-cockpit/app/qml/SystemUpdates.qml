@@ -1,4 +1,4 @@
-// System-Seite, Teil „Aktualisierungen“. Ausgelagert aus SystemPage.qml (dort stehen Stand, Rückfrage
+// System-Seite, Teil „Updates“. Ausgelagert aus SystemPage.qml (dort stehen Stand, Rückfrage
 // und Selbsttest); `page` ist die Seite.
 import QtQuick
 import QtQuick.Layouts
@@ -12,7 +12,7 @@ SysSection {
     required property var page
 
     visible: page.part === "updates"
-    heading: "Aktualisierungen"
+    heading: "Updates"
     iconName: "system-software-update"
     iconFallback: "update-none"
 
@@ -38,7 +38,7 @@ SysSection {
             ? "Zuletzt vollständig aktualisiert am " + page.updates.lastUpgradeText + " Uhr"
               + (page.updates.lastUpgrade > 0 ? " – " + page.ago(page.updates.lastUpgrade) : "")
               + " (" + (page.updates.lastUpgradePackages === 1 ? "1 Paket" : page.updates.lastUpgradePackages + " Pakete") + ")."
-            : "Im Protokoll von pacman steht keine vollständige Aktualisierung."
+            : "Im Protokoll von pacman steht kein vollständiges Update."
     }
     RowLayout {
         Layout.fillWidth: true

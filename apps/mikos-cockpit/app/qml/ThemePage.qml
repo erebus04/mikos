@@ -20,7 +20,7 @@ Kirigami.ScrollablePage {
         { origin: "mikos", title: "MikOS", empty: "" },
         { origin: "saved", title: "Eigene Themes",
           empty: "Noch keine eigenen Themes. „Sichern …“ hält den jetzigen Stand unter einem Namen fest." },
-        { origin: "global", title: "Installierte Designs", empty: "" }
+        { origin: "global", title: "Installierte Globale Designs", empty: "" }
     ]
 
     property string selectedId: ""

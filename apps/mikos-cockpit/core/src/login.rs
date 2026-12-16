@@ -21,7 +21,12 @@ pub struct State {
     pub custom: bool,
     /// das Bild, das der Anmeldebildschirm zeigt (Pfad), leer wenn es sich nicht ermitteln lässt
     pub image: String,
+    /// Größe der Anzeige in Prozent der von MikOS berechneten (100 = Vorgabe; 50 bis 200)
+    pub scale: u32,
 }
+
+/// Grenzen der einstellbaren Größe in Prozent – dieselben wie im Werkzeug von mikos-sddm.
+pub const SCALE_RANGE: std::ops::RangeInclusive<u32> = 50..=200;
 
 /// Das Werkzeug, wenn die Vorgaben es erlauben und es sicher aussieht: eine Datei mit absolutem
 /// Pfad, die nur ihr Besitzer ändern darf (es läuft mit Verwalterrechten).
@@ -50,7 +55,13 @@ pub fn state(defaults: Option<&Defaults>) -> State {
     };
     // Namen ohne Pfad liegen im Ordner backgrounds des Themes
     let image = if image.is_empty() || image.starts_with('/') { image } else { dir.join("backgrounds").join(image).to_string_lossy().into_owned() };
-    State { available: tool(defaults).is_some(), custom, image }
+    // Größe: „scale“ unter [Layout] der .user-Datei (0.5 bis 2); alles andere gilt als Vorgabe
+    let scale = value(&dir.join("configs").join(format!("{preset}.conf.user")), "Layout", "scale")
+        .and_then(|v| v.parse::<f64>().ok())
+        .map(|v| (v * 100.0).round() as u32)
+        .filter(|p| SCALE_RANGE.contains(p))
+        .unwrap_or(100);
+    State { available: tool(defaults).is_some(), custom, image, scale }
 }
 
 /// Als JSON für die Oberfläche.
@@ -61,7 +72,7 @@ pub fn state_json(defaults: Option<&Defaults>) -> String {
 /// Das Werkzeug über `pkexec` aufrufen; Erfolg und ein Text für die Oberfläche.
 fn run_tool(runner: &mut dyn Runner, defaults: Option<&Defaults>, args: &[&str], done: String) -> (bool, String) {
     let Some(tool) = tool(defaults) else {
-        return (false, "Den Hintergrund des Anmeldebildschirms kann hier nur das Werkzeug von mikos-sddm ändern – es ist nicht installiert.".to_string());
+        return (false, "Das Wallpaper des Anmeldebildschirms kann hier nur das Werkzeug von mikos-sddm ändern – es ist nicht installiert.".to_string());
     };
     let mut call = vec![tool.to_string_lossy().into_owned()];
     call.extend(args.iter().map(|a| (*a).to_string()));
@@ -88,7 +99,20 @@ pub fn apply(runner: &mut dyn Runner, defaults: Option<&Defaults>, image: &Path,
 
 /// Stellt den Hintergrund von MikOS wieder her (fragt nach dem Passwort).
 pub fn reset(runner: &mut dyn Runner, defaults: Option<&Defaults>) -> (bool, String) {
-    run_tool(runner, defaults, &["zuruecksetzen"], "Der Anmeldebildschirm zeigt wieder den Hintergrund von MikOS.".to_string())
+    run_tool(runner, defaults, &["zuruecksetzen"], "Der Anmeldebildschirm zeigt wieder das Wallpaper von MikOS.".to_string())
+}
+
+/// Stellt die Größe der Anzeige ein, in Prozent der von MikOS berechneten (fragt nach dem Passwort).
+/// 100 hebt eine eigene Größe auf.
+pub fn set_scale(runner: &mut dyn Runner, defaults: Option<&Defaults>, percent: u32) -> (bool, String) {
+    if !SCALE_RANGE.contains(&percent) {
+        return (false, format!("Die Größe muss zwischen {} und {} % liegen.", SCALE_RANGE.start(), SCALE_RANGE.end()));
+    }
+    if percent == 100 {
+        return run_tool(runner, defaults, &["groesse", "standard"], "Der Anmeldebildschirm hat wieder die Größe, die MikOS für den Bildschirm berechnet.".to_string());
+    }
+    let value = format!("{}.{:02}", percent / 100, percent % 100);
+    run_tool(runner, defaults, &["groesse", &value], format!("Der Anmeldebildschirm wird jetzt in {percent} % der berechneten Größe gezeigt – zu sehen nach dem nächsten Abmelden."))
 }
 
 #[cfg(test)]
@@ -133,10 +157,27 @@ mod tests {
         assert!(ok && text.contains("„Mein Bild.png“"), "{text}");
         let (ok, _) = reset(&mut r, Some(&d));
         assert!(ok);
+        // Größe: 125 % und zurück zur Vorgabe; außerhalb der Grenzen wird das Werkzeug nicht aufgerufen
+        let (ok, text) = set_scale(&mut r, Some(&d), 125);
+        assert!(ok && text.contains("125 %"), "{text}");
+        assert!(set_scale(&mut r, Some(&d), 100).0 && set_scale(&mut r, Some(&d), 50).0 && set_scale(&mut r, Some(&d), 200).0);
+        assert!(!set_scale(&mut r, Some(&d), 49).0 && !set_scale(&mut r, Some(&d), 201).0);
+        let call = |args: &[&str]| std::iter::once("pkexec".to_string()).chain(std::iter::once(tool_path.to_string_lossy().into_owned())).chain(args.iter().map(|a| a.to_string())).collect::<Vec<_>>();
         assert_eq!(r.calls, [
-            vec!["pkexec".to_string(), tool_path.to_string_lossy().into_owned(), "setzen".into(), bild.to_string_lossy().into_owned()],
-            vec!["pkexec".to_string(), tool_path.to_string_lossy().into_owned(), "zuruecksetzen".into()],
+            call(&["setzen", &bild.to_string_lossy()]),
+            call(&["zuruecksetzen"]),
+            call(&["groesse", "1.25"]),
+            call(&["groesse", "standard"]),
+            call(&["groesse", "0.50"]),
+            call(&["groesse", "2.00"]),
         ]);
+        // gelesen wird die Größe aus der .user-Datei; Unsinn gilt als Vorgabe
+        assert_eq!(state(Some(&d)).scale, 100);
+        fs::write(theme.join("configs/mikos.conf.user"), "[Layout]\nscale = 1.25\n").unwrap();
+        let s = state(Some(&d));
+        assert_eq!((s.scale, s.custom), (125, false), "nur die Größe ist eigen, das Bild nicht");
+        fs::write(theme.join("configs/mikos.conf.user"), "[Layout]\nscale = 7\n").unwrap();
+        assert_eq!(state(Some(&d)).scale, 100);
         let mut r = RecordingRunner { failing: vec![("pkexec".into(), "sddm-hintergrund: Nur Bilder im Format PNG, JPEG oder WebP.".into())], ..Default::default() };
         let (ok, text) = apply(&mut r, Some(&d), &bild, "x");
         assert!(!ok && text.ends_with("Nur Bilder im Format PNG, JPEG oder WebP."), "{text}");

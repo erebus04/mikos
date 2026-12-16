@@ -168,7 +168,7 @@ Kirigami.ScrollablePage {
         }
     }
 
-    // Eine der neun Einstellungen als Kachel: kleine Zeichnung, Name, eingestellter Wert, Vergleich mit der Vorgabe.
+    // Eine der acht Einstellungen als Kachel: kleine Zeichnung, Name, eingestellter Wert, Vergleich mit der Vorgabe.
     component SettingTile: Card {
         id: tile
 
@@ -198,9 +198,18 @@ Kirigami.ScrollablePage {
             }
             QQC2.Label {
                 Layout.fillWidth: true
-                text: tile.modelData.current.length > 0 ? tile.modelData.current : "nicht eingestellt"
+                text: tile.modelData.current.length > 0 ? (tile.modelData.currentName || tile.modelData.current) : "nicht eingestellt"
                 font.weight: Font.DemiBold
-                elide: Text.ElideMiddle
+                elide: Text.ElideRight
+
+                // die Kennung, unter der die Einstellung gespeichert ist – nur wenn sie anders heißt
+                HoverHandler {
+                    id: valueHover
+                }
+                QQC2.ToolTip.text: "Kennung: " + tile.modelData.current
+                QQC2.ToolTip.visible: valueHover.hovered && tile.modelData.current.length > 0
+                                      && (tile.modelData.currentName || tile.modelData.current) !== tile.modelData.current
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -214,9 +223,9 @@ Kirigami.ScrollablePage {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
-                    text: tile.rowState === "match" ? "wie die Vorgabe" : "Vorgabe: " + tile.modelData.expected
+                    text: tile.rowState === "match" ? "wie die Vorgabe" : "Vorgabe: " + (tile.modelData.expectedName || tile.modelData.expected)
                     color: tile.rowState === "match" ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
-                    elide: Text.ElideMiddle
+                    elide: Text.ElideRight
                 }
             }
             // hält den Inhalt oben, wenn die Kachel höher ist als ihr Text
@@ -266,17 +275,17 @@ Kirigami.ScrollablePage {
                 }
                 QQC2.Label {
                     Layout.fillWidth: true
-                    text: entry.modelData.current.length > 0 ? entry.modelData.current : "nicht eingestellt"
+                    text: entry.modelData.current.length > 0 ? (entry.modelData.currentName || entry.modelData.current) : "nicht eingestellt"
                     font.weight: Font.DemiBold
-                    elide: Text.ElideMiddle
+                    elide: Text.ElideRight
                 }
             }
             QQC2.Label {
                 Layout.maximumWidth: page.width * (entry.withButton ? 0.28 : 0.4)
                 visible: entry.modelData.state === "differs" || entry.modelData.state === "unset"
-                text: "Vorgabe: " + entry.modelData.expected
+                text: "Vorgabe: " + (entry.modelData.expectedName || entry.modelData.expected)
                 color: Kirigami.Theme.neutralTextColor
-                elide: Text.ElideMiddle
+                elide: Text.ElideRight
                 horizontalAlignment: Text.AlignRight
             }
             QQC2.Label {
@@ -436,7 +445,7 @@ Kirigami.ScrollablePage {
             Tile {
                 kind: "Wallpaper"
                 name: page.desk.wallpaperName.length > 0 ? page.desk.wallpaperName : "Nicht erkannt"
-                detail: page.desk.wallpaperName.length > 0 ? "" : "Kein einzelnes Bild als Hintergrund gesetzt."
+                detail: page.desk.wallpaperName.length > 0 ? "" : "Kein einzelnes Bild als Wallpaper gesetzt."
                 hint: "Wallpaper wechseln"
                 target: "wallpaper"
                 preview: Rectangle {
@@ -622,7 +631,7 @@ Kirigami.ScrollablePage {
         id: resetDialog
 
         title: "Zurück zur MikOS-Vorgabe?"
-        subtitle: "Stellt das Design von MikOS wieder her – Farben, Stile, Icons, Mauszeiger und Fensterrahmen – und setzt auch das Wallpaper auf das von MikOS zurück. "
+        subtitle: "Stellt das Theme von MikOS wieder her – Farben, Stile, Icons, Mauszeiger und Fensterrahmen – und setzt auch das Wallpaper auf das von MikOS zurück. "
                   + "Die Leisten bleiben, wie sie sind. Der jetzige Stand wird vorher als „Stand vor dem letzten Wechsel“ unter den eigenen Themes festgehalten."
         standardButtons: Kirigami.Dialog.NoButton
         customFooterActions: [

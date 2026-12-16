@@ -8,7 +8,7 @@ ist seit dem 14.12.2026 entfallen; sein Stand steht in der Git-Geschichte.)
 | Bereich | MikOS |
 |---|---|
 | Start | nur UEFI (in VMware: Firmware-Typ UEFI einstellen) |
-| Live-System | KDE Plasma, Anmeldung ohne Passwort als `liveuser`; WLAN über das Netzwerk-Symbol; Fenster mit Begrüßung und Symbol „MikOS installieren“ |
+| Live-System | KDE Plasma, Anmeldung ohne Passwort als `liveuser`; WLAN über das Netzwerk-Icon; Fenster mit Begrüßung und Icon „MikOS installieren“ |
 | Platte | ganze Platte: EFI-Partition 2 GiB unter `/boot`, Rest Btrfs |
 | Btrfs | Subvolumes `@`, `@home`, `@root`, `@srv`, `@cache`, `@tmp`, `@log` wie bei CachyOS; Snapper für `@` |
 | Bootmanager | Limine mit `limine-mkinitcpio-hook` und `limine-snapper-sync`: Eintrag „MikOS“ mit den Kerneln und den letzten 5 Snapshots |
@@ -47,9 +47,9 @@ Linux darauf. Vorher sichern, was bleiben soll (`/home`, Dokumente, Schlüssel, 
 2. Vom Stick starten (bei HP: Esc oder F9 beim Einschalten). Im Bootmenü „MikOS installieren
    (Live-System)“.
 3. Es startet ohne Anmeldung die grafische Oberfläche (Benutzer `liveuser`, kein Passwort). Ein
-   Fenster begrüßt und prüft das Netz. Ohne Netzwerkkabel: **WLAN über das Netzwerk-Symbol unten
+   Fenster begrüßt und prüft das Netz. Ohne Netzwerkkabel: **WLAN über das Netzwerk-Icon unten
    rechts** verbinden, danach im Fenster die Eingabetaste drücken.
-4. Auf „MikOS jetzt installieren?“ mit `j` antworten (oder später das Symbol „MikOS installieren“
+4. Auf „MikOS jetzt installieren?“ mit `j` antworten (oder später das Icon „MikOS installieren“
    auf dem Desktop). Der Installer fragt nach der Platte (Nummer), dem Rechnernamen, dem
    Benutzernamen, dem vollen Namen und dem Passwort; zum Löschen der Platte muss man **JA**
    eingeben. Danach läuft alles ohne weitere Fragen, je nach Leitung 15 bis 40 Minuten (es werden

@@ -287,7 +287,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 return Ok(Plan {
                     title: format!("Paketquelle {name} austragen?"),
                     lines: vec![format!("Abschnitt [{id}] aus /etc/pacman.conf entfernen")],
-                    note: "Pakete, die aus dieser Quelle installiert sind, bleiben – sie bekommen dann aber keine Aktualisierungen mehr. \
+                    note: "Pakete, die aus dieser Quelle installiert sind, bleiben – sie bekommen dann aber keine Updates mehr. \
                            Das Werkzeug nennt sie am Ende."
                         .into(),
                     confirm: "Austragen".into(),
@@ -302,7 +302,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                     "chaotic-keyring und chaotic-mirrorlist entfernen".into(),
                     format!("Schlüssel {} wieder herausnehmen (wenn die Seite ihn eingetragen hat)", spaced(CHAOTIC_KEY)),
                 ],
-                note: "Pakete, die aus dieser Quelle installiert sind, bleiben – sie bekommen dann aber keine Aktualisierungen mehr. \
+                note: "Pakete, die aus dieser Quelle installiert sind, bleiben – sie bekommen dann aber keine Updates mehr. \
                        Das Werkzeug nennt sie am Ende."
                     .into(),
                 confirm: "Austragen".into(),
@@ -418,7 +418,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
         }
         "aktualisieren" => {
             if items.is_empty() {
-                return Err("Erst nach Updates suchen – es steht keine Aktualisierung aus.".into());
+                return Err("Erst nach Updates suchen – es steht kein Update aus.".into());
             }
             if let Some(bad) = items.iter().find(|n| !valid_package(n)) {
                 return Err(format!("Unerwarteter Paketname: {bad}"));
@@ -479,11 +479,11 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                         lines,
                         note: format!(
                             "{SNAPSHOT_NOTE} TLP spart auch im Leerlauf und wechselt je nach Netz- oder Akkubetrieb selbst das Profil; \
-                             die Auswahl im Akku-Symbol von Plasma bleibt (über tlp-pd). TLP schaltet USB-Geräte und Geräte im Rechner \
+                             die Auswahl im Akku-Icon von Plasma bleibt (über tlp-pd). TLP schaltet USB-Geräte und Geräte im Rechner \
                              sparsamer – zeigt sich danach etwas Ungewohntes (Dock, Ruhezustand), führt „Zurück zum Standard“ hierher zurück."
                         ),
                         confirm: "Umstellen".into(),
-                        done: "TLP verwaltet jetzt die Energie. Die Energieprofile stehen weiter im Akku-Symbol.".into(),
+                        done: "TLP verwaltet jetzt die Energie. Die Energieprofile stehen weiter im Akku-Icon.".into(),
                         args: vec!["energie".into(), "tlp".into()],
                     })
                 }

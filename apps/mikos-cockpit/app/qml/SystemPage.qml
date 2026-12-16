@@ -1,4 +1,4 @@
-// System: Stand der Aktualisierungen, Kernel, Grafik und Treiber, Aufräumen. Gelesen wird in
+// System: Stand der Updates, Kernel, Grafik und Treiber, Aufräumen. Gelesen wird in
 // app/src/system.rs bzw. mikos_cockpit_core::system. Seit 0.13 lässt sich hier auch aufräumen, ein
 // Kernel installieren oder entfernen und ein Treiber einrichten – jeweils erst nach einer Rückfrage,
 // die zeigt, was geschieht, und nur über das Werkzeug system-aendern (Passwort eines Verwalters).
@@ -229,7 +229,7 @@ Kirigami.ScrollablePage {
                + (drivers.gpus.length > 0 ? " (" + drivers.gpus.map(g => g.vendor + "/" + (g.driver.length > 0 ? g.driver : "ohne Treiber")).join(", ") + ")" : "")
                + ", " + cleanup.orphans.length + " verwaiste Pakete"
                + ", Snapshots: " + (cleanup.snapshots ? cleanup.snapshots.state : "?")
-               + ", letzte Aktualisierung: " + (updates.lastUpgradeText.length > 0 ? updates.lastUpgradeText : "unbekannt")
+               + ", letztes Update: " + (updates.lastUpgradeText.length > 0 ? updates.lastUpgradeText : "unbekannt")
     }
 
     // Vom Hauptfenster gerufen, wenn es wieder nach vorn kommt.
@@ -264,7 +264,7 @@ Kirigami.ScrollablePage {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 color: Kirigami.Theme.disabledTextColor
-                text: "Der Stand des Systems: Aktualisierungen, Kernel, Treiber und was sich aufräumen ließe. "
+                text: "Der Stand des Systems: Updates, Kernel, Treiber und was sich aufräumen ließe. "
                       + (page.can.change
                          ? "Jeder Knopf, der etwas ändert, zeigt vorher, was geschieht, und fragt nach dem Passwort eines Verwalters."
                          : "Zum Ändern fehlt das Werkzeug von MikOS Cockpit (mikos-cockpit neu installieren) – die Seite zeigt nur an.")
@@ -387,7 +387,7 @@ Kirigami.ScrollablePage {
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true
 
-            // --- Aktualisierungen ---------------------------------------------------------------
+            // --- Updates ---------------------------------------------------------------
             SystemUpdates {
                 page: grid.owner
             }

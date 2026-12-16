@@ -174,7 +174,7 @@ impl Default for StudioRust {
             mikos: overview.mikos,
             system_name: QString::from(&overview.system_name),
             defaults_version: QString::from(&overview.defaults_version),
-            rows_json: QString::from(&overview.rows_json()),
+            rows_json: QString::from(&overview.rows_json_named(&env)),
             desk_json: QString::from(&Desk::read(&env, &overview).to_json()),
             deviations: overview.deviations() as i32,
             all_match: overview.all_match(),
@@ -245,7 +245,7 @@ impl qobject::Studio {
         self.as_mut().set_mikos(overview.mikos);
         self.as_mut().set_system_name(QString::from(&overview.system_name));
         self.as_mut().set_defaults_version(QString::from(&overview.defaults_version));
-        self.as_mut().set_rows_json(QString::from(&overview.rows_json()));
+        self.as_mut().set_rows_json(QString::from(&overview.rows_json_named(&env)));
         self.as_mut().set_desk_json(QString::from(&Desk::read(&env, &overview).to_json()));
         self.as_mut().set_sketches_json(QString::from(&sketch::json(&sketch::for_rows(&env, &overview.rows))));
         self.as_mut().set_deviations(overview.deviations() as i32);

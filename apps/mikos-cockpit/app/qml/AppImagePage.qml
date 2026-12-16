@@ -358,7 +358,7 @@ Kirigami.ScrollablePage {
                             color: Kirigami.Theme.disabledTextColor
                             text: !page.inspected || page.inspected.error !== undefined ? ""
                                 : (page.inspected.fileName + " · " + page.mib(page.inspected.size) + " · "
-                                   + (page.inspected.read ? "Name und Symbol aus der Datei gelesen, ohne sie zu starten"
+                                   + (page.inspected.read ? "Name und Icon aus der Datei gelesen, ohne sie zu starten"
                                                           : "Inhalt nicht lesbar – der Name stammt aus dem Dateinamen"))
                         }
                         Line {
@@ -670,7 +670,7 @@ Kirigami.ScrollablePage {
         id: removeDialog
 
         title: (page.asked.name ?? "") + " entfernen?"
-        subtitle: "• Eintrag im Startmenü und Symbol\n• " + (page.asked.path ?? "")
+        subtitle: "• Eintrag im Startmenü und Icon\n• " + (page.asked.path ?? "")
                   + ((page.asked.previous ?? "").length > 0 ? "\n• die aufgehobene vorige Fassung" : "")
                   + "\n\nDateien außerhalb von ~/Applications bleiben liegen. Einstellungen des Programms im eigenen Ordner bleiben ebenfalls."
         standardButtons: Kirigami.Dialog.NoButton

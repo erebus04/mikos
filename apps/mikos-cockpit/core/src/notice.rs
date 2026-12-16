@@ -1,4 +1,4 @@
-//! Update-Hinweis (seit 0.29): zählt, was an Aktualisierungen ansteht – Pakete des Systems,
+//! Update-Hinweis (seit 0.29): zählt, was an Updates ansteht – Pakete des Systems,
 //! Flatpaks und AppImages –, für das Symbol in der Taskleiste (`mikos-cockpit --hinweis`).
 //!
 //! Die Suche ändert nichts am System: `checkupdates` lädt die Paketlisten in einen eigenen Ordner,
@@ -26,7 +26,7 @@ impl Notice {
         self.system + self.flatpak + self.appimages
     }
 
-    /// In einem Satz, für Kurzinfo und Meldung: „12 Aktualisierungen: 9 Pakete, 2 Flatpaks, 1 AppImage“.
+    /// In einem Satz, für Kurzinfo und Meldung: „12 Updates: 9 Pakete, 2 Flatpaks, 1 AppImage“.
     pub fn summary(&self) -> String {
         let part = |n: usize, one: &str, many: &str| (n > 0).then(|| format!("{n} {}", if n == 1 { one } else { many }));
         let parts: Vec<String> =
@@ -35,9 +35,9 @@ impl Notice {
             0 if self.problem.is_empty() => "Alles ist aktuell.".to_string(),
             // die Meldungen aus `check_updates` sagen selbst schon, dass die Suche scheiterte
             0 if self.problem.starts_with("Die Suche") || self.problem.starts_with("Für die Suche") => self.problem.clone(),
-            0 => format!("Die Suche nach Aktualisierungen ist nicht gelungen: {}", self.problem),
-            1 => format!("1 Aktualisierung: {}", parts.join(", ")),
-            n => format!("{n} Aktualisierungen: {}", parts.join(", ")),
+            0 => format!("Die Suche nach Updates ist nicht gelungen: {}", self.problem),
+            1 => format!("1 Update: {}", parts.join(", ")),
+            n => format!("{n} Updates: {}", parts.join(", ")),
         }
     }
 }
@@ -102,18 +102,18 @@ mod tests {
         ]);
         let n = count(&mut r, &paths);
         assert_eq!((n.system, n.flatpak, n.appimages, n.problem.as_str()), (2, 2, 0, ""));
-        assert_eq!(n.summary(), "4 Aktualisierungen: 2 Pakete, 2 Flatpaks");
+        assert_eq!(n.summary(), "4 Updates: 2 Pakete, 2 Flatpaks");
         // nichts da
         let n = count(&mut Fixed(vec![("checkupdates", 2, ""), ("flatpak", 0, "")]), &paths);
         assert_eq!((n.total(), n.summary().as_str()), (0, "Alles ist aktuell."));
         // ohne Flatpak und ohne Netz: der Rest zählt, der Grund steht da
         let n = count(&mut Fixed(vec![("checkupdates", 1, "==> ERROR: Cannot fetch updates")]), &paths);
         assert_eq!(n.total(), 0);
-        assert!(n.summary().starts_with("Die Suche nach Aktualisierungen ist ") && n.summary().matches("Die Suche").count() == 1 && n.problem.contains("Cannot fetch"), "{}", n.summary());
+        assert!(n.summary().starts_with("Die Suche nach Updates ist ") && n.summary().matches("Die Suche").count() == 1 && n.problem.contains("Cannot fetch"), "{}", n.summary());
         let n = count(&mut Fixed(vec![("checkupdates", 0, "a 1 -> 2\n"), ("flatpak", 1, "error: Unable to load summary")]), &paths);
         assert_eq!((n.system, n.problem.as_str()), (1, "Flatpak: error: Unable to load summary"));
-        assert_eq!(n.summary(), "1 Aktualisierung: 1 Paket");
-        assert_eq!(Notice { appimages: 1, flatpak: 1, ..Notice::default() }.summary(), "2 Aktualisierungen: 1 Flatpak, 1 AppImage");
+        assert_eq!(n.summary(), "1 Update: 1 Paket");
+        assert_eq!(Notice { appimages: 1, flatpak: 1, ..Notice::default() }.summary(), "2 Updates: 1 Flatpak, 1 AppImage");
         // fehlen die Programme ganz, ist das für Flatpak kein Fehler, für das System schon
         let n = count(&mut RecordingRunner { missing: vec!["checkupdates".into(), "flatpak".into()], ..RecordingRunner::default() }, &paths);
         assert!(n.problem.contains("checkupdates") && n.flatpak == 0);

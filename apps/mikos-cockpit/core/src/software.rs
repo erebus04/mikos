@@ -618,6 +618,8 @@ impl Catalog {
         let mut apps: Vec<App> = Vec::new();
         let mut by_id: HashMap<String, usize> = HashMap::new();
         let mut by_package: HashMap<String, usize> = HashMap::new();
+        // Apps, deren Kurzbeschreibung die App-Daten auf Deutsch mitbringen
+        let mut german: HashSet<String> = HashSet::new();
         for (origin, raws, icon_dir) in arch {
             let expected_repo = origin.rsplit('-').next().unwrap_or("").to_string();
             for raw in raws {
@@ -627,6 +629,9 @@ impl Catalog {
                 let key = normal_id(&raw.id);
                 if by_id.contains_key(&key) || by_package.contains_key(&raw.pkgname) {
                     continue;
+                }
+                if !raw.summary_de.is_empty() {
+                    german.insert(key.clone());
                 }
                 let app = App {
                     id: key.clone(),
@@ -678,6 +683,9 @@ impl Catalog {
                 }
                 continue;
             }
+            if !raw.summary_de.is_empty() {
+                german.insert(key.clone());
+            }
             let app = App {
                 id: key.clone(),
                 name: if raw.name_de.is_empty() { raw.name.clone() } else { raw.name_de.clone() },
@@ -708,10 +716,16 @@ impl Catalog {
             if let Some(&i) = by_package.get(package) {
                 let app = &mut apps[i];
                 app.recommended = app.sources.iter().any(|s| s.available);
-                // Name und Beschreibung aus der Liste gehen vor (Pakete mit mehreren Apps, etwa LibreOffice)
-                if let (Some(name), Some(summary)) = (f.get(2).filter(|s| !s.is_empty()), f.get(3)) {
+                // Der Name aus der Liste geht vor (Pakete mit mehreren Apps, etwa LibreOffice) – dann auch ihre
+                // Beschreibung. Sonst gilt der Kurztext der Liste nur, wenn die App-Daten keinen deutschen haben.
+                let named = f.get(2).is_some_and(|s| !s.is_empty());
+                if let Some(name) = f.get(2).filter(|s| !s.is_empty()) {
                     app.name = name.to_string();
-                    app.summary = summary.to_string();
+                }
+                if let Some(summary) = f.get(3).filter(|s| !s.is_empty()) {
+                    if named || !german.contains(&app.id) {
+                        app.summary = summary.to_string();
+                    }
                 }
                 if let Some(c) = &cat_id {
                     if !app.categories.contains(c) {
@@ -1239,6 +1253,9 @@ mod tests {
         assert_eq!(names("video-editor", "", ""), ["Kdenlive"], "deutsche Kurzbeschreibung");
         assert_eq!(names("schnitt", "", ""), ["Kdenlive"], "Stichwort der App");
         assert_eq!(names("bildbearbeitung", "", ""), ["GIMP"]);
+        // Empfehlung ohne deutsche Kurzbeschreibung in den App-Daten („Launcher“): der Kurztext der Liste
+        assert!(c.app("com.valvesoftware.steam").unwrap().summary.starts_with("Spieleplattform von Valve"));
+        assert_eq!(c.app("org.kde.kdenlive").unwrap().summary, "Video-Editor", "deutsche App-Daten gehen vor");
         assert_eq!(names("", "", "spiele"), ["Bottles", "Steam"]);
         assert_eq!(names("", "installiert", ""), ["GIMP", "Helium", "Bottles"]);
         assert_eq!(names("kdenlive", "flathub", ""), ["Kdenlive"]);
@@ -1284,7 +1301,7 @@ mod tests {
             assert!(CATEGORIES.iter().any(|(_, name, ..)| *name == f[0]), "Kategorie unbekannt: {line}");
             let (kind, package) = f[1].split_once(':').unwrap_or_else(|| panic!("ohne Art: {line}"));
             assert!(matches!(kind, "paket" | "flatpak") && !package.is_empty() && !package.contains(' '), "{line}");
-            assert!(f.len() == 2 || f.len() == 4, "zwei oder vier Felder: {line}");
+            assert!(f.len() == 4 && !f[3].is_empty(), "vier Felder, mit deutschem Kurztext: {line}");
         }
         for line in KEYWORDS.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let (words, packages) = line.split_once('=').unwrap_or_else(|| panic!("ohne =: {line}"));

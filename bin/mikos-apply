@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wendet die MikOS-Systemeinstellungen an. Mehrfach ausführbar.
 #   sudo mikos-apply          Hardware (Firmware, Treiberpakete), Plymouth, früher Grafikstart, Snapshots
-#                             im Bootmenü, Design-Standard, Info-Center, Systemkennung MikOS samt Eintrag
+#                             im Bootmenü, Theme-Standard, Info-Center, Systemkennung MikOS samt Eintrag
 #                             im Bootmenü, Drucken, Discover entfernen, Flatpak-Apps
 #   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (Theme mikos) umstellen
 # Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
@@ -30,16 +30,16 @@ IN_CHROOT=0
 if have systemd-detect-virt && systemd-detect-virt --quiet --chroot 2>/dev/null; then IN_CHROOT=1; fi
 
 # ---------------------------------------------------------------------------
-step "MikOS-Design als Standard für neue Benutzer"
+step "MikOS-Theme als Standard für neue Benutzer"
 if have kwriteconfig6; then
   kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage org.mikos.desktop \
     && kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Engine none \
     && kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme None \
     && chmod 644 /etc/xdg/kdeglobals /etc/xdg/ksplashrc \
     && ok "gesetzt (bestehende Benutzer: 'mikos-look' ausführen)" \
-    || warn "Design-Standard konnte nicht geschrieben werden"
+    || warn "Theme-Standard konnte nicht geschrieben werden"
 else
-  warn "kwriteconfig6 nicht gefunden – Design-Standard nicht gesetzt"
+  warn "kwriteconfig6 nicht gefunden – Theme-Standard nicht gesetzt"
 fi
 
 # ---------------------------------------------------------------------------
@@ -424,7 +424,7 @@ elif have flatpak; then
     ok "Breeze für GTK-3-Programme aus Flatpak ließ sich nicht laden – sie nehmen bis dahin ihr eigenes Aussehen"
   fi
   # App-Daten von Flathub (Namen, Beschreibungen, Symbole): Daraus liest MikOS Cockpit im Reiter
-  # „Software“, was es bei Flathub gibt. flatpak frischt sie bei jeder Aktualisierung selbst auf.
+  # „Software“, was es bei Flathub gibt. flatpak frischt sie bei jedem Update selbst auf.
   if flatpak update --system --appstream > /dev/null 2>&1 && [[ -f /var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz ]]; then
     ok "App-Daten von Flathub sind da (MikOS Cockpit, Reiter Software)"
   else

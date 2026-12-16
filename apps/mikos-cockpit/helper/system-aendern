@@ -191,7 +191,7 @@ liquorix_einbinden() {
     echo "Paketquelle [liquorix] am Ende von $CONF eingetragen."
   fi
   # Nur die Paketliste dieser Quelle laden. Ein „pacman -Sy“ für alle Quellen und dann ein einzelnes
-  # Paket wäre eine halbe Aktualisierung.
+  # Paket wäre ein halbes Update.
   local tmp
   tmp=$(mktemp)
   printf '[options]\nArchitecture = auto\n[liquorix]\nSigLevel = Required DatabaseOptional\nServer = %s\n' "$LIQUORIX_SERVER" > "$tmp"
@@ -252,8 +252,8 @@ chaotic_einbinden() {
     || { rm -f "$tmp"; fail "chaotic-keyring und chaotic-mirrorlist ließen sich nicht installieren (Netz? Signatur?)."; }
   [[ -s $CHAOTIC_LIST ]] || { rm -f "$tmp"; fail "$CHAOTIC_LIST fehlt nach der Installation."; }
   # Erst die Paketliste dieser Quelle laden, dann eintragen: Eine Quelle in pacman.conf, deren
-  # Liste sich nicht laden lässt, bräche jede Aktualisierung ab. Und nur diese eine Liste – ein
-  # „pacman -Sy“ für alle Quellen ohne Aktualisierung wäre eine halbe Aktualisierung.
+  # Liste sich nicht laden lässt, bräche jedes Update ab. Und nur diese eine Liste – ein
+  # „pacman -Sy“ für alle Quellen ohne Update wäre ein halbes Update.
   printf '[options]\nArchitecture = auto\nSigLevel = Required DatabaseOptional\n[chaotic-aur]\nInclude = %s\n' "$CHAOTIC_LIST" > "$tmp"
   "${PACMAN[@]}" -Sy --config "$tmp" || { rm -f "$tmp"; fail "Die Paketliste von Chaotic-AUR ließ sich nicht laden – nicht eingetragen."; }
   rm -f "$tmp"
@@ -287,7 +287,7 @@ chaotic_entfernen() {
   local foreign
   foreign=$(pacman -Qmq 2> /dev/null | tr '\n' ' ') || foreign=""
   if [[ -n ${foreign// /} ]]; then
-    echo "Ohne Paketquelle (bleiben installiert, bekommen keine Aktualisierungen mehr): $foreign"
+    echo "Ohne Paketquelle (bleiben installiert, bekommen keine Updates mehr): $foreign"
   fi
 }
 
@@ -323,7 +323,7 @@ multilib_entfernen() {
   local foreign
   foreign=$(pacman -Qmq 2> /dev/null | tr '\n' ' ') || foreign=""
   if [[ -n ${foreign// /} ]]; then
-    echo "Ohne Paketquelle (bleiben installiert, bekommen keine Aktualisierungen mehr): $foreign"
+    echo "Ohne Paketquelle (bleiben installiert, bekommen keine Updates mehr): $foreign"
   fi
 }
 
@@ -650,7 +650,7 @@ kernel_installieren() {
     liquorix_einbinden
   fi
   snapshot_before "der Installation von $k"
-  # ohne Auffrischen der Paketlisten (-y): Das wäre eine halbe Aktualisierung. Sind die Listen
+  # ohne Auffrischen der Paketlisten (-y): Das wäre ein halbes Update. Sind die Listen
   # veraltet, schlägt das Laden fehl – dann erst das System aktualisieren.
   "${PACMAN[@]}" -S --needed "${packages[@]}"
   if ! pacman -Q limine-mkinitcpio-hook > /dev/null 2>&1; then
@@ -1140,8 +1140,8 @@ snapshots_aufraeumen() {
 }
 
 aktualisieren() {
-  # snap-pac legt den Snapshot vor der Aktualisierung an (sonst dieses Werkzeug selbst)
-  snapshot_before "der Aktualisierung"
+  # snap-pac legt den Snapshot vor dem Update an (sonst dieses Werkzeug selbst)
+  snapshot_before "dem Update"
   echo "==> Systempakete (pacman -Syu)"
   # --noconfirm beantwortet Rückfragen mit ihrer Vorgabe; bei einem Paketkonflikt ist das „nein“ –
   # dann bricht pacman ab, ohne etwas zu ändern, und die Meldung steht in der Ausgabe.
@@ -1152,7 +1152,7 @@ aktualisieren() {
     stdbuf -oL -eL flatpak --system update --noninteractive \
       || echo "Hinweis: Die Flatpak-Apps ließen sich nicht aktualisieren (siehe Ausgabe); die Systempakete sind aktuell."
   fi
-  echo "Aktualisierung abgeschlossen."
+  echo "Update abgeschlossen."
 }
 
 (( $# > 0 )) || fail "Was soll ich tun? (siehe Kopf dieser Datei)"

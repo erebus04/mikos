@@ -106,6 +106,12 @@ pub mod qobject {
         #[cxx_name = "resetLogin"]
         fn reset_login(self: Pin<&mut Self>);
 
+        /// Größe des Anmeldebildschirms einstellen, in Prozent der von MikOS berechneten (50 bis 200;
+        /// 100 = Vorgabe). Fragt nach dem Passwort.
+        #[qinvokable]
+        #[cxx_name = "setLoginScale"]
+        fn set_login_scale(self: Pin<&mut Self>, percent: i32);
+
         /// Zahl der Bilder in einem Ordner (für den Dialog der Diashow).
         #[qinvokable]
         #[cxx_name = "imageCount"]
@@ -390,6 +396,14 @@ impl qobject::Wallpapers {
                 }
             };
             login::apply(&mut SystemRunner, defaults.as_ref(), &image, &name)
+        });
+    }
+
+    /// Größe des Anmeldebildschirms einstellen (im Hintergrund).
+    pub fn set_login_scale(self: Pin<&mut Self>, percent: i32) {
+        self.work(move || {
+            let env = Env::from_system();
+            login::set_scale(&mut SystemRunner, Defaults::load(&env.defaults_file).as_ref(), u32::try_from(percent).unwrap_or(0))
         });
     }
 

@@ -92,10 +92,10 @@ SysSection {
         }
         SysLine {
             text: page.power.manager === "tlp"
-                ? "TLP spart auch im Leerlauf und wechselt je nach Netz- oder Akkubetrieb selbst das Profil. Die Energieprofile stehen weiter im Akku-Symbol."
+                ? "TLP spart auch im Leerlauf und wechselt je nach Netz- oder Akkubetrieb selbst das Profil. Die Energieprofile stehen weiter im Akku-Icon."
                 : page.power.manager === "standard"
-                  ? "Die Energieprofile von Plasma (power-profiles-daemon): Sparsam, Ausgeglichen, Leistung – im Akku-Symbol."
-                  : "Weder power-profiles-daemon noch TLP sind installiert – im Akku-Symbol fehlt die Auswahl der Energieprofile."
+                  ? "Die Energieprofile von Plasma (power-profiles-daemon): Sparsam, Ausgeglichen, Leistung – im Akku-Icon."
+                  : "Weder power-profiles-daemon noch TLP sind installiert – im Akku-Icon fehlt die Auswahl der Energieprofile."
         }
         SysLine {
             visible: page.power.manager !== "tlp"
@@ -105,7 +105,7 @@ SysSection {
         SysLine {
             visible: page.power.switcherMissing
             color: Kirigami.Theme.neutralTextColor
-            text: "TLP ist installiert, aber tlp-pd fehlt – im Akku-Symbol gibt es keine Energieprofile."
+            text: "TLP ist installiert, aber tlp-pd fehlt – im Akku-Icon gibt es keine Energieprofile."
         }
     }
 

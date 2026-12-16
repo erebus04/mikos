@@ -105,7 +105,7 @@ for f in "mesa-1:25.3.2-1 31M" "mesa-1:25.3.1-1 31M" "mesa-1:25.3.0-1 30M" "mesa
   truncate -s "$size" "$root/var/cache/pacman/pkg/$file-x86_64.pkg.tar.zst"
 done
 
-# Protokoll: die letzte vollständige Aktualisierung vor zwei Tagen
+# Protokoll: das letzte vollständige Update vor zwei Tagen
 then=$(date -d '2 days ago' +%Y-%m-%dT%H:%M:%S%z)
 {
   echo "[$then] [PACMAN] Running 'pacman -Syu'"

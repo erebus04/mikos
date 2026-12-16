@@ -1,51 +1,52 @@
 # Empfohlen von MikOS. Kategorie | paket:NAME oder flatpak:KENNUNG | Name | Beschreibung
-# Name und Beschreibung nur bei Paketen ohne App-Daten (MikOS) oder mit mehreren Apps (LibreOffice). Reihenfolge = Reihenfolge der Anzeige.
-Büro | flatpak:org.onlyoffice.desktopeditors
+# Name nur bei Paketen ohne App-Daten (MikOS) oder mit mehreren Apps (LibreOffice); bleibt er leer, gilt der Name aus den App-Daten.
+# Die Beschreibung ist ein eigener deutscher Kurztext – die App-Daten sind oft nur englisch. Reihenfolge = Reihenfolge der Anzeige.
+Büro | flatpak:org.onlyoffice.desktopeditors | | Büropaket für Texte, Tabellen und Präsentationen – gut mit Word-, Excel- und PowerPoint-Dateien
 Büro | paket:libreoffice-fresh | LibreOffice | Büropaket: Writer, Calc, Impress und mehr
-Büro | paket:okular
+Büro | paket:okular | | Dokumente ansehen: PDF, E-Books, Comics – mit Anmerkungen und Formularen
 Internet | paket:helium-browser-bin | Helium | Schlanker Browser auf Chromium-Basis, ohne Ballast
-Internet | paket:firefox
-Internet | paket:thunderbird
-Internet | paket:signal-desktop
-Internet | paket:telegram-desktop
-Internet | paket:discord
-Internet | paket:element-desktop
-Internet | paket:qbittorrent
-Internet | paket:remmina
-Bild und Foto | paket:gimp
-Bild und Foto | paket:krita
-Bild und Foto | paket:inkscape
-Bild und Foto | paket:darktable
-Bild und Foto | paket:digikam
-Video und Ton | paket:vlc
-Video und Ton | paket:mpv
-Video und Ton | paket:kdenlive
-Video und Ton | paket:obs-studio
-Video und Ton | paket:audacity
-Video und Ton | paket:handbrake
-Video und Ton | paket:elisa
-3D-Druck und CAD | paket:freecad
-3D-Druck und CAD | flatpak:com.orcaslicer.OrcaSlicer
-3D-Druck und CAD | paket:prusa-slicer
-3D-Druck und CAD | paket:blender
-3D-Druck und CAD | paket:kicad
-3D-Druck und CAD | paket:openscad
-Spiele | paket:steam
-Spiele | paket:lutris
-Spiele | flatpak:com.heroicgameslauncher.hgl
-Spiele | flatpak:com.usebottles.bottles
-Spiele | paket:prismlauncher
-Entwicklung | paket:code
-Entwicklung | paket:kate
-Entwicklung | paket:zed
-Entwicklung | paket:meld
-Entwicklung | paket:virt-manager
-Entwicklung | flatpak:io.podman_desktop.PodmanDesktop
-System | paket:btrfs-assistant
-System | paket:partitionmanager
-System | paket:gparted
-System | paket:filelight
-System | paket:keepassxc
-System | paket:bitwarden
-System | paket:kdeconnect
-System | paket:yakuake
+Internet | paket:firefox | | Browser von Mozilla – schnell, privat, mit vielen Erweiterungen
+Internet | paket:thunderbird | | E-Mail, Kalender und Adressbuch
+Internet | paket:signal-desktop | | Signal-Messenger: verschlüsselte Nachrichten und Anrufe
+Internet | paket:telegram-desktop | | Telegram-Messenger
+Internet | paket:discord | | Sprach-, Video- und Textchat für Gruppen
+Internet | paket:element-desktop | | Verschlüsselter Chat im Matrix-Netz
+Internet | paket:qbittorrent | | BitTorrent-Programm ohne Werbung
+Internet | paket:remmina | | Fernzugriff auf andere Rechner: RDP, VNC, SSH
+Bild und Foto | paket:gimp | | Bildbearbeitung
+Bild und Foto | paket:krita | | Digital malen und zeichnen
+Bild und Foto | paket:inkscape | | Vektorgrafiken zeichnen (SVG)
+Bild und Foto | paket:darktable | | Fotos entwickeln (RAW) und verwalten
+Bild und Foto | paket:digikam | | Fotosammlung verwalten, sortieren und bearbeiten
+Video und Ton | paket:vlc | | Spielt fast jedes Video- und Audioformat
+Video und Ton | paket:mpv | | Schlanker Videoplayer
+Video und Ton | paket:kdenlive | | Videos schneiden
+Video und Ton | paket:obs-studio | | Bildschirm aufnehmen und live übertragen
+Video und Ton | paket:audacity | | Ton aufnehmen und schneiden
+Video und Ton | paket:handbrake | | Videos in andere Formate umwandeln
+Video und Ton | paket:elisa | | Musiksammlung abspielen
+3D-Druck und CAD | paket:freecad | | 3D-Konstruktion (CAD) mit Maßen und Bauteilen
+3D-Druck und CAD | flatpak:com.orcaslicer.OrcaSlicer | | Slicer für den 3D-Druck – bereitet Modelle für den Drucker vor
+3D-Druck und CAD | paket:prusa-slicer | | Slicer für den 3D-Druck, von Prusa
+3D-Druck und CAD | paket:blender | | 3D-Modelle, Animation und Rendering
+3D-Druck und CAD | paket:kicad | | Schaltpläne und Leiterplatten entwerfen
+3D-Druck und CAD | paket:openscad | | 3D-Körper mit Code beschreiben
+Spiele | paket:steam | | Spieleplattform von Valve – auch für viele Windows-Spiele
+Spiele | paket:lutris | | Spiele aus vielen Quellen an einem Ort starten
+Spiele | flatpak:com.heroicgameslauncher.hgl | | Spiele von Epic, GOG und Amazon starten
+Spiele | flatpak:com.usebottles.bottles | | Windows-Programme und -Spiele in eigenen Umgebungen ausführen
+Spiele | paket:prismlauncher | | Minecraft mit mehreren Installationen und Mods
+Entwicklung | paket:code | | Code-Editor (freie Fassung von Visual Studio Code)
+Entwicklung | paket:kate | | Texteditor für Code und Notizen
+Entwicklung | paket:zed | | Schneller Code-Editor
+Entwicklung | paket:meld | | Dateien und Ordner vergleichen und zusammenführen
+Entwicklung | paket:virt-manager | | Virtuelle Maschinen einrichten und steuern
+Entwicklung | flatpak:io.podman_desktop.PodmanDesktop | | Container und Kubernetes mit Oberfläche verwalten
+System | paket:btrfs-assistant | | Btrfs und Snapshots mit Oberfläche verwalten
+System | paket:partitionmanager | | Datenträger und Partitionen einrichten
+System | paket:gparted | | Partitionen anlegen, verschieben und in der Größe ändern
+System | paket:filelight | | Zeigt, was auf dem Datenträger Platz belegt
+System | paket:keepassxc | | Passwörter in einer verschlüsselten Datei verwalten
+System | paket:bitwarden | | Passwort-Manager mit Abgleich über mehrere Geräte
+System | paket:kdeconnect | | Smartphone und Rechner verbinden: Dateien, Benachrichtigungen, Zwischenablage
+System | paket:yakuake | | Konsole, die per Taste von oben einfährt

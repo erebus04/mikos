@@ -18,13 +18,13 @@ echo "   Rückgabewert: $?"
 
 if pacman -Qq cachyos-kde-settings >/dev/null 2>&1; then
   echo "-- Hinweis: cachyos-kde-settings ist installiert (als Abhängigkeit?). Seine Voreinstellungen"
-  echo "   für neue Benutzer überdecken das MikOS-Design; mikos-look setzt es beim ersten Anmelden."
+  echo "   für neue Benutzer überdecken das MikOS-Theme; mikos-look setzt es beim ersten Anmelden."
 fi
 
 echo "-- Ersteinrichtung beim ersten Start vormerken"
 systemctl enable mikos-firstboot.service
 
-echo "-- Design beim ersten Anmelden (neue Benutzer)"
+echo "-- Theme beim ersten Anmelden (neue Benutzer)"
 install -Dm644 /usr/share/mikos/first-login.desktop /etc/skel/.config/autostart/mikos-first-login.desktop
 
 home=""

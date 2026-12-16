@@ -98,6 +98,40 @@ const SETTINGS: &[Setting] = &[
               defaults: &["DECORATION_LIBRARY", "DECORATION_THEME"] },
 ];
 
+/// Der Wert einer Einstellung, wie ihn die Systemeinstellungen nennen. Nur lesend; was sich nicht
+/// nachschlagen lässt, bleibt die Kennung.
+pub fn display_name(env: &Env, id: &str, value: &str) -> String {
+    if value.is_empty() {
+        return String::new();
+    }
+    let dirs = || std::iter::once(&env.data_home).chain(env.data_dirs.iter());
+    let safe = !value.contains('/') && !value.starts_with('.');
+    match id {
+        "look-and-feel" if safe => dirs()
+            .find_map(|d| {
+                let text = std::fs::read_to_string(d.join("plasma/look-and-feel").join(value).join("metadata.json")).ok()?;
+                let json: serde_json::Value = serde_json::from_str(&text).ok()?;
+                let plugin = json.get("KPlugin")?;
+                ["Name[de]", "Name"].iter().find_map(|k| plugin.get(*k).and_then(|v| v.as_str()).filter(|v| !v.is_empty()).map(str::to_string))
+            })
+            .unwrap_or_else(|| value.to_string()),
+        "color-scheme" if safe => dirs()
+            .find_map(|d| Ini::load(&d.join("color-schemes").join(format!("{value}.colors")))?.get("General", "Name").filter(|v| !v.is_empty()).map(str::to_string))
+            .unwrap_or_else(|| value.to_string()),
+        "decoration" => {
+            let (library, theme) = value.split_once(PART_SEPARATOR).unwrap_or((value, ""));
+            let theme = theme.strip_prefix("__aurorae__svg__").unwrap_or(theme);
+            match (library, theme) {
+                (_, t) if !t.is_empty() && t != "–" => t.to_string(),
+                ("org.kde.breeze", _) => "Breeze".to_string(),
+                ("org.kde.oxygen", _) => "Oxygen".to_string(),
+                (l, _) => l.to_string(),
+            }
+        }
+        _ => value.to_string(),
+    }
+}
+
 /// Wirksamer Wert einer Einstellung: die erste Fundstelle gewinnt.
 pub fn read_setting(env: &Env, file: &str, group: &str, key: &str) -> Option<String> {
     env.candidates(file).iter().find_map(|path| {
@@ -208,6 +242,21 @@ impl Overview {
     /// Die Zeilen als JSON-Liste für die Oberfläche.
     pub fn rows_json(&self) -> String {
         serde_json::to_string(&self.rows).unwrap_or_else(|_| "[]".to_string())
+    }
+
+    /// Wie `rows_json`, dazu je Zeile `currentName` und `expectedName`: der Wert, wie ihn die
+    /// Systemeinstellungen nennen („MikOS“ statt „org.mikos.desktop“, „Breeze“ statt
+    /// „org.kde.breeze / Breeze“). Die Kennung bleibt in `current`/`expected` (Kurzinfo, Anwenden).
+    pub fn rows_json_named(&self, env: &Env) -> String {
+        let rows: Vec<serde_json::Value> = self.rows.iter().map(|r| {
+            let mut v = serde_json::to_value(r).unwrap_or_default();
+            if let Some(o) = v.as_object_mut() {
+                o.insert("currentName".into(), display_name(env, r.id, &r.current).into());
+                o.insert("expectedName".into(), display_name(env, r.id, &r.expected).into());
+            }
+            v
+        }).collect();
+        serde_json::to_string(&rows).unwrap_or_else(|_| "[]".to_string())
     }
 
     /// Die Übersicht als Text (für `mikos-cockpit --print`).
@@ -363,6 +412,29 @@ mod tests {
         assert_eq!((o.deviations(), o.unset()), (1, 1));
         assert_eq!(o.summary(), "Eine Einstellung weicht von den Vorgaben von MikOS ab, eine weitere ist nicht gesetzt. \
                                  Abweichungen sind erlaubt – eigene Einstellungen bleiben bei Updates erhalten.");
+    }
+
+    #[test]
+    fn namen_wie_in_den_systemeinstellungen() {
+        let d = mikos_system("namen");
+        let mut env = d.env();
+        let share = d.0.join("usr/share");
+        env.data_dirs = vec![share.clone()];
+        fs::create_dir_all(share.join("plasma/look-and-feel/org.mikos.desktop")).unwrap();
+        fs::write(share.join("plasma/look-and-feel/org.mikos.desktop/metadata.json"), r#"{"KPlugin":{"Id":"org.mikos.desktop","Name":"MikOS"}}"#).unwrap();
+        fs::create_dir_all(share.join("color-schemes")).unwrap();
+        fs::write(share.join("color-schemes/MikOSDark.colors"), "[General]\nName=MikOS Dunkel\n").unwrap();
+        assert_eq!(display_name(&env, "look-and-feel", "org.mikos.desktop"), "MikOS");
+        assert_eq!(display_name(&env, "look-and-feel", "org.fremd.nichtda"), "org.fremd.nichtda");
+        assert_eq!(display_name(&env, "look-and-feel", "../../etc"), "../../etc", "kein Nachschlagen außerhalb");
+        assert_eq!(display_name(&env, "color-scheme", "MikOSDark"), "MikOS Dunkel");
+        assert_eq!(display_name(&env, "decoration", "org.kde.breeze / Breeze"), "Breeze");
+        assert_eq!(display_name(&env, "decoration", "org.kde.breeze / –"), "Breeze");
+        assert_eq!(display_name(&env, "decoration", "org.kde.kwin.aurorae / __aurorae__svg__Nordic"), "Nordic");
+        assert_eq!(display_name(&env, "icons", "MikOS-Dark"), "MikOS-Dark");
+        assert_eq!(display_name(&env, "icons", ""), "");
+        let v: serde_json::Value = serde_json::from_str(&Overview::read(&env).rows_json_named(&env)).unwrap();
+        assert_eq!((v[0]["current"].as_str(), v[0]["currentName"].as_str(), v[0]["expectedName"].as_str()), (Some("org.mikos.desktop"), Some("MikOS"), Some("MikOS")));
     }
 
     #[test]

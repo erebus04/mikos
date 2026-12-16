@@ -418,7 +418,7 @@ pub fn catalog(env: &Env, defaults: Option<&Defaults>) -> Vec<Entry> {
             .and_then(|id| find_in_data(env, &format!("plasma/look-and-feel/{id}")))
             .map(|dir| global_preview(&dir)).unwrap_or_default();
         out.push(entry(env, MIKOS_ID.to_string(), "MikOS".to_string(), "mikos",
-                       "Das Design, mit dem MikOS ausgeliefert wird.".to_string(),
+                       "Das Theme, mit dem MikOS ausgeliefert wird.".to_string(),
                        "Setzt auch das Wallpaper auf das von MikOS zurück.", preview, &values, &current));
     }
 
@@ -573,19 +573,19 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, id
             let command = defaults.and_then(|d| d.get("APPLY_COMMAND")).unwrap_or_default();
             let mut words = command.split_whitespace();
             let Some(program) = words.next() else {
-                return (false, "In den MikOS-Vorgaben steht kein Befehl für das Design.".to_string());
+                return (false, "In den MikOS-Vorgaben steht kein Befehl für das Theme.".to_string());
             };
             let rest: Vec<&str> = words.collect();
             match run_ok(runner, program, &rest) {
-                None => (true, format!("Das Design von MikOS ist wiederhergestellt. {RESTART_HINT}")),
-                Some(why) => (false, format!("Das Design von MikOS ließ sich nicht wiederherstellen: {why}")),
+                None => (true, format!("Das Theme von MikOS ist wiederhergestellt. {RESTART_HINT}")),
+                Some(why) => (false, format!("Das Theme von MikOS ließ sich nicht wiederherstellen: {why}")),
             }
         }
         "global" => {
             let laf = id.strip_prefix("global:").unwrap_or_default();
             match run_ok(runner, "plasma-apply-lookandfeel", &["--apply", laf]) {
-                None => (true, format!("Das Design „{name}“ ist angewendet. {RESTART_HINT}")),
-                Some(why) => (false, format!("Das Design „{name}“ ließ sich nicht anwenden: {why}")),
+                None => (true, format!("Das Globale Design „{name}“ ist angewendet. {RESTART_HINT}")),
+                Some(why) => (false, format!("Das Globale Design „{name}“ ließ sich nicht anwenden: {why}")),
             }
         }
         _ => {
@@ -869,7 +869,7 @@ mod tests {
         let d = Defaults::load(&env.defaults_file).unwrap();
         let mut r = RecordingRunner::default();
         let (ok, text) = apply(&mut r, &env, Some(&d), MIKOS_ID, 1);
-        assert!(ok && text.contains("Design von MikOS ist wiederhergestellt"), "{text}");
+        assert!(ok && text.contains("Theme von MikOS ist wiederhergestellt"), "{text}");
         assert_eq!(r.calls, [["mikos-look"]]);
         assert!(saved(&env).is_empty(), "der Stand entsprach schon MikOS: nichts festzuhalten");
 

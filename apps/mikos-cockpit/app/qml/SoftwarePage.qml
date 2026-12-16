@@ -828,7 +828,7 @@ Kirigami.Page {
                                                 font: Kirigami.Theme.smallFont
                                                 color: Kirigami.Theme.disabledTextColor
                                                 text: sourceChoice.modelData.note.length > 0 ? sourceChoice.modelData.note
-                                                    : sourceChoice.modelData.kind === "flathub" ? "Abgeschottetes Flatpak mit eigener Aktualisierung (" + sourceChoice.modelData.package + ")"
+                                                    : sourceChoice.modelData.kind === "flathub" ? "Abgeschottetes Flatpak mit eigenen Updates (" + sourceChoice.modelData.package + ")"
                                                     : "Paket „" + sourceChoice.modelData.package + "“, wird mit dem System aktualisiert"
                                             }
                                         }
@@ -1057,7 +1057,7 @@ Kirigami.Page {
                         Line {
                             color: Kirigami.Theme.disabledTextColor
                             text: page.installedApps.length + " installierte Apps mit App-Daten. Bausteine des Systems und Programme ohne Fenster stehen hier nicht; "
-                                + "Aktualisierungen laufen unter System › Aktualisierungen."
+                                + "Updates laufen unter System › Updates."
                         }
                         Card {
                             Layout.fillWidth: true

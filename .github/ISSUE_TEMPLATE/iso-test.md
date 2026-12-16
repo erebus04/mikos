@@ -10,7 +10,7 @@ Anleitung: [iso/README.md](https://github.com/erebus04/mikos/blob/main/iso/READM
 **Getestet auf:** Notebook / VMware
 
 Nach „Create“ lassen sich die Kästchen anklicken. Stimmt etwas nicht: Kästchen leer lassen und
-darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommentieren.
+darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentieren.
 
 ### A. Vorbereitung
 - [ ] ISO geladen; Prüfsumme stimmt mit der Seite des Release überein
@@ -19,10 +19,10 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 
 ### B. Live-System
 - [ ] Bootmenü des Mediums: „MikOS installieren (Live-System)“, nirgends „Arch Linux“
-- [ ] Start ohne Anmeldung bis zur grafischen Oberfläche (Plasma, MikOS-Hintergrundbild), alles auf Deutsch
-- [ ] Fenster mit der Begrüßung öffnet sich; Symbol „MikOS installieren“ liegt auf dem Desktop
+- [ ] Start ohne Anmeldung bis zur grafischen Oberfläche (Plasma, MikOS-Wallpaper), alles auf Deutsch
+- [ ] Fenster mit der Begrüßung öffnet sich; Icon „MikOS installieren“ liegt auf dem Desktop
 - [ ] Maus/Touchpad und Tastatur gehen; Tastatur ist deutsch (z, y, ä, ö, ü, ß an der richtigen Stelle)
-- [ ] WLAN: Netze erscheinen unter dem Netzwerk-Symbol unten rechts, Verbinden geht (ohne Frage nach einer „Brieftasche“)
+- [ ] WLAN: Netze erscheinen unter dem Netzwerk-Icon unten rechts, Verbinden geht (ohne Frage nach einer „Brieftasche“)
 - [ ] Das Fenster meldet danach „Netz und MikOS-Paketquelle sind erreichbar“ und fragt „MikOS jetzt installieren?“
 
 ### C. Installation
@@ -42,8 +42,8 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] Unten: Tastaturbelegung (falls mehrere), Bildschirmtastatur (deutsch), Ein/Aus mit Bereitschaft, Neu starten, Ausschalten
 - [ ] Hintergrund des Anmeldebildschirms in MikOS Cockpit ändern – nach dem Abmelden sichtbar
 - [ ] Nach der ersten Anmeldung öffnet sich kein Begrüßungsassistent von KDE (plasma-welcome ist nicht installiert)
-- [ ] Desktop im MikOS-Design: dunkle, deckende Leiste in der Fensterfarbe, Gipfel-Startknopf, Breeze-Fensterrahmen mit dunkler Titelleiste
-- [ ] Startmenü und Kurzinfos (Maus über ein Symbol der Leiste) sind deckend, nicht durchscheinend
+- [ ] Desktop im MikOS-Theme: dunkle, deckende Leiste in der Fensterfarbe, Gipfel-Startknopf, Breeze-Fensterrahmen mit dunkler Titelleiste
+- [ ] Startmenü und Kurzinfos (Maus über ein Icon der Leiste) sind deckend, nicht durchscheinend
 - [ ] Programme (Dolphin, Kate, Systemeinstellungen): Knöpfe, Listen und Rollbalken im Breeze-Stil mit MikOS-Farben – Auswahl in Eisblau, nichts grell oder unlesbar
 - [ ] Systemeinstellungen › Farben und Designs: Farbschema „MikOS Dunkel“, Plasma-Stil „MikOS“, Anwendungsstil „Breeze“ sind gewählt
 - [ ] GTK-Programme (z. B. ein Datei-Dialog aus Helium, oder ein GTK-Programm aus Flathub): dunkel mit MikOS-Farben, Auswahl in Eisblau – nicht hellgrau oder im alten Colloid-Look
@@ -75,22 +75,22 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] „Jetzt aufräumen“: läuft durch, die Meldung nennt die Zahl vorher und jetzt
 - [ ] (nur auf einem Testrechner oder in der VM) „Wiederherstellen …“ öffnet das Werkzeug von Limine in einem Konsolenfenster; dort lässt sich abbrechen, ohne dass etwas geschieht
 - [ ] (nur Testrechner/VM) im Bootmenü unter „Snapshots“ einen Stand starten: MikOS Cockpit › System › Snapshots zeigt oben den Hinweis „läuft gerade aus Snapshot …“, Anlegen und Löschen sind gesperrt
-- [ ] Symbole: Ordner in Dolphin sind die eisblauen MikOS-Ordner (Lasche schräg), Persönlicher Ordner, Downloads, Bilder … tragen ihr Zeichen; Papierkorb leer/voll unterscheidbar
-- [ ] Symbole: im Startmenü sind Konsole, Dolphin, Systemeinstellungen, Kate, Ark, Spectacle, Gwenview, Okular, KCalc und Helium („He“) blaue Kacheln; in 22 px in der Leiste noch erkennbar
-- [ ] Symbole: Rechtsklick auf einen Ordner › Eigenschaften › Symbol › Suche „mikos“ zeigt die Themen (3D-Druck, Rechnungen …); eines zuweisen
-- [ ] Symbole in der Leiste: WLAN, Lautstärke, Akku, Bluetooth, Meldungen, Zwischenablage sind die MikOS-Linien (runde Enden, zweite Form in der Akzentfarbe); Akku zeigt den Stand als Füllung, beim Laden einen Blitz
-- [ ] Symbole in Menüs und Werkzeugleisten (Dolphin, Kate): Kopieren, Einfügen, Zurück, Suchen … sind MikOS-Linien; nichts ist ein schwarzer Fleck oder leer
-- [ ] Symbole: Dateien in Dolphin sind Blätter mit farbiger Ecke (Text, PDF, Bild, Archiv, Skript …); USB-Stick und Laufwerke sind blaue Platten
-- [ ] Symbole: Systemeinstellungen – die Bereiche links tragen Linien-Symbole; ein Dialog mit Warnung zeigt den gelben Gipfel
+- [ ] Icons: Ordner in Dolphin sind die eisblauen MikOS-Ordner (Lasche schräg), Persönlicher Ordner, Downloads, Bilder … tragen ihr Zeichen; Papierkorb leer/voll unterscheidbar
+- [ ] Icons: im Startmenü sind Konsole, Dolphin, Systemeinstellungen, Kate, Ark, Spectacle, Gwenview, Okular, KCalc und Helium („He“) blaue Kacheln; in 22 px in der Leiste noch erkennbar
+- [ ] Icons: Rechtsklick auf einen Ordner › Eigenschaften › Icon › Suche „mikos“ zeigt die Themen (3D-Druck, Rechnungen …); eines zuweisen
+- [ ] Icons in der Leiste: WLAN, Lautstärke, Akku, Bluetooth, Meldungen, Zwischenablage sind die MikOS-Linien (runde Enden, zweite Form in der Akzentfarbe); Akku zeigt den Stand als Füllung, beim Laden einen Blitz
+- [ ] Icons in Menüs und Werkzeugleisten (Dolphin, Kate): Kopieren, Einfügen, Zurück, Suchen … sind MikOS-Linien; nichts ist ein schwarzer Fleck oder leer
+- [ ] Icons: Dateien in Dolphin sind Blätter mit farbiger Ecke (Text, PDF, Bild, Archiv, Skript …); USB-Stick und Laufwerke sind blaue Platten
+- [ ] Icons: Systemeinstellungen – die Bereiche links tragen Linien-Icons; ein Dialog mit Warnung zeigt den gelben Gipfel
 - [ ] Mauszeiger: weiß mit dunklem Rand (MikOS-Schnee), auch am Anmeldebildschirm; Hand über Verweisen, Textstrich in Feldern, Doppelpfeile am Fensterrand, drehender Ring beim Start eines Programms
 - [ ] Mauszeiger: MikOS Cockpit › Aussehen › Mauszeiger auf „MikOS-Nacht“ stellen – dunkel mit weißem Rand; zurückstellen geht
-- [ ] Symbole: was MikOS nicht selbst zeichnet (seltene Aktionen), sieht nach Breeze aus – nichts fehlt oder zeigt ein leeres Symbol
-- [ ] MikOS Cockpit › Aussehen: Hell/Dunkel umschalten – die Symbole wechseln mit (MikOS-Light/MikOS-Dark)
-- [ ] Update-Hinweis: gleich nach der Anmeldung steht in der Taskleiste das Symbol mit den zwei Pfeilen (Kurzinfo: „Sucht in wenigen Minuten …“, danach „Alles ist aktuell.“); stehen Aktualisierungen an, bekommt es einige Minuten nach der Anmeldung einen Punkt und es kommt eine Meldung (sofort prüfen: `mikos-cockpit --hinweis-stand` in der Konsole nennt die Zahlen)
-- [ ] Mauszeiger auf dem Symbol nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Aktualisierungen
-- [ ] Rechtsklick: „Jetzt nachsehen“ und „Bis zur nächsten Anmeldung ausblenden“ funktionieren; das Menü zu schließen blendet das Symbol nicht aus
-- [ ] nach dem Einspielen der Aktualisierungen verliert das Symbol innerhalb weniger Minuten von selbst seinen Punkt
-- [ ] MikOS Cockpit › Software › AppImages: eine AppImage-Datei wählen (oder auf die Fläche ziehen) – Name und Symbol erscheinen, ohne dass das Programm startet
+- [ ] Icons: was MikOS nicht selbst zeichnet (seltene Aktionen), sieht nach Breeze aus – nichts fehlt oder zeigt ein leeres Icon
+- [ ] MikOS Cockpit › Aussehen: Hell/Dunkel umschalten – die Icons wechseln mit (MikOS-Light/MikOS-Dark)
+- [ ] Update-Hinweis: gleich nach der Anmeldung steht in der Taskleiste das Icon mit den zwei Pfeilen (Kurzinfo: „Sucht in wenigen Minuten …“, danach „Alles ist aktuell.“); stehen Updates an, bekommt es einige Minuten nach der Anmeldung einen Punkt und es kommt eine Meldung (sofort prüfen: `mikos-cockpit --hinweis-stand` in der Konsole nennt die Zahlen)
+- [ ] Mauszeiger auf dem Icon nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Updates
+- [ ] Rechtsklick: „Jetzt nachsehen“ und „Bis zur nächsten Anmeldung ausblenden“ funktionieren; das Menü zu schließen blendet das Icon nicht aus
+- [ ] nach dem Einspielen der Updates verliert das Icon innerhalb weniger Minuten von selbst seinen Punkt
+- [ ] MikOS Cockpit › Software › AppImages: eine AppImage-Datei wählen (oder auf die Fläche ziehen) – Name und Icon erscheinen, ohne dass das Programm startet
 - [ ] (ab 0.31) Quelle bei Codeberg oder GitLab nachschlagen (Adresse der Projektseite einfügen): Release und Dateien erscheinen; der Hinweis unter der Datei sagt, was nach dem Laden geprüft wird
 - [ ] (ab 0.31) feste Adresse einer .AppImage- oder .AppImage.zsync-Datei einfügen: „Nachschlagen“ zeigt die eine Datei; nach dem Aufnehmen steht die Adresse als Quelle in der Liste
 - [ ] „Aufnehmen“: das Programm steht im Startmenü und startet von dort
@@ -99,12 +99,12 @@ darunter eine Zeile dazuschreiben (Stift-Symbol oben rechts) oder unten kommenti
 - [ ] bei einer Datei ohne Quelle: „Quelle nachtragen …“ nimmt die Projektadresse an
 - [ ] „Entfernen“ fragt nach und nimmt Starter und Datei weg
 - [ ] Seite System, Karte „Paketquellen“: core, extra, mikos; Chaotic-AUR als „aus“ mit Knopf „Einbinden“
-- [ ] Notebook: Akku-Symbol bietet die Energieprofile (Sparsam, Ausgeglichen, Leistung)
+- [ ] Notebook: Akku-Icon bietet die Energieprofile (Sparsam, Ausgeglichen, Leistung)
 - [ ] MikOS Cockpit › System › Hardware zeigt „Energie und Akku“: Ladestand, Zustand, Ladezyklen stimmen ungefähr
 - [ ] dort „Ladegrenze“: am HP EliteBook steht „nicht möglich“ mit dem Hinweis aufs BIOS (falls eine Zeile „Im BIOS: …“ erscheint, bitte abfotografieren)
-- [ ] (auf Wunsch) „Auf TLP umstellen“: läuft durch; danach bietet das Akku-Symbol weiter die drei Energieprofile
+- [ ] (auf Wunsch) „Auf TLP umstellen“: läuft durch; danach bietet das Akku-Icon weiter die drei Energieprofile
 - [ ] mit TLP: Dock ab- und anstecken, Maus/Tastatur/Monitor am Dock arbeiten weiter; Ruhezustand und Aufwachen klappen
-- [ ] „Zurück zum Standard“ stellt wieder um, Energieprofile im Akku-Symbol sind da
+- [ ] „Zurück zum Standard“ stellt wieder um, Energieprofile im Akku-Icon sind da
 
 ### F. Auffälligkeiten
 (alles, was komisch aussieht oder hakt – mit Foto, wenn möglich)

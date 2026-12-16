@@ -83,3 +83,20 @@ pacman -Qkk mikos-settings mikos-sddm mikos-stil mikos-symbole mikos-desktop
 mikos-update          # Benutzerwahl (z. B. eigenes Wallpaper) bleibt erhalten
 ls /etc/sddm.conf.d/  # keine zz-silent-theme.conf
 ```
+
+## Wortliste für Texte
+
+Texte in MikOS (Cockpit, Skripte, Dokumente) verwenden die gebräuchlichen Begriffe – nicht
+eingedeutscht, aber einheitlich (Mike, 16.12.2026):
+
+| So | Nicht | Anmerkung |
+|---|---|---|
+| **Update**, Updates | Aktualisierung | Das Tätigkeitswort bleibt deutsch: „aktualisieren“, „ist aktuell“ |
+| **Icon**, Icons | Symbol | auch „Akku-Icon“, „Icon in der Taskleiste“. Der Paketname `mikos-symbole` bleibt |
+| **Theme** | Design | Ausnahme: **„Globales Design“** – so heißt die Einstellung in den Systemeinstellungen von Plasma |
+| **Wallpaper** | Hintergrundbild, Hintergrund (für das Bild) | „Desktop-Hintergrund“ bleibt als Ort, an dem ein Wallpaper gesetzt wird (neben „Sperrbildschirm“) |
+| **Bootmenü** | Startmenü (für Limine) | „Startmenü“ meint nur den Programmstarter von Plasma |
+| **Snapshot**, **Layout**, **Profil**, **Flatpak**, **AppImage** | – | wie üblich |
+
+Anrede ist „du“. Namen von Einstellungen stehen so da, wie die Systemeinstellungen sie nennen
+(Farbschema, Plasma-Stil, Anwendungsstil, Mauszeiger, Fensterdekoration).

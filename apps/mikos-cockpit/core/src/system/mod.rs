@@ -1,9 +1,9 @@
-//! System, nur lesend: Kernel, Grafik und Treiber, Aufräumen, Stand der Aktualisierungen.
+//! System, nur lesend: Kernel, Grafik und Treiber, Aufräumen, Stand der Updates.
 //!
 //! Gelesen wird aus `/proc`, `/sys`, `/usr/lib/modules`, dem Paket-Zwischenspeicher
 //! und dem Protokoll von pacman, dazu aus der Paketdatenbank (`pacman -Q`, `-Qdtq`, `-Qi`) und – wenn
 //! der Benutzer sie lesen darf – die Liste der Snapshots (`snapper list`). Nichts hier ändert das
-//! System. Die Suche nach Aktualisierungen (`checkupdates`) läuft nur auf Wunsch, weil sie das Netz
+//! System. Die Suche nach Updates (`checkupdates`) läuft nur auf Wunsch, weil sie das Netz
 //! braucht und dauert.
 //!
 //! Seit 0.13 lassen sich von hier aus auch Dinge ändern – nur über zwei fest eingebaute Werkzeuge,
@@ -276,11 +276,11 @@ pub struct Cleanup {
     pub snapshots: Snapshots,
 }
 
-/// Stand der Aktualisierungen laut Protokoll von pacman.
+/// Stand der Updates laut Protokoll von pacman.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Updates {
-    /// letzte vollständige Aktualisierung (`pacman -Syu`), Sekunden seit 1970; 0 = unbekannt
+    /// letztes vollständiges Update (`pacman -Syu`), Sekunden seit 1970; 0 = unbekannt
     pub last_upgrade: u64,
     /// derselbe Zeitpunkt, wie er im Protokoll steht (Ortszeit), etwa „10.12.2026, 12:34“
     pub last_upgrade_text: String,
@@ -366,7 +366,7 @@ pub struct State {
     pub sources: Sources,
     /// Energie und Akku (seit 0.27)
     pub power: crate::power::Power,
-    /// Aktualisierungen
+    /// Updates
     pub updates: Updates,
     /// Was sich nicht lesen ließ
     pub notes: Vec<String>,
@@ -415,7 +415,7 @@ impl Tools {
     }
 }
 
-/// Eine ausstehende Aktualisierung.
+/// Ein ausstehendes Update.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Pending {
     /// Paketname
@@ -533,7 +533,43 @@ pub(crate) fn parse_installed(text: &str) -> BTreeMap<String, String> {
 }
 
 pub(crate) fn first_line(text: &str) -> String {
-    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("ohne Meldung").chars().take(200).collect()
+    let line: String = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("ohne Meldung").chars().take(200).collect();
+    match explain(&line) {
+        Some(german) => format!("{german} (Meldung: {line})"),
+        None => line,
+    }
+}
+
+/// Häufige Meldungen fremder Werkzeuge (pacman, lpstat, systemctl, curl …) auf Deutsch. Die Meldung
+/// selbst bleibt dahinter stehen – zum Nachschlagen und für Fehlerberichte.
+const EXPLAINED: &[(&str, &str)] = &[
+    ("scheduler is not running", "Der Druckdienst (CUPS) läuft nicht"),
+    ("has not been booted with systemd", "Die Dienste lassen sich hier nicht abfragen – das System läuft ohne systemd"),
+    ("failed to connect to bus", "Die Dienste lassen sich hier nicht abfragen – der Systembus ist nicht erreichbar"),
+    ("cannot fetch updates", "Die Paketlisten ließen sich nicht laden – ist das Netz da?"),
+    ("failed to synchronize all databases", "Die Paketlisten ließen sich nicht laden – ist das Netz da?"),
+    ("failed retrieving file", "Eine Datei ließ sich nicht laden – ist das Netz da?"),
+    ("could not resolve host", "Der Server ist nicht erreichbar – ist das Netz da?"),
+    ("temporary failure in name resolution", "Der Server ist nicht erreichbar – ist das Netz da?"),
+    ("network is unreachable", "Kein Netz"),
+    ("connection refused", "Die Verbindung wurde abgelehnt"),
+    ("connection timed out", "Keine Antwort – die Zeit ist abgelaufen"),
+    ("operation timed out", "Keine Antwort – die Zeit ist abgelaufen"),
+    ("unable to lock database", "pacman läuft schon oder wurde unterbrochen (Sperre /var/lib/pacman/db.lck)"),
+    ("no space left on device", "Der Datenträger ist voll"),
+    ("read-only file system", "Das Dateisystem ist nur lesbar"),
+    ("permission denied", "Keine Berechtigung"),
+    ("not authorized", "Nicht berechtigt – die Passwortabfrage wurde nicht bestätigt"),
+    ("no such file or directory", "Datei oder Ordner nicht gefunden"),
+    ("target not found", "Das Paket gibt es in den Paketquellen nicht"),
+    ("signature is unknown trust", "Die Signatur eines Pakets ist unbekannt – Schlüssel fehlen oder sind veraltet"),
+    ("invalid or corrupted package", "Ein Paket ist beschädigt oder seine Signatur stimmt nicht"),
+    ("conflicting files", "Dateien eines Pakets gibt es schon – von einem anderen Paket oder von Hand angelegt"),
+];
+
+pub(crate) fn explain(line: &str) -> Option<&'static str> {
+    let lower = line.to_lowercase();
+    EXPLAINED.iter().find(|(pattern, _)| lower.contains(pattern)).map(|(_, german)| *german)
 }
 
 pub(crate) fn read_trimmed(path: &Path) -> String {
@@ -1097,7 +1133,7 @@ fn read_updates(log: &Path) -> Updates {
     parse_log(&String::from_utf8_lossy(&bytes))
 }
 
-/// Die letzte vollständige Aktualisierung und die Zahl der dabei aktualisierten Pakete.
+/// Die letztes vollständiges Update und die Zahl der dabei aktualisierten Pakete.
 fn parse_log(text: &str) -> Updates {
     let mut result = Updates::default();
     let mut counting = false;
@@ -1119,12 +1155,12 @@ fn parse_log(text: &str) -> Updates {
     result
 }
 
-/// Sucht nach Aktualisierungen (`checkupdates` aus pacman-contrib; braucht das Netz und ändert
+/// Sucht nach Updates (`checkupdates` aus pacman-contrib; braucht das Netz und ändert
 /// nichts am System: Es lädt die Paketlisten in einen eigenen Ordner).
 pub fn check_updates(runner: &mut dyn Runner) -> Result<Vec<Pending>, String> {
     match runner.run("checkupdates", &[]) {
         Err(_) => Err("Für die Suche fehlt das Programm „checkupdates“ (Paket pacman-contrib).".to_string()),
-        // 2: keine Aktualisierungen
+        // 2: keine Updates
         Ok(out) if out.code == 2 => Ok(Vec::new()),
         Ok(out) if out.code == 0 => Ok(out
             .text
@@ -1135,7 +1171,7 @@ pub fn check_updates(runner: &mut dyn Runner) -> Result<Vec<Pending>, String> {
                 (arrow == "->" && valid_package(name)).then(|| Pending { name: name.into(), from: from.into(), to: to.into() })
             })
             .collect()),
-        Ok(out) => Err(format!("Die Suche nach Aktualisierungen ist fehlgeschlagen: {}", first_line(&out.text))),
+        Ok(out) => Err(format!("Die Suche nach Updates ist fehlgeschlagen: {}", first_line(&out.text))),
     }
 }
 
@@ -1159,7 +1195,7 @@ pub fn plan_json(result: &Result<Plan, String>) -> String {
     }
 }
 
-/// Ausstehende Aktualisierungen als JSON-Liste für die Oberfläche.
+/// Ausstehende Updates als JSON-Liste für die Oberfläche.
 pub fn pending_json(list: &[Pending]) -> String {
     serde_json::to_string(list).unwrap_or_else(|_| "[]".to_string())
 }
@@ -1383,7 +1419,7 @@ impl State {
         ));
         let u = &self.updates;
         out.push(format!(
-            "Letzte Aktualisierung: {}",
+            "Letztes Update: {}",
             if u.last_upgrade_text.is_empty() {
                 "unbekannt".to_string()
             } else {
@@ -1567,7 +1603,7 @@ mod tests {
                    [2026-12-10T08:00:01+0100] [ALPM] upgraded foo (1-1 -> 2-1)\n";
         let u = parse_log(log);
         assert_eq!(u.last_upgrade_text, "09.12.2026, 20:15");
-        assert_eq!(u.last_upgrade_packages, 2, "nur die Pakete dieser Aktualisierung");
+        assert_eq!(u.last_upgrade_packages, 2, "nur die Pakete dieses Updates");
         // 2026-12-09 19:15:31 UTC
         assert_eq!(u.last_upgrade, 1_796_843_731);
         assert_eq!(format_snapper_date("2026-12-10 12:34:56"), "10.12.2026, 12:34");
@@ -1652,7 +1688,7 @@ mod tests {
         assert!(text.contains("Hardware:        Grafik – AMD-Grafik: Vulkan und Videobeschleunigung: fehlt (vulkan-radeon, gst-plugin-va installieren)"), "{text}");
         assert!(text.contains("WLAN:            keins gefunden") && text.contains("Firmware:        Kernel-Protokoll nicht lesbar"), "{text}");
         assert!(text.contains("Verwaist:        2 Pakete, 2,0 MiB (alt-lib, noch-eins)"), "{text}");
-        assert!(text.contains("Letzte Aktualisierung: 09.12.2026, 20:15 Uhr (1 Pakete, vor 3 Tagen)"), "{text}");
+        assert!(text.contains("Letztes Update: 09.12.2026, 20:15 Uhr (1 Pakete, vor 3 Tagen)"), "{text}");
         assert!(text.contains("Snapshots:       nur mit Verwalterrechten lesbar"), "{text}");
         let _ = fs::remove_dir_all(&root);
     }
@@ -2128,6 +2164,19 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
     }
 
     #[test]
+    fn fremde_meldungen_werden_erklaert() {
+        assert_eq!(first_line("\nlpstat: Scheduler is not running\n"), "Der Druckdienst (CUPS) läuft nicht (Meldung: lpstat: Scheduler is not running)");
+        assert_eq!(first_line("error: unable to lock database"), "pacman läuft schon oder wurde unterbrochen (Sperre /var/lib/pacman/db.lck) (Meldung: error: unable to lock database)");
+        assert_eq!(first_line("etwas ganz anderes"), "etwas ganz anderes");
+        assert_eq!(first_line(""), "ohne Meldung");
+        // jede Erklärung ist ein Satzteil ohne Punkt am Ende, die Muster sind klein geschrieben
+        for (pattern, german) in EXPLAINED {
+            assert_eq!(*pattern, pattern.to_lowercase());
+            assert!(!german.ends_with('.'), "{german}");
+        }
+    }
+
+    #[test]
     fn empty_container_and_missing_tools() {
         let root = tmp("leer");
         write(&root, "proc/sys/kernel/osrelease", "6.8.0-1017-azure\n");
@@ -2145,7 +2194,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         let mut runner = Scripted::default().answer("checkupdates", 2, "");
         assert_eq!(check_updates(&mut runner), Ok(Vec::new()));
         let mut runner = Scripted::default().answer("checkupdates", 1, "==> ERROR: Cannot fetch updates");
-        assert_eq!(check_updates(&mut runner), Err("Die Suche nach Aktualisierungen ist fehlgeschlagen: ==> ERROR: Cannot fetch updates".to_string()));
+        assert_eq!(check_updates(&mut runner), Err("Die Suche nach Updates ist fehlgeschlagen: Die Paketlisten ließen sich nicht laden – ist das Netz da? (Meldung: ==> ERROR: Cannot fetch updates)".to_string()));
         let _ = fs::remove_dir_all(&root);
     }
 }

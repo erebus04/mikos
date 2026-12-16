@@ -1,6 +1,6 @@
 // Update-Hinweis in der Taskleiste (mikos-cockpit --hinweis, seit 0.29). Das Symbol steht seit 0.32.3
-// immer in der Taskleiste: zwei Pfeile, wenn alles aktuell ist, mit Punkt, wenn Aktualisierungen
-// anstehen – dazu eine Meldung, sobald es mehr werden. Ein Klick öffnet MikOS Cockpit bei den Aktualisierungen. Gesucht
+// immer in der Taskleiste: zwei Pfeile, wenn alles aktuell ist, mit Punkt, wenn Updates
+// anstehen – dazu eine Meldung, sobald es mehr werden. Ein Klick öffnet MikOS Cockpit bei den Updates. Gesucht
 // wird einige Minuten nach der Anmeldung, danach alle sechs Stunden und kurz nachdem etwas
 // installiert oder aktualisiert wurde. Der Hinweis installiert selbst nichts.
 import QtQuick
@@ -15,12 +15,12 @@ QtObject {
         onTotalChanged: {
             // nur melden, wenn es mehr geworden ist – nicht bei jeder Suche dieselbe Meldung
             if (total > root.told && root.tray.available && !selfTest) {
-                root.tray.showMessage("Aktualisierungen für MikOS", summary + "\nAnsehen und einspielen: MikOS Cockpit.")
+                root.tray.showMessage("Updates für MikOS", summary + "\nAnsehen und einspielen: MikOS Cockpit.")
             }
             root.told = total
         }
     }
-    // wie viele Aktualisierungen zuletzt gemeldet wurden
+    // wie viele Updates zuletzt gemeldet wurden
     property int told: 0
     // Stempel der installierten Software beim letzten Blick
     property string seen: ""
@@ -29,8 +29,8 @@ QtObject {
         visible: true
         // Namen wie bei Plasma; MikOS zeichnet sie selbst (mikos-symbole), sonst kommen sie von Breeze
         icon.name: root.backend.total > 0 ? "update-high" : "update-none"
-        tooltip: root.backend.busy && !root.backend.checked ? "MikOS: Sucht nach Aktualisierungen …"
-               : !root.backend.checked ? "MikOS: Sucht in wenigen Minuten nach Aktualisierungen."
+        tooltip: root.backend.busy && !root.backend.checked ? "MikOS: Sucht nach Updates …"
+               : !root.backend.checked ? "MikOS: Sucht in wenigen Minuten nach Updates."
                : root.backend.total > 0 ? "MikOS: " + root.backend.summary + " – Klick zum Ansehen"
                : "MikOS: " + root.backend.summary
         // Linksklick (und Doppelklick, Mittelklick): öffnen; Rechtsklick: das Menü
@@ -41,7 +41,7 @@ QtObject {
         }
         menu: Platform.Menu {
             Platform.MenuItem {
-                text: "Aktualisierungen ansehen"
+                text: "Updates ansehen"
                 onTriggered: root.backend.open()
             }
             Platform.MenuItem {

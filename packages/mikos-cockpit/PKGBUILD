@@ -19,14 +19,14 @@ license=('GPL-3.0-or-later' 'MIT' 'Apache-2.0' 'Zlib' 'Unicode-3.0')
 # archlinux-appstream-data: App-Daten für den Reiter Software; kimageformats und libjxl: deren Symbole (JPEG XL)
 depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'pacman-contrib' 'fakeroot' 'polkit' 'vulkan-tools'
          'archlinux-appstream-data' 'kimageformats' 'libjxl' 'squashfs-tools' 'curl' 'coreutils')
-# Das Paket hieß bis 0.24 mikos-desktop-studio; pacman ersetzt es bei der nächsten Aktualisierung.
+# Das Paket hieß bis 0.24 mikos-desktop-studio; pacman ersetzt es beim nächsten Update.
 provides=('mikos-desktop-studio')
 conflicts=('mikos-desktop-studio')
 replaces=('mikos-desktop-studio')
 optdepends=(
   'plasma-workspace: Wallpaper als Desktop-Hintergrund setzen (plasma-apply-wallpaperimage)'
   'kconfig: Wallpaper als Sperrbildschirm setzen (kwriteconfig6)'
-  'archlinux-wallpaper: dunkle Hintergründe, die zum Design passen'
+  'archlinux-wallpaper: dunkle Wallpaper, die zum Theme passen'
   'qt6-imageformats: Bilder im Format WebP'
   'kimageformats: Bilder in den Formaten AVIF und JPEG XL'
 )
@@ -36,7 +36,7 @@ makedepends=('git' 'rust')
 options=('!debug' '!lto')
 _root="$startdir/../.."
 # Lizenzen, unter denen eingebaute Rust-Bausteine stehen dürfen: geprüft und in docs/LIZENZEN.md
-# genannt. Bringt eine Aktualisierung (etwa von Dependabot) einen Baustein mit einer anderen Lizenz
+# genannt. Bringt ein Update (etwa von Dependabot) einen Baustein mit einer anderen Lizenz
 # mit, bricht der Bau ab, statt ihn stillschweigend auszuliefern.
 _known_licenses=' MIT Apache-2.0 Zlib Unicode-3.0 Unlicense GPL-3.0-or-later '
 _app="$_root/apps/mikos-cockpit"
@@ -140,7 +140,7 @@ STUB
   # „systemctl show“ (nur lesend, Seite Drucker) beantwortet die Attrappe aus testdata/system-beispiel.sh
   printf '#!/bin/sh\nif [ "$1" = show ]; then exec "%s" "$@"; fi\necho "systemctl $*" >> "%s"\n' \
     "$srcdir/system-beispiel/stubs/systemctl" "$calls" > "$srcdir/stubs/systemctl"
-  # System-Seite: die Suche nach Aktualisierungen findet zwei (ohne Netz)
+  # System-Seite: die Suche nach Updates findet zwei (ohne Netz)
   printf '#!/bin/sh\necho "checkupdates $*" >> "%s"\nprintf "mesa 1:25.3.2-1 -> 1:25.3.3-1\\nfirefox 146.0-1 -> 146.0.1-1\\n"\n' "$calls" > "$srcdir/stubs/checkupdates"
   chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl" "$srcdir/stubs/checkupdates"
   install -dm755 "$srcdir/home/.config"
@@ -411,7 +411,7 @@ JSON
   # Die Info-Seite: der Bericht lässt sich erzeugen und kopieren
   grep -q 'Selbsttest Bericht: [0-9]* Zeilen, beginnt mit „MikOS Cockpit ' "$out" \
     || { cat "$out"; echo "mikos-cockpit: Der Bericht der Info-Seite im Selbsttest fehlt." >&2; return 1; }
-  # „Mehr Hintergründe“: ein Aufruf über pkexec, mit festem Paketnamen und ohne Auffrischen der Listen
+  # „Mehr Wallpaper“: ein Aufruf über pkexec, mit festem Paketnamen und ohne Auffrischen der Listen
   grep -qF 'Selbsttest Zusatzpaket: „archlinux-wallpaper“ ist installiert.' "$out" \
     && grep -qxF 'pkexec /usr/bin/pacman -S --needed --noconfirm --noprogressbar archlinux-wallpaper' "$calls" \
     || { cat "$out" "$calls"; echo "mikos-cockpit: Das Installieren des Zusatzpakets im Selbsttest hat nicht geklappt." >&2; return 1; }
@@ -425,7 +425,7 @@ JSON
     && grep -qF -- "--key Image file://$set_file" "$calls" \
     || { cat "$calls"; echo "mikos-cockpit: Der Sperrbildschirm wurde nicht wie erwartet gesetzt." >&2; return 1; }
   # Rückgängig: Plasma bekommt den Hintergrund davor (je Arbeitsfläche)
-  grep -qF 'Selbsttest Wallpaper Rückgängig: Der vorherige Hintergrund ist wieder gesetzt' "$out" \
+  grep -qF 'Selbsttest Wallpaper Rückgängig: Das vorherige Wallpaper ist wieder gesetzt' "$out" \
     && grep -qF "\"image\":\"file://$_root/branding/wallpaper/MikOS/contents/images/3840x2160.png\"" "$undo_script" \
     && grep -qF 'd.wallpaperPlugin = v.plugin;' "$undo_script" \
     || { cat "$out" "$undo_script"; echo "mikos-cockpit: Das Zurücknehmen des Wallpapers im Selbsttest hat nicht geklappt." >&2; return 1; }
@@ -439,7 +439,7 @@ JSON
     || { cat "$out" "$slide_script"; echo "mikos-cockpit: Die Diashow im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Anmeldebildschirm: der Zuschnitt über das Werkzeug übernommen, dann zurückgesetzt
   grep -qF 'Selbsttest Anmeldebildschirm: Der Anmeldebildschirm zeigt jetzt „Mein Testbild.png“' "$out" \
-    && grep -qF 'Selbsttest Anmeldebildschirm zurück: Der Anmeldebildschirm zeigt wieder den Hintergrund von MikOS.' "$out" \
+    && grep -qF 'Selbsttest Anmeldebildschirm zurück: Der Anmeldebildschirm zeigt wieder das Wallpaper von MikOS.' "$out" \
     && grep -qxF "pkexec $srcdir/stubs/sddm-hintergrund setzen $set_file" "$calls" \
     && grep -qxF "pkexec $srcdir/stubs/sddm-hintergrund zuruecksetzen" "$calls" \
     || { cat "$out" "$calls"; echo "mikos-cockpit: Der Anmeldebildschirm im Selbsttest hat nicht geklappt." >&2; return 1; }
@@ -539,12 +539,12 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
   # Reiter Software: App-Daten gelesen, Suche nach Aufgabe, Plan für die erste freie Empfehlung
   grep -qxF 'Selbsttest Software: 5 Apps, 5 empfohlen, 3 installiert; Arch-Daten: ja, Flathub: nein; Suche „videoschnitt“: Kdenlive; Plan: VLC media player installieren?' "$out" \
     || { grep 'Selbsttest Software' "$out"; echo "mikos-cockpit: Der Reiter Software im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
-  # Die System-Seite: gelesen hat sie, die Suche nach Aktualisierungen fand die zwei der Attrappe
+  # Die System-Seite: gelesen hat sie, die Suche nach Updates fand die zwei der Attrappe
   grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
     && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-lts ist schon installiert. | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-lts entfernen? | kernel-entfernen standard: linux läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | hardware-einrichten: Hardware einrichten (2 Punkte)? | standard-kernel lts: linux-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-lts steht schon im Bootmenü. | aktualisieren mesa: System aktualisieren?' "$out" \
     && grep -qxF 'Selbsttest Ändern: geklappt – Entfernt: python-alt.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern verwaiste python-alt" "$calls" \
-    && grep -qF 'Selbsttest Updates: 2 Aktualisierungen stehen aus.' "$out" \
+    && grep -qF 'Selbsttest Updates: 2 Updates stehen aus.' "$out" \
     && grep -qxF 'checkupdates ' "$calls" \
     || { cat "$out"; echo "mikos-cockpit: Die System-Seite im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Bootmenü: gelesen; LTS als Standard-Kernel festgelegt (pkexec ist eine Attrappe)

@@ -98,7 +98,7 @@ pub fn catalog(defaults: Option<&Defaults>) -> Vec<Layout> {
             id: MIKOS_ID,
             title: "MikOS-Standard",
             description: "Eine schwebende Leiste unten über die volle Breite – so wird MikOS ausgeliefert.",
-            note: "Stellt neben den Leisten auch Design und Wallpaper von MikOS wieder her.",
+            note: "Stellt neben den Leisten auch Theme und Wallpaper von MikOS wieder her.",
             is_default: true,
             current: false,
             panels: vec![bar("bottom", 44, true, 6, 0, 3)],

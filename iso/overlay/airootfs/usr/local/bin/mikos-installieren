@@ -108,7 +108,7 @@ else
 fi
 timedatectl set-ntp true 2> /dev/null || true
 curl -fsS --retry 3 --max-time 30 -o /dev/null "$REPO_URL/mikos.db" \
-  || die "Keine Verbindung zur MikOS-Paketquelle ($REPO_URL). Ist das Netz da? (WLAN: Netzwerk-Symbol in der Leiste, auf der Konsole nmtui)"
+  || die "Keine Verbindung zur MikOS-Paketquelle ($REPO_URL). Ist das Netz da? (WLAN: Netzwerk-Icon in der Leiste, auf der Konsole nmtui)"
 note "Netz und MikOS-Paketquelle erreichbar"
 command -v cryptsetup > /dev/null || note "Hinweis: cryptsetup fehlt – Verschlüsseln ist in dieser Umgebung nicht möglich"
 # Der Schlüsselbund von pacman wird beim Start des Live-Systems eingerichtet

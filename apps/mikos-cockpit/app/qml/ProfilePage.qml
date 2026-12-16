@@ -149,7 +149,7 @@ Kirigami.ScrollablePage {
         QQC2.Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: "Ein Profil hält den ganzen Desktop fest: Theme und Akzentfarbe, den Hintergrund von Desktop und "
+            text: "Ein Profil hält den ganzen Desktop fest: Theme und Akzentfarbe, das Wallpaper von Desktop und "
                   + "Sperrbildschirm und die Leisten. Anwenden stellt alles auf einmal um – etwa zwischen „Arbeit“ und „Abends“."
         }
 
@@ -282,7 +282,7 @@ Kirigami.ScrollablePage {
                             wrapMode: Text.WordWrap
                             color: Kirigami.Theme.disabledTextColor
                             text: "Leisten: " + card.modelData.layoutName
-                                  + (card.modelData.wallpaperName.length > 0 ? "\nHintergrund: " + card.modelData.wallpaperName : "")
+                                  + (card.modelData.wallpaperName.length > 0 ? "\nWallpaper: " + card.modelData.wallpaperName : "")
                         }
                         RowLayout {
                             Layout.fillWidth: true
@@ -364,7 +364,7 @@ Kirigami.ScrollablePage {
 
         title: "Jetzigen Desktop sichern"
         subtitle: "Unter welchem Namen soll das Profil stehen? Festgehalten werden Theme, Akzentfarbe, "
-                  + "Hintergrund von Desktop und Sperrbildschirm und die Leisten."
+                  + "Wallpaper von Desktop und Sperrbildschirm und die Leisten."
         standardButtons: Kirigami.Dialog.NoButton
         onOpened: nameField.forceActiveFocus()
 
@@ -400,7 +400,7 @@ Kirigami.ScrollablePage {
         id: applyDialog
 
         title: page.asked ? "Profil „" + page.asked.name + "“ anwenden?" : ""
-        subtitle: "Theme, Akzentfarbe, Hintergrund und Leisten werden umgestellt. Ändern sich Leisten oder Hintergrund, "
+        subtitle: "Theme, Akzentfarbe, Wallpaper und Leisten werden umgestellt. Ändern sich Leisten oder Wallpaper, "
                   + "startet die Arbeitsfläche dafür kurz neu. Der jetzige Stand wird festgehalten; „Rückgängig“ holt ihn zurück."
                   + (page.asked && page.asked.missing.length > 0 ? "\n\nHier nicht installiert, wird übersprungen: " + page.asked.missing.join(", ") : "")
         standardButtons: Kirigami.Dialog.NoButton

@@ -125,9 +125,9 @@ Kirigami.ScrollablePage {
             text: "Rückgängig"
             icon.name: "edit-undo"
             tooltip: page.backend.undoTime > 0
-                     ? "Den Hintergrund vor dem letzten Setzen zurückholen (gesetzt am "
+                     ? "Das Wallpaper vor dem letzten Setzen zurückholen (gesetzt am "
                        + new Date(page.backend.undoTime).toLocaleString(Qt.locale(), "dd.MM.yyyy, HH:mm") + " Uhr)"
-                     : "Den Hintergrund vor dem letzten Setzen zurückholen"
+                     : "Das Wallpaper vor dem letzten Setzen zurückholen"
             enabled: !page.backend.busy && page.backend.undoTime > 0
             onTriggered: page.backend.undo()
         },
@@ -310,7 +310,7 @@ Kirigami.ScrollablePage {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: Kirigami.Theme.disabledTextColor
-                        text: "Anmeldebildschirm: " + (page.login.custom ? "eigenes Bild" : "Hintergrund von MikOS")
+                        text: "Anmeldebildschirm: " + (page.login.custom ? "eigenes Bild" : "Wallpaper von MikOS")
                               + (page.login.available ? " – ändern fragt nach dem Passwort." : " (lässt sich hier nicht ändern).")
                     }
                     PillButton {
@@ -327,6 +327,56 @@ Kirigami.ScrollablePage {
                         icon.name: "edit-undo"
                         enabled: !page.backend.busy
                         onClicked: page.backend.resetLogin()
+                    }
+                }
+
+                // Größe des Anmeldebildschirms: MikOS berechnet sie aus der Pixeldichte; hier lässt sie sich nachstellen
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: page.backend.mikos && page.login.available === true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.Label {
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Größe der Anmeldung:"
+                    }
+                    QQC2.Slider {
+                        id: loginScale
+
+                        // der gespeicherte Stand; nach dem Einlesen wieder auf ihn stellen
+                        readonly property int saved: page.login.scale ?? 100
+
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+                        from: 50
+                        to: 200
+                        stepSize: 5
+                        snapMode: QQC2.Slider.SnapAlways
+                        enabled: !page.backend.busy
+                        onSavedChanged: value = saved
+                        Component.onCompleted: value = saved
+                        QQC2.ToolTip.text: "100 % ist die Größe, die MikOS für den Bildschirm berechnet. Ändern fragt nach dem Passwort; zu sehen nach dem nächsten Abmelden."
+                        QQC2.ToolTip.visible: hovered && !pressed
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    }
+                    QQC2.Label {
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 3
+                        text: Math.round(loginScale.value) + " %"
+                    }
+                    PillButton {
+                        text: "Übernehmen"
+                        icon.name: "dialog-ok-apply"
+                        enabled: !page.backend.busy && Math.round(loginScale.value) !== loginScale.saved
+                        onClicked: page.backend.setLoginScale(Math.round(loginScale.value))
+                    }
+                    PillButton {
+                        visible: loginScale.saved !== 100
+                        text: "Berechnete Größe"
+                        icon.name: "edit-undo"
+                        enabled: !page.backend.busy
+                        onClicked: page.backend.setLoginScale(100)
+                    }
+                    Item {
+                        Layout.fillWidth: true
                     }
                 }
             }
@@ -448,7 +498,7 @@ Kirigami.ScrollablePage {
                     Kirigami.Heading {
                         Layout.fillWidth: true
                         level: 4
-                        text: "Mehr Hintergründe"
+                        text: "Mehr Wallpaper"
                         elide: Text.ElideRight
                     }
                     QQC2.Label {
@@ -457,7 +507,7 @@ Kirigami.ScrollablePage {
                         color: Kirigami.Theme.disabledTextColor
                         text: page.backend.installing
                             ? "Wird geladen und installiert …"
-                            : "Dunkle Hintergründe, die zum Design passen (Paket „archlinux-wallpaper“, rund 36 MB). Fragt nach dem Passwort."
+                            : "Dunkle Wallpaper, die zum Theme passen (Paket „archlinux-wallpaper“, rund 36 MB). Fragt nach dem Passwort."
                     }
                 }
                 QQC2.BusyIndicator {

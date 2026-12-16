@@ -71,7 +71,7 @@ else
   row "mikos-*" "keine installiert"
 fi
 
-echo "Design im Paket (Vorgabe)"
+echo "Theme im Paket (Vorgabe)"
 row "Vorgaben-Datei" "$(grep -hs '^MIKOS_DEFAULTS_VERSION=' /usr/share/mikos/defaults.conf | cut -d= -f2 | tr -d '"' | sed 's/^/Fassung /' || true)"
 row "Fensterdekoration" "$(lnf '[kwinrc][org.kde.kdecoration2]' library) / $(lnf '[kwinrc][org.kde.kdecoration2]' theme)"
 if [[ -f "$PANEL" ]]; then
@@ -88,7 +88,7 @@ row "Icons" "$(rd kdeglobals Icons Theme)"
 row "Plasma-Stil" "$(rd plasmarc Theme name)"
 row "Dekoration (wirksam)" "$(rd kwinrc org.kde.kdecoration2 library) / $(rd kwinrc org.kde.kdecoration2 theme)"
 own="$(grep -A3 '^\[org.kde.kdecoration2\]' "$CFG/kwinrc" 2>/dev/null | grep -E '^(library|theme)=' | tr '\n' ' ')"
-row "  eigene Einstellung" "${own:-keine (folgt dem Design)}"
+row "  eigene Einstellung" "${own:-keine (folgt dem Theme)}"
 row "Startbild n. Anmeldung" "$(rd ksplashrc KSplash Engine) / $(rd ksplashrc KSplash Theme)"
 shadow=""
 for p in "$DATA/plasma/desktoptheme/MikOS" "$DATA/color-schemes/MikOSDark.colors" "$DATA/color-schemes/MikOSLight.colors" "$DATA/icons/MikOS-Dark"; do

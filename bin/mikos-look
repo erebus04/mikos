@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wendet das MikOS-Design für den angemeldeten Benutzer an (in einer Plasma-Sitzung, ohne sudo).
+# Wendet das MikOS-Theme für den angemeldeten Benutzer an (in einer Plasma-Sitzung, ohne sudo).
 #   mikos-look            Design: Farben, Plasma-Stil, Anwendungsstil, Icons, Fensterrahmen, GTK, Flatpak, Wallpaper;
 #                         schaltet das Startbild nach der Anmeldung ab
 #   mikos-look --layout   zusätzlich das Standardlayout (ersetzt vorhandene Leisten!)
@@ -27,7 +27,7 @@ PLASMA_THEME="MikOS"; COLOR_SCHEME="MikOSDark"; WALLPAPER_PATH="/usr/share/wallp
 [[ -r /usr/share/mikos/defaults.conf ]] && . /usr/share/mikos/defaults.conf
 
 command -v plasma-apply-lookandfeel >/dev/null || { echo "plasma-apply-lookandfeel nicht gefunden – läuft hier KDE Plasma?"; exit 1; }
-[[ -d "/usr/share/plasma/look-and-feel/$LOOK_AND_FEEL" ]] || { echo "MikOS-Design ist nicht installiert – zuerst mikos-update ausführen."; exit 1; }
+[[ -d "/usr/share/plasma/look-and-feel/$LOOK_AND_FEEL" ]] || { echo "MikOS-Theme ist nicht installiert – zuerst mikos-update ausführen."; exit 1; }
 [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] || echo "Hinweis: keine laufende Plasma-Sitzung erkannt – einzelne Schritte können fehlschlagen."
 
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -88,7 +88,7 @@ if ((FIRST_LOGIN)); then
   done
 fi
 
-echo "==> Plasma-Design (mikos-settings $(pacman -Q mikos-settings 2>/dev/null | cut -d' ' -f2), mikos-stil $(pacman -Q mikos-stil 2>/dev/null | cut -d' ' -f2))"
+echo "==> Plasma-Theme (mikos-settings $(pacman -Q mikos-settings 2>/dev/null | cut -d' ' -f2), mikos-stil $(pacman -Q mikos-stil 2>/dev/null | cut -d' ' -f2))"
 # Eine eigene Akzentfarbe (Systemeinstellungen oder MikOS Cockpit) rechnet Plasma in jedes
 # Farbschema ein. Zum Auslieferungszustand gehört die Farbe des Schemas selbst.
 kwriteconfig6 --file kdeglobals --group General --key AccentColor --delete 2>/dev/null || true
@@ -166,4 +166,4 @@ fi
 if ((FIRST_LOGIN)); then rm -f "$CFG/autostart/mikos-first-login.desktop"; fi
 
 echo
-echo "MikOS-Design angewendet. Bereits geöffnete Programme übernehmen es nach einem Neustart des Programms."
+echo "MikOS-Theme angewendet. Bereits geöffnete Programme übernehmen es nach einem Neustart des Programms."

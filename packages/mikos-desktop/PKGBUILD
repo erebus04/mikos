@@ -32,7 +32,7 @@ depends=(
   # seit dem 14.12.2026 nicht mehr dabei. fuse2: ältere AppImages starten nur damit.
   'fuse2'
   # Firewall (mikos-apply schaltet sie einmal ein; Bedienung: Systemeinstellungen › Firewall),
-  # Firmware-Aktualisierungen (fwupdmgr), 7z-Archive in Ark
+  # Firmware-Updates (fwupdmgr), 7z-Archive in Ark
   'ufw' 'fwupd' '7zip'
   # Anwendungen. OnlyOffice und Orca Slicer kommen von Flathub (mikos-apply, beim ersten Start);
   # Helium baut mikos-repo selbst aus dem signierten Archiv des Herstellers (pakete/).

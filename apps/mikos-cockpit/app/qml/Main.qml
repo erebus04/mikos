@@ -161,7 +161,7 @@ Kirigami.ApplicationWindow {
         visible: false
     }
 
-    // Kopf (Entwurf F): eine schlanke Zeile mit Namen, Hauptreitern, Zustand und Aktualisierungen;
+    // Kopf (Entwurf F): eine schlanke Zeile mit Namen, Hauptreitern, Zustand und Updates;
     // darunter die Zeile zur Seite – Unterreiter links, die Aktionen der Seite rechts. Die Seiten
     // haben keine eigene Titelzeile mehr.
     // MikOS Cockpit stellt Plasma ein. In einer anderen Sitzung (etwa Vela) sagt es das deutlich,
@@ -181,7 +181,7 @@ Kirigami.ApplicationWindow {
         readonly property bool sysLoaded: root.sys !== null && root.sys.loaded
         readonly property int sysIssues: !sysLoaded ? 0
             : (root.sys.info.notes ?? []).length + root.sys.hardwareMissing.length + (root.sys.kernels.reboot ? 1 : 0)
-        // Aktualisierungen des Systems (-1: noch nicht geprüft) und der AppImages
+        // Updates des Systems (-1: noch nicht geprüft) und der AppImages
         readonly property int systemPending: root.sys !== null && root.sys.backend.checked ? root.sys.pending.length : -1
         readonly property int pendingCount: systemPending < 0 && root.appImages.updateCount === 0 ? -1
                                             : Math.max(systemPending, 0) + root.appImages.updateCount
@@ -259,8 +259,8 @@ Kirigami.ApplicationWindow {
                 PillButton {
                     highlighted: head.pendingCount > 0
                     icon.name: "system-software-update"
-                    text: head.pendingCount > 0 ? (head.pendingCount === 1 ? "1 Aktualisierung" : head.pendingCount + " Aktualisierungen")
-                        : head.pendingCount === 0 ? "Aktuell" : "Aktualisierungen"
+                    text: head.pendingCount > 0 ? (head.pendingCount === 1 ? "1 Update" : head.pendingCount + " Updates")
+                        : head.pendingCount === 0 ? "Aktuell" : "Updates"
                     display: root.width >= Kirigami.Units.gridUnit * 42 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
                     // AppImages nur dann zuerst, wenn das System nichts hat
                     onClicked: head.systemPending <= 0 && root.appImages.updateCount > 0 ? root.show("software", "appimages")
@@ -362,7 +362,7 @@ Kirigami.ApplicationWindow {
         "system": [
             { id: "kernel", text: "Kernel & Start" },
             { id: "hardware", text: "Hardware" },
-            { id: "updates", text: "Aktualisierungen" },
+            { id: "updates", text: "Updates" },
             { id: "sources", text: "Paketquellen" },
             { id: "snapshots", text: "Snapshots" },
             { id: "cleanup", text: "Aufräumen" }

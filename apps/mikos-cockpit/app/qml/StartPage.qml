@@ -45,7 +45,9 @@ Kirigami.ScrollablePage {
     function greeting() {
         const hour = new Date().getHours()
         const hello = hour < 11 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend"
-        return userName.length > 0 ? hello + ", " + userName.split(" ")[0] : hello
+        // Vorname; ein kleingeschriebener Anmeldename („mike“) wird groß begonnen
+        const first = userName.split(" ")[0]
+        return first.length > 0 ? hello + ", " + first.charAt(0).toUpperCase() + first.slice(1) : hello
     }
 
     function refreshFromSystem() {
@@ -252,7 +254,7 @@ Kirigami.ScrollablePage {
                 sub: page.hardwareMissing.length > 0 ? "hardware" : "kernel"
             }
             Tile {
-                label: "Aktualisierungen"
+                label: "Updates"
                 iconName: "system-software-update-symbolic"
                 value: page.pending > 0 ? page.pending + " bereit" : page.pending === 0 ? "Aktuell"
                      : page.updates.lastUpgrade > 0 ? page.sys.ago(page.updates.lastUpgrade) : "Unbekannt"

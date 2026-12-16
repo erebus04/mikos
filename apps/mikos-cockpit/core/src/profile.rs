@@ -398,7 +398,7 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, sl
     // 5. Leisten und Desktop-Hintergrund – nur, wenn sich daran etwas ändert
     if let (true, Some(files)) = (panels_change, &files) {
         match layout::put_files(runner, env, files) {
-            Err(why) => failed.push(format!("Leisten und Hintergrund ({})", why.text())),
+            Err(why) => failed.push(format!("Leisten und Wallpaper ({})", why.text())),
             Ok(start_error) => {
                 let memo = layout::applied_file(env);
                 if file.layout.is_empty() {
