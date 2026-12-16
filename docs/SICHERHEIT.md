@@ -1,27 +1,61 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 11.12.2026, Fassung 0.17. Durchgesehen wurden der ganze Quelltext der App
-(`apps/mikos-cockpit`), das Werkzeug für den Anmeldebildschirm (`packages/mikos-sddm`) und die
-Rust-Bausteine, die eingebaut werden. Diese Datei hält fest, wovor die App sich schützt, wo sie
-Systemrechte braucht und was bewusst offen bleibt. Bei jeder neuen Stelle mit Systemrechten oder
-fremden Dateien wird sie fortgeschrieben.
+Stand: 16.12.2026, Fassung 0.35.1. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
+geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
+Anmeldebildschirm in `packages/mikos-sddm` und der Installer unter `iso/`). Bei jeder neuen Stelle
+mit Systemrechten, fremden Dateien oder Zugriff aufs Netz wird sie fortgeschrieben; in Klammern
+steht, seit welcher Fassung etwas gilt.
+
+Inhalt: [Aufbau](#aufbau) · [Annahmen](#annahmen) · [Rechte](#rechte-systemänderungen-über-polkit) ·
+[Pakete](#paketverwaltung) · [Bootmenü und Snapshots](#bootmenü-und-snapshots) ·
+[Firmware](#firmware) · [Firewall](#firewall) · [AppImages](#appimages) ·
+[Fremde Dateien und Downloads](#fremde-dateien-und-downloads) · [Dateisystem](#zugriffe-aufs-dateisystem) ·
+[Drucker](#drucker) · [Update-Hinweis](#update-hinweis-in-der-taskleiste) ·
+[Installer](#installer-verschlüsselte-platte) · [Bausteine und Bau](#rust-bausteine-und-bau) ·
+[Bewusst offen](#bewusst-offen) · [Verlauf](#verlauf)
+
+## Aufbau
+
+| Teil | Was er tut | Rechte |
+|---|---|---|
+| **Kern** `mikos-cockpit-core` (Rust) | die ganze Logik: Zustand lesen, Eingaben prüfen, Befehle zusammenstellen, Dateien schreiben. Ohne Qt, ohne `unsafe`; rund 180 Tests laufen bei jeder Änderung (Ablauf „Prüfen“) und beim Paketbau | Benutzer |
+| **Oberfläche** `mikos-cockpit` (Rust mit cxx-qt, QML/Kirigami) | zeigt an und reicht Eingaben an den Kern. Entscheidet nichts über Rechte | Benutzer |
+| **Werkzeuge** unter `/usr/lib/mikos-cockpit`: `system-aendern`, `snapshots-lesen`, `bootmenue-lesen`, dazu die Datei `hardware-regeln` | die einzigen Programme von MikOS Cockpit, die als root laufen – gestartet über `pkexec`. Sie prüfen jede Angabe selbst noch einmal | root (Polkit) |
+| **`sddm-hintergrund`** (`/usr/lib/mikos`, Paket `mikos-sddm`) | setzt das Bild des Anmeldebildschirms | root (Polkit) |
+| **Update-Hinweis** `mikos-cockpit --hinweis` | Symbol in der Taskleiste, sucht nach Aktualisierungen | Benutzer |
+
+Die Grundsätze für jeden Eingriff ins System – sie gelten für alles Weitere:
+
+1. **Erst zeigen, dann tun.** Vor jeder Änderung steht eine Rückfrage, die nennt, was geschieht
+   (Pakete, Dateien, Befehle).
+2. **Snapshot davor**, wo ein Snapshot die Änderung zurückholen kann. Ohne Snapshot bricht das
+   Werkzeug ab. (Ausnahmen mit Begründung: Zwischenspeicher leeren, Snapshots löschen, Firmware.)
+3. **Nur fest eingebaute Befehle über die Passwortabfrage.** Die Oberfläche kann dem Werkzeug
+   keinen Befehl und keine Option mitgeben, nur Werte aus engen, vom Werkzeug geprüften Mengen.
+4. **Der laufende und der letzte Kernel sind nicht entfernbar.**
 
 ## Annahmen
 
-- MikOS Cockpit läuft als der angemeldete Benutzer, ohne setuid, ohne Hintergrunddienst, ohne
-  eigene Netzverbindung. Was die App im Benutzerordner ändert, könnte der Benutzer auch selbst
-  ändern – dort ist sie keine zusätzliche Angriffsfläche.
+- MikOS Cockpit läuft als der angemeldete Benutzer, ohne setuid und ohne Hintergrunddienst mit
+  Systemrechten. Was die App im Benutzerordner ändert, könnte der Benutzer auch selbst ändern –
+  dort ist sie keine zusätzliche Angriffsfläche.
 - Ein Programm, das schon als dieser Benutzer läuft, kann ohnehin alles, was die App kann
   (Plasma per Skript steuern, Einstellungen schreiben). Davor schützt die App nicht und muss es
   nicht.
 - Geschützt werden muss: **das System** (alles, was Verwalterrechte braucht) und der Benutzer vor
-  **fremden Dateien**, die er hereinholt (Theme-Archive, Theme-Dateien, Bilder).
+  **fremden Dateien**, die er hereinholt (Theme-Archive, Theme-Dateien, Bilder, AppImages).
+- Eine eigene Netzverbindung baut die App nur an den Stellen auf, die unter
+  [Fremde Dateien und Downloads](#fremde-dateien-und-downloads) aufgezählt sind – immer über
+  `curl` oder das jeweilige Systemwerkzeug, nie über eigenen Netzwerk-Code.
 
-## Wo Systemrechte gebraucht werden
+## Rechte: Systemänderungen über Polkit
 
-Nur an diesen Stellen, jeweils über `pkexec` mit fest eingebautem Programm. Das System fragt nach
-dem Passwort eines Verwalters; die App selbst sieht es nie. Einzige Ausnahme ohne Passwort ist das
-Werkzeug, das nur die Liste der Snapshots liest.
+MikOS Cockpit läuft ohne setuid und ohne Hintergrunddienst mit Systemrechten. Systemrechte gibt es
+nur an den folgenden Stellen, jeweils über `pkexec` mit fest eingebautem Programm. Das System fragt
+nach dem Passwort eines Verwalters; die App selbst sieht es nie. Ohne Passwort laufen nur die
+beiden Werkzeuge, die ausschließlich lesen (Liste der Snapshots, Bootmenü). Firmware-Updates
+laufen nicht über `pkexec` – siehe [Firmware](#firmware).
 
 | Stelle | Aufruf | Geprüft wird |
 |---|---|---|
@@ -34,6 +68,25 @@ Werkzeug, das nur die Liste der Snapshots liest.
 
 `pacman` wird nie über die Shell aufgerufen; alle Befehle laufen mit getrennten Argumenten
 (`std::process::Command`), ohne Eingabe (stdin geschlossen).
+
+**Die Polkit-Regeln** (`org.mikos.cockpit.policy`, `org.mikos.sddm-hintergrund`):
+
+| Regel | Gilt für | Abfrage |
+|---|---|---|
+| `org.mikos.cockpit.system` | `system-aendern` | Passwort eines Verwalters, gilt einige Minuten weiter (`auth_admin_keep`) |
+| `org.mikos.cockpit.snapshots` | `snapshots-lesen` | keine – nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`, sonst `no`) |
+| `org.mikos.cockpit.bootmenue` | `bootmenue-lesen` | keine – wie oben |
+| `org.mikos.sddm-hintergrund` | `sddm-hintergrund` | Passwort eines Verwalters (`auth_admin_keep`) |
+
+Jede Regel nennt genau ein Programm mit festem Pfad. Die Befehle von `system-aendern` sind eine
+feste Liste (Stand 0.35.1): `verwaiste`, `zwischenspeicher`, `aufraeumen-timer`,
+`kernel-installieren`, `kernel-entfernen`, `standard-kernel`, `bootmenue-eintragen`,
+`liquorix-einbinden`, `liquorix-entfernen`, `quelle-einbinden`, `quelle-entfernen`,
+`software-installieren`, `software-entfernen`, `hardware-einrichten`, `drucken-einrichten`,
+`drucker-einrichten`, `drucker-entfernen`, `vela-installieren`, `vela-entfernen`, `energie`,
+`ladegrenze`, `vollladen`, `aktualisieren`, `snapshot-anlegen`, `snapshots-loeschen`,
+`snapshots-aufraeumen`. Alles andere lehnt das Werkzeug ab; zu jedem Befehl prüft es Zahl und Form
+der Argumente.
 
 ### Das Werkzeug `sddm-hintergrund` (läuft als root)
 
@@ -49,7 +102,260 @@ Werkzeug, das nur die Liste der Snapshots liest.
   `set -euo pipefail`, festen Pfaden und einer Zwischendatei, die bei jedem Abbruch entfernt wird.
 - Beim Entfernen des Pakets räumt `mikos-sddm.install` beides wieder weg.
 
-## Fremde Dateien
+## Paketverwaltung
+
+Pakete installiert, entfernt und aktualisiert nur `system-aendern` – mit `pacman` und
+`flatpak --system`, nie mit einem AUR-Helfer. Gelesen wird ohne Sonderrechte.
+
+### Aktualisieren (0.17)
+
+- **Aktualisieren** ist dasselbe wie `sudo pacman -Syu`, mit `--noconfirm`: Rückfragen von pacman
+  werden mit ihrer Vorgabe beantwortet. Bei einem Paketkonflikt ist die Vorgabe „nein“ – pacman
+  bricht dann ab, ohne etwas zu ändern. Ersetzungen (`replaces`) nimmt es an, wie es die
+  Paketquellen vorsehen. Die Flatpak-Apps des Systems aktualisiert das Werkzeug danach, die des
+  Benutzers die App selbst, ohne Verwalterrechte. Die Liste in der Rückfrage stammt aus der Suche;
+  was in der Zwischenzeit dazukommt, wird mit aktualisiert (das sagt die Rückfrage).
+
+### Reiter Software (0.22)
+
+- **Gelesen** wird ohne Sonderrechte: App-Daten aus Dateien, `pacman -Sl`, `flatpak list`.
+  Bildschirmfotos lädt die App-Seite von den Adressen in den App-Daten (nur `https://`), erst
+  wenn eine App geöffnet wird.
+- **Geändert** wird nur über `system-aendern software-installieren|software-entfernen`. Das
+  Werkzeug nimmt ausschließlich `paket:NAME` und `flatpak:KENNUNG` an, prüft die Schreibweise,
+  verlangt, dass ein Paket in einer eingebundenen Paketquelle steht, und installiert Flatpaks nur
+  von der Quelle `flathub` des Systems. Vor Paketen entsteht ein Snapshot.
+- **Entfernen:** Nähme `pacman -Rs` ein Paket aus der Schutzliste mit (Kernel, Grundsystem,
+  Plasma-Kern, alles `mikos-*`), lehnt das Werkzeug ab.
+- **Nicht dabei:** AUR (Bauanleitungen von Nutzern als root bauen), Installieren von GitHub.
+  Chaotic-AUR erscheint nur, wenn es unter Paketquellen eingebunden wurde, und ist als inoffiziell
+  markiert – auch im Plan vor dem Installieren.
+
+### Paketquellen
+
+MikOS bringt neben den Quellen von Arch nur die eigene mit (`[mikos]`, siehe
+[Bewusst offen](#bewusst-offen)). Drei weitere lassen sich auf Wunsch einbinden – jede mit Rückfrage,
+Snapshot davor und einem Rückweg.
+
+**multilib (0.20).** Eine Quelle von Arch Linux selbst (32-Bit-Pakete), mit den Schlüsseln von Arch
+geprüft – kein neuer Schlüssel, kein fremder Anbieter. Das Werkzeug trägt einen markierten
+Abschnitt am Ende von pacman.conf ein und lädt vorher nur diese eine Paketliste.
+
+**Chaotic-AUR (0.19).**
+Als Vorgabe hat MikOS Chaotic-AUR verworfen (12.12.); seit dem 13.12. lässt es sich auf Mikes
+Wunsch über die Seite System einbinden. Es gilt dasselbe wie bei Liquorix unten, mit diesen
+Unterschieden:
+
+- **Mehr Vertrauen nötig:** Die Pakete baut ein Automat aus Bauanleitungen des AUR, die jeder
+  Nutzer einstellen kann. Das Paket chaotic-keyring bringt die Schlüssel mehrerer Betreuer mit;
+  pacman vertraut ihnen danach für Pakete aller Quellen. Das steht in der Rückfrage.
+- **Fester Fingerabdruck** des Primärschlüssels `EF925EA60F33D0CB85C44AD13056513887B78AEB`
+  (`3056513887B78AEB`, wie aur.chaotic.cx ihn nennt). Mit ihm müssen chaotic-keyring und
+  chaotic-mirrorlist signiert sein – das Werkzeug installiert sie mit einer eigenen kurzen
+  pacman-Konfiguration, die Signaturen auch für geladene Paketdateien verlangt.
+- **Erst prüfen, dann eintragen:** Der Abschnitt kommt erst in pacman.conf, wenn sich die
+  Paketliste der Quelle laden ließ – eine tote Quelle bräche sonst jede Aktualisierung ab.
+- **Rückweg:** „Austragen“ entfernt Abschnitt, Paketliste, die beiden Pakete und den selbst
+  geholten Schlüssel. Daraus installierte Pakete bleiben und veralten; das Werkzeug nennt sie.
+  Die übrigen Schlüssel aus chaotic-keyring bleiben im Schlüsselbund von pacman, ohne die Quelle
+  haben sie nichts mehr zu beglaubigen.
+
+**Liquorix (0.14).**
+Mike hat am 10.12. entschieden, den Liquorix-Kernel anzubieten, obwohl es ihn nur aus der eigenen
+Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
+
+- **Der Schlüssel gilt für alles.** pacman unterscheidet bei vertrauten Schlüsseln nicht nach
+  Quellen: Ein lokal signierter Schlüssel könnte Pakete jeder Quelle beglaubigen. Wer den Schlüssel
+  von Liquorix kontrolliert, hätte damit Zugang zum System – das steht so in der Rückfrage.
+- **Fester Fingerabdruck** `C5ADB4F3FEBBCE27A3E54D7D9AE4078033F8024D` (der Schlüssel, den
+  liquorix.net in seinem Installationsskript nennt, `9AE4078033F8024D`; abgeglichen mit
+  keys.openpgp.org und mit dem Namen, den die Probe vom Schlüsselserver bekommt). Geholt wird nach
+  dem vollen Fingerabdruck; signiert wird nur genau dieser Schlüssel.
+- **Ans Ende** von `/etc/pacman.conf`, nach allen anderen Quellen, mit `SigLevel = Required
+  DatabaseOptional`: Pakete müssen signiert sein; gleichnamige Pakete anderer Quellen gehen vor.
+- **Keine halbe Aktualisierung:** Beim Eintragen lädt das Werkzeug nur die Paketliste von
+  liquorix.net (eigene kurze pacman-Konfiguration), nicht alle Listen.
+- **Rückweg:** Mit dem Kernel trägt das Werkzeug Quelle und Schlüssel wieder aus – den Schlüssel
+  nur, wenn es ihn selbst geholt hat (`/var/lib/mikos-cockpit/liquorix-schluessel`). Eine von Hand
+  eingetragene Quelle fasst es nicht an.
+- Vor dem Eintragen legt das Werkzeug selbst einen Snapshot an (Quelle und Schlüssel sind keine
+  Paketvorgänge, snap-pac sähe sie nicht).
+
+### Kernel, Treiber, Aufräumen (0.13, 0.18)
+
+- **Zwischenspeicher ohne Snapshot:** Ein Snapshot hielte die gelöschten Paketdateien fest und
+  machte keinen Platz frei; die Dateien lädt pacman bei Bedarf neu.
+- **Verwaiste Pakete mit `pacman -R`**, nicht `-Rns`: entfernt wird genau, was in der Rückfrage
+  steht; geänderte Einstellungsdateien bleiben als `.pacsave`.
+- **Kernel mit `pacman -S --needed`**, ohne `-y`: Sind die Paketlisten veraltet, schlägt das Laden
+  fehl, statt eine halbe Aktualisierung zu machen.
+- **Treiber ohne chwd** (Arch, 0.18): Die App nennt je Grafikkarte feste Pakete aus den
+  Paketquellen von Arch; das Werkzeug installiert nur Pakete aus derselben festen Liste. Ein
+  Treiber wird nicht gewechselt (etwa NVIDIA von fertigen Modulen auf DKMS) – das bleibt Handarbeit.
+- **Fingerabdruck für sudo** (0.18, 0.20): `pam_fprintd` steht als `sufficient` vor den übrigen
+  auth-Zeilen von `/etc/pam.d/sudo` (Kopie davor unter `/var/lib/mikos-cockpit`); `timeout=10`
+  verkürzt nur die Wartezeit bis zur Passwortfrage.
+
+### Vela (0.16)
+
+- **Ein Paket, fest benannt.** `vela-installieren` und `vela-entfernen` nehmen keine Argumente; das
+  Werkzeug installiert nur `mikos-vela` aus den eingetragenen Paketquellen (`pacman -S --needed`,
+  ohne `-y`) und entfernt es mit `pacman -Rs` – genau die Pakete, die die Rückfrage nennt
+  (`pacman -Rsp`). Snapshot davor wie bei allen Paketvorgängen.
+- **Voraussetzungen prüft die Seite, nicht das Werkzeug.** Prozessor, Grafik und Kernel liest die
+  App ohne Verwalterrechte (`/proc/cpuinfo`, `vulkaninfo`, `/proc/sys/kernel/osrelease`) und sperrt
+  den Knopf. Wer das Werkzeug von Hand mit Passwort aufruft, kann Vela auch ohne sie installieren –
+  das schadet nichts außer einer Sitzung, die nicht startet; Plasma bleibt unberührt.
+- **Nicht im Betrieb entfernen:** Läuft `vela-compositor` (irgendein Benutzer ist in Vela
+  angemeldet), lehnt das Werkzeug das Entfernen ab.
+- **Vela ist fremder Code in Beta**, gebaut aus dem Fork `erebus04/vela` (Stand des Originals plus
+  eigener Branches, siehe `packages/mikos-vela`). Velas eigener Update-Dienst ist abgeschaltet;
+  Updates kommen nur über die MikOS-Paketquelle. Die Einstellungen in `~/.config/vela` bleiben beim
+  Entfernen (gehören dem Benutzer).
+
+## Bootmenü und Snapshots
+
+### Bootmenü (0.17)
+
+- **Das Bootmenü schreibt nicht die App.** Einträge legen die Limine-Werkzeuge an
+  (`limine-mkinitcpio`, `limine-update`); das Werkzeug ändert von Hand nur zwei Einstellungen oben
+  in limine.conf (`default_entry: 2`, `remember_last_entry: no`) und eine Zeile in
+  /etc/default/limine (`BOOT_ORDER`). Kernel-Parameter (`KERNEL_CMDLINE`) fasst es nicht an.
+- **Die EFI-Partition erfasst kein Snapshot.** Deshalb vorher eine Kopie von limine.conf und
+  /etc/default/limine unter /var/lib/mikos-cockpit (und ein Snapshot für /etc). Nach dem Eintragen
+  prüft das Werkzeug, ob der gewählte Kernel oben steht und die Einstellungen stimmen; sonst stellt
+  es BOOT_ORDER und die beiden Zeilen wieder her und lässt `limine-update` das Menü neu schreiben.
+  Eine alte limine.conf kopiert es bewusst nicht zurück: Sie enthält Prüfsummen (BLAKE2) der
+  Kernel und Initramfs-Dateien, die nach dem Neubau nicht mehr passen.
+- **Prüfsumme der limine.conf im Startprogramm** (`ENABLE_ENROLL_LIMINE_CONFIG=yes`, Secure Boot):
+  Dann startet Limine nach einer Änderung von Hand nicht mehr, wenn die Prüfsumme nicht neu
+  eingetragen wird. Das Werkzeug ändert das Bootmenü in diesem Fall gar nicht.
+- **Aufbau des Menüs:** `default_entry: 2` zählt nur dann den ersten Kernel, wenn oben der
+  aufgeklappte Eintrag des Systems steht (`/+MikOS`) – so legt CachyOS das Menü an. Ist es anders
+  (etwa ein Windows-Eintrag oben), ändert das Werkzeug nichts.
+
+### Snapshots (0.30)
+
+- **Lesen ohne Passwort, ändern mit.** Die Liste kommt wie bisher über `snapshots-lesen` (nur
+  lesen). Anlegen, Löschen und Aufräumen sind drei fest eingebaute Befehle von `system-aendern`
+  (`snapshot-anlegen`, `snapshots-loeschen`, `snapshots-aufraeumen`) – erst die Rückfrage mit
+  allem, was geschieht, dann das Passwort.
+- **Eingaben prüft das Werkzeug selbst.** Die Beschreibung: eine Zeile, höchstens 80 Zeichen,
+  nur Buchstaben, Ziffern, Leerzeichen und `. , : ; ( ) _ + - / # ! ?`, nicht mit `-` beginnend;
+  sie geht als ein Argument an snapper, nie durch eine Shell. Nummern: nur Ziffern, und nur
+  solche, die snapper gerade nennt.
+- **Kein Snapshot vor dem Löschen von Snapshots** – er hielte genau das fest, was weg soll. Die
+  Rückfrage sagt, dass Gelöschtes nicht zurückkommt, und warnt, wenn danach keiner mehr da wäre.
+  „Vorher“ und „nachher“ eines Paketvorgangs werden zusammen gelöscht.
+- **Aus einem Snapshot gestartet: nichts ändern.** Läuft das System aus einem Snapshot (Kernel-Zeile
+  `rootflags=subvol=…/<Nummer>/snapshot`), lehnen App und Werkzeug alle drei Befehle ab und
+  zeigen stattdessen den Hinweis zum Wiederherstellen.
+- **Zurückgehen macht das Werkzeug von Limine.** „Wiederherstellen“ startet
+  `/usr/bin/limine-snapper-restore` (fester Pfad, ohne Argumente, mit den Rechten des Benutzers).
+  Es fragt selbst nach Snapshot, Bestätigung und Passwort, stellt auch die passenden Kernel auf
+  der EFI-Partition wieder her und sichert vorher den jetzigen Stand. MikOS Cockpit baut das
+  nicht nach – ein zweiter Weg an derselben Stelle wäre eine zweite Fehlerquelle.
+
+Dass der Start aus einem Snapshot wirklich funktioniert, prüft die Start-Probe in `mikos-repo`
+(`scripts/test-installation.sh` mit `MIKOS_SNAPSHOT=1`, auch mit verschlüsselter Platte) bei jeder
+Änderung an den Boot-Paketen und vor jedem ISO: zwei Snapshots, dazwischen eine erkennbare
+Änderung, Start aus dem älteren über das Bootmenü, danach wieder ein gewöhnlicher Start.
+
+## Firmware
+
+**Firmware-Updates (System › Updates, seit 0.35).** Gesucht wird mit `fwupdmgr refresh` und
+`fwupdmgr get-updates --json` – ohne Verwalterrechte, ändert nichts. Eingespielt wird mit dem festen
+Befehl `fwupdmgr update --assume-yes --no-reboot-check`: keine Angabe kommt aus der Oberfläche oder
+aus einer Datei, eine Auswahl einzelner Geräte gibt es bewusst nicht. Anders als die übrigen
+Eingriffe läuft das **nicht** über `system-aendern` und `pkexec`: Die Rechte prüft der Dienst fwupd
+selbst (seine eigene Polkit-Abfrage), MikOS Cockpit startet nur den Befehl als Benutzer. Einen
+Snapshot davor gibt es nicht, weil Firmware nicht im Dateisystem liegt – ein Snapshot könnte sie
+nicht zurückholen. Dafür zeigt die Rückfrage jedes Gerät mit alter und neuer Fassung und warnt vor
+dem Ausschalten. Den Neustart macht der Benutzer selbst. Was die Firmware taugt, verantwortet der
+Hersteller; fwupd prüft die Signaturen des Linux Vendor Firmware Service.
+
+## Firewall
+
+Eine Verwaltung der Firewall hat MikOS Cockpit nicht – es zeigt ihren Zustand an.
+
+- **Einrichtung (0.20):** `ufw`, einmal von `mikos-apply` eingeschaltet – eingehend gesperrt,
+  ausgehend erlaubt (Vorgabe von ufw). mDNS (Drucker- und Gerätesuche) lässt ufw durch. Danach fasst
+  MikOS die Einstellung nicht mehr an; abschalten: `sudo ufw disable`.
+- **Anzeige (Startseite, seit 0.35):** Nur lesend und aus Dateien (`/etc/ufw/ufw.conf`, Verknüpfungen unter
+  `/etc/systemd/system/*.wants`); kein Programm wird gestartet. Gezeigt wird deshalb, was beim Start
+  des Systems gilt – ob gerade Regeln geladen sind, ließe sich nur mit Verwalterrechten fragen. Die
+  Kachel öffnet die Firewall-Seite der Systemeinstellungen; MikOS Cockpit selbst ändert an der
+  Firewall nichts.
+
+## AppImages
+
+### Grundsätze (seit 0.28)
+
+- **Keine Verwalterrechte.** Alles liegt im Ordner des Benutzers (`~/Applications`, Starter unter
+  `~/.local/share/applications`); `pkexec` und `system-aendern` kommen nicht vor.
+- **Ansehen ohne Starten.** Name, Symbol und Fassung liest `unsquashfs` aus dem AppImage (nur
+  Starter und Bilder, in einen eigenen Ordner unter `~/.cache`); Verweise, die aus diesem Ordner
+  hinauszeigen, und Dateien über 4 MiB werden nicht angefasst. Das AppImage selbst wird dabei
+  nicht ausgeführt.
+- **Herkunft.** Geladen wird nur von `https://github.com/<besitzer>/<projekt>/releases/download/…`
+  des eingetragenen Projekts, über `curl` mit `--proto =https --proto-redir =https`. Geprüft
+  werden die Größe und, wo GitHub sie nennt, die SHA-256-Summe laut Release sowie dass es eine
+  ELF-Datei ist. **Der Inhalt wird nicht geprüft:** GitHub-Releases sind nicht signiert, und ein
+  AppImage läuft ohne Sandbox mit den Rechten des Benutzers. Die Seite sagt das.
+- **Starter.** Werte aus dem AppImage kommen einzeilig und ohne Steuerzeichen in den Starter; die
+  Zeile `Exec=` enthält nur den Pfad der Datei (maskiert nach der Desktop-Entry-Spezifikation),
+  nie etwas aus dem AppImage. Dateinamen in `~/Applications` bestehen aus Buchstaben, Ziffern und
+  `._-+`.
+- **Löschen.** Entfernt werden nur Dateien, die unmittelbar in `~/Applications` liegen und keine
+  Verweise sind; alles andere bleibt und wird genannt.
+
+### Quellen (seit 0.31)
+
+- **Fünf Arten von Quellen:** GitHub (wie bisher), GitLab (gitlab.com oder ein genannter Server),
+  Codeberg/Gitea/Forgejo, die feste Adresse einer `.zsync`-Datei und die feste Adresse der
+  AppImage-Datei selbst. Gefragt wird ohne Anmeldung, nur über https (auch bei Weiterleitungen);
+  Adressen mit Anmeldedaten, Port, Leer- oder Sonderzeichen nimmt die App nicht an.
+- **Dateien nur vom Dienst selbst.** Bei GitHub nur aus dem Release des Projekts, bei Gitea und
+  GitLab nur Dateien auf demselben Server. Verweise eines GitLab-Releases auf fremde Server
+  zählen nicht – dafür ist die feste Adresse da, die der Benutzer dann bewusst einträgt.
+- **Wie viel geprüft wird, hängt von der Quelle ab** – und die App sagt es vor dem Laden und danach:
+  GitHub Größe und SHA-256; `.zsync` Größe und SHA-1 (die Prüfsumme kommt vom selben Server wie
+  die Datei: Sie schützt vor kaputten Downloads, nicht vor einem übernommenen Server); Gitea nur
+  die Größe; GitLab und feste Adressen ohne Längenangabe nichts.
+- **„Neuer“ bei festen Adressen:** bei `.zsync` die Prüfsumme aus der Datei; bei einer
+  AppImage-Adresse die Angaben des Servers (ETag, sonst Änderungsdatum und Länge). Macht der Server
+  keine Angaben, meldet die App nie ein Update.
+- **Eine eingebettete zsync-Adresse** (aus dem AppImage) wird wie jede eingebettete Quelle
+  angezeigt, bevor die Datei aufgenommen wird; über http lehnt die App sie ab.
+
+### Robustheit (seit 0.35.1)
+
+- **Beschädigte Dateien.** Der Kopf einer ELF-Datei wird mit geprüfter Arithmetik gelesen; eine
+  abgeschnittene oder unsinnige Datei führt zu einer Meldung, nicht zu einem Absturz.
+- **Auspacken in Grenzen.** Bevor `unsquashfs` Starter und Bilder herausholt, listet die App den
+  Inhalt und packt nur aus, wenn es höchstens 200 Dateien und zusammen höchstens 64 MiB sind – ein
+  AppImage, das Millionen passender Dateien enthält, füllt so nicht den Benutzerordner.
+- **Ersetzen lässt sich zurücknehmen.** Beim Aktualisieren und beim Aufnehmen wird die vorige
+  Datei erst beiseitegelegt und erst gelöscht, wenn die neue liegt und der Eintrag gespeichert ist.
+  Scheitert ein Schritt, steht alles wie zuvor; halbe Kopien bleiben nicht liegen. Tests stellen
+  beide Fälle nach.
+- **Downloads.** `curl` bricht ab, wenn eine Minute lang weniger als 1 KiB je Sekunde kommt; die
+  Datei darf höchstens 4 GiB groß und nicht leer sein. Die Meldung nennt den Grund (kein Netz,
+  Zeitüberschreitung, Zertifikat, zu groß, abgebrochen).
+
+## Fremde Dateien und Downloads
+
+**Was MikOS Cockpit aus dem Netz holt** – vollständig:
+
+| Was | Wie | Wann |
+|---|---|---|
+| Paketlisten und Pakete | `pacman`, `checkupdates`, `flatpak` – mit deren eigener Prüfung | auf Knopfdruck; der Update-Hinweis sucht alle sechs Stunden |
+| Bildschirmfotos im Reiter Software | Adressen aus den App-Daten, nur `https://` | wenn eine App geöffnet wird |
+| AppImages und die Angaben ihrer Quellen | `curl`, nur https (auch bei Weiterleitungen) | auf Knopfdruck; der Update-Hinweis fragt die Quellen |
+| Firmware-Verzeichnis und Firmware | `fwupdmgr` (Linux Vendor Firmware Service, signiert) | auf Knopfdruck, mit der Suche nach Aktualisierungen |
+| Schlüssel für Liquorix und Chaotic-AUR | `pacman-key`, nach festem Fingerabdruck | beim Einbinden der Quelle |
+
+Themes aus dem KDE-Store lädt die App bewusst nicht (sie können Code mitbringen).
 
 **Theme-Dateien (`.json`) und Profile.** Werte werden geprüft, bevor sie an ein Werkzeug gehen:
 Namen dürfen nicht mit `-` beginnen (sonst könnten sie als Option gelesen werden) und keine
@@ -83,12 +389,43 @@ unverändert. Für den Anmeldebildschirm siehe oben.
 als Code, und werden als Letztes eingesetzt (siehe unten). Die Skripte der Layouts sind fest
 eingebaut; das Symbol des Starters aus den Vorgaben darf nur Buchstaben, Ziffern und `-_.` haben.
 
-## Kleinere Punkte
+## Zugriffe aufs Dateisystem
+
+**Lesen.**
 
 - Die Seite **System** (0.12) liest nur: `/proc`, `/sys` (seit 0.18 auch USB-Geräte, geladene Module, Gehäuseart), `/usr/lib/modules`, (bis 0.17 `/var/lib/chwd`), das Kernel-Protokoll dieses Starts (`journalctl -k -b`, nur wenn der Benutzer es lesen darf; seit 0.18),
   den Paket-Zwischenspeicher, `/var/log/pacman.log` (vom Ende höchstens 8 MB), dazu `pacman -Q`,
   `-Qdtq`, `-Qi` und `snapper list` (nur wenn der Benutzer darf). `checkupdates` läuft nur auf
   Knopfdruck; es lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System.
+- Der Reiter Software merkt sich die gelesenen App-Daten unter `~/.cache/mikos-cockpit/software`
+  (seit 0.34; gilt nur, solange Fassung der App, Größe und Zeitstempel der Quelldatei passen). Der
+  Ordner gehört dem Benutzer; ein unbrauchbarer Inhalt führt nur dazu, dass frisch gelesen wird.
+
+**Schreiben.** Als Benutzer nur im Benutzerordner: Einstellungen von Plasma (über deren Werkzeuge),
+eigene Themes, Profile und Layouts unter `~/.local/share/mikos-cockpit`, AppImages unter
+`~/Applications` mit Startern unter `~/.local/share/applications`, Zwischenspeicher unter `~/.cache`.
+
+- Eigene Dateien (Themes, Profile, Layouts) und die zurückgespielten Leisten-Dateien schreibt die
+  App erst unter einem vorläufigen Namen und benennt sie dann um; neue Einträge entstehen in einem
+  Arbeitsordner. Ein Abbruch hinterlässt so keine halb geschriebene Datei. Verknüpfungen und
+  Dateirechte bleiben dabei erhalten.
+- **Geänderte Vorgaben (Startseite, seit 0.35).** MikOS Cockpit merkt sich je Benutzer die zuletzt gesehenen
+  Vorgaben (`~/.local/share/mikos-cockpit/vorgaben-gesehen.conf`, nur Namen von Themes). Die Datei
+  gehört dem Benutzer; wer sie ändert, erreicht höchstens, dass eine Frage erscheint oder ausbleibt.
+  Umgestellt wird nur nach „Übernehmen“, nur für Einstellungen, die noch auf der alten Vorgabe
+  stehen, und über dieselben Werkzeuge wie auf der Theme-Seite; die neuen Werte stammen aus der
+  Vorgaben-Datei des Pakets `mikos-settings`, nicht aus der gemerkten Datei.
+- Der Bericht für die Fehlersuche (`--report`, „Bericht kopieren“) enthält keine Pfade aus dem
+  Benutzerordner.
+
+**Als root** schreiben nur die Werkzeuge, und nur an festen Orten: was `pacman` und `flatpak`
+installieren, markierte Abschnitte in `/etc/pacman.conf`, `/etc/tlp.d/50-mikos-cockpit.conf`, die
+Zeile `hosts:` in `/etc/nsswitch.conf`, zwei Einstellungen in `limine.conf` und eine Zeile in
+`/etc/default/limine`, `/etc/pam.d/sudo` (Fingerabdruck), Kopien und Merker unter
+`/var/lib/mikos-cockpit`; `sddm-hintergrund` unter `/var/lib/mikos-sddm` und im Theme-Ordner.
+
+**Schalter für Tests.**
+
 - Umgebungsvariablen für Tests (`MIKOS_COCKPIT_DEFAULTS`, `MIKOS_COCKPIT_CHANGE_ICONS`,
   `MIKOS_COCKPIT_SYSTEM_ROOT`, `MIKOS_COCKPIT_SELFTEST_*`) wirken nur für den Benutzer, der sie
   setzt, und führen zu keinem Recht, das er nicht schon hat. Die Selbsttest-Abläufe laufen nur
@@ -98,103 +435,8 @@ eingebaut; das Symbol des Starters aus den Vorgaben darf nur Buchstaben, Ziffern
 - `system-aendern` kennt einen Testschalter (`MIKOS_COCKPIT_OHNE_SNAPSHOT=1`, für die Probe im
   Container ohne Btrfs). Er wirkt nur, wenn das Werkzeug **nicht** über pkexec läuft – also nur für
   root selbst; pkexec gibt solche Variablen ohnehin nicht weiter.
-- Der Bericht für die Fehlersuche (`--report`, „Bericht kopieren“) enthält keine Pfade aus dem
-  Benutzerordner.
-- Eigene Dateien (Themes, Profile, Layouts) und die zurückgespielten Leisten-Dateien schreibt die
-  App erst unter einem vorläufigen Namen und benennt sie dann um; neue Einträge entstehen in einem
-  Arbeitsordner. Ein Abbruch hinterlässt so keine halb geschriebene Datei. Verknüpfungen und
-  Dateirechte bleiben dabei erhalten.
 
-## Rust-Bausteine
-
-`cargo audit` (RustSec-Datenbank, 10.12.2026): 65 Bausteine, keine bekannte Sicherheitslücke,
-keine Warnung (nicht mehr gepflegt, zurückgezogen). Dependabot meldet neue Lücken und schlägt
-Aktualisierungen vor ([DEPENDABOT.md](DEPENDABOT.md)); beim Paketbau sind die Fassungen durch
-`Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau ab.
-
-## Bewusst offen
-
-- **Pakete sind nicht signiert** (`SigLevel = Optional TrustAll` für die MikOS-Quelle, Übertragung
-  über HTTPS von GitHub). Wer die Releases von `mikos-repo` verändern kann, kann Pakete
-  austauschen. Steht als „Später: Pakete signieren“ in [STAND.md](STAND.md).
-- **`auth_admin_keep`** beim Anmeldebildschirm: Nach einer Anmeldung als Verwalter darf
-  dasselbe Programm das Werkzeug einige Minuten lang ohne erneute Abfrage aufrufen. Das Werkzeug
-  kann nur ein Bild setzen oder zurücksetzen.
-- **Programme, die Theme-Dateien lesen** (Qt für SVG, GTK für CSS), können selbst Fehler haben.
-  Theme-Archive deshalb nur aus Quellen einspielen, denen man traut – wie bei jedem Theme aus dem
-  Netz. Themes aus dem KDE-Store lädt die App bewusst nicht (sie können Code mitbringen).
-- **`LAYOUT_COMMAND` und `APPLY_COMMAND`** aus den Vorgaben werden ausgeführt. Die Vorgaben-Datei
-  gehört root (`/usr/share/mikos/defaults.conf`); eine andere über `MIKOS_COCKPIT_DEFAULTS`
-  betrifft nur den, der sie setzt.
-
-## Chaotic-AUR: zusätzliche Paketquelle auf Wunsch (0.19)
-
-Als Vorgabe hat MikOS Chaotic-AUR verworfen (12.12.); seit dem 13.12. lässt es sich auf Mikes
-Wunsch über die Seite System einbinden. Es gilt dasselbe wie bei Liquorix unten, mit diesen
-Unterschieden:
-
-- **Mehr Vertrauen nötig:** Die Pakete baut ein Automat aus Bauanleitungen des AUR, die jeder
-  Nutzer einstellen kann. Das Paket chaotic-keyring bringt die Schlüssel mehrerer Betreuer mit;
-  pacman vertraut ihnen danach für Pakete aller Quellen. Das steht in der Rückfrage.
-- **Fester Fingerabdruck** des Primärschlüssels `EF925EA60F33D0CB85C44AD13056513887B78AEB`
-  (`3056513887B78AEB`, wie aur.chaotic.cx ihn nennt). Mit ihm müssen chaotic-keyring und
-  chaotic-mirrorlist signiert sein – das Werkzeug installiert sie mit einer eigenen kurzen
-  pacman-Konfiguration, die Signaturen auch für geladene Paketdateien verlangt.
-- **Erst prüfen, dann eintragen:** Der Abschnitt kommt erst in pacman.conf, wenn sich die
-  Paketliste der Quelle laden ließ – eine tote Quelle bräche sonst jede Aktualisierung ab.
-- **Rückweg:** „Austragen“ entfernt Abschnitt, Paketliste, die beiden Pakete und den selbst
-  geholten Schlüssel. Daraus installierte Pakete bleiben und veralten; das Werkzeug nennt sie.
-  Die übrigen Schlüssel aus chaotic-keyring bleiben im Schlüsselbund von pacman, ohne die Quelle
-  haben sie nichts mehr zu beglaubigen.
-
-## multilib und Firewall (0.20, 13.12.)
-
-- **multilib** ist eine Quelle von Arch Linux selbst (32-Bit-Pakete), mit den Schlüsseln von Arch
-  geprüft – kein neuer Schlüssel, kein fremder Anbieter. Das Werkzeug trägt einen markierten
-  Abschnitt am Ende von pacman.conf ein und lädt vorher nur diese eine Paketliste.
-- **Firewall:** `ufw`, einmal von `mikos-apply` eingeschaltet – eingehend gesperrt, ausgehend
-  erlaubt (Vorgabe von ufw). mDNS (Drucker- und Gerätesuche) lässt ufw durch. Danach fasst MikOS
-  die Einstellung nicht mehr an; abschalten: `sudo ufw disable`.
-- **Fingerabdruck für sudo:** `timeout=10` verkürzt nur die Wartezeit bis zur Passwortfrage.
-
-## Reiter Software (0.22, 13.12.)
-
-- **Gelesen** wird ohne Sonderrechte: App-Daten aus Dateien, `pacman -Sl`, `flatpak list`.
-  Bildschirmfotos lädt die App-Seite von den Adressen in den App-Daten (nur `https://`), erst
-  wenn eine App geöffnet wird.
-- **Geändert** wird nur über `system-aendern software-installieren|software-entfernen`. Das
-  Werkzeug nimmt ausschließlich `paket:NAME` und `flatpak:KENNUNG` an, prüft die Schreibweise,
-  verlangt, dass ein Paket in einer eingebundenen Paketquelle steht, und installiert Flatpaks nur
-  von der Quelle `flathub` des Systems. Vor Paketen entsteht ein Snapshot.
-- **Entfernen:** Nähme `pacman -Rs` ein Paket aus der Schutzliste mit (Kernel, Grundsystem,
-  Plasma-Kern, alles `mikos-*`), lehnt das Werkzeug ab.
-- **Nicht dabei:** AUR (Bauanleitungen von Nutzern als root bauen), Installieren von GitHub.
-  Chaotic-AUR erscheint nur, wenn es unter Paketquellen eingebunden wurde, und ist als inoffiziell
-  markiert – auch im Plan vor dem Installieren.
-
-## Liquorix: eine fremde Paketquelle (0.14)
-
-Mike hat am 10.12. entschieden, den Liquorix-Kernel anzubieten, obwohl es ihn nur aus der eigenen
-Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
-
-- **Der Schlüssel gilt für alles.** pacman unterscheidet bei vertrauten Schlüsseln nicht nach
-  Quellen: Ein lokal signierter Schlüssel könnte Pakete jeder Quelle beglaubigen. Wer den Schlüssel
-  von Liquorix kontrolliert, hätte damit Zugang zum System – das steht so in der Rückfrage.
-- **Fester Fingerabdruck** `C5ADB4F3FEBBCE27A3E54D7D9AE4078033F8024D` (der Schlüssel, den
-  liquorix.net in seinem Installationsskript nennt, `9AE4078033F8024D`; abgeglichen mit
-  keys.openpgp.org und mit dem Namen, den die Probe vom Schlüsselserver bekommt). Geholt wird nach
-  dem vollen Fingerabdruck; signiert wird nur genau dieser Schlüssel.
-- **Ans Ende** von `/etc/pacman.conf`, nach allen anderen Quellen, mit `SigLevel = Required
-  DatabaseOptional`: Pakete müssen signiert sein; gleichnamige Pakete anderer Quellen gehen vor.
-- **Keine halbe Aktualisierung:** Beim Eintragen lädt das Werkzeug nur die Paketliste von
-  liquorix.net (eigene kurze pacman-Konfiguration), nicht alle Listen.
-- **Rückweg:** Mit dem Kernel trägt das Werkzeug Quelle und Schlüssel wieder aus – den Schlüssel
-  nur, wenn es ihn selbst geholt hat (`/var/lib/mikos-cockpit/liquorix-schluessel`). Eine von Hand
-  eingetragene Quelle fasst es nicht an.
-- Vor dem Eintragen legt das Werkzeug selbst einen Snapshot an (Quelle und Schlüssel sind keine
-  Paketvorgänge, snap-pac sähe sie nicht).
-
-## Drucker (0.15)
+## Drucker
 
 - **Was aus dem Netz kommt, ist fremd.** Name, Modell und Fähigkeiten eines Druckers stammen aus
   seiner Ankündigung im Netz (DNS-SD) – jedes Gerät im Netz kann sich als Drucker ausgeben. Die
@@ -213,97 +455,7 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   (Name, Dienste wie die Druckerfreigabe, wenn sie jemand einschaltet). Das ist bei MikOS jetzt
   vorgegeben, weil sonst kein Netzwerkdrucker gefunden wird. Freigegeben wird nichts.
 
-## Vela (0.16)
-
-- **Ein Paket, fest benannt.** `vela-installieren` und `vela-entfernen` nehmen keine Argumente; das
-  Werkzeug installiert nur `mikos-vela` aus den eingetragenen Paketquellen (`pacman -S --needed`,
-  ohne `-y`) und entfernt es mit `pacman -Rs` – genau die Pakete, die die Rückfrage nennt
-  (`pacman -Rsp`). Snapshot davor wie bei allen Paketvorgängen.
-- **Voraussetzungen prüft die Seite, nicht das Werkzeug.** Prozessor, Grafik und Kernel liest die
-  App ohne Verwalterrechte (`/proc/cpuinfo`, `vulkaninfo`, `/proc/sys/kernel/osrelease`) und sperrt
-  den Knopf. Wer das Werkzeug von Hand mit Passwort aufruft, kann Vela auch ohne sie installieren –
-  das schadet nichts außer einer Sitzung, die nicht startet; Plasma bleibt unberührt.
-- **Nicht im Betrieb entfernen:** Läuft `vela-compositor` (irgendein Benutzer ist in Vela
-  angemeldet), lehnt das Werkzeug das Entfernen ab.
-- **Vela ist fremder Code in Beta**, gebaut aus dem Fork `erebus04/vela` (Stand des Originals plus
-  eigener Branches, siehe `packages/mikos-vela`). Velas eigener Update-Dienst ist abgeschaltet;
-  Updates kommen nur über die MikOS-Paketquelle. Die Einstellungen in `~/.config/vela` bleiben beim
-  Entfernen (gehören dem Benutzer).
-
-## Aktualisieren und Bootmenü (0.17)
-
-- **Aktualisieren** ist dasselbe wie `sudo pacman -Syu`, mit `--noconfirm`: Rückfragen von pacman
-  werden mit ihrer Vorgabe beantwortet. Bei einem Paketkonflikt ist die Vorgabe „nein“ – pacman
-  bricht dann ab, ohne etwas zu ändern. Ersetzungen (`replaces`) nimmt es an, wie es die
-  Paketquellen vorsehen. Die Flatpak-Apps des Systems aktualisiert das Werkzeug danach, die des
-  Benutzers die App selbst, ohne Verwalterrechte. Die Liste in der Rückfrage stammt aus der Suche;
-  was in der Zwischenzeit dazukommt, wird mit aktualisiert (das sagt die Rückfrage).
-- **Das Bootmenü schreibt nicht die App.** Einträge legen die Limine-Werkzeuge an
-  (`limine-mkinitcpio`, `limine-update`); das Werkzeug ändert von Hand nur zwei Einstellungen oben
-  in limine.conf (`default_entry: 2`, `remember_last_entry: no`) und eine Zeile in
-  /etc/default/limine (`BOOT_ORDER`). Kernel-Parameter (`KERNEL_CMDLINE`) fasst es nicht an.
-- **Die EFI-Partition erfasst kein Snapshot.** Deshalb vorher eine Kopie von limine.conf und
-  /etc/default/limine unter /var/lib/mikos-cockpit (und ein Snapshot für /etc). Nach dem Eintragen
-  prüft das Werkzeug, ob der gewählte Kernel oben steht und die Einstellungen stimmen; sonst stellt
-  es BOOT_ORDER und die beiden Zeilen wieder her und lässt `limine-update` das Menü neu schreiben.
-  Eine alte limine.conf kopiert es bewusst nicht zurück: Sie enthält Prüfsummen (BLAKE2) der
-  Kernel und Initramfs-Dateien, die nach dem Neubau nicht mehr passen.
-- **Prüfsumme der limine.conf im Startprogramm** (`ENABLE_ENROLL_LIMINE_CONFIG=yes`, Secure Boot):
-  Dann startet Limine nach einer Änderung von Hand nicht mehr, wenn die Prüfsumme nicht neu
-  eingetragen wird. Das Werkzeug ändert das Bootmenü in diesem Fall gar nicht.
-- **Aufbau des Menüs:** `default_entry: 2` zählt nur dann den ersten Kernel, wenn oben der
-  aufgeklappte Eintrag des Systems steht (`/+MikOS`) – so legt CachyOS das Menü an. Ist es anders
-  (etwa ein Windows-Eintrag oben), ändert das Werkzeug nichts.
-
-## Bewusste Entscheidungen der System-Seite (0.13)
-
-- **Zwischenspeicher ohne Snapshot:** Ein Snapshot hielte die gelöschten Paketdateien fest und
-  machte keinen Platz frei; die Dateien lädt pacman bei Bedarf neu.
-- **Verwaiste Pakete mit `pacman -R`**, nicht `-Rns`: entfernt wird genau, was in der Rückfrage
-  steht; geänderte Einstellungsdateien bleiben als `.pacsave`.
-- **Kernel mit `pacman -S --needed`**, ohne `-y`: Sind die Paketlisten veraltet, schlägt das Laden
-  fehl, statt eine halbe Aktualisierung zu machen.
-- **Treiber ohne chwd** (Arch, 0.18): Die App nennt je Grafikkarte feste Pakete aus den
-  Paketquellen von Arch; das Werkzeug installiert nur Pakete aus derselben festen Liste. Ein
-  Treiber wird nicht gewechselt (etwa NVIDIA von fertigen Modulen auf DKMS) – das bleibt Handarbeit.
-
-## Geändert bei dieser Durchsicht (vor 0.12)
-
-- `sddm-hintergrund`: liest mit den Rechten des Aufrufers; prüft die Kopie statt der Quelle;
-  braucht `file` nicht mehr. Aufräumen beim Entfernen des Pakets.
-- Login: Werkzeug nur, wenn absolut und nur für seinen Besitzer schreibbar.
-- Theme-Archive: Größengrenze, Zeitgrenze für `tar`, Rechte vereinheitlicht; Export folgt keinen
-  Verknüpfungen aus dem Ordner des Bestandteils hinaus.
-- Die Suche nach fehlenden Paketen (`pacman -F`) läuft im Hintergrund – vorher stand das Fenster
-  einige Sekunden still.
-- Dateien werden atomar geschrieben (vorläufiger Name, dann umbenennen) – vorher direkt.
-- Skript für Wallpaper je Bildschirm und Diashow: Die Platzhalter wurden nacheinander ersetzt,
-  der Pfad des Bildes vor dem Platzhalter `LAGE`. Stand „LAGE“ in einem Pfad (etwa ein Ordner
-  „LAGEPLAN“), wurde mitten in die Zeichenkette ein Stück Code eingesetzt und das Skript
-  zerbrach. Ausführen ließ sich so nichts Fremdes (eingesetzt wurden nur Zahlen), aber das
-  Setzen schlug fehl. Jetzt kommen die Pfade als Letztes; ein Test prüft es.
-
-## AppImages (seit 0.28)
-
-- **Keine Verwalterrechte.** Alles liegt im Ordner des Benutzers (`~/Applications`, Starter unter
-  `~/.local/share/applications`); `pkexec` und `system-aendern` kommen nicht vor.
-- **Ansehen ohne Starten.** Name, Symbol und Fassung liest `unsquashfs` aus dem AppImage (nur
-  Starter und Bilder, in einen eigenen Ordner unter `~/.cache`); Verweise, die aus diesem Ordner
-  hinauszeigen, und Dateien über 4 MiB werden nicht angefasst. Das AppImage selbst wird dabei
-  nicht ausgeführt.
-- **Herkunft.** Geladen wird nur von `https://github.com/<besitzer>/<projekt>/releases/download/…`
-  des eingetragenen Projekts, über `curl` mit `--proto =https --proto-redir =https`. Geprüft
-  werden die Größe und, wo GitHub sie nennt, die SHA-256-Summe laut Release sowie dass es eine
-  ELF-Datei ist. **Der Inhalt wird nicht geprüft:** GitHub-Releases sind nicht signiert, und ein
-  AppImage läuft ohne Sandbox mit den Rechten des Benutzers. Die Seite sagt das.
-- **Starter.** Werte aus dem AppImage kommen einzeilig und ohne Steuerzeichen in den Starter; die
-  Zeile `Exec=` enthält nur den Pfad der Datei (maskiert nach der Desktop-Entry-Spezifikation),
-  nie etwas aus dem AppImage. Dateinamen in `~/Applications` bestehen aus Buchstaben, Ziffern und
-  `._-+`.
-- **Löschen.** Entfernt werden nur Dateien, die unmittelbar in `~/Applications` liegen und keine
-  Verweise sind; alles andere bleibt und wird genannt.
-
-## Update-Hinweis in der Taskleiste (seit 0.29)
+## Update-Hinweis in der Taskleiste
 
 - **Zeigt nur an.** `mikos-cockpit --hinweis` läuft mit den Rechten des Benutzers, ohne `pkexec`.
   Es installiert nichts und ändert nichts am System; ein Klick öffnet MikOS Cockpit bei
@@ -323,29 +475,9 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
 - **Von außen kommt nur Text an:** Die Zahl der Zeilen aus `checkupdates`/`flatpak` wird gezählt,
   ihr Inhalt nicht ausgeführt und nicht angezeigt.
 
-## Snapshots im Reiter System (seit 0.30)
+## Installer: verschlüsselte Platte
 
-- **Lesen ohne Passwort, ändern mit.** Die Liste kommt wie bisher über `snapshots-lesen` (nur
-  lesen). Anlegen, Löschen und Aufräumen sind drei fest eingebaute Befehle von `system-aendern`
-  (`snapshot-anlegen`, `snapshots-loeschen`, `snapshots-aufraeumen`) – erst die Rückfrage mit
-  allem, was geschieht, dann das Passwort.
-- **Eingaben prüft das Werkzeug selbst.** Die Beschreibung: eine Zeile, höchstens 80 Zeichen,
-  nur Buchstaben, Ziffern, Leerzeichen und `. , : ; ( ) _ + - / # ! ?`, nicht mit `-` beginnend;
-  sie geht als ein Argument an snapper, nie durch eine Shell. Nummern: nur Ziffern, und nur
-  solche, die snapper gerade nennt.
-- **Kein Snapshot vor dem Löschen von Snapshots** – er hielte genau das fest, was weg soll. Die
-  Rückfrage sagt, dass Gelöschtes nicht zurückkommt, und warnt, wenn danach keiner mehr da wäre.
-  „Vorher“ und „nachher“ eines Paketvorgangs werden zusammen gelöscht.
-- **Aus einem Snapshot gestartet: nichts ändern.** Läuft das System aus einem Snapshot (Kernel-Zeile
-  `rootflags=subvol=…/<Nummer>/snapshot`), lehnen App und Werkzeug alle drei Befehle ab und
-  zeigen stattdessen den Hinweis zum Wiederherstellen.
-- **Zurückgehen macht das Werkzeug von Limine.** „Wiederherstellen“ startet
-  `/usr/bin/limine-snapper-restore` (fester Pfad, ohne Argumente, mit den Rechten des Benutzers).
-  Es fragt selbst nach Snapshot, Bestätigung und Passwort, stellt auch die passenden Kernel auf
-  der EFI-Partition wieder her und sichert vorher den jetzigen Stand. MikOS Cockpit baut das
-  nicht nach – ein zweiter Weg an derselben Stelle wäre eine zweite Fehlerquelle.
-
-## Verschlüsselte Platte (Installer, seit 15.12.2026)
+Seit dem 15.12.2026 kann `mikos-installieren` die Platte verschlüsseln.
 
 - **Was verschlüsselt ist:** die Btrfs-Partition mit System und `/home` (LUKS2, Vorgaben von
   cryptsetup: AES-XTS, Argon2id). **Was nicht:** die EFI-Partition `/boot` mit Limine, Kernel und
@@ -364,47 +496,64 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
 - **Der Installer prüft vor „Fertig“**, dass die Zeile im Bootmenü (`rd.luks.name=…`) und das
   Entsperren in jeder Initramfs (Hook `sd-encrypt`) vorhanden sind.
 
-## AppImages: weitere Quellen (seit 0.31)
+## Rust-Bausteine und Bau
 
-- **Fünf Arten von Quellen:** GitHub (wie bisher), GitLab (gitlab.com oder ein genannter Server),
-  Codeberg/Gitea/Forgejo, die feste Adresse einer `.zsync`-Datei und die feste Adresse der
-  AppImage-Datei selbst. Gefragt wird ohne Anmeldung, nur über https (auch bei Weiterleitungen);
-  Adressen mit Anmeldedaten, Port, Leer- oder Sonderzeichen nimmt die App nicht an.
-- **Dateien nur vom Dienst selbst.** Bei GitHub nur aus dem Release des Projekts, bei Gitea und
-  GitLab nur Dateien auf demselben Server. Verweise eines GitLab-Releases auf fremde Server
-  zählen nicht – dafür ist die feste Adresse da, die der Benutzer dann bewusst einträgt.
-- **Wie viel geprüft wird, hängt von der Quelle ab** – und die App sagt es vor dem Laden und danach:
-  GitHub Größe und SHA-256; `.zsync` Größe und SHA-1 (die Prüfsumme kommt vom selben Server wie
-  die Datei: Sie schützt vor kaputten Downloads, nicht vor einem übernommenen Server); Gitea nur
-  die Größe; GitLab und feste Adressen ohne Längenangabe nichts.
-- **„Neuer“ bei festen Adressen:** bei `.zsync` die Prüfsumme aus der Datei; bei einer
-  AppImage-Adresse die Angaben des Servers (ETag, sonst Änderungsdatum und Länge). Macht der Server
-  keine Angaben, meldet die App nie ein Update.
-- **Eine eingebettete zsync-Adresse** (aus dem AppImage) wird wie jede eingebettete Quelle
-  angezeigt, bevor die Datei aufgenommen wird; über http lehnt die App sie ab.
+**Bausteine.** `cargo audit` (RustSec-Datenbank, 16.12.2026): 71 Bausteine, keine bekannte
+Sicherheitslücke, keine Warnung (nicht mehr gepflegt, zurückgezogen). Dependabot meldet neue Lücken
+und schlägt Aktualisierungen vor ([DEPENDABOT.md](DEPENDABOT.md)); beim Paketbau sind die Fassungen
+durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau ab.
 
-## Firmware, Firewall-Anzeige, geänderte Vorgaben (seit 0.35, 16.12.2026)
+**Bau und Veröffentlichung** (Repo `mikos-repo`, seit 16.12.2026):
 
-**Firmware-Updates (System › Updates).** Gesucht wird mit `fwupdmgr refresh` und
-`fwupdmgr get-updates --json` – ohne Verwalterrechte, ändert nichts. Eingespielt wird mit dem festen
-Befehl `fwupdmgr update --assume-yes --no-reboot-check`: keine Angabe kommt aus der Oberfläche oder
-aus einer Datei, eine Auswahl einzelner Geräte gibt es bewusst nicht. Anders als die übrigen
-Eingriffe läuft das **nicht** über `system-aendern` und `pkexec`: Die Rechte prüft der Dienst fwupd
-selbst (seine eigene Polkit-Abfrage), MikOS Cockpit startet nur den Befehl als Benutzer. Einen
-Snapshot davor gibt es nicht, weil Firmware nicht im Dateisystem liegt – ein Snapshot könnte sie
-nicht zurückholen. Dafür zeigt die Rückfrage jedes Gerät mit alter und neuer Fassung und warnt vor
-dem Ausschalten. Den Neustart macht der Benutzer selbst. Was die Firmware taugt, verantwortet der
-Hersteller; fwupd prüft die Signaturen des Linux Vendor Firmware Service.
+- **Gebaut wird ohne Zugangsdaten.** Der Job, der fremden Quelltext übersetzt, hat nur Leserechte
+  und kein Token. Sein Ergebnis geht als Artefakt an einen zweiten Job, der nichts baut: Er prüft
+  Namen und Prüfsummen jeder Datei gegen die Paketdatenbank und lädt erst dann in die Vorstufe.
+- **Fester Quellstand.** Jeder Bau hält die Commits vorher fest und baut genau sie; `state.txt`
+  nennt sie. Das gilt auch für den Vela-Fork und das ISO.
+- **Erst Vorstufe, dann Paketquelle.** Übernommen wird nach bestandener Prüfung der Vorstufe
+  (Installation aller Pakete, Selbsttests; bei Boot-Paketen zusätzlich Installation und Start in
+  QEMU, auch aus einem Snapshot und mit verschlüsselter Platte). Eine veröffentlichte Datei
+  gleichen Namens mit anderem Inhalt wird nicht stillschweigend ersetzt.
+- **Ein ISO wird nur geprüft veröffentlicht:** Inhalt, Start mit UEFI, Live-System, Installation
+  und erster Start müssen bestanden sein (`scripts/iso-probe.sh`); eine Ausnahme muss beim Start
+  des Laufs verlangt werden und steht dann in der Beschreibung des Release.
 
-**Firewall (Startseite).** Nur lesend und aus Dateien (`/etc/ufw/ufw.conf`, Verknüpfungen unter
-`/etc/systemd/system/*.wants`); kein Programm wird gestartet. Gezeigt wird deshalb, was beim Start
-des Systems gilt – ob gerade Regeln geladen sind, ließe sich nur mit Verwalterrechten fragen. Die
-Kachel öffnet die Firewall-Seite der Systemeinstellungen; MikOS Cockpit selbst ändert an der
-Firewall nichts.
+## Bewusst offen
 
-**Geänderte Vorgaben (Startseite).** MikOS Cockpit merkt sich je Benutzer die zuletzt gesehenen
-Vorgaben (`~/.local/share/mikos-cockpit/vorgaben-gesehen.conf`, nur Namen von Themes). Die Datei
-gehört dem Benutzer; wer sie ändert, erreicht höchstens, dass eine Frage erscheint oder ausbleibt.
-Umgestellt wird nur nach „Übernehmen“, nur für Einstellungen, die noch auf der alten Vorgabe
-stehen, und über dieselben Werkzeuge wie auf der Theme-Seite; die neuen Werte stammen aus der
-Vorgaben-Datei des Pakets `mikos-settings`, nicht aus der gemerkten Datei.
+- **Pakete sind nicht signiert** (`SigLevel = Optional TrustAll` für die MikOS-Quelle, Übertragung
+  über HTTPS von GitHub). Wer die Releases von `mikos-repo` verändern kann, kann Pakete
+  austauschen. Steht als „Später: Pakete signieren“ in [STAND.md](STAND.md).
+- **`auth_admin_keep`** beim Anmeldebildschirm: Nach einer Anmeldung als Verwalter darf
+  dasselbe Programm das Werkzeug einige Minuten lang ohne erneute Abfrage aufrufen. Das Werkzeug
+  kann nur ein Bild setzen oder zurücksetzen.
+- **Programme, die Theme-Dateien lesen** (Qt für SVG, GTK für CSS), können selbst Fehler haben.
+  Theme-Archive deshalb nur aus Quellen einspielen, denen man traut – wie bei jedem Theme aus dem
+  Netz. Themes aus dem KDE-Store lädt die App bewusst nicht (sie können Code mitbringen).
+- **`LAYOUT_COMMAND` und `APPLY_COMMAND`** aus den Vorgaben werden ausgeführt. Die Vorgaben-Datei
+  gehört root (`/usr/share/mikos/defaults.conf`); eine andere über `MIKOS_COCKPIT_DEFAULTS`
+  betrifft nur den, der sie setzt.
+
+## Verlauf
+
+Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**16.12.2026 (0.33 bis 0.35.1).** Kvantum entfernt (ein Bestandteil weniger in Archiven); Firmware,
+Firewall-Anzeige und geänderte Vorgaben beschrieben; AppImages robuster (Grenzen beim Auspacken,
+zurücknehmbares Ersetzen); Bau ohne Zugangsdaten, fester Quellstand, verbindliche ISO-Prüfung;
+diese Datei nach Themen neu geordnet.
+
+**Vor 0.12 (erste Durchsicht).**
+
+- `sddm-hintergrund`: liest mit den Rechten des Aufrufers; prüft die Kopie statt der Quelle;
+  braucht `file` nicht mehr. Aufräumen beim Entfernen des Pakets.
+- Login: Werkzeug nur, wenn absolut und nur für seinen Besitzer schreibbar.
+- Theme-Archive: Größengrenze, Zeitgrenze für `tar`, Rechte vereinheitlicht; Export folgt keinen
+  Verknüpfungen aus dem Ordner des Bestandteils hinaus.
+- Die Suche nach fehlenden Paketen (`pacman -F`) läuft im Hintergrund – vorher stand das Fenster
+  einige Sekunden still.
+- Dateien werden atomar geschrieben (vorläufiger Name, dann umbenennen) – vorher direkt.
+- Skript für Wallpaper je Bildschirm und Diashow: Die Platzhalter wurden nacheinander ersetzt,
+  der Pfad des Bildes vor dem Platzhalter `LAGE`. Stand „LAGE“ in einem Pfad (etwa ein Ordner
+  „LAGEPLAN“), wurde mitten in die Zeichenkette ein Stück Code eingesetzt und das Skript
+  zerbrach. Ausführen ließ sich so nichts Fremdes (eingesetzt wurden nur Zahlen), aber das
+  Setzen schlug fehl. Jetzt kommen die Pfade als Letztes; ein Test prüft es.

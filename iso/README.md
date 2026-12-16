@@ -13,7 +13,7 @@ ist seit dem 14.12.2026 entfallen; sein Stand steht in der Git-Geschichte.)
 | Btrfs | Subvolumes `@`, `@home`, `@root`, `@srv`, `@cache`, `@tmp`, `@log` wie bei CachyOS; Snapper für `@` |
 | Bootmanager | Limine mit `limine-mkinitcpio-hook` und `limine-snapper-sync`: Eintrag „MikOS“ mit den Kerneln und den letzten 5 Snapshots |
 | Kernel | `linux` (Standard) und `linux-lts` (Reserve); Liquorix später über MikOS Cockpit |
-| Desktop | KDE Plasma (`plasma-meta`) mit Konsole, Dolphin, Kate, Ark, Spectacle, Gwenview, Okular u. a.; SDDM mit dem Anmeldebildschirm von MikOS |
+| Desktop | KDE Plasma (die Pakete von `plasma-meta` ohne Discover und ohne den Begrüßungsassistenten) mit Konsole, Dolphin, Kate, Ark, Spectacle, Gwenview, Okular u. a.; SDDM mit dem Anmeldebildschirm von MikOS |
 | MikOS | `mikos-desktop`, `mikos-boot` (Design, Helium, FreeCAD, Flatpak, Drucken, MikOS Cockpit; OnlyOffice und Orca Slicer von Flathub beim ersten Start), danach `mikos-apply --sddm` |
 | Hardware | `mikos-apply` richtet nach den Hardware-Regeln ein, was fehlt (Grafik, Ton, Bluetooth, Fingerabdruck …) |
 | Sprache | Deutsch, Tastatur deutsch (ohne Tottasten), Zeitzone Europe/Berlin |
@@ -21,14 +21,17 @@ ist seit dem 14.12.2026 entfallen; sein Stand steht in der Git-Geschichte.)
 
 ## Bauen
 
-Das ISO baut GitHub, aber nur auf Anforderung: unter *Actions → ISO bauen (Arch) → Run workflow*
+Das ISO baut GitHub, aber nur auf Anforderung: unter *Actions → ISO bauen → Run workflow*
 im Repo [mikos-repo](https://github.com/erebus04/mikos-repo). Das fertige ISO liegt
 dort im Release [`iso`](https://github.com/erebus04/mikos-repo/releases/tag/iso), mit
-Prüfsumme. Vorher lohnt *Actions → Installation prüfen*: Es installiert MikOS mit demselben
-Installer auf ein Platten-Abbild und startet es in QEMU.
+Prüfsumme. Veröffentlicht wird es nur geprüft: Der Lauf installiert MikOS zuerst mit demselben
+Installer auf ein Platten-Abbild und startet es (auch aus einem Snapshot und mit verschlüsselter
+Platte), baut dann das ISO und prüft es in QEMU mit UEFI – Live-System, Installation aus dem
+Live-System, erster Start. Die Einzelheiten stehen in der README von `mikos-repo`, Abschnitt „Das ISO“.
 
-Das ISO bringt keine MikOS-Pakete mit: Der Installer holt sie wie alle anderen Pakete aus dem
-Netz, aus der Paketquelle `x86_64`. Installiert wird also immer deren aktueller Stand.
+Das Live-System bringt nur die MikOS-Pakete für Aussehen und Cockpit mit (`iso/live-pakete.txt`).
+Alles für die Platte holt der Installer wie alle anderen Pakete aus dem Netz, die MikOS-Pakete aus
+der Paketquelle `x86_64`. Installiert wird also immer deren aktueller Stand.
 
 Von Hand auf einem Arch-Rechner (rund 10 GB frei, 10 bis 30 Minuten):
 

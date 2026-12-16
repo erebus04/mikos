@@ -16,9 +16,10 @@ license=('GPL-3.0-or-later' 'MIT' 'Apache-2.0' 'Zlib' 'Unicode-3.0')
 # fakeroot: braucht checkupdates (ohne base-devel fehlte es – Paketprüfung vom 15.12.2026)
 # pacman-contrib: checkupdates und paccache für die Seite „System“; polkit: deren Werkzeuge
 # vulkan-tools: vulkaninfo prüft auf der Seite Vela, ob die Grafikkarte Vulkan 1.4 kann
-# archlinux-appstream-data: App-Daten für den Reiter Software; kimageformats und libjxl: deren Symbole (JPEG XL)
+# archlinux-appstream-data: App-Daten für den Reiter Software; kimageformats und libjxl: deren Symbole (JPEG XL);
+# kimageformats auch für Bilder in AVIF und JPEG XL als Wallpaper; hicolor-icon-theme: Ordner für das Icon der App
 depends=('qt6-base' 'qt6-declarative' 'kirigami' 'qqc2-desktop-style' 'breeze-icons' 'pacman-contrib' 'fakeroot' 'polkit' 'vulkan-tools'
-         'archlinux-appstream-data' 'kimageformats' 'libjxl' 'squashfs-tools' 'curl' 'coreutils')
+         'archlinux-appstream-data' 'kimageformats' 'libjxl' 'squashfs-tools' 'curl' 'coreutils' 'hicolor-icon-theme')
 # Das Paket hieß bis 0.24 mikos-desktop-studio; pacman ersetzt es beim nächsten Update.
 provides=('mikos-desktop-studio')
 conflicts=('mikos-desktop-studio')
@@ -28,7 +29,6 @@ optdepends=(
   'kconfig: Wallpaper als Sperrbildschirm setzen (kwriteconfig6)'
   'archlinux-wallpaper: dunkle Wallpaper, die zum Theme passen'
   'qt6-imageformats: Bilder im Format WebP'
-  'kimageformats: Bilder in den Formaten AVIF und JPEG XL'
 )
 makedepends=('git' 'rust')
 # !lto: Der C++-Teil (von cxx-qt erzeugt) und der Rust-Teil werden gemeinsam gelinkt; mit den

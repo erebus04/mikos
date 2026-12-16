@@ -14,10 +14,9 @@
 #   - Am Ende der Version steht, wie oft dieser Ordner hier geändert wurde (.m5 = fünf Commits).
 #     So wird auch dann neu gebaut, wenn sich nur am Paket etwas ändert und nicht an Vela.
 #     (pkgrel taugt dafür nicht: makepkg setzt es zurück, sobald pkgver() die Version einträgt.)
-# Gebaut wird für alle Rechner der Stufe x86-64-v3 (wie die CachyOS-Pakete darunter), nicht für den
-# Prozessor des Bau-Rechners: Die Bauumgebung ersetzt dazu -march=native aus der makepkg.conf von
-# CachyOS (mikos-repo, scripts/lib-cachyos.sh); die Probe der Paketquelle sucht in den fertigen
-# Programmen nach AVX-512-Befehlen. Bis zum 09.12.2026 war das nicht so.
+# Gebaut wird für alle Rechner der Stufe x86-64-v3 (VELA_CPU_TARGET unten), nicht für den Prozessor des
+# Bau-Rechners: Die Bauumgebung (mikos-repo, scripts/lib-arch.sh) nimmt -march=native aus den Schaltern;
+# die Probe der Paketquelle sucht in den fertigen Programmen nach AVX-512-Befehlen.
 pkgname=mikos-vela
 _name=vela
 pkgver=0.3.0.r0.0.g0000000.qt0.m0
@@ -36,7 +35,7 @@ depends=(
     'konsole' 'breeze-icons' 'xdg-desktop-portal' 'xdg-desktop-portal-gtk' 'xdg-desktop-portal-wlr' 'xdg-utils'
     'xdg-terminal-exec' 'util-linux'
     'pipewire' 'wireplumber'
-    'systemd-libs'
+    'systemd-libs' 'glib2'
 )
 makedepends=('git' 'cmake' 'shaderc' 'vulkan-headers' 'wayland-protocols>=1.37' 'qt6-tools' 'qt6-multimedia')
 optdepends=(

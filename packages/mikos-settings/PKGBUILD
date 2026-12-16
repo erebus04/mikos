@@ -8,7 +8,7 @@ arch=('any')
 # Alles GPL-3.0-or-later; das Wallpaper „MikOS Gipfel“ CC-BY-SA-4.0 (docs/LIZENZEN.md)
 license=('GPL-3.0-or-later' 'CC-BY-SA-4.0')
 options=('!debug')
-depends=('plymouth' 'breeze' 'breeze-icons' 'plasma-workspace' 'zram-generator')
+depends=('plymouth' 'breeze' 'breeze-icons' 'plasma-workspace' 'zram-generator' 'hicolor-icon-theme')
 makedepends=('git' 'python')
 install=mikos-settings.install
 _root="$startdir/../.."

@@ -110,6 +110,42 @@ else
   ok "limine-snapper-sync ist nicht installiert – übersprungen"
 fi
 
+# Start aus einem Snapshot: Snapshots sind nur lesbar. Ohne eine beschreibbare Schicht scheitern beim Start
+# Dienste, die schreiben müssen (am 16.12.2026 in der Start-Probe gemessen: Anmeldeverwaltung systemd-logind,
+# Benutzer anlegen, Zeitabgleich) – der Anmeldebildschirm erscheint, aber das System ist nicht brauchbar.
+# Die Limine-Werkzeuge bringen dafür einen Hook mit, der beim Start aus einem nur lesbaren Snapshot eine
+# Schicht im Arbeitsspeicher darüberlegt (overlayfs); der gewöhnliche Start bleibt unberührt. Arch trägt ihn
+# nicht von selbst ein: als Drop-in ans Ende der HOOKS, mkinitcpio.conf bleibt. Den Neubau der Initramfs
+# erledigt der Schritt „Plymouth-Theme“ unten (die Datei zählt dort mit).
+SNAP_HOOK_CONF=/etc/mkinitcpio.conf.d/40-mikos-snapshot-start.conf
+hooks_have_overlay() {
+  bash -c 'set +u; . /etc/mkinitcpio.conf; for f in /etc/mkinitcpio.conf.d/*.conf; do [[ -f $f ]] && . "$f"; done
+           for h in "${HOOKS[@]}"; do [[ $h == btrfs-overlayfs || $h == sd-btrfs-overlayfs ]] && exit 0; done; exit 1' 2> /dev/null
+}
+if [[ -f /usr/lib/initcpio/install/sd-btrfs-overlayfs && -f /etc/mkinitcpio.conf ]]; then
+  if hooks_have_overlay; then
+    ok "Start aus einem Snapshot: Hook für die beschreibbare Schicht ist eingetragen"
+  else
+    install -d /etc/mkinitcpio.conf.d
+    cat > "$SNAP_HOOK_CONF" <<'CONF'
+# Erzeugt von mikos-apply: Start aus einem (nur lesbaren) Snapshot mit einer beschreibbaren Schicht im
+# Arbeitsspeicher – Hook der Limine-Werkzeuge, ans Ende der HOOKS (sd-… bei einer Initramfs mit systemd).
+# Nur wenn der Hook installiert ist; sonst bliebe der Bau der Initramfs stehen.
+_mikos_art=btrfs-overlayfs; _mikos_da=0
+for _h in "${HOOKS[@]}"; do
+  if [[ $_h == systemd ]]; then _mikos_art=sd-btrfs-overlayfs; fi
+  if [[ $_h == btrfs-overlayfs || $_h == sd-btrfs-overlayfs ]]; then _mikos_da=1; fi
+done
+if [[ $_mikos_da -eq 0 && -f /usr/lib/initcpio/install/$_mikos_art ]]; then HOOKS+=("$_mikos_art"); fi
+unset _h _mikos_art _mikos_da
+CONF
+    if hooks_have_overlay; then ok "Start aus einem Snapshot: Hook für die beschreibbare Schicht eingetragen ($SNAP_HOOK_CONF)"
+    else warn "Der Hook für den Start aus einem Snapshot ließ sich nicht eintragen"; fi
+  fi
+else
+  ok "Start aus einem Snapshot: Hook der Limine-Werkzeuge nicht vorhanden – übersprungen"
+fi
+
 # ---------------------------------------------------------------------------
 step "Hardware (Firmware, Treiberpakete, Dienste)"
 # Was die Geräte über die Treiber im Kernel hinaus brauchen (Firmware, Vulkan und Videobeschleunigung,
@@ -201,7 +237,7 @@ CONF
   # eines davon, muss das Initramfs neu gebaut werden – auch wenn das Theme schon "mikos" heißt.
   stamp=/var/lib/mikos/plymouth.stamp
   [[ "$(plymouth-set-default-theme 2>/dev/null)" == "mikos" ]] || plymouth-set-default-theme mikos || warn "Theme konnte nicht gesetzt werden"
-  now="$( { find /usr/share/plymouth/themes/mikos -type f -exec sha256sum {} + 2>/dev/null | sort; sha256sum "$KMS_CONF" "$PLY_CONF" "$PLY_HOOK_CONF" 2>/dev/null; } | sha256sum | cut -d' ' -f1)"
+  now="$( { find /usr/share/plymouth/themes/mikos -type f -exec sha256sum {} + 2>/dev/null | sort; sha256sum "$KMS_CONF" "$PLY_CONF" "$PLY_HOOK_CONF" "${SNAP_HOOK_CONF:-/nicht-da}" 2>/dev/null; } | sha256sum | cut -d' ' -f1)"
   if [[ "$(cat "$stamp" 2>/dev/null)" == "$now" ]]; then
     ok "aktiv und im Initramfs aktuell"
   else
