@@ -7,4 +7,4 @@ Checkliste „ISO testen“ (Issue-Vorlage).
 | Datei | Stand | Inhalt |
 |---|---|---|
 | DESKTOP-STUDIO-TEST.md | 11.–13.12.2026, Fassung 0.15–0.21 | Testanleitung der App unter ihrem früheren Namen „Desktop Studio“ (mit Seitenleiste) |
-| DESKTOP-STUDIO-PRUEFUNG.md | 13.12.2026, Fassung 0.19 | Durchsicht des Codes; abgelöst durch [PRUEFUNG-2026-12-16.md](../PRUEFUNG-2026-12-16.md) |
+| DESKTOP-STUDIO-PRUEFUNG.md | 13.12.2026, Fassung 0.19 | Durchsicht des Codes; abgelöst durch [PRUEFUNG-2026-12-16.md](../berichte/PRUEFUNG-2026-12-16.md) |

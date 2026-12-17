@@ -3,6 +3,11 @@
 //! Was die Oberfläche anzeigt und was sie am System ändert, wird in diesem Teil ermittelt und
 //! lässt sich deshalb ohne Bildschirm prüfen (`cargo test -p mikos-cockpit-core`). Befehle, die
 //! etwas ändern, laufen über [`run::Runner`]; in den Tests steht dort eine Attrappe.
+//!
+//! Ohne `unsafe` – das sagen docs/SICHERHEIT.md und die README der App zu; die Zeile unten lässt den
+//! Übersetzer darauf achten (seit der Durchsicht vom 17.12.2026).
+
+#![forbid(unsafe_code)]
 
 pub mod accent;
 pub mod bundle;

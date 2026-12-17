@@ -34,12 +34,19 @@ jobs:
           git -C /mikos -c advice.detachedHead=false checkout -q "${GITHUB_SHA}"
           cp /mikos/apps/mikos-cockpit/Cargo.lock "$GITHUB_WORKSPACE/Cargo.lock"
       - name: Skripte (shellcheck)
+        shell: bash
         run: |
           cd /mikos
+          # Alle Shell-Skripte im Repo, erkannt an ihrer ersten Zeile – so wird ein neues nicht vergessen.
+          # (Bis zum 17.12.2026 stand hier eine Liste von Hand; ihr fehlten sechs Dateien, darunter zwei, die
+          # ausgeliefert werden.) Dazu die eine Datei ohne Kopfzeile, die ~/.zlogin des Live-Systems einliest.
           # SC1111: deutsche Anführungszeichen in Meldungen sind gewollt
-          shellcheck -S warning -e SC1111 bin/* system/firstboot system/installer-setup system/branding system/menue-ausblenden \
-            iso/build.sh iso/lib/*.sh iso/overlay/airootfs/usr/local/bin/* packages/mikos-sddm/sddm-hintergrund \
-            apps/mikos-cockpit/helper/system-aendern apps/mikos-cockpit/helper/bootmenue-lesen apps/mikos-cockpit/helper/snapshots-lesen
+          mapfile -t skripte < <(git -c safe.directory=/mikos ls-files | while read -r f; do
+            [[ -f $f ]] && head -n 1 "$f" | head -c 64 | grep -qE '^#!.*[/ ](ba)?sh( |$)' && echo "$f"; done)
+          echo "${#skripte[@]} Skripte gefunden"
+          (( ${#skripte[@]} >= 15 )) || { echo "Zu wenige Skripte gefunden – stimmt die Suche noch?"; exit 1; }
+          shellcheck -S warning -e SC1111 "${skripte[@]}"
+          shellcheck -S warning -e SC1111 -s bash iso/overlay/airootfs/root/.mikos-frage.sh
           for f in packages/*/PKGBUILD packages/*/*.install; do bash -n "$f"; done
       - name: Erzeuger für Symbole und Farbschemas
         run: |

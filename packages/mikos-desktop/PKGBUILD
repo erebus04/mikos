@@ -39,8 +39,8 @@ depends=(
   'helium-browser-bin' 'freecad' 'flatpak'
   # Drucken: Druckdienst, Drucker ohne Treiber im Netz und am USB-Kabel (ipp-usb), Namen im Netz
   # (….local) auflösen (nss-mdns; eingetragen von mikos-apply), die Druckereinstellungen von KDE samt
-  # Treiber-Empfehlung. Treiberpakete bewusst nicht – die meisten Drucker brauchen keinen; Desktop
-  # Studio (Seite Drucker) zeigt, wenn doch.
+  # Treiber-Empfehlung. Treiberpakete bewusst nicht – die meisten Drucker brauchen keinen; MikOS
+  # Cockpit (Seite Drucker) zeigt, wenn doch.
   'cups' 'cups-filters' 'ipp-usb' 'nss-mdns' 'print-manager' 'system-config-printer'
   # MikOS Cockpit: Wallpaper, Layout und Theme einstellen
   'mikos-cockpit'

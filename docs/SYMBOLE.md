@@ -1,10 +1,11 @@
-# Symbole und Mauszeiger von MikOS
+# Icons und Mauszeiger von MikOS
 
-MikOS hat seit dem 15.12.2026 ein eigenes Symbol-Thema, **MikOS-Dark** und **MikOS-Light**, und zwei
-eigene Mauszeiger, **MikOS-Schnee** und **MikOS-Nacht** (alles im Paket `mikos-symbole`). Das Thema
+MikOS hat seit dem 15.12.2026 ein eigenes Icon-Theme, **MikOS-Dark** und **MikOS-Light**, und zwei
+eigene Mauszeiger, **MikOS-Schnee** und **MikOS-Nacht** (alles im Paket `mikos-symbole`). Das Theme
 bringt mit, was MikOS selbst zeichnet – alles andere erbt es von Breeze. Die Colloid-Icons (früher
-Paket `mikos-icons`) sind seit dem 15.12.2026 entfernt. Fremde Programme (Firefox, FreeCAD, OnlyOffice …)
-behalten ihr eigenes Symbol.
+Paket `mikos-icons`) sind seit dem 15.12.2026 entfernt. Fremde Programme behalten ihr eigenes Icon –
+bis auf Helium, FreeCAD, OnlyOffice und Orca Slicer: Für sie bringt MikOS seit dem 16.12.2026 eigene
+Entwürfe mit (ohne die Logos der Projekte).
 
 ## Die Idee
 

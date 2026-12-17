@@ -458,7 +458,7 @@ Kirigami.ScrollablePage {
         title: page.firmware.length === 1 ? "Firmware-Update einspielen?" : page.firmware.length + " Firmware-Updates einspielen?"
         subtitle: page.firmware.map(f => "• " + f.name + ": " + (f.from.length > 0 ? f.from : "?") + " → " + f.to).join("\n")
                   + "\n\nNotebook ans Netzteil anschließen. Den Rechner währenddessen und beim folgenden Neustart nicht ausschalten – "
-                  + "eine unterbrochene Firmware-Aktualisierung kann ein Gerät unbrauchbar machen. Viele Updates werden erst beim "
+                  + "ein unterbrochenes Firmware-Update kann ein Gerät unbrauchbar machen. Viele Updates werden erst beim "
                   + "Neustart geschrieben; den Neustart machst du danach selbst. Einen Snapshot gibt es hierfür nicht: Firmware liegt "
                   + "nicht auf der Festplatte des Systems.\n\nDanach fragt das System nach dem Passwort eines Verwalters."
         standardButtons: Kirigami.Dialog.NoButton

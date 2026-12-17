@@ -2,8 +2,8 @@
 Type=Application
 Name=MikOS Cockpit: Update-Hinweis
 Name[de]=MikOS Cockpit: Update-Hinweis
-Comment=Zeigt in der Taskleiste, wenn Aktualisierungen anstehen
-Comment[de]=Zeigt in der Taskleiste, wenn Aktualisierungen anstehen
+Comment=Zeigt in der Taskleiste, wenn Updates anstehen
+Comment[de]=Zeigt in der Taskleiste, wenn Updates anstehen
 Exec=mikos-cockpit --hinweis
 Icon=mikos-cockpit
 Terminal=false

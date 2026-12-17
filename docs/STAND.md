@@ -3,7 +3,7 @@
 Kurzfassung für alle, die hier weiterarbeiten – Mensch oder KI. Nur das, was **jetzt gilt**. Wie es
 dazu kam (CachyOS-Zeit, alte Fassungen, frühere Prüfungen), steht in [GESCHICHTE.md](GESCHICHTE.md).
 
-Zuletzt nachgeführt: 16.12.2026
+Zuletzt nachgeführt: 17.12.2026
 
 ## Was MikOS ist
 
@@ -22,15 +22,15 @@ OnlyOffice und Orca Slicer kommen als Flatpak.
 | `erebus04/mikos-repo` | Bauabläufe (GitHub Actions), eigene Bauanleitungen fremder Software (`pakete/`), Prüfskripte; Ergebnisse als Releases |
 | `erebus04/vela` | Fork von Vela; `main` folgt dem Original (die deutsche Übersetzung ist dort aufgenommen) |
 
-Gearbeitet wird auf `main`. In `mikos-repo` bleibt zusätzlich `probe-arch` (Probe-Skripte mit
-Bildschirmfotos). Alles andere an Zweigen ist alt und kann weg (Liste in GESCHICHTE.md).
+Gearbeitet wird auf `main`. In `mikos-repo` bleibt zusätzlich `probe-arch` (Probe-Skripte, die Fragen an ein
+echtes Arch-System beantworten). Andere Zweige gibt es nicht mehr (Stand 17.12.2026).
 
 Releases in `mikos-repo`: `x86_64` (die Paketquelle `[mikos]`), `x86_64-vorstufe` (Zwischenstand
 des Paketbaus, nicht für Rechner), `iso`.
 
 ## Wie eine Änderung auf die Rechner kommt
 
-1. Push nach `mikos` (oder in einen Fork-Zweig `mikos`). Dort läuft **„Prüfen“** (`pruefen.yml`, wenige Minuten):
+1. Push nach `mikos`. Dort läuft **„Prüfen“** (`pruefen.yml`, wenige Minuten):
    shellcheck, Erzeuger für Icons und Farbschemas, Tests und clippy der App-Logik, Schreibweise der QML-Seiten.
    Ist das Secret `MIKOS_REPO_TOKEN` hinterlegt, stößt der Ablauf danach den Paketbau an.
 2. „Pakete bauen“ in `mikos-repo` (`build.yml`; läuft bei Push in `mikos-repo`, angestoßen von „Prüfen“,
@@ -69,7 +69,7 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.35.3)
+## MikOS Cockpit – was es kann (0.35.4)
 
 | Reiter | Inhalt |
 |---|---|
@@ -85,9 +85,11 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 
 **Seit der Gesamtprüfung (0.33/0.34, 16.12.):** ohne Kvantum (acht Einstellungen statt neun); Begriffe nach der Wortliste in [VORGABEN.md](VORGABEN.md) (Update, Icon, Theme, Wallpaper); „Mein Desktop“ nennt Werte wie die Systemeinstellungen (Kennung in der Kurzinfo); deutsche Kurztexte für die Empfehlungen; häufige Meldungen fremder Werkzeuge werden erklärt (`system::explain`); Wallpaper › Anmeldebildschirm mit Regler für die Größe (50–200 %, `sddm-hintergrund groesse`); gelesene App-Daten liegen in `~/.cache/mikos-cockpit/software`; `mikos-cockpit --zeiten` misst das Einlesen je Seite, der Paketbau bricht über 400 ms ab.
 
+**0.35.4 (17.12.):** Kleinigkeiten aus der Durchsicht vom 17.12. ([REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md)): Die Fassung eines Kernels wird auf System › Kernel & Start nicht mehr trotz freiem Platz gekürzt; drei Texte folgen der Wortliste (Update, Icon); der Kern verbietet `unsafe` jetzt im Quelltext (`#![forbid(unsafe_code)]`).
+
 **0.35.3 (17.12.):** Die Seite System › Updates listet auch Flatpak-Updates (`system::check_flatpak_updates`: `flatpak remote-ls --updates` je Installation, für alle Benutzer und nur für den Benutzer; die Suche läuft neben `checkupdates` her, dauert also nicht länger). „Jetzt aktualisieren“ ist da, sobald irgendetwas ansteht – auch nur ein Flatpak, auch noch einmal nach einem teilweise gelungenen Update. Stehen nur Updates für Apps aus, die allein für den Benutzer installiert sind, geht es ohne Passwort und ohne Snapshot (`plan` ohne Befehl, `update_user_only`). Flatpak wird auch aktualisiert, wenn nur Laufzeiten installiert sind (vorher blieb deren Update stehen). Selbsttest im Paketbau mit einem nachgestellten Flatpak-Update.
 
-**0.35.2 (17.12.):** ergänzende Findings ([FINDINGS-2026-12-17.md](FINDINGS-2026-12-17.md)): Updates und Firmware kennen einen dritten Ausgang „teilweise“ (`system::Outcome`; Warnung statt grüner Meldung); nach einem Firmware-Update steht je Gerät da, was daraus wurde; AppImages: ein Download zur Zeit (Dateisperre), eigener Auspack-Ordner je Prüfung, Fehler beim Entfernen werden gemeldet; **in einer Sitzung, die aus einem Snapshot gestartet ist, ändert MikOS Cockpit nichts am System** (Rückfrage und `system-aendern` lehnen ab). Mindestversion von Rust 1.89.
+**0.35.2 (17.12.):** ergänzende Findings ([FINDINGS-2026-12-17.md](berichte/FINDINGS-2026-12-17.md)): Updates und Firmware kennen einen dritten Ausgang „teilweise“ (`system::Outcome`; Warnung statt grüner Meldung); nach einem Firmware-Update steht je Gerät da, was daraus wurde; AppImages: ein Download zur Zeit (Dateisperre), eigener Auspack-Ordner je Prüfung, Fehler beim Entfernen werden gemeldet; **in einer Sitzung, die aus einem Snapshot gestartet ist, ändert MikOS Cockpit nichts am System** (Rückfrage und `system-aendern` lehnen ab). Mindestversion von Rust 1.89.
 
 **0.35 (16.12.):** Firewall-Kachel (nur lesend, aus Dateien: `core/src/firewall.rs`); Firmware-Updates suchen und nach Rückfrage einspielen (`core/src/firmware.rs`, `mikos-cockpit --firmware`; fester Befehl `fwupdmgr update`, die Rechte prüft fwupd); geänderte MikOS-Vorgaben werden auf der Startseite angeboten, nur für Einstellungen, die noch auf der alten Vorgabe stehen (`core/src/changes.rs`, gemerkt in `~/.local/share/mikos-cockpit/vorgaben-gesehen.conf`). Geprüft: Paketbau 49780465046 grün; Startseite fotografiert (Probe 49782024019); mit echtem fwupd 2.1.10 ohne Dienst endet die Suche nach 58 ms mit einem erklärten Satz, die Firewall-Zeile folgt `ufw.conf` und der Verknüpfung des Dienstes (Probe 49783581321, `probe-firmware.sh`). Am echten Rechner noch nicht gesehen: Firmware-Suche mit laufendem fwupd, Einspielen, Öffnen der Firewall-Seite, der Hinweis auf geänderte Vorgaben (nur mit Tests belegt).
 
@@ -147,10 +149,10 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **Symbole, Mauszeiger, Design am Rechner ansehen:** in der Probe mit Anmeldung gesehen (QEMU); offen sind echte Hardware, SVG-Zeiger, Energieprofil am Akku, GTK-Programme (SYMBOLE.md, „Offen“). Die Probe lässt sich jederzeit wiederholen: `installer.yml` mit `desktop`.
 - **Schlüsselbund im Abbild der Probe:** Beim Nachinstallieren der GTK-Beispielprogramme meldete das frisch installierte System „No public key“ für Paketsignaturen von Arch, aber nicht für alle Pakete. Am Rechner prüfen: `sudo pacman -S gtk3-demos gtk4-demos` muss ohne Signaturfehler durchlaufen.
 - **Fork `erebus04/SilentSDDM`** wird nicht mehr gebraucht (eigener Anmeldebildschirm seit 15.12.) – Mike kann ihn archivieren.
-- **Gesamtprüfung vom 16.12.2026:** Themen und Lösungswege in [PRUEFUNG-2026-12-16.md](PRUEFUNG-2026-12-16.md); umgesetzt am selben Tag bis auf das Signieren der Pakete (Warteliste); F1, F3, F4 kamen mit 0.35 dazu – Stand je Punkt steht dort unter „Umsetzung“.
+- **Gesamtprüfung vom 16.12.2026:** Themen und Lösungswege in [PRUEFUNG-2026-12-16.md](berichte/PRUEFUNG-2026-12-16.md); umgesetzt am selben Tag bis auf das Signieren der Pakete (Warteliste); F1, F3, F4 kamen mit 0.35 dazu – Stand je Punkt steht dort unter „Umsetzung“.
 - **Mike, in GitHub:** Secret `MIKOS_REPO_TOKEN` im Repo `mikos` anlegen (sonst startet der Paketbau erst mit dem Zeitplan), alte Forks archivieren – Liste im Prüfbericht unter „In GitHub aufzuräumen“.
 - **Technischer Umsetzungsauftrag vom 16.12.2026** (zwölf Arbeitspakete aus einer statischen Prüfung): Stand je
-  Paket, Abweichungen und Abschlussbericht in [UMSETZUNG-2026-12-16.md](UMSETZUNG-2026-12-16.md).
+  Paket, Abweichungen und Abschlussbericht in [UMSETZUNG-2026-12-16.md](berichte/UMSETZUNG-2026-12-16.md).
 - **`pacman` in einer Sitzung aus einem Snapshot** wird nicht gehindert (nur MikOS Cockpit lehnt ab). Ein Riegel als
   pacman-Hook ist **zurückgestellt** (Mike, 17.12.2026) – nicht ungefragt bauen; siehe SICHERHEIT.md „Bewusst offen“.
 - **„Wiederherstellen“ aus einem Snapshot** (`limine-snapper-restore`) ist nicht im Bau geprüft: Das Werkzeug

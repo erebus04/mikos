@@ -28,9 +28,11 @@ SysSection {
             required property var modelData
 
             QQC2.Label {
-                // so breit wie der Text, in einer schmalen Karte gekürzt
+                // so breit wie der Text, in einer schmalen Karte gekürzt. Aufgerundet: Die Textbreite ist selten
+                // eine ganze Zahl, die Anordnung vergibt ganze Pixel – ohne das Aufrunden fehlte dem Text ein
+                // Bruchteil, und er wurde trotz freiem Platz gekürzt („6.18.68…“, gesehen am 17.12.2026).
                 Layout.fillWidth: true
-                Layout.maximumWidth: implicitWidth
+                Layout.maximumWidth: Math.ceil(implicitWidth)
                 elide: Text.ElideRight
                 text: kernelRow.modelData.name + "  "
                       + (kernelRow.modelData.version.length > 0 ? kernelRow.modelData.version : kernelRow.modelData.release)

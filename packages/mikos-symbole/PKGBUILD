@@ -6,7 +6,7 @@
 pkgname=mikos-symbole
 pkgver=1
 pkgrel=1
-pkgdesc="MikOS: eigenes Symbol-Thema und Mauszeiger"
+pkgdesc="MikOS: eigenes Icon-Theme und Mauszeiger"
 arch=('any')
 url="https://github.com/erebus04/mikos"
 # eigene Arbeit; die Buchstaben im Helium-Symbol sind Umrisse aus der Schrift Inter (OFL-1.1)

@@ -1213,7 +1213,7 @@ pub fn remove(paths: &Paths, id: &str) -> Result<String, String> {
         format!("{} ist entfernt.", e.name)
     };
     if !left.is_empty() {
-        text.push_str(&format!(" Das Symbol ließ sich nicht löschen: {}", left.join(", ")));
+        text.push_str(&format!(" Das Icon ließ sich nicht löschen: {}", left.join(", ")));
     }
     Ok(text)
 }

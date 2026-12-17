@@ -611,7 +611,7 @@ desktop-studio --vela             # derselbe Stand als Text
 3. **Ausprobieren:** „Abmelden …“ öffnet den Abmelden-Dialog von Plasma. Im Anmeldebildschirm unten
    links die Sitzung „Vela“ wählen und anmelden. Zurück: abmelden, Sitzung „Plasma“ wählen. Dabei
    prüfen: ob Vela startet, auf beiden Bildschirmen des Ultrawide richtig aussieht, Ton geht und die
-   deutschen Texte da sind ([VELA-TEST.md](VELA-TEST.md)).
+   deutschen Texte da sind ([VELA-TEST.md](../VELA-TEST.md)).
 4. **In Vela angemeldet** (Desktop Studio in Vela öffnen, oben gelber Hinweis, dass es keine
    Plasma-Sitzung ist): Die Karte zeigt „läuft gerade“ und „Du bist gerade in Vela angemeldet“;
    „Vela entfernen“ ist gesperrt.
@@ -629,7 +629,7 @@ Die Übersicht ändert nichts; Wallpaper-, Layout-, Theme- und Profil-Seite änd
 Einstellungen und legen Zuschnitte, Sicherungen, Themes, Layouts und Profile in deinem
 Benutzerordner ab. Systemrechte braucht die App nur zum Nachinstallieren von Paketen, für den
 Hintergrund des Anmeldebildschirms und für die Knöpfe der Seiten System, Drucker und Vela – jeweils mit
-Passwortabfrage ([SICHERHEIT.md](SICHERHEIT.md)).
+Passwortabfrage ([SICHERHEIT.md](../SICHERHEIT.md)).
 Gegenproben nach dem Test:
 ```bash
 ls ~/.local/share/wallpapers/desktop-studio/     # die Zuschnitte, sonst nichts

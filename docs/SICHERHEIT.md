@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 17.12.2026, Fassung 0.35.3. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 17.12.2026, Fassung 0.35.4. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `packages/mikos-sddm` und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -23,7 +23,7 @@ Inhalt: [Aufbau](#aufbau) · [Annahmen](#annahmen) · [Rechte](#rechte-systemän
 | **Oberfläche** `mikos-cockpit` (Rust mit cxx-qt, QML/Kirigami) | zeigt an und reicht Eingaben an den Kern. Entscheidet nichts über Rechte | Benutzer |
 | **Werkzeuge** unter `/usr/lib/mikos-cockpit`: `system-aendern`, `snapshots-lesen`, `bootmenue-lesen`, dazu die Datei `hardware-regeln` | die einzigen Programme von MikOS Cockpit, die als root laufen – gestartet über `pkexec`. Sie prüfen jede Angabe selbst noch einmal | root (Polkit) |
 | **`sddm-hintergrund`** (`/usr/lib/mikos`, Paket `mikos-sddm`) | setzt das Bild des Anmeldebildschirms | root (Polkit) |
-| **Update-Hinweis** `mikos-cockpit --hinweis` | Symbol in der Taskleiste, sucht nach Aktualisierungen | Benutzer |
+| **Update-Hinweis** `mikos-cockpit --hinweis` | Icon in der Taskleiste, sucht nach Updates | Benutzer |
 
 Die Grundsätze für jeden Eingriff ins System – sie gelten für alles Weitere:
 
@@ -588,13 +588,17 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
 
+**17.12.2026 (0.35.4).** Durchsicht des ganzen Projekts ([REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md)):
+Der Kern verbietet `unsafe` jetzt im Quelltext (`#![forbid(unsafe_code)]` in `core/src/lib.rs`) – vorher
+stand es nur hier. `cargo audit` ohne Befund (71 Rust-Bausteine).
+
 **17.12.2026 (0.35.3).** Die Seite System › Updates listet auch Flatpak-Updates und bietet das Aktualisieren
 an, sobald irgendetwas ansteht; der pacman-Hook für Sitzungen aus einem Snapshot ist zurückgestellt.
-Einzelheiten: [FINDINGS-2026-12-17.md](FINDINGS-2026-12-17.md), Nachtrag.
+Einzelheiten: [FINDINGS-2026-12-17.md](berichte/FINDINGS-2026-12-17.md), Nachtrag.
 
 **17.12.2026 (0.35.2).** Acht ergänzende Findings und FIRMWARE-001 geprüft und, soweit sie bestanden, behoben;
 gezielte Durchsicht von `system-aendern`, Installer, Theme-Import und `sddm-hintergrund`. Einzelheiten:
-[FINDINGS-2026-12-17.md](FINDINGS-2026-12-17.md).
+[FINDINGS-2026-12-17.md](berichte/FINDINGS-2026-12-17.md).
 
 **16.12.2026 (0.33 bis 0.35.1).** Kvantum entfernt (ein Bestandteil weniger in Archiven); Firmware,
 Firewall-Anzeige und geänderte Vorgaben beschrieben; AppImages robuster (Grenzen beim Auspacken,
