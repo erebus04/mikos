@@ -6,10 +6,11 @@ Die Probe schreibt ihre Bilder ins Protokoll des Laufs; von dort sind sie unver�
 
 | Bild | Zeigt | Lauf in `mikos-repo` | Stand |
 |---|---|---|---|
-| `arbeitsflaeche.png` | Arbeitsfläche mit MikOS Cockpit (Startseite) | „Installation prüfen“ [50010151749](https://github.com/erebus04/mikos-repo/actions/runs/50010151749), Schalter „Arbeitsfläche“ | MikOS Cockpit 0.35.4, Pakete vom 17.12.2026 |
+| `arbeitsflaeche.png` | Arbeitsfläche mit MikOS Cockpit (Startseite) | „Installation prüfen“ [50040759884](https://github.com/erebus04/mikos-repo/actions/runs/50040759884), Schalter „Arbeitsfläche“ | MikOS Cockpit 0.35.5, `mikos-symbole` r13, Pakete vom 17.12.2026 |
 | `startmenue.png` | Leiste und Startmenü | derselbe | |
 | `dateien.png` | Dolphin mit den eigenen Ordner-Icons | derselbe | |
 | `cockpit-start.png`, `cockpit-aussehen.png`, `cockpit-theme.png`, `cockpit-system.png`, `cockpit-updates.png` | MikOS Cockpit, Fenster maximiert, je eine Seite | derselbe | |
+| `hell-dateien.png`, `hell-cockpit.png` | die helle Darstellung, eingestellt mit `mikos-cockpit --darstellung hell` (derselbe Schalter wie in der App) | derselbe | |
 | `sperrbild.png`, `anmeldung.png` | Anmeldebildschirm: Sperrbild mit Uhr, Anmeldung | „Installation prüfen“ [50000259876](https://github.com/erebus04/mikos-repo/actions/runs/50000259876) | `mikos-sddm` 2.r19 |
 | `bootmenue.png` | Limine mit beiden Kerneln und zwei Snapshots, einer davon gewählt | „Installation prüfen“ [49986500301](https://github.com/erebus04/mikos-repo/actions/runs/49986500301), Schalter „Snapshot-Probe“ | |
 | `live-installer.png` | das Live-System des ISO vom 17.12.2026, der Installer vor der Bestätigung | „ISO bauen“ [49970820599](https://github.com/erebus04/mikos-repo/actions/runs/49970820599) – der Lauf, der dieses ISO geprüft und veröffentlicht hat | ISO `mikos-2026.12.17` |
@@ -30,7 +31,8 @@ entsteht bei jedem Lauf mit (`c4-cockpit-software`).
 fotografieren“. Der Lauf dauert rund 40 Minuten und veröffentlicht nichts. Die Bilder stehen als
 Base64 zwischen `-----BEGIN <Name>-----` und `-----END <Name>-----` im Protokoll des Schritts
 (`scripts/test-installation.sh`, Funktion `shot`); die Namen dort: `7b-cockpit`, `5-startmenue`,
-`6-dolphin`, `c1-cockpit-start` bis `c7-cockpit-drucker`. Ohne den Haken entstehen `2-anmeldung`
+`6-dolphin`, `c1-cockpit-start` bis `c7-cockpit-drucker`, für die helle Darstellung `8-helle-darstellung`
+bis `8d-hell-cockpit`. Ohne den Haken entstehen `2-anmeldung`
 (Sperrbild) und `2b-anmeldung-eingabe`, mit „Snapshot-Probe“ die Bilder des Bootmenüs.
 
 ## Lizenz

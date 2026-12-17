@@ -64,6 +64,10 @@
 <td><img src="docs/bilder/cockpit-aussehen.png" alt="MikOS Cockpit, Aussehen"><br><sub><b>MikOS Cockpit › Aussehen</b> – der Desktop auf einen Blick, verglichen mit den MikOS-Vorgaben</sub></td>
 <td><img src="docs/bilder/cockpit-theme.png" alt="MikOS Cockpit, Theme"><br><sub><b>Theme</b> – hell oder dunkel, Akzentfarbe, eigene Themes</sub></td>
 </tr>
+<tr>
+<td><img src="docs/bilder/hell-dateien.png" alt="Helle Darstellung: Dolphin"><br><sub><b>Hell</b> – ein Schalter stellt Farbschema, Icons und GTK-Programme um …</sub></td>
+<td><img src="docs/bilder/hell-cockpit.png" alt="Helle Darstellung: MikOS Cockpit"><br><sub>… in MikOS Cockpit oder mit <code>mikos-cockpit --darstellung hell</code></sub></td>
+</tr>
 </table>
 
 Alle Bilder stammen aus Probe-Installationen in QEMU, die GitHub ausführt – nichts ist
