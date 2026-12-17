@@ -148,5 +148,6 @@ dann neu bauen.
   Stand der Paketquellen zum Zeitpunkt der Installation, nicht den vom Tag des ISO.
 - Das Live-System ist zum Installieren da: eine schlanke Plasma-Oberfläche mit MikOS Cockpit, ohne
   die Standardsoftware.
-- Das ISO muss unter 2 GiB bleiben (Grenze je Datei in einem GitHub-Release); das vom 17.12.2026
-  hat 1826 MiB.
+- Das ISO soll unter 2000 MiB bleiben: GitHub nimmt je Datei eines Release höchstens 2 GiB an,
+  darüber legt der Bau es in Teilen ab, die man zusammensetzen muss. Das ISO vom 17.12.2026 hat
+  1826 MiB; ab 1950 MiB warnt der Bau.

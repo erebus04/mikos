@@ -51,6 +51,10 @@ Aufruf: mikos-cockpit [Option]
   --seite SEITE[/TEIL]
                   die Oberfläche gleich bei einer Seite öffnen, etwa system/updates oder
                   software/appimages
+  --darstellung hell|dunkel
+                  die helle oder dunkle Darstellung von MikOS einstellen – derselbe Schalter wie
+                  auf der Seite Aussehen › Theme (Farbschema, Plasma-Stil, Icons, GTK; braucht
+                  eine laufende Plasma-Sitzung, keine Verwalterrechte)
   --firmware      nach Firmware-Updates suchen (fwupd; braucht das Netz, ändert nichts)
   --hinweis       Update-Hinweis: läuft ohne Fenster und zeigt ein Icon in der Taskleiste, wenn
                   Updates anstehen (startet mit der Anmeldung von selbst)
@@ -278,6 +282,33 @@ fn crop(args: &[String]) -> i32 {
     }
 }
 
+/// `--darstellung hell|dunkel`: der Schalter Hell/Dunkel der Seite Aussehen › Theme, ohne Oberfläche.
+/// Dieselbe Funktion des Kerns wie der Knopf (`appearance::apply`), also auch dieselben Prüfungen (sind
+/// alle Teile installiert?) und dieselbe Meldung.
+fn darstellung(wahl: Option<&String>) -> i32 {
+    use mikos_cockpit_core::run::SystemRunner;
+    use mikos_cockpit_core::{appearance, Defaults};
+    let light = match wahl.map(String::as_str) {
+        Some("hell") => true,
+        Some("dunkel") => false,
+        _ => {
+            eprintln!("Aufruf: mikos-cockpit --darstellung hell|dunkel");
+            return 2;
+        }
+    };
+    let env = Env::from_system();
+    let defaults = Defaults::load(&env.defaults_file);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let (ok, text) = appearance::apply(&mut SystemRunner, &env, defaults.as_ref(), light, now);
+    if ok {
+        println!("{text}");
+        0
+    } else {
+        eprintln!("mikos-cockpit: {text}");
+        1
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |name: &str| args.iter().any(|a| a == name);
@@ -288,6 +319,9 @@ fn main() {
     if has("--version") {
         println!("mikos-cockpit {VERSION}");
         return;
+    }
+    if let Some(pos) = args.iter().position(|a| a == "--darstellung") {
+        std::process::exit(darstellung(args.get(pos + 1)));
     }
     if has("--print") {
         let env = Env::from_system();

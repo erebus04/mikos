@@ -69,7 +69,7 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.35.4)
+## MikOS Cockpit – was es kann (0.35.5)
 
 | Reiter | Inhalt |
 |---|---|
@@ -84,6 +84,8 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 **Ohne Colloid-kde und Kvantum** (seit 15.12.): Farbschemas `MikOSDark`/`MikOSLight` (mikos-settings; Quelle `branding/color-schemes/erzeugen.py`), Plasma-Stil `MikOS` (Paket `mikos-stil`: die deckenden Flächen aus dem Breeze-Stil von libplasma, beim Bau kopiert; folgt dem Farbschema, deshalb derselbe Stil für hell und dunkel), Anwendungsstil und Fensterdekoration Breeze. Die Vorgaben nennen kein Kvantum-Theme mehr; MikOS Cockpit behandelt Kvantum als freiwilligen Bestandteil (eigene Themes mit Kvantum gehen weiter). Auch GTK-Programme nutzen seit dem 15.12. Breeze (`breeze-gtk`): kde-gtk-config schreibt die Farben des Farbschemas nach `~/.config/gtk-3.0` und `gtk-4.0` (`colors.css`), deshalb ist das GTK-Theme hell wie dunkel `Breeze`. `mikos-look` und Cockpit kopieren nichts mehr nach `~/.config/gtk-4.0`; das Paket `mikos-theme-gtk` ist entfernt. Gesehen in der Probe mit Anmeldung: Plasma legt in beiden Ordnern `colors.css`, `gtk.css` (eine Zeile `@import 'colors.css';`), `settings.ini`, `window_decorations.css` und `assets` an; nach dem Wechsel auf Hell stehen dort `#f8fafc` und `#3f6fb5`. Von Colloid ist nichts mehr übrig.
 
 **Seit der Gesamtprüfung (0.33/0.34, 16.12.):** ohne Kvantum (acht Einstellungen statt neun); Begriffe nach der Wortliste in [VORGABEN.md](VORGABEN.md) (Update, Icon, Theme, Wallpaper); „Mein Desktop“ nennt Werte wie die Systemeinstellungen (Kennung in der Kurzinfo); deutsche Kurztexte für die Empfehlungen; häufige Meldungen fremder Werkzeuge werden erklärt (`system::explain`); Wallpaper › Anmeldebildschirm mit Regler für die Größe (50–200 %, `sddm-hintergrund groesse`); gelesene App-Daten liegen in `~/.cache/mikos-cockpit/software`; `mikos-cockpit --zeiten` misst das Einlesen je Seite, der Paketbau bricht über 400 ms ab.
+
+**0.35.5 (17.12.):** `mikos-cockpit --darstellung hell|dunkel` – der Schalter Hell/Dunkel der Seite Aussehen › Theme als Befehl (dieselbe Funktion des Kerns, keine Verwalterrechte). Anlass: Die Probe mit Anmeldung fotografiert damit die helle Darstellung so, wie der Knopf sie einstellt.
 
 **0.35.4 (17.12.):** Kleinigkeiten aus der Durchsicht vom 17.12. ([REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md)): Die Fassung eines Kernels wird auf System › Kernel & Start nicht mehr trotz freiem Platz gekürzt; drei Texte folgen der Wortliste (Update, Icon); der Kern verbietet `unsafe` jetzt im Quelltext (`#![forbid(unsafe_code)]`).
 
@@ -140,7 +142,12 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 
 - **Mike:** Test am Notebook (siehe Tabelle); zweiter Rechner oder VM zum Ausprobieren von
   „Wiederherstellen“ und der Verschlüsselung. In GitHub: Beschreibung, Topics und Vorschaubild der Repos
-  setzen (Vorschläge in [REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md)).
+  setzen (Vorschläge in [REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md); über die Schnittstelle lässt
+  sich das aus der Arbeitsumgebung von Claude nicht setzen – versucht am 17.12.).
+- **Aus den Vorschlägen der Durchsicht umgesetzt (17.12., von Mike freigegeben):** Dependabot auch für die
+  Bausteine der Abläufe in beiden Repos (einmal im Monat, siehe [DEPENDABOT.md](DEPENDABOT.md)); der ISO-Bau
+  warnt ab 1950 MiB (ab 2000 MiB legt er das ISO in Teilen ab); Bild der hellen Darstellung über den Schalter
+  der App. Nicht umgesetzt: clippy für den App-Teil (geringer Nutzen).
 - **Durchsicht vom 17.12.2026** ([REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md)): Befunde, was behoben
   ist, was offen bleibt. Seitdem: Einstiegsseiten der Repos neu, mit Bildern aus Probe-Installationen
   ([bilder/](bilder/README.md)); Übersicht aller Dokumente in [README.md](README.md); Berichte unter `berichte/`.

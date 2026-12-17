@@ -106,6 +106,19 @@ check() {
   file "$cropped" | grep -q 'PNG image data, 5120 x 1440' \
     || { file "$cropped"; echo "mikos-cockpit: Der Zuschnitt hat nicht die verlangte Größe." >&2; return 1; }
 
+  # Schalter Hell/Dunkel ohne Oberfläche (--darstellung, seit 0.35.5): Unsinn wird abgelehnt (Rückgabe 2), und ohne
+  # die Vorgaben von MikOS ändert der Aufruf nichts (Rückgabe 1). Hier stehen noch keine Attrappen im Pfad – es
+  # darf also auch nichts gestartet werden. Den Schalter selbst prüfen die Tests des Kerns und, mit echtem Plasma,
+  # die Probe „Installation prüfen“ mit dem Haken Arbeitsfläche.
+  local ende=0
+  "$app" --darstellung quer > /dev/null 2>&1 || ende=$?
+  [[ $ende == 2 ]] || { echo "mikos-cockpit: --darstellung nimmt einen unbekannten Wert an (Rückgabe $ende)." >&2; return 1; }
+  ende=0
+  HOME="$srcdir/home" XDG_CONFIG_HOME="$srcdir/home/.config" MIKOS_COCKPIT_DEFAULTS="$srcdir/keine-vorgaben.conf" \
+    "$app" --darstellung hell > "$srcdir/darstellung.txt" 2>&1 || ende=$?
+  [[ $ende == 1 ]] && grep -qF 'nichts geändert' "$srcdir/darstellung.txt" \
+    || { cat "$srcdir/darstellung.txt"; echo "mikos-cockpit: --darstellung ohne Vorgaben: unerwartetes Ergebnis (Rückgabe $ende)." >&2; return 1; }
+
   # Oberfläche: ohne Bildschirm laden, jede Seite einmal öffnen, auf der Übersicht eine Einstellung
   # auf die Vorgabe setzen, auf der Wallpaper-Seite ein eigenes Bild zuschneiden, setzen und zurücknehmen, eine Diashow einstellen,
   # auf der Layout-Seite ein Layout anwenden und zurücknehmen, ein eigenes sichern und anwenden,

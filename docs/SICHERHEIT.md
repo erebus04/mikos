@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 17.12.2026, Fassung 0.35.4. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 17.12.2026, Fassung 0.35.5. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `packages/mikos-sddm` und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -587,6 +587,10 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**17.12.2026 (0.35.5).** Neu: `mikos-cockpit --darstellung hell|dunkel`. Derselbe Schalter wie auf der Seite
+Aussehen › Theme, dieselbe Funktion des Kerns; läuft als Benutzer, ohne Werkzeug mit Verwalterrechten. Der
+einzige Wert von außen ist eines der beiden Wörter – alles andere wird abgelehnt.
 
 **17.12.2026 (0.35.4).** Durchsicht des ganzen Projekts ([REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md)):
 Der Kern verbietet `unsafe` jetzt im Quelltext (`#![forbid(unsafe_code)]` in `core/src/lib.rs`) – vorher
