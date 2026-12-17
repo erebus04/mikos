@@ -283,6 +283,10 @@ grep -qE "^UUID=${root_uuid}[[:space:]]+/[[:space:]]" "$TARGET/etc/fstab" || die
 note "fstab: $(grep -cE '^UUID=' "$TARGET/etc/fstab") Einträge über UUID"
 sed -i -E 's/^#(de_DE\.UTF-8 UTF-8|en_US\.UTF-8 UTF-8)/\1/' "$TARGET/etc/locale.gen"
 in_target locale-gen > /dev/null
+# locale-gen meldet eine fehlende Sprache nur als Zeile – ohne diese Prüfung liefe die Installation durch, und das
+# System wäre danach englisch (so geschehen in der Start-Probe, deren Container die Sprachdaten wegließ; 17.12.2026).
+in_target locale -a 2> /dev/null | grep -qiE '^de_DE\.utf-?8$' \
+  || die "Die Sprache de_DE.UTF-8 ließ sich nicht einrichten (locale-gen). Fehlen dem System die Sprachdaten von glibc?"
 echo "LANG=de_DE.UTF-8" > "$TARGET/etc/locale.conf"
 # XKBLAYOUT: für das Startbild (Plymouth) – dort wird bei verschlüsselter Platte das Kennwort getippt
 printf 'KEYMAP=de-latin1-nodeadkeys\nXKBLAYOUT=de\nXKBVARIANT=nodeadkeys\n' > "$TARGET/etc/vconsole.conf"
