@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# MikOS Live: Begrüßung in der grafischen Oberfläche. Läuft als Benutzer liveuser in einem
-# Konsole-Fenster (Autostart und Icon „MikOS installieren“ auf dem Desktop).
+# MikOS Live: Begrüßung in der grafischen Oberfläche. Läuft als Benutzer liveuser (Autostart).
 #
-#   mikos-live-willkommen                 Begrüßung, Netz prüfen, fragen, ob installiert werden soll
-#   mikos-live-willkommen --installieren  ohne die Frage gleich zum Installer
+#   mikos-live-willkommen                 öffnet MikOS Cockpit auf der Seite „Installieren“ (seit dem 17.12.2026,
+#                                         MikOS Cockpit 0.38). Fehlt MikOS Cockpit, kommt stattdessen die
+#                                         Begrüßung im Terminal (--text) in einem Konsole-Fenster.
+#   mikos-live-willkommen --text          Begrüßung im Terminal: Netz prüfen, fragen, ob installiert werden soll
+#   mikos-live-willkommen --installieren  im Terminal, ohne die Frage gleich zum Installer (Icon „MikOS
+#                                         installieren (Textmodus)“ auf dem Desktop)
 #   mikos-live-willkommen --hintergrund   nur das Hintergrundbild von MikOS setzen (seit dem 15.12.2026 richtet
 #                                         mikos-look das ganze Design ein; bleibt für den Aufruf von Hand)
 set -u
@@ -19,6 +22,17 @@ if [[ ${1:-} == --hintergrund ]]; then
     plasma-apply-wallpaperimage "$WALLPAPER" > /dev/null 2>&1 && exit 0
   done
   exit 0
+fi
+
+if [[ -z ${1:-} ]]; then
+  # Die Arbeitsfläche soll stehen, bevor das Fenster kommt. Dieses Skript bleibt, solange MikOS Cockpit läuft
+  # (die ISO-Prüfung erkennt die Begrüßung an diesem Prozess).
+  sleep 4
+  if command -v mikos-cockpit > /dev/null; then
+    mikos-cockpit --seite installieren
+    exit 0
+  fi
+  exec konsole --separate -e "$0" --text
 fi
 
 # Am Ende bleibt das Fenster mit einer Eingabezeile offen

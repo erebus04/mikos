@@ -3,5 +3,5 @@ Type=Application
 Name=MikOS installieren
 Comment=MikOS auf diesem Rechner einrichten (löscht die gewählte Platte)
 Icon=system-software-install
-Exec=konsole --separate -e /usr/local/bin/mikos-live-willkommen --installieren
+Exec=mikos-cockpit --seite installieren
 Terminal=false

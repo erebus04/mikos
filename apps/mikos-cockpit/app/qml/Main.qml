@@ -24,6 +24,8 @@ Kirigami.ApplicationWindow {
     // Die Größe vom letzten Mal (nicht im Selbsttest – dort gilt die verlangte Größe). Unter
     // Wayland legt die Fensterverwaltung die Lage fest; gemerkt wird deshalb nur die Größe.
     Component.onCompleted: {
+        // gleich feststellen, ob dies das Live-System ist (zwei Blicke ins Dateisystem; die Platten liest ein Thread)
+        installer.load()
         sys = ensurePage(systemPage)
         show("start", "")
         // aufgenommene AppImages lesen (ohne Netz); bei den Quellen wird nur gefragt, wenn es
@@ -337,7 +339,9 @@ Kirigami.ApplicationWindow {
 
     // --- Navigation: Reiter oben (seit 0.21, Entwurf D) ------------------------------------------
     // Hauptreiter; „Aussehen“ und „System“ haben Unterreiter.
-    readonly property var mainTabs: [
+    // Im Live-System des ISO kommt „Installieren“ dazu (seit 0.38) – sonst gibt es den Reiter nicht.
+    readonly property Installer installer: Installer {}
+    readonly property var mainTabs: (installer.available ? [{ id: "installieren", text: "Installieren" }] : []).concat([
         { id: "start", text: "Start" },
         { id: "aussehen", text: "Aussehen" },
         { id: "software", text: "Software" },
@@ -345,7 +349,7 @@ Kirigami.ApplicationWindow {
         { id: "drucker", text: "Drucker" },
         { id: "vela", text: "Vela" },
         { id: "info", text: "Info" }
-    ]
+    ])
     readonly property var subTabs: ({
         "aussehen": [
             { id: "desk", text: "Mein Desktop" },
@@ -445,6 +449,9 @@ Kirigami.ApplicationWindow {
             break
         case "drucker":
             openPage(printerPage)
+            break
+        case "installieren":
+            openPage(installer.available ? installPage : startPage)
             break
         case "vela":
             openPage(velaPage)
@@ -578,6 +585,12 @@ Kirigami.ApplicationWindow {
         PrinterPage {}
     }
     Component {
+        id: installPage
+        InstallPage {
+            installer: root.installer
+        }
+    }
+    Component {
         id: velaPage
         VelaPage {}
     }
@@ -628,14 +641,20 @@ Kirigami.ApplicationWindow {
         property int printerTicks: 0
         property int velaState: 0 // Vela: 0 Einlesen, 1 Rückfrage, 2 Installieren, 3 Foto, 6 erledigt
         property int velaTicks: 0
+        // „Installieren“ gibt es nur im Live-System; der Selbsttest des Paketbaus stellt eines nach
+        readonly property bool withInstaller: root.installer.available
         readonly property var pages: [startPage, overviewPage, wallpaperPage, layoutPage, themePage, profilePage, softwarePage, systemPage, printerPage, velaPage, infoPage, appImagePage]
+                                     .concat(withInstaller ? [installPage] : [])
         readonly property var names: ["start", "uebersicht", "wallpaper", "layout", "theme", "profile", "software", "system", "drucker", "vela", "info", "appimages"]
+                                     .concat(withInstaller ? ["installieren"] : [])
+        property int installState: 0 // Installieren: 0 Platten abwarten, 1 Foto der Angaben, 2 Lauf abwarten, 3 Foto, 6 erledigt
+        property int installTicks: 0
         property int softwareState: 0 // Software: 0 Einlesen, 1 Foto der Startansicht, 2 App-Seite mit Warteschlange, 3 erledigt
         property int softwareTicks: 0
         // der Weg zu jeder Seite: Hauptreiter, Unterreiter
         readonly property var routes: [["start", ""], ["aussehen", "desk"], ["aussehen", "wallpaper"], ["aussehen", "layout"], ["aussehen", "theme"],
                                        ["aussehen", "profile"], ["software", "discover"], ["system", "kernel"], ["drucker", ""], ["vela", ""], ["info", ""],
-                                       ["software", "appimages"]]
+                                       ["software", "appimages"]].concat(withInstaller ? [["installieren", ""]] : [])
 
         function advance() {
             waiting = 0
@@ -1077,6 +1096,49 @@ Kirigami.ApplicationWindow {
                         current.flickable.contentY = Math.max(0, current.flickable.contentHeight - current.flickable.height)
                     }
                 })
+                return
+            }
+            if (names[step - 1] === "installieren" && current && current.installer && installState < 6) {
+                // Platten abwarten, melden; die Angaben ausfüllen und installieren (sudo und der Installer sind
+                // Attrappen); abwarten und das Ergebnis melden
+                if (installState === 0) {
+                    if (current.installer.busy && ++installTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Installieren: " + current.selfTestSummary())
+                    installState = 1
+                    settle = 0
+                    return
+                }
+                if (installState === 1) {
+                    if (root.studio.shotDir.length > 0 && ++settle < 3) {
+                        return
+                    }
+                    installState = 2
+                    installTicks = 0
+                    shoot(root.pageStack, step + "-installieren-angaben", function () {
+                        if (!current.selfTestInstall()) {
+                            root.studio.report("Selbsttest Installieren, Einwände: " + current.objections.map(o => o.field).join(" "))
+                        }
+                    })
+                    return
+                }
+                if (installState === 2) {
+                    if (!current.installer.finished && ++installTicks < 240) {
+                        return
+                    }
+                    root.studio.report("Selbsttest Installieren, Lauf: " + (!current.installer.finished ? "nicht fertig geworden"
+                                       : (current.installer.ok ? "geklappt" : "Fehler") + " – " + current.installer.message
+                                         + " | Schritt " + current.installer.step + " | letzte Zeile: " + current.installer.lastLine))
+                    installState = 3
+                    settle = 0
+                    return
+                }
+                if (root.studio.shotDir.length > 0 && ++settle < 3) {
+                    return
+                }
+                installState = 6
+                shoot(root.pageStack, step + "-installieren", function () {})
                 return
             }
             if (names[step - 1] === "info" && current && !reportDone) {

@@ -21,6 +21,7 @@ pub mod firewall;
 pub mod firmware;
 pub mod hardware;
 pub mod ini;
+pub mod installer;
 pub mod layout;
 pub mod login;
 pub mod news;

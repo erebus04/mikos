@@ -16,6 +16,9 @@
 #   mikos-installieren --antworten DATEI  ohne Rückfragen (Test): ZIEL, RECHNER, BENUTZER, NAME,
 #                                       PASSWORT, LOESCHEN=JA als SCHLÜSSEL=Wert-Zeilen; dazu auf
 #                                       Wunsch VERSCHLUESSELN=j und PLATTENKENNWORT
+#   mikos-installieren --platten        nennt nur die Platten, die zur Wahl stehen (je Zeile: Gerät, Größe in
+#                                       Bytes, Modell – durch Tabulator getrennt), und endet; braucht kein root.
+#                                       Für die Seite „Installieren“ von MikOS Cockpit (seit 0.38).
 #   mikos-installieren --ohne-uefi      Limine nur auf den Standardpfad der EFI-Partition legen,
 #                                       ohne Eintrag im UEFI (Test in einem Container)
 #   mikos-installieren --konsole TTY    zusätzlich Ausgabe auf dieser Konsole (Test: ttyS0)
@@ -60,14 +63,15 @@ DESKTOP_PACKAGES=(
   mikos-desktop mikos-boot
 )
 
-ANSWERS=""; NO_UEFI=0; CONSOLE=""; ALL_DRIVERS=0
+ANSWERS=""; NO_UEFI=0; CONSOLE=""; ALL_DRIVERS=0; ONLY_DISKS=0
 while (($#)); do
   case "$1" in
     --antworten) ANSWERS="${2:?}"; shift ;;
+    --platten) ONLY_DISKS=1 ;;
     --ohne-uefi) NO_UEFI=1 ;;
     --konsole) CONSOLE="${2:?}"; shift ;;
     --alle-treiber) ALL_DRIVERS=1 ;;
-    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 1 ;;
   esac
   shift
@@ -79,6 +83,27 @@ note() { printf '    %s\n' "$*"; }
 die()  { printf '\n%sFEHLER: %s%s\n' "$red$bold" "$*" "$off" >&2; exit 1; }
 in_target() { arch-chroot "$TARGET" "$@"; }
 
+# Die Platten, die zur Wahl stehen (füllt „disks“). Nur wirkliche Platten: nicht das Medium, von dem das
+# Live-System läuft, und keine Geräte im Arbeitsspeicher (zram, ram). Seit das Live-System die MikOS-Pakete
+# mitbringt, gibt es dort ein zram-Gerät (Auslagerung im Arbeitsspeicher, von mikos-settings eingerichtet) – es
+# stand am 16.12.2026 als „Platte 1“ in der Liste, und die Vorgabe bei nur einer Platte entfiel (gefunden von
+# der ISO-Prüfung).
+find_disks() {
+  local src live_dev=""
+  if src=$(findmnt -no SOURCE /run/archiso/bootmnt 2> /dev/null); then
+    live_dev=$(lsblk -no PKNAME "$src" 2> /dev/null | head -n 1)
+  fi
+  mapfile -t disks < <(lsblk -dpno NAME,TYPE,RO | awk '$2 == "disk" && $3 == 0 { print $1 }' \
+                         | grep -vE '^/dev/(zram|ram|loop|fd|sr)[0-9]' | grep -v "/dev/${live_dev:-NICHTS}$" || true)
+}
+if ((ONLY_DISKS)); then
+  find_disks
+  for d in "${disks[@]}"; do
+    printf '%s\t%s\t%s\n' "$d" "$(lsblk -bdno SIZE "$d")" "$(lsblk -dno MODEL "$d" | xargs)"
+  done
+  exit 0
+fi
+
 [[ $EUID -eq 0 ]] || die "Bitte als root starten: sudo mikos-installieren"
 install -d "$(dirname "$LOG")"
 exec > >(tee -a "$LOG") 2>&1
@@ -88,8 +113,11 @@ trap 'printf "\n%sDie Installation ist nicht fertig geworden (Zeile %s: %s). Pro
 # --- Antworten ------------------------------------------------------------------------------
 declare -A A=()
 if [[ -n $ANSWERS ]]; then
-  while IFS='=' read -r key value; do
-    [[ $key =~ ^[A-Z]+$ ]] && A[$key]=$value
+  # Schlüssel bis zum ersten „=“, der Wert ist alles danach – unverändert. (Bis zum 17.12.2026 mit IFS='=' gelesen:
+  # Dabei ging ein „=“ am Ende des Werts verloren, etwa bei einem Passwort, das so endet.)
+  while IFS= read -r line || [[ -n $line ]]; do
+    key=${line%%=*}
+    [[ $line == *=* && $key =~ ^[A-Z]+$ ]] && A[$key]=${line#*=}
   done < "$ANSWERS"
 fi
 
@@ -123,16 +151,7 @@ fi
 
 # --- Platte -----------------------------------------------------------------------------------
 step "Platte"
-live_dev=""
-if src=$(findmnt -no SOURCE /run/archiso/bootmnt 2> /dev/null); then
-  live_dev=$(lsblk -no PKNAME "$src" 2> /dev/null | head -n 1)
-fi
-# Zur Wahl stehen nur wirkliche Platten: nicht das Medium, von dem das Live-System läuft, und keine Geräte im
-# Arbeitsspeicher (zram, ram). Seit das Live-System die MikOS-Pakete mitbringt, gibt es dort ein zram-Gerät
-# (Auslagerung im Arbeitsspeicher, von mikos-settings eingerichtet) – es stand am 16.12.2026 als „Platte 1“ in
-# der Liste, und die Vorgabe bei nur einer Platte entfiel (gefunden von der ISO-Prüfung).
-mapfile -t disks < <(lsblk -dpno NAME,TYPE,RO | awk '$2 == "disk" && $3 == 0 { print $1 }' \
-                       | grep -vE '^/dev/(zram|ram|loop|fd|sr)[0-9]' | grep -v "/dev/${live_dev:-NICHTS}$" || true)
+find_disks
 target_dev="${A[ZIEL]:-}"
 if [[ -z $target_dev ]]; then
   (( ${#disks[@]} )) || die "Keine Platte gefunden, auf die MikOS passt."

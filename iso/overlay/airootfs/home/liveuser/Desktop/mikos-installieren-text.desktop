@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=MikOS installieren (Textmodus)
+Comment=Dieselbe Installation im Terminal – falls die Oberfläche nicht will
+Icon=utilities-terminal
+Exec=konsole --separate -e /usr/local/bin/mikos-live-willkommen --installieren
+Terminal=false

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.38.0",
+    "datum": "2026-12-17",
+    "titel": "Installieren mit Oberfläche",
+    "punkte": [
+      "Im Live-System des MikOS-ISO hat MikOS Cockpit einen neuen Reiter „Installieren“: Platte wählen, Benutzer anlegen, auf Wunsch verschlüsseln – ohne Terminal.",
+      "Während der Installation zeigt die Seite, bei welchem Schritt sie ist. Die Aufteilung der Platte bleibt automatisch, wie bisher.",
+      "Auf einem installierten Rechner ändert sich dadurch nichts; die Seite gibt es nur im Live-System."
+    ]
+  },
+  {
     "version": "0.37.0",
     "datum": "2026-12-17",
     "titel": "Zwei neue dunkle Farbtöne und vier neue Wallpaper",

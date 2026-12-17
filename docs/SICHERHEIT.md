@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 17.12.2026, Fassung 0.37.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 17.12.2026, Fassung 0.38.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `packages/mikos-sddm` und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -587,6 +587,18 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**17.12.2026 (0.38.0) – Seite „Installieren“.** Nur im Live-System des ISO (`/run/archiso` vorhanden, der Installer
+liegt unter `/usr/local/bin/mikos-installieren`, gehört root und ist nur für seinen Besitzer schreibbar); auf einem
+installierten Rechner gibt es weder Reiter noch Aufruf. Gestartet wird ein fester Befehl: `sudo -n systemd-inhibit
+--what=idle:sleep:handle-lid-switch … /usr/local/bin/mikos-installieren --antworten DATEI` – im Live-System darf der
+Benutzer `liveuser` das ohne Passwort (dort gibt es nichts zu schützen). Von außen kommen nur die Angaben des
+Formulars; sie werden vor dem Start geprüft (Platte aus der Liste des Installers, Namen nach festen Mustern, keine
+Steuerzeichen) und vom Installer selbst noch einmal. Die Antworten enthalten Passwörter: Datei in
+`$XDG_RUNTIME_DIR` (Arbeitsspeicher, Ordner 0700), neu angelegt mit 0600, gelöscht, sobald der Installer beim Schritt
+„Partitionen und Dateisysteme“ ist (er hat sie dann gelesen), und in jedem Fall am Ende. In der Ausgabe und im
+Protokoll stehen keine Passwörter. Mit `MIKOS_COCKPIT_INSTALLER_ANSICHT=1` lässt sich die Seite auf einem
+installierten Rechner ansehen; starten lässt sich dort nichts.
 
 **17.12.2026 (0.37.0) – Farbton.** Kein neuer Eingriff ins System: Der Farbton stellt ein Farbschema des Benutzers
 ein (`plasma-apply-colorscheme`, ohne Verwalterrechte). Angenommen wird nur eine Kennung, die die Vorgaben unter

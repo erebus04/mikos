@@ -118,6 +118,29 @@ then=$(date -d '2 days ago' +%Y-%m-%dT%H:%M:%S%z)
   echo "[$then] [ALPM] transaction completed"
 } > "$root/var/log/pacman.log"
 
+# Ein nachgestelltes Live-System des ISO (seit 0.38, Seite „Installieren“): archiso hängt sein Medium unter
+# /run/archiso ein, der Rechner ist über UEFI gestartet, und unter dem festen Pfad liegt der Installer – hier
+# eine Attrappe. Sie nennt zwei Platten (eine zu klein) und spielt einen Lauf ab: die Schritte des echten
+# Installers aus dem Repo, in derselben Form. Die Datei mit den Antworten hält sie samt ihren Rechten fest.
+install -d "$root/run/archiso" "$root/sys/firmware/efi" "$root/usr/local/bin"
+echt="$(dirname "$(readlink -f "$0")")/../../../iso/overlay/airootfs/usr/local/bin/mikos-installieren"
+{
+  cat <<STUB
+#!/bin/sh
+case "\$1" in
+  --platten) printf '/dev/nvme0n1\t512110190592\tProbe SSD\n/dev/sda\t16000000000\tKlein\n' ;;
+  --antworten)
+    cp "\$2" "$dest/antworten-gesehen.txt"; stat -c %a "\$2" > "$dest/antworten-rechte.txt"
+STUB
+  sed -n 's/^step "\(.*\)"$/    printf "\\033[1m==> \1\\033[0m\\n"/p' "$echt"
+  cat <<'STUB'
+    echo "    MikOS ist auf /dev/nvme0n1 installiert." ;;
+  *) echo "FEHLER: unerwarteter Aufruf" >&2; exit 1 ;;
+esac
+STUB
+} > "$root/usr/local/bin/mikos-installieren"
+chmod 755 "$root/usr/local/bin/mikos-installieren"
+
 # Attrappen
 cat > "$stubs/pacman" <<'STUB'
 #!/bin/sh

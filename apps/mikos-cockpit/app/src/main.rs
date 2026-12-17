@@ -15,6 +15,7 @@ mod hinweis;
 mod backend;
 mod crash;
 mod imaging;
+mod installer;
 mod layouts;
 mod printers;
 mod profiles;

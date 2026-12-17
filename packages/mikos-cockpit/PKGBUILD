@@ -185,7 +185,13 @@ STUB
   # … und bei Flatpak eines, für eine App, die nur für den Benutzer installiert ist (seit 0.35.3 steht es
   # in derselben Liste). Alle anderen Aufrufe schreibt die Attrappe wie bisher nur mit.
   printf '#!/bin/sh\necho "flatpak $*" >> "%s"\ncase "$*" in "remote-ls --updates --user "*) printf "org.example.Probe\\tProbe-App\\t2.0\\n" ;; esac\n' "$calls" > "$srcdir/stubs/flatpak"
-  chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl" "$srcdir/stubs/checkupdates" "$srcdir/stubs/flatpak" "$srcdir/stubs/curl"
+  # Seite „Installieren“ (seit 0.38): Die Beispieldaten stellen ein Live-System nach, samt Installer-Attrappe
+  # (testdata/system-beispiel.sh). Gestartet wird er über sudo – hier eine Attrappe, die den Aufruf mitschreibt
+  # und ihn dann ohne Rechtewechsel ausführt.
+  printf '#!/bin/sh\necho "sudo $*" >> "%s"\n[ "$1" = -n ] && shift\nexec "$@"\n' "$calls" > "$srcdir/stubs/sudo"
+  # systemd-inhibit (hält den Rechner beim Installieren wach): die Schalter überspringen, den Rest ausführen
+  printf '#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"\n' > "$srcdir/stubs/systemd-inhibit"
+  chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl" "$srcdir/stubs/checkupdates" "$srcdir/stubs/flatpak" "$srcdir/stubs/curl" "$srcdir/stubs/sudo" "$srcdir/stubs/systemd-inhibit"
   install -dm755 "$srcdir/home/.config"
   # Die Leisten-Datei, wie Plasma sie schreibt: das MikOS-Wallpaper als Hintergrund und eine Leiste
   # unten. Daraus zeichnet die Übersicht ihre Vorschau.
@@ -472,9 +478,9 @@ ATTRAPPE
     return 1
   fi
   grep -F 'Selbsttest Hinweis' "$hin"
-  grep -q 'Selbsttest: 12 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-cockpit: Selbsttest unvollständig" >&2; return 1; }
+  grep -q 'Selbsttest: 13 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-cockpit: Selbsttest unvollständig" >&2; return 1; }
   # Seiten bleiben beim Wechsel bestehen (seit 0.20): Der zweite Besuch zeigt dieselbe Seite.
-  grep -qF 'Selbsttest Seiten: bleiben erhalten (12)' "$out" || { cat "$out"; echo "mikos-cockpit: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
+  grep -qF 'Selbsttest Seiten: bleiben erhalten (13)' "$out" || { cat "$out"; echo "mikos-cockpit: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
   # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.
@@ -675,7 +681,19 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
     && [[ $(grep -c '^curl ' "$calls") == 2 ]] \
     && [[ $(cat "$srcdir/home/.local/share/mikos-cockpit/neuigkeiten-gelesen") == "$version_app" ]] \
     || { grep 'Selbsttest Neuigkeiten' "$out"; grep '^curl ' "$calls"; echo "mikos-cockpit: „Was ist neu“ im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
-  [[ $(wc -l < "$calls") == 64 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 64)." >&2; return 1; }
+  # Installieren: Die Seite liest die Platten vom Installer (eine passt, eine ist zu klein), kennt seine 13 Schritte
+  # und beanstandet leere Angaben. Mit ausgefüllten Angaben startet sie ihn über sudo von seinem festen Pfad; die
+  # Datei mit den Antworten ist nur für den Benutzer lesbar (600), enthält das Passwort unverändert (es endet auf
+  # „=“) und ist nach dem Lauf gelöscht.
+  grep -qxF 'Selbsttest Installieren: 2 Platten (/dev/nvme0n1 476,9 GiB, /dev/sda 14,9 GiB zu klein), 13 Schritte, UEFI ja, leere Angaben: disk hostname user password confirmed' "$out" \
+    && grep -qxF 'Selbsttest Installieren, Lauf: geklappt – MikOS ist installiert. Das Medium entfernen und neu starten. | Schritt 12 | letzte Zeile: MikOS ist auf /dev/nvme0n1 installiert.' "$out" \
+    && grep -qE "^sudo -n systemd-inhibit --what=idle:sleep:handle-lid-switch --who=MikOS --why=Installation läuft $sysdemo/root/usr/local/bin/mikos-installieren --antworten $srcdir/run/mikos-cockpit-installieren-[0-9]+-[0-9]+\.antworten\$" "$calls" \
+    && [[ $(cat "$sysdemo/antworten-rechte.txt") == 600 ]] \
+    && [[ $(cat "$sysdemo/antworten-gesehen.txt") == $'ZIEL=/dev/nvme0n1\nRECHNER=probe-pc\nBENUTZER=anna\nNAME=Anna Beispiel\nPASSWORT=geheim=\nVERSCHLUESSELN=j\nPLATTENKENNWORT=lang genug 1!\nLOESCHEN=JA' ]] \
+    && [[ -z $(compgen -G "$srcdir/run/mikos-cockpit-installieren-*" || true) ]] \
+    || { grep 'Selbsttest Installieren' "$out"; grep '^sudo ' "$calls"; cat "$sysdemo/antworten-gesehen.txt" 2> /dev/null; ls "$srcdir/run";
+         echo "mikos-cockpit: Die Seite „Installieren“ im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
+  [[ $(wc -l < "$calls") == 65 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 65)." >&2; return 1; }
 }
 
 package() {
