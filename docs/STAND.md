@@ -32,6 +32,7 @@ des Paketbaus, nicht für Rechner), `iso`.
 
 1. Push nach `mikos`. Dort läuft **„Prüfen“** (`pruefen.yml`, wenige Minuten):
    shellcheck, Erzeuger für Icons und Farbschemas, Tests und clippy der App-Logik, Schreibweise der QML-Seiten.
+   Bei einem Pull Request, der die App betrifft, und beim Start von Hand baut er zusätzlich die App.
    Ist das Secret `MIKOS_REPO_TOKEN` hinterlegt, stößt der Ablauf danach den Paketbau an.
 2. „Pakete bauen“ in `mikos-repo` (`build.yml`; läuft bei Push in `mikos-repo`, angestoßen von „Prüfen“,
    alle sechs Stunden und von Hand; der Bau von MikOS Cockpit nutzt einen Zwischenspeicher für Rust-Bausteine):
@@ -158,6 +159,13 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   Bausteine der Abläufe in beiden Repos (einmal im Monat, siehe [DEPENDABOT.md](DEPENDABOT.md)); der ISO-Bau
   warnt ab 1950 MiB (ab 2000 MiB legt er das ISO in Teilen ab); Bild der hellen Darstellung über den Schalter
   der App. Nicht umgesetzt: clippy für den App-Teil (geringer Nutzen).
+- **Erste Pull Requests von Dependabot (17.12.):** #2 (`mikos`, `actions/cache` 6) und #4 (`mikos-repo`,
+  `cache` 6, `upload-artifact` 7, `download-artifact` 8) zusammengeführt, „Prüfen“ und der Paketbau danach
+  grün. #3 (`cxx` 1.0.206) von Mike geschlossen: Dependabot ließ `cxx-gen` auf 0.7.205, die App ließ sich
+  damit nicht linken – und „Prüfen“ hätte es nicht bemerkt, weil es nur die Logik testete. Seitdem: Die
+  cxx-Bausteine sind von Dependabot ausgenommen und bleiben Handarbeit, alle sechs zusammen
+  ([DEPENDABOT.md](DEPENDABOT.md), „Die cxx-Bausteine“); „Prüfen“ baut bei Pull Requests die App. `cxx` steht
+  auf 1.0.205, keine Sicherheitsmeldung dazu.
 - **Durchsicht vom 17.12.2026** ([REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md)): Befunde, was behoben
   ist, was offen bleibt. Seitdem: Einstiegsseiten der Repos neu, mit Bildern aus Probe-Installationen
   ([bilder/](bilder/README.md)); Übersicht aller Dokumente in [README.md](README.md); Berichte unter `berichte/`.

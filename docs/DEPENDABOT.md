@@ -14,8 +14,8 @@ gehalten; die Forks und Qt überwacht der Paketbau in `mikos-repo` selbst.
 
 | Datei | Wirkung |
 |---|---|
-| `.github/dependabot.yml` | Versions-Updates: einmal im Monat **ein** Pull Request mit allen neueren Fassungen, die `Cargo.toml` erlaubt. Frisch erschienene Fassungen erst nach einer Woche. Größere Sprünge (etwa cxx-qt 0.10 auf 0.11) schlägt er nicht vor, die bleiben Handarbeit. |
-| `.github/workflows/pruefen.yml` | Ablauf „Prüfen“: läuft bei jeder Änderung an `main` und bei jedem Pull Request – shellcheck, die Erzeuger für Symbole und Farbschemas, Tests und clippy der App-Logik, Schreibweise der QML-Seiten. Dauert wenige Minuten. Bei Änderungen an `main` stößt er danach den Paketbau in `mikos-repo` an (wenn das Secret `MIKOS_REPO_TOKEN` hinterlegt ist). |
+| `.github/dependabot.yml` | Versions-Updates: einmal im Monat **ein** Pull Request mit allen neueren Fassungen, die `Cargo.toml` erlaubt. Frisch erschienene Fassungen erst nach einer Woche. Größere Sprünge (etwa cxx-qt 0.10 auf 0.11) schlägt er nicht vor, die bleiben Handarbeit – ebenso die cxx-Bausteine (siehe unten). |
+| `.github/workflows/pruefen.yml` | Ablauf „Prüfen“: läuft bei jeder Änderung an `main` und bei jedem Pull Request – shellcheck, die Erzeuger für Symbole und Farbschemas, Tests und clippy der App-Logik, Schreibweise der QML-Seiten. Dauert wenige Minuten. Bei einem Pull Request, der etwas an MikOS Cockpit ändert, baut er zusätzlich die App (einige Minuten mehr) – erst das zeigt, ob sie sich mit den neuen Bausteinen noch zu einem Programm binden lässt. Bei Änderungen an `main` stößt er danach den Paketbau in `mikos-repo` an (wenn das Secret `MIKOS_REPO_TOKEN` hinterlegt ist). |
 | `packages/mikos-cockpit/PKGBUILD` | Der Bau bricht ab, wenn ein Baustein unter einer Lizenz steht, die bisher nicht vorkommt. |
 
 Sicherheits-Updates (Pull Request bei bekannter Lücke, sofort und einzeln) schaltet man nicht in
@@ -55,7 +55,8 @@ Zwei Arten, zu erkennen am Titel: „MikOS Cockpit: …“ (Rust-Bausteine, nur 
 die zweite der Abschnitt danach.
 
 1. Den Pull Request im Repo `mikos` öffnen (Reiter „Pull requests“; GitHub schickt auch eine Mail).
-2. Unten bei den *Checks* auf **„Prüfen / Skripte, Erzeuger, Tests“** warten.
+2. Unten bei den *Checks* auf **„Prüfen / Skripte, Erzeuger, Tests“** warten. Bei dieser Art von
+   Pull Request baut der Lauf auch die App und dauert deshalb länger als sonst.
 3. **Grün:** *Merge pull request*. Der Paketbau in `erebus04/mikos-repo` startet danach von selbst
    (über `MIKOS_REPO_TOKEN`; ohne das Secret spätestens mit dem Zeitplan alle sechs Stunden, oder
    von Hand: *Actions → Pakete bauen → Run workflow*). Er baut `mikos-cockpit` neu, und auf den
@@ -63,13 +64,38 @@ die zweite der Abschnitt danach.
 4. **Rot:** nicht zusammenführen, offen lassen und im Chat Bescheid geben. Dasselbe, wenn der
    Pull Request außer `Cargo.lock` auch `Cargo.toml` ändert (kann bei Sicherheits-Updates vorkommen).
 
+### Die cxx-Bausteine
+
+`cxx` verbindet in MikOS Cockpit den Rust-Teil mit Qt. Zur Familie gehören `cxx`, `cxx-build`,
+`cxx-gen`, `cxxbridge-cmd`, `cxxbridge-flags` und `cxxbridge-macro`. Sie müssen alle dieselbe Fassung
+haben (`cxx` 1.0.N gehört zu `cxx-gen` 0.7.N): Die Fassung steckt in den Namen der Funktionen, über
+die Rust und C++ einander aufrufen. Passen sie nicht zusammen, übersetzt alles, aber am Ende lässt
+sich das Programm nicht binden.
+
+Dependabot hebt `cxx-gen` nicht mit an, weil es nur über cxx-qt hereinkommt. Am 17.12.2026 schlug er
+deshalb `cxx` 1.0.206 neben `cxx-gen` 0.7.205 vor (Pull Request #3, geschlossen). Seitdem lässt er
+die Familie in Ruhe (`ignore` in `dependabot.yml`), und „Prüfen“ baut bei Pull Requests die App.
+
+Angehoben wird die Familie von Hand, alle sechs zusammen – im Chat Bescheid geben, oder:
+
+```
+cd apps/mikos-cockpit
+cargo update cxx cxx-build cxx-gen cxxbridge-cmd cxxbridge-flags cxxbridge-macro
+cargo build
+```
+
+Nötig ist das nur bei einer Sicherheitswarnung zu einem dieser Bausteine (Repo → **Security** →
+**Dependabot**; die Warnung erscheint weiterhin) oder wenn eine neue Fassung von cxx-qt eine neuere
+verlangt.
+
 ### Pull Requests „Abläufe: …“
 
 Sie ändern nur Zeilen wie `uses: actions/cache@v5` in `.github/workflows/` – höchstens einer im
 Monat je Repo.
 
 - **In `mikos`:** wie oben – auf „Prüfen“ warten, bei Grün zusammenführen. Der Ablauf läuft dabei
-  schon mit der neuen Fassung des Bausteins, ist also selbst die Probe.
+  schon mit der neuen Fassung des Bausteins, ist also selbst die Probe. Die App baut er hier nicht,
+  weil sich an ihr nichts ändert.
 - **In `mikos-repo`:** Dort läuft bei einem Pull Request nichts (die Abläufe bauen und
   veröffentlichen). Zusammenführen; wirklich benutzt werden die Bausteine beim nächsten Lauf von
   „Pakete bauen“, der etwas baut – also nach der nächsten Änderung am Quelltext. Ist der rot und

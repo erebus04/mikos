@@ -1,7 +1,8 @@
 name: Prüfen
 
 # Schnelle Prüfung bei jeder Änderung (seit der Gesamtprüfung vom 16.12.2026): Skripte, Erzeuger für Symbole
-# und Farbschemas, Tests und clippy für MikOS Cockpit, die QML-Seiten. Ist alles in Ordnung, stößt der Lauf
+# und Farbschemas, Tests und clippy für MikOS Cockpit, die QML-Seiten. Bei einem Pull Request und beim Start
+# von Hand wird zusätzlich die App gebaut (dauert einige Minuten länger). Ist alles in Ordnung, stößt der Lauf
 # den Paketbau in erebus04/mikos-repo an – dafür braucht er das Secret MIKOS_REPO_TOKEN (ein Token mit dem
 # Recht „Actions: Read and write“ für mikos-repo). Fehlt es, bemerkt der Paketbau die Änderung bei seinem
 # nächsten Lauf nach Zeitplan (alle 6 Stunden) oder wenn man ihn von Hand startet.
@@ -76,6 +77,32 @@ jobs:
           cd /mikos/apps/mikos-cockpit
           cargo test --locked -p mikos-cockpit-core
           cargo clippy --locked -p mikos-cockpit-core --all-targets -- -D warnings
+      - name: MikOS Cockpit – App bauen und linken (Pull Request, Handstart)
+        # Tests und clippy oben prüfen nur die Logik (core). Ob sich die Oberfläche mit den Bausteinen aus
+        # Cargo.lock noch übersetzen und zu einem Programm binden lässt, zeigt erst der Bau der App – und der
+        # lief bis zum 17.12.2026 nur im Paketbau, also erst nach dem Zusammenführen. Anlass: ein Pull Request
+        # von Dependabot mit cxx 1.0.206 neben cxx-gen 0.7.205; die Tests waren in Ordnung, das Linken nicht.
+        # Bei Änderungen an main entfällt der Schritt: Dort baut der Paketbau die App ohnehin gleich danach.
+        if: github.event_name != 'push'
+        shell: bash
+        env:
+          CARGO_HOME: /cargo
+          CARGO_TARGET_DIR: /ziel
+        run: |
+          cd /mikos
+          # Bei einem Pull Request steht hier der Stand nach dem Zusammenführen: erster Vorgänger main, zweiter
+          # der Pull Request. Ändert der nichts an der App (etwa nur einen Baustein der Abläufe), gibt es
+          # nichts zu bauen. Lässt sich das nicht sicher feststellen, wird gebaut.
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] \
+             && git -c safe.directory=/mikos rev-parse -q --verify 'HEAD^2' > /dev/null \
+             && git -c safe.directory=/mikos diff --quiet 'HEAD^1' HEAD -- apps/mikos-cockpit; then
+            echo "Der Pull Request ändert nichts unter apps/mikos-cockpit – die App wird nicht gebaut."
+            exit 0
+          fi
+          cd apps/mikos-cockpit
+          cargo build --locked -p mikos-cockpit
+          # Startet das Programm (findet es seine Bibliotheken)? --version braucht keine Oberfläche.
+          /ziel/debug/mikos-cockpit --version
       - name: Paketversionen
         run: |
           # Zählt jedes Paket alle Pfade mit, aus denen es Dateien nimmt? Steigt die Version bei einer Änderung dort –

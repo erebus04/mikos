@@ -8,8 +8,9 @@
 #  - Versions-Updates (neuere Fassung ohne Lücke): regelt diese Datei – einmal im Monat,
 #    alle zusammen in einem Pull Request.
 #
-# Jeder Pull Request wird vom Ablauf „Prüfen“ (.github/workflows/pruefen.yml) getestet. Erst wenn der
-# grün ist, zusammenführen; die Paketquelle baut danach von selbst eine neue Fassung.
+# Jeder Pull Request wird vom Ablauf „Prüfen“ (.github/workflows/pruefen.yml) getestet; ändert er etwas an
+# MikOS Cockpit, baut „Prüfen“ dabei auch die App. Erst wenn der Lauf grün ist, zusammenführen; die
+# Paketquelle baut danach von selbst eine neue Fassung.
 # Erklärung für Mike: docs/DEPENDABOT.md
 version: 2
 updates:
@@ -27,6 +28,16 @@ updates:
     groups:
       rust-bausteine:
         patterns: ["*"]
+    # Die cxx-Bausteine bleiben Handarbeit (seit dem 17.12.2026). cxx schreibt seine Fassung in die Namen
+    # der Funktionen, über die Rust und C++ einander aufrufen; cxx und cxx-gen müssen deshalb dieselbe
+    # Fassung haben (1.0.N gehört zu 0.7.N). Dependabot hob cxx auf 1.0.206 und ließ cxx-gen auf 0.7.205
+    # stehen, weil cxx-gen nur über cxx-qt hereinkommt – die App ließ sich damit nicht mehr linken.
+    # Wie man sie zusammen anhebt: docs/DEPENDABOT.md, Abschnitt „Die cxx-Bausteine“.
+    ignore:
+      - dependency-name: "cxx"
+      - dependency-name: "cxx-build"
+      - dependency-name: "cxx-gen"
+      - dependency-name: "cxxbridge-*"
     open-pull-requests-limit: 3
     commit-message:
       prefix: "MikOS Cockpit"
