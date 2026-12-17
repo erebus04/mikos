@@ -45,9 +45,14 @@ CRYPT_NAME=mikos
 BASE_PACKAGES=(base linux-firmware btrfs-progs dosfstools efibootmgr limine sudo snapper networkmanager nano)
 # Stufe 3: Kernel, Desktop und MikOS. Plasma selbst bringt mikos-desktop mit (die Pakete von
 # plasma-meta ohne Discover).
+# tesseract-data-deu/-eng: Spectacle verlangt tesseract, und tesseract irgendein Sprachpaket. Stehen die beiden
+# hier in der Liste, nimmt pacman sie; sonst wählt es das erste nach dem Alphabet (Afrikaans) – auch dann, wenn
+# mikos-desktop die beiden verlangt, denn bis pacman dort ankommt, hat es für Spectacle schon gewählt
+# (nachgerechnet am 17.12.2026, Probe 50048651293).
 DESKTOP_PACKAGES=(
   linux linux-lts mkinitcpio
   base-devel git man-db fish
+  tesseract-data-deu tesseract-data-eng
   sddm konsole dolphin kate ark spectacle gwenview okular kcalc filelight partitionmanager
   kwalletmanager ffmpegthumbs kdegraphics-thumbnailers xdg-user-dirs
   pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber
