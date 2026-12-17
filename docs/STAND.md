@@ -151,8 +151,9 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   Spectacle, pacman wählte als Sprachpaket sonst Afrikaans. Die beiden Pakete stehen auch in der Liste des
   Installers: Nur dann nimmt pacman sie *statt* Afrikaans – mit dem ISO vom 17.12. kommt es noch zusätzlich mit
   (7,5 MiB). Auf einem schon installierten Rechner bleiben Oxygen (danach unter System › Aufräumen als
-  verwaist) und `tesseract-data-afr` liegen. Offen: ob `base-devel` und
-  `git` (285 MiB, im Installer) weiter mitkommen sollen – Mikes Entscheidung, wirkte erst mit dem nächsten ISO.
+  verwaist) und `tesseract-data-afr` liegen. **`base-devel` und `git` bleiben drin** (Mike, 17.12.2026) –
+  nicht ungefragt streichen. Sie werden bei der Installation aus dem Netz geladen (285 MiB auf der Platte) und
+  stecken nicht im ISO, ändern dessen Größe also nicht.
 - **Aus den Vorschlägen der Durchsicht umgesetzt (17.12., von Mike freigegeben):** Dependabot auch für die
   Bausteine der Abläufe in beiden Repos (einmal im Monat, siehe [DEPENDABOT.md](DEPENDABOT.md)); der ISO-Bau
   warnt ab 1950 MiB (ab 2000 MiB legt er das ISO in Teilen ab); Bild der hellen Darstellung über den Schalter
