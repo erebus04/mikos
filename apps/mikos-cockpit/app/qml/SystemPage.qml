@@ -127,7 +127,7 @@ Kirigami.ScrollablePage {
                        ["kernel-installieren", ["lts"]], ["kernel-installieren", ["lqx"]],
                        ["kernel-entfernen", ["lts"]], ["kernel-entfernen", ["standard"]], ["liquorix-entfernen", []],
                        ["hardware-einrichten", []],
-                       ["standard-kernel", ["lts"]], ["bootmenue-eintragen", ["lts"]], ["aktualisieren", pending.map(p => p.name)],
+                       ["standard-kernel", ["lts"]], ["bootmenue-eintragen", ["lts"]], ["aktualisieren", pending.map(p => p.item)],
                        ["quelle-einbinden", ["chaotic-aur"]], ["quelle-entfernen", ["chaotic-aur"]]]
         return kinds.map(k => {
             const plan = JSON.parse(backend.planFor(k[0], JSON.stringify(k[1])))

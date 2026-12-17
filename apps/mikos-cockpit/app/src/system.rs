@@ -184,7 +184,9 @@ impl qobject::SystemInfo {
             }
         };
         let tools = self.rust().tools.clone();
-        let update = plan.args.first().is_some_and(|a| a == "aktualisieren");
+        let update = kind.to_string() == "aktualisieren";
+        // nur eigene Flatpak-Apps: kein Werkzeug, keine Passwortabfrage (der Plan hat dann keinen Befehl)
+        let user_only = update && plan.args.is_empty();
         self.as_mut().set_result_text(QString::default());
         self.as_mut().rust_mut().log_lines.clear();
         self.as_mut().set_log_text(QString::default());
@@ -197,14 +199,19 @@ impl qobject::SystemInfo {
                 let line = line.to_string();
                 let _ = lines_thread.queue(move |mut this| this.as_mut().append_log(line));
             };
-            let mut result = system::apply_outcome(&mut SystemRunner, &tools, &plan, &mut on_line);
-            // Beim Aktualisieren danach die eigenen Flatpak-Apps (ohne Verwalterrechte) – auch wenn die
-            // Flatpak-Apps des Systems gescheitert sind: Die Teile hängen nicht voneinander ab, und jeder
-            // wird für sich bewertet.
-            if update && !matches!(result, system::Outcome::Failed(_)) {
-                let user = system::update_user_flatpaks(&mut SystemRunner, &mut on_line);
-                result = system::update_outcome(result, user);
-            }
+            let result = if user_only {
+                system::update_user_only(system::update_user_flatpaks(&mut SystemRunner, &mut on_line))
+            } else {
+                let mut result = system::apply_outcome(&mut SystemRunner, &tools, &plan, &mut on_line);
+                // Beim Aktualisieren danach die eigenen Flatpak-Apps (ohne Verwalterrechte) – auch wenn die
+                // Flatpak-Apps des Systems gescheitert sind: Die Teile hängen nicht voneinander ab, und jeder
+                // wird für sich bewertet.
+                if update && !matches!(result, system::Outcome::Failed(_)) {
+                    let user = system::update_user_flatpaks(&mut SystemRunner, &mut on_line);
+                    result = system::update_outcome(result, user);
+                }
+                result
+            };
             // danach den neuen Stand lesen, damit die Seite ihn gleich zeigt
             let state = system::read(&mut SystemRunner, &Places::system(), &tools);
             let _ = qt_thread.queue(move |mut this| {
@@ -217,8 +224,9 @@ impl qobject::SystemInfo {
                 this.as_mut().rust_mut().last = Some(state);
                 this.as_mut().set_state_json(QString::from(&json));
                 if update && ok {
-                    // Die Liste nennt die Systempakete – die sind auch bei „teilweise“ eingespielt
-                    // (gescheitert ist dann ein Flatpak-Teil, der in dieser Liste nicht steht).
+                    // Die Liste ist damit überholt. Bei „teilweise“ sind die Systempakete eingespielt und
+                    // ein Flatpak-Teil ist gescheitert: Die nächste Suche zeigt ihn wieder, und
+                    // „Jetzt aktualisieren“ lässt sich dann noch einmal drücken.
                     this.as_mut().set_updates_json(QString::from("[]"));
                     this.as_mut().set_updates_message(QString::default());
                     this.as_mut().set_checked(false);
@@ -327,17 +335,12 @@ impl qobject::SystemInfo {
         self.as_mut().set_checking(true);
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
-            let (json, text) = match system::check_updates(&mut SystemRunner) {
-                Ok(list) => {
-                    let text = match list.len() {
-                        0 => "Das System ist auf dem neuesten Stand.".to_string(),
-                        1 => "Ein Update steht aus.".to_string(),
-                        n => format!("{n} Updates stehen aus."),
-                    };
-                    (system::pending_json(&list), text)
-                }
-                Err(e) => ("[]".to_string(), e),
-            };
+            // Flatpak nebenher fragen, damit die Suche nicht länger dauert als bisher
+            let flatpak = std::thread::spawn(|| system::check_flatpak_updates(&mut SystemRunner));
+            let packages = system::check_updates(&mut SystemRunner);
+            let flatpak = flatpak.join().unwrap_or_else(|_| Err("die Abfrage ist abgebrochen".to_string()));
+            let (list, text) = system::updates_summary(packages, flatpak);
+            let json = system::pending_json(&list);
             // Firmware: dieselbe Suche fragt auch fwupd (wenn installiert); ein Fehler dort ist ein eigener Satz
             let firmware = mikos_cockpit_core::firmware::check(&mut SystemRunner, &Places::system());
             let _ = qt_thread.queue(move |mut this| {

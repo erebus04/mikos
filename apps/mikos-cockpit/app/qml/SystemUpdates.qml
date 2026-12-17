@@ -75,7 +75,10 @@ SysSection {
         delegate: SysLine {
             required property var modelData
 
-            text: modelData.name + "  " + modelData.from + " → " + modelData.to
+            // Paket: Name, alte → neue Fassung. Flatpak: Name der App, neue Fassung (wenn sie eine nennt), Art
+            text: modelData.kind === "paket" ? modelData.name + "  " + modelData.from + " → " + modelData.to
+                : (modelData.title.length > 0 ? modelData.title : modelData.name) + (modelData.to.length > 0 ? "  → " + modelData.to : "")
+                  + (modelData.kind === "flatpak-eigen" ? "  ·  Flatpak, nur für dich" : "  ·  Flatpak")
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
@@ -91,13 +94,15 @@ SysSection {
         enabled: page.changeable
         icon.name: "system-software-update"
         text: "Jetzt aktualisieren"
-        onClicked: page.ask("aktualisieren", page.pending.map(p => p.name))
+        onClicked: page.ask("aktualisieren", page.pending.map(p => p.item))
     }
     SysLine {
         color: Kirigami.Theme.disabledTextColor
-        text: "Die Suche lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System. "
+        text: "Die Suche lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System"
+              + (page.can.flatpak ? "; bei Flatpak fragt sie nur nach, was es Neues gibt. " : ". ")
               + "„Jetzt aktualisieren“ tut dasselbe wie „sudo pacman -Syu“ – mit Snapshot davor"
-              + (page.can.flatpak ? " –, danach kommen die Flatpak-Apps dran." : ".")
+              + (page.can.flatpak ? " –, danach kommen die Flatpak-Apps dran. Stehen nur Updates für Flatpak-Apps aus, "
+                                    + "die allein für dich installiert sind, geht es ohne Passwort." : ".")
     }
 
     // --- Firmware (fwupd): UEFI/BIOS, SSDs, Docks – was der Hersteller bereitstellt ---

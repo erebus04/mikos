@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 17.12.2026, Fassung 0.35.2. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 17.12.2026, Fassung 0.35.3. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `packages/mikos-sddm` und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -115,6 +115,14 @@ Pakete installiert, entfernt und aktualisiert nur `system-aendern` – mit `pacm
   Paketquellen vorsehen. Die Flatpak-Apps des Systems aktualisiert das Werkzeug danach, die des
   Benutzers die App selbst, ohne Verwalterrechte. Die Liste in der Rückfrage stammt aus der Suche;
   was in der Zwischenzeit dazukommt, wird mit aktualisiert (das sagt die Rückfrage).
+- **Flatpak in der Suche (seit 0.35.3).** Die Suche fragt zusätzlich `flatpak remote-ls --updates`, je
+  einmal für die Apps aller Benutzer und für die eigenen – nur lesend, ohne Sonderrechte. Jede Kennung
+  aus der Ausgabe wird geprüft (Buchstaben, Ziffern, `.`, `_`, `-`; nichts, was als Option gelesen würde),
+  bevor sie in die Liste kommt; die Rückfrage prüft sie noch einmal. An `system-aendern` geht weiterhin
+  nur das feste Wort `aktualisieren`, keine Kennung und kein Paketname.
+- **Nur eigene Flatpak-Apps (seit 0.35.3).** Stehen allein Updates für Apps aus, die nur für den Benutzer
+  installiert sind, läuft `flatpak --user update` ohne Werkzeug, ohne Passwort und ohne Snapshot: Diese
+  Apps liegen im Benutzerordner, den ein Snapshot des Systems nicht erfasst. Die Rückfrage sagt das.
 
 **Teilweise gelungen (seit 0.35.2).** Ein Update hat drei Teile: Systempakete, Flatpak-Apps des Systems,
 eigene Flatpak-Apps. Jeder wird für sich bewertet. Scheitert ein Flatpak-Teil, nachdem die Systempakete
@@ -574,11 +582,15 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 - **`pacman` in einer Sitzung aus einem Snapshot.** MikOS Cockpit ändert dann nichts; wer in der Konsole
   `sudo pacman -Syu` aufruft, wird nicht gehindert. Die Pakete lägen nur im Arbeitsspeicher, ein neuer
   Kernel aber wirklich auf der EFI-Partition. Ob die Werkzeuge von Limine das selbst abfangen, ist nicht
-  geprüft. Ein Riegel für pacman (Hook) wäre möglich – das ist noch nicht entschieden.
+  geprüft. Ein Riegel für pacman (Hook) wäre möglich – er ist zurückgestellt (Entscheidung vom 17.12.2026).
 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**17.12.2026 (0.35.3).** Die Seite System › Updates listet auch Flatpak-Updates und bietet das Aktualisieren
+an, sobald irgendetwas ansteht; der pacman-Hook für Sitzungen aus einem Snapshot ist zurückgestellt.
+Einzelheiten: [FINDINGS-2026-12-17.md](FINDINGS-2026-12-17.md), Nachtrag.
 
 **17.12.2026 (0.35.2).** Acht ergänzende Findings und FIRMWARE-001 geprüft und, soweit sie bestanden, behoben;
 gezielte Durchsicht von `system-aendern`, Installer, Theme-Import und `sddm-hintergrund`. Einzelheiten:

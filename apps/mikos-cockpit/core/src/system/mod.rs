@@ -419,15 +419,48 @@ impl Tools {
     }
 }
 
-/// Ein ausstehendes Update.
+/// Ein ausstehendes Update: ein Systempaket oder eine Flatpak-App.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Pending {
-    /// Paketname
+    /// Paketname oder Kennung der Flatpak-App
     pub name: String,
-    /// installierte Fassung
+    /// installierte Fassung (bei Flatpak leer – die Abfrage nennt sie nicht)
     pub from: String,
-    /// neue Fassung
+    /// neue Fassung (bei Flatpak leer, wenn die App keine nennt, etwa bei Laufzeiten)
     pub to: String,
+    /// `paket`, `flatpak` (für alle Benutzer installiert) oder `flatpak-eigen` (nur für diesen Benutzer)
+    pub kind: String,
+    /// bei Flatpak: der Name der App; sonst leer
+    pub title: String,
+}
+
+impl Default for Pending {
+    fn default() -> Self {
+        Self { name: String::new(), from: String::new(), to: String::new(), kind: "paket".into(), title: String::new() }
+    }
+}
+
+impl Pending {
+    /// So nennt die Oberfläche den Eintrag in der Rückfrage zum Aktualisieren: ein Paket nur mit seinem
+    /// Namen, eine Flatpak-App mit der Art davor (`flatpak:KENNUNG`, `flatpak-eigen:KENNUNG`).
+    pub fn item(&self) -> String {
+        if self.kind == "paket" {
+            self.name.clone()
+        } else {
+            format!("{}:{}", self.kind, self.name)
+        }
+    }
+}
+
+/// Sieht das aus wie die Kennung einer Flatpak-App (`org.beispiel.App`)? Nichts, was `flatpak` als
+/// Option läse, und nichts mit Zeichen außerhalb von Buchstaben, Ziffern, `.`, `_` und `-`.
+pub fn valid_flatpak_id(id: &str) -> bool {
+    id.len() <= 255
+        && id.contains('.')
+        && !id.contains("..")
+        && id.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+        && !id.ends_with('.')
+        && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
 // --- Lesen -----------------------------------------------------------------------------------
@@ -1178,10 +1211,83 @@ pub fn check_updates(runner: &mut dyn Runner) -> Result<Vec<Pending>, String> {
             .filter_map(|l| {
                 let mut words = l.split_whitespace();
                 let (name, from, arrow, to) = (words.next()?, words.next()?, words.next()?, words.next()?);
-                (arrow == "->" && valid_package(name)).then(|| Pending { name: name.into(), from: from.into(), to: to.into() })
+                (arrow == "->" && valid_package(name)).then(|| Pending { name: name.into(), from: from.into(), to: to.into(), ..Pending::default() })
             })
             .collect()),
         Ok(out) => Err(format!("Die Suche nach Updates ist fehlgeschlagen: {}", first_line(&out.text))),
+    }
+}
+
+/// Flatpak-Apps (und ihre Laufzeiten) mit neuerer Fassung – je Installation eine Abfrage: für alle
+/// Benutzer (`--system`, aktualisiert das Werkzeug mit Verwalterrechten) und die eigenen (`--user`, ohne).
+/// Liest nur (`flatpak remote-ls --updates`). Ohne Flatpak: nichts, kein Fehler.
+pub fn check_flatpak_updates(runner: &mut dyn Runner) -> Result<Vec<Pending>, String> {
+    let mut found = Vec::new();
+    for (scope, kind) in [("--system", "flatpak"), ("--user", "flatpak-eigen")] {
+        let args = ["remote-ls", "--updates", scope, "--columns=application,name,version"].map(String::from);
+        let out = match runner.run("flatpak", &args) {
+            Err(_) => return Ok(Vec::new()),
+            Ok(out) if out.code == 0 => out,
+            Ok(out) => return Err(out.text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("flatpak antwortet nicht").chars().take(160).collect()),
+        };
+        // Spalten durch Tabulator getrennt; alles, was keine Kennung ist (Leerzeilen, „Looking for updates…“), fällt weg
+        let mut part: Vec<Pending> = out
+            .text
+            .lines()
+            .filter_map(|line| {
+                let mut columns = line.split('\t').map(str::trim);
+                let id = columns.next().filter(|id| valid_flatpak_id(id))?;
+                let title = columns.next().unwrap_or("");
+                let to = columns.next().unwrap_or("");
+                // Ohne App-Daten der Quelle nennt flatpak als Namen nur das letzte Stück der Kennung („default“,
+                // „Breeze“) und keine Fassung – dann sagt die Kennung mehr (Probe 49992960319 vom 17.12.2026).
+                // Mit Fassung ist es ein echter Name, auch wenn er so lautet wie das letzte Stück („VLC“).
+                let title = if to.is_empty() && id.rsplit('.').next() == Some(title) { "" } else { title };
+                Some(Pending { name: id.into(), from: String::new(), to: to.into(), kind: kind.into(), title: title.into() })
+            })
+            .collect();
+        part.sort_by(|a, b| a.name.cmp(&b.name));
+        part.dedup_by(|a, b| a.name == b.name);
+        found.extend(part);
+    }
+    Ok(found)
+}
+
+/// Fasst die Suche nach Paket- und Flatpak-Updates zu einer Liste und einem Satz zusammen. Scheitert
+/// ein Teil, zählt der andere trotzdem, und der Satz nennt, was sich nicht prüfen ließ.
+pub fn updates_summary(system: Result<Vec<Pending>, String>, flatpak: Result<Vec<Pending>, String>) -> (Vec<Pending>, String) {
+    let count = |n: usize, one: &str, many: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {many}") };
+    match (system, flatpak) {
+        (Ok(mut list), Ok(flat)) => {
+            let (packages, flats) = (list.len(), flat.len());
+            list.extend(flat);
+            let text = match (packages + flats, flats) {
+                (0, _) => "Das System ist auf dem neuesten Stand.".to_string(),
+                (1, 0) => "Ein Update steht aus.".to_string(),
+                (n, 0) => format!("{n} Updates stehen aus."),
+                (1, _) => "Ein Update steht aus: 1 Flatpak.".to_string(),
+                (n, _) if packages == 0 => format!("{n} Updates stehen aus: {}.", count(flats, "Flatpak", "Flatpaks")),
+                (n, _) => format!("{n} Updates stehen aus: {}, {}.", count(packages, "Paket", "Pakete"), count(flats, "Flatpak", "Flatpaks")),
+            };
+            (list, text)
+        }
+        (Ok(list), Err(e)) => {
+            let text = match list.len() {
+                0 => "Bei den Systempaketen steht nichts aus.".to_string(),
+                1 => "Ein Update steht aus.".to_string(),
+                n => format!("{n} Updates stehen aus."),
+            };
+            (list, format!("{text} Die Flatpak-Apps ließen sich nicht prüfen: {e}"))
+        }
+        (Err(e), Ok(flat)) => {
+            let text = match flat.len() {
+                0 => e,
+                1 => format!("{e} Bei Flatpak steht 1 Update aus."),
+                n => format!("{e} Bei Flatpak stehen {n} Updates aus."),
+            };
+            (flat, text)
+        }
+        (Err(e), Err(more)) => (Vec::new(), format!("{e} Die Flatpak-Apps ließen sich nicht prüfen: {more}")),
     }
 }
 
@@ -1207,7 +1313,12 @@ pub fn plan_json(result: &Result<Plan, String>) -> String {
 
 /// Ausstehende Updates als JSON-Liste für die Oberfläche.
 pub fn pending_json(list: &[Pending]) -> String {
-    serde_json::to_string(list).unwrap_or_else(|_| "[]".to_string())
+    // `item`: so nennt die Oberfläche den Eintrag in der Rückfrage (siehe `Pending::item`)
+    let rows: Vec<serde_json::Value> = list
+        .iter()
+        .map(|p| serde_json::json!({ "name": p.name, "from": p.from, "to": p.to, "kind": p.kind, "title": p.title, "item": p.item() }))
+        .collect();
+    serde_json::Value::Array(rows).to_string()
 }
 
 // --- Ändern: erst zeigen, dann tun -----------------------------------------------------------
@@ -2164,6 +2275,92 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// Flatpak-Updates gehören auf die Seite System › Updates (17.12.2026): Bis 0.35.2 zählte sie nur
+    /// Systempakete – stand nur ein Flatpak-Update an, meldete es der Update-Hinweis, aber die Seite bot
+    /// nichts zum Aktualisieren an.
+    #[test]
+    fn flatpak_updates_stehen_in_der_liste_und_lassen_sich_einspielen() {
+        // --- suchen: je Installation (für alle Benutzer, eigene) eine Abfrage; Laufzeiten zählen mit
+        let system = "org.onlyoffice.desktopeditors\tONLYOFFICE Desktopeditoren\t9.2.0\norg.freedesktop.Platform.GL.default\tMesa\t\norg.onlyoffice.desktopeditors\tONLYOFFICE Desktopeditoren\t9.2.0\n\nLooking for updates…\n";
+        let mut runner = Scripted::default().answer("flatpak remote-ls --updates --system", 0, system).answer("flatpak remote-ls --updates --user", 0, "com.example.Spiel\tSpiel\t1.4\n");
+        let found = check_flatpak_updates(&mut runner).unwrap();
+        assert_eq!(runner.calls[0], ["flatpak", "remote-ls", "--updates", "--system", "--columns=application,name,version"]);
+        let short: Vec<(&str, &str, &str, &str)> = found.iter().map(|p| (p.kind.as_str(), p.name.as_str(), p.title.as_str(), p.to.as_str())).collect();
+        assert_eq!(short, [
+            ("flatpak", "org.freedesktop.Platform.GL.default", "Mesa", ""),
+            ("flatpak", "org.onlyoffice.desktopeditors", "ONLYOFFICE Desktopeditoren", "9.2.0"),
+            ("flatpak-eigen", "com.example.Spiel", "Spiel", "1.4"),
+        ]);
+        // so antwortet flatpak 1.18 ohne App-Daten der Quelle: Name = letztes Stück der Kennung, keine dritte Spalte
+        let mut runner = Scripted::default().answer("flatpak remote-ls --updates --system", 0, "").answer("flatpak remote-ls --updates --user", 0, "org.gtk.Gtk3theme.Breeze\tBreeze\n");
+        assert_eq!(check_flatpak_updates(&mut runner).unwrap(), [Pending { name: "org.gtk.Gtk3theme.Breeze".into(), kind: "flatpak-eigen".into(), ..Pending::default() }]);
+        // ohne Flatpak: nichts, kein Fehler; ohne Netz: Fehler mit der ersten Zeile
+        assert_eq!(check_flatpak_updates(&mut Scripted::default()), Ok(Vec::new()));
+        let mut runner = Scripted::default().answer("flatpak remote-ls --updates --system", 1, "error: Unable to load summary from remote flathub\nmehr");
+        assert_eq!(check_flatpak_updates(&mut runner).unwrap_err(), "error: Unable to load summary from remote flathub");
+        // Unsinn in der Ausgabe wird keine Kennung
+        let mut runner = Scripted::default().answer("flatpak remote-ls --updates --system", 0, "ohne-punkt\tX\t1\n-böse.option\tY\t1\na.b c\tZ\t1\n").answer("flatpak remote-ls --updates --user", 0, "");
+        assert_eq!(check_flatpak_updates(&mut runner), Ok(Vec::new()));
+
+        // --- zusammenfassen: eine Liste, ein Satz
+        let pk = |name: &str| Pending { name: name.into(), from: "1".into(), to: "2".into(), ..Pending::default() };
+        let (list, text) = updates_summary(Ok(vec![pk("mesa"), pk("linux")]), Ok(found.clone()));
+        assert_eq!((list.len(), text.as_str()), (5, "5 Updates stehen aus: 2 Pakete, 3 Flatpaks."));
+        let (list, text) = updates_summary(Ok(Vec::new()), Ok(found[2..].to_vec()));
+        assert_eq!((list.len(), text.as_str()), (1, "Ein Update steht aus: 1 Flatpak."), "nur ein Flatpak-Update: Es steht in der Liste");
+        assert_eq!(updates_summary(Ok(vec![pk("mesa")]), Ok(Vec::new())).1, "Ein Update steht aus.");
+        assert_eq!(updates_summary(Ok(Vec::new()), Ok(Vec::new())), (Vec::new(), "Das System ist auf dem neuesten Stand.".to_string()));
+        // ein Teil ließ sich nicht prüfen: der andere zählt, und der Satz sagt es
+        let (list, text) = updates_summary(Ok(vec![pk("mesa")]), Err("error: no network".into()));
+        assert_eq!((list.len(), text.as_str()), (1, "Ein Update steht aus. Die Flatpak-Apps ließen sich nicht prüfen: error: no network"));
+        let (list, text) = updates_summary(Ok(Vec::new()), Err("error: no network".into()));
+        assert!(list.is_empty() && text.starts_with("Bei den Systempaketen steht nichts aus. Die Flatpak-Apps ließen sich nicht prüfen"), "{text}");
+        let (list, text) = updates_summary(Err("Die Suche nach Updates ist fehlgeschlagen: kein Netz".into()), Ok(found.clone()));
+        assert_eq!((list.len(), text.as_str()), (3, "Die Suche nach Updates ist fehlgeschlagen: kein Netz Bei Flatpak stehen 3 Updates aus."));
+
+        // --- Rückfrage: was die Oberfläche schickt („paket“ nur der Name, Flatpak mit Art davor)
+        let state = State { can: Abilities { change: true, flatpak: true, ..Abilities::default() }, ..State::default() };
+        let items = |list: &[Pending]| -> Vec<String> { list.iter().map(Pending::item).collect() };
+        assert_eq!(items(&found), ["flatpak:org.freedesktop.Platform.GL.default", "flatpak:org.onlyoffice.desktopeditors", "flatpak-eigen:com.example.Spiel"]);
+        assert_eq!(pk("mesa").item(), "mesa");
+        let json: serde_json::Value = serde_json::from_str(&pending_json(&[pk("mesa"), found[2].clone()])).unwrap();
+        assert_eq!((json[0]["item"].as_str(), json[0]["kind"].as_str()), (Some("mesa"), Some("paket")));
+        assert_eq!((json[1]["item"].as_str(), json[1]["title"].as_str()), (Some("flatpak-eigen:com.example.Spiel"), Some("Spiel")));
+        // alles zusammen: über das Werkzeug; jede Gruppe hat ihre Zeile
+        let mut all = vec!["mesa".to_string()];
+        all.extend(items(&found));
+        let p = plan(&state, "aktualisieren", &all).unwrap();
+        assert_eq!(p.args, ["aktualisieren"]);
+        assert!(p.lines[0].starts_with("1 Paket aus den Paketquellen (pacman -Syu): mesa"), "{:?}", p.lines);
+        assert!(p.lines[1].starts_with("2 Flatpak-Apps für alle Benutzer") && p.lines[1].contains("org.onlyoffice.desktopeditors"), "{:?}", p.lines);
+        assert!(p.lines[2].starts_with("1 eigene Flatpak-App") && p.lines[2].contains("com.example.Spiel"), "{:?}", p.lines);
+        // nur Flatpak-Apps für alle Benutzer: auch über das Werkzeug (Verwalterrechte); pacman läuft dabei mit
+        let p = plan(&state, "aktualisieren", &items(&found[..2])).unwrap();
+        assert_eq!(p.args, ["aktualisieren"]);
+        assert!(p.lines.iter().any(|l| l.contains("pacman -Syu") && l.contains("kein Update gefunden")), "{:?}", p.lines);
+        // nur eigene: ohne Werkzeug, ohne Passwort, ohne Snapshot
+        let p = plan(&state, "aktualisieren", &items(&found[2..])).unwrap();
+        assert!(p.args.is_empty(), "ohne Verwalterrechte: {:?}", p.args);
+        assert!(p.title.contains("Eigene Flatpak-Apps") && p.note.contains("kein Passwort"), "{} / {}", p.title, p.note);
+        // wie bisher: nur Pakete; nichts; Unsinn
+        let p = plan(&state, "aktualisieren", &["mesa".into()]).unwrap();
+        assert_eq!((p.args, p.lines.len()), (vec!["aktualisieren".to_string()], 2));
+        assert!(plan(&state, "aktualisieren", &[]).unwrap_err().contains("es steht kein Update aus"));
+        for bad in ["flatpak:-x.y", "flatpak:ohnepunkt", "flatpak-eigen:a.b;rm", "flatpak:", "Flatpak:a.b", "-mesa"] {
+            assert!(plan(&state, "aktualisieren", &[bad.to_string()]).is_err(), "{bad}");
+        }
+
+        // --- einspielen: Auch eine Laufzeit allein (ohne App) zählt als „es gibt etwas“ – sonst bliebe ihr Update stehen
+        let mut runner = Scripted::default().answer("flatpak --user list", 0, "org.freedesktop.Platform\n").answer("flatpak --user update", 0, "");
+        assert!(matches!(update_user_flatpaks(&mut runner, &mut |_| {}), Some(Ok(_))));
+        assert_eq!(runner.calls[0], ["flatpak", "--user", "list", "--columns=application"]);
+
+        // --- Ausgang, wenn nur die eigenen dran waren
+        assert_eq!(update_user_only(Some(Ok("egal".into()))), Outcome::Done("Die eigenen Flatpak-Apps sind aktualisiert.".into()));
+        assert!(matches!(update_user_only(Some(Err("Die eigenen Flatpak-Apps ließen sich nicht aktualisieren: x".into()))), Outcome::Failed(t) if t.ends_with(": x")));
+        assert_eq!(update_user_only(None), Outcome::Done("Es gab nichts zu aktualisieren.".into()));
+    }
+
     /// CODE-003: Ein Update, bei dem ein Teil scheitert, ist nicht „geklappt“. Die Systempakete, die
     /// Flatpak-Apps des Systems und die eigenen Flatpak-Apps werden je für sich bewertet.
     #[test]
@@ -2244,8 +2441,8 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         assert_eq!(check_updates(&mut runner), Err("Für die Suche fehlt das Programm „checkupdates“ (Paket pacman-contrib).".to_string()));
         let mut runner = Scripted::default().answer("checkupdates", 0, "mesa 25.3.1-1 -> 25.3.2-1\nlinux 6.18.1-2 -> 6.18.2-1 [ignored]\nMüll\n");
         assert_eq!(check_updates(&mut runner).unwrap(), [
-            Pending { name: "mesa".into(), from: "25.3.1-1".into(), to: "25.3.2-1".into() },
-            Pending { name: "linux".into(), from: "6.18.1-2".into(), to: "6.18.2-1".into() },
+            Pending { name: "mesa".into(), from: "25.3.1-1".into(), to: "25.3.2-1".into(), ..Pending::default() },
+            Pending { name: "linux".into(), from: "6.18.1-2".into(), to: "6.18.2-1".into(), ..Pending::default() },
         ]);
         let mut runner = Scripted::default().answer("checkupdates", 2, "");
         assert_eq!(check_updates(&mut runner), Ok(Vec::new()));

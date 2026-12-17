@@ -431,24 +431,69 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
             if items.is_empty() {
                 return Err("Erst nach Updates suchen – es steht kein Update aus.".into());
             }
-            if let Some(bad) = items.iter().find(|n| !valid_package(n)) {
-                return Err(format!("Unerwarteter Paketname: {bad}"));
+            // Was ansteht, nach Art: Systempakete (nur der Name), Flatpak-Apps für alle Benutzer
+            // (`flatpak:KENNUNG`) und eigene (`flatpak-eigen:KENNUNG`) – siehe `Pending::item`.
+            let (mut packages, mut flatpaks, mut own): (Vec<&str>, Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new(), Vec::new());
+            for item in items {
+                match item.split_once(':') {
+                    Some(("flatpak", id)) if valid_flatpak_id(id) => flatpaks.push(id),
+                    Some(("flatpak-eigen", id)) if valid_flatpak_id(id) => own.push(id),
+                    Some(_) => return Err(format!("Unerwarteter Eintrag: {item}")),
+                    None if valid_package(item) => packages.push(item),
+                    None => return Err(format!("Unerwarteter Paketname: {item}")),
+                }
             }
-            let n = items.len();
-            let shown: Vec<&str> = items.iter().take(6).map(String::as_str).collect();
-            let rest = if n > shown.len() { format!(" und {} weitere", n - shown.len()) } else { String::new() };
-            let mut lines = vec![format!(
-                "{} aus den Paketquellen (pacman -Syu): {}{rest}",
-                if n == 1 { "1 Paket".to_string() } else { format!("{n} Pakete") },
-                shown.join(", ")
-            )];
-            if state.can.flatpak {
+            let some = |list: &[&str]| {
+                let shown: Vec<&str> = list.iter().take(6).copied().collect();
+                let rest = if list.len() > shown.len() { format!(" und {} weitere", list.len() - shown.len()) } else { String::new() };
+                format!("{}{rest}", shown.join(", "))
+            };
+            let own_line = (!own.is_empty()).then(|| {
+                format!(
+                    "{} (flatpak update --user, ohne Verwalterrechte): {}",
+                    if own.len() == 1 { "1 eigene Flatpak-App".to_string() } else { format!("{} eigene Flatpak-Apps", own.len()) },
+                    some(&own)
+                )
+            });
+            // Nur eigene Flatpak-Apps: Die liegen im Benutzerordner – kein Werkzeug, kein Passwort, kein Snapshot.
+            if packages.is_empty() && flatpaks.is_empty() {
+                return Ok(Plan {
+                    title: "Eigene Flatpak-Apps aktualisieren?".into(),
+                    lines: own_line.into_iter().collect(),
+                    note: "Dafür braucht es kein Passwort und keinen Snapshot: Diese Apps sind nur für dich installiert und liegen in deinem \
+                           Benutzerordner, den ein Snapshot des Systems nicht erfasst. Am System selbst ändert sich nichts."
+                        .into(),
+                    confirm: "Aktualisieren".into(),
+                    done: "Die eigenen Flatpak-Apps sind aktualisiert.".into(),
+                    args: Vec::new(),
+                });
+            }
+            let mut lines = Vec::new();
+            if !packages.is_empty() {
+                lines.push(format!(
+                    "{} aus den Paketquellen (pacman -Syu): {}",
+                    if packages.len() == 1 { "1 Paket".to_string() } else { format!("{} Pakete", packages.len()) },
+                    some(&packages)
+                ));
+            }
+            if !flatpaks.is_empty() {
+                lines.push(format!(
+                    "{} für alle Benutzer (flatpak update): {}",
+                    if flatpaks.len() == 1 { "1 Flatpak-App".to_string() } else { format!("{} Flatpak-Apps", flatpaks.len()) },
+                    some(&flatpaks)
+                ));
+            } else if state.can.flatpak && own.is_empty() {
                 lines.push("danach die Flatpak-Apps (flatpak update)".into());
             }
+            lines.extend(own_line);
+            if packages.is_empty() {
+                // das Werkzeug aktualisiert immer das ganze System – auch wenn die Suche dafür nichts fand
+                lines.push("Dabei läuft auch „pacman -Syu“ mit; für die Systempakete hat die Suche kein Update gefunden.".into());
+            }
             // Ein neuer Kernel (oder ein neues Modul dazu) wird erst nach einem Neustart benutzt.
-            let kernel = items.iter().any(|name| {
+            let kernel = packages.iter().any(|name| {
                 KERNELS.iter().any(|(_, k, _, _)| name == k || name.starts_with(&format!("{k}-")))
-                    || state.kernels.installed.iter().any(|k| name == &k.package)
+                    || state.kernels.installed.iter().any(|k| *name == k.package)
             });
             Ok(Plan {
                 title: "System aktualisieren?".into(),
@@ -786,10 +831,21 @@ pub fn update_outcome(system: Outcome, user: Option<Result<String, String>>) -> 
     }
 }
 
+/// Der Ausgang, wenn nur die eigenen Flatpak-Apps dran waren (kein Werkzeug, kein Passwort): das Ergebnis
+/// von [`update_user_flatpaks`] als Ausgang des ganzen Vorgangs.
+pub fn update_user_only(user: Option<Result<String, String>>) -> Outcome {
+    match user {
+        Some(Ok(_)) => Outcome::Done("Die eigenen Flatpak-Apps sind aktualisiert.".into()),
+        Some(Err(why)) => Outcome::Failed(why),
+        None => Outcome::Done("Es gab nichts zu aktualisieren.".into()),
+    }
+}
+
 /// Die Flatpak-Apps des Benutzers aktualisieren (die des Systems erledigt `system-aendern
-/// aktualisieren`). Braucht keine Verwalterrechte. `None`, wenn der Benutzer keine eigenen hat.
+/// aktualisieren`). Braucht keine Verwalterrechte. `None`, wenn für den Benutzer allein nichts installiert
+/// ist (auch keine Laufzeit – die kann ebenfalls ein Update haben).
 pub fn update_user_flatpaks(runner: &mut dyn Runner, on_line: &mut dyn FnMut(&str)) -> Option<Result<String, String>> {
-    let list = ["--user", "list", "--app", "--columns=application"].map(String::from);
+    let list = ["--user", "list", "--columns=application"].map(String::from);
     let apps = runner.run("flatpak", &list).ok().filter(|o| o.code == 0)?;
     if apps.text.trim().is_empty() {
         return None;

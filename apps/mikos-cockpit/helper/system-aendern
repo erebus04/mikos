@@ -1150,7 +1150,8 @@ aktualisieren() {
   # dann bricht pacman ab, ohne etwas zu ändern, und die Meldung steht in der Ausgabe.
   # stdbuf: zeilenweise ausgeben, auch wenn die Ausgabe in eine Leitung geht (die App zeigt sie laufend)
   stdbuf -oL -eL "${PACMAN[@]}" -Syu
-  if command -v flatpak > /dev/null && [[ -n $(flatpak --system list --app --columns=application 2> /dev/null) ]]; then
+  # ohne --app: Auch eine Laufzeit allein kann ein Update haben (die Update-Seite listet sie dann auf)
+  if command -v flatpak > /dev/null && [[ -n $(flatpak --system list --columns=application 2> /dev/null) ]]; then
     echo "==> Flatpak-Apps (flatpak update)"
     # Scheitert dieser Teil, sind die Systempakete trotzdem aktuell – zurücknehmen lässt sich das nicht.
     # Das Werkzeug endet deshalb mit 0 und meldet es mit einer Zeile „Teilweise: …“; MikOS Cockpit zeigt

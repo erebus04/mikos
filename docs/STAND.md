@@ -69,7 +69,7 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.35.2)
+## MikOS Cockpit – was es kann (0.35.3)
 
 | Reiter | Inhalt |
 |---|---|
@@ -84,6 +84,8 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 **Ohne Colloid-kde und Kvantum** (seit 15.12.): Farbschemas `MikOSDark`/`MikOSLight` (mikos-settings; Quelle `branding/color-schemes/erzeugen.py`), Plasma-Stil `MikOS` (Paket `mikos-stil`: die deckenden Flächen aus dem Breeze-Stil von libplasma, beim Bau kopiert; folgt dem Farbschema, deshalb derselbe Stil für hell und dunkel), Anwendungsstil und Fensterdekoration Breeze. Die Vorgaben nennen kein Kvantum-Theme mehr; MikOS Cockpit behandelt Kvantum als freiwilligen Bestandteil (eigene Themes mit Kvantum gehen weiter). Auch GTK-Programme nutzen seit dem 15.12. Breeze (`breeze-gtk`): kde-gtk-config schreibt die Farben des Farbschemas nach `~/.config/gtk-3.0` und `gtk-4.0` (`colors.css`), deshalb ist das GTK-Theme hell wie dunkel `Breeze`. `mikos-look` und Cockpit kopieren nichts mehr nach `~/.config/gtk-4.0`; das Paket `mikos-theme-gtk` ist entfernt. Gesehen in der Probe mit Anmeldung: Plasma legt in beiden Ordnern `colors.css`, `gtk.css` (eine Zeile `@import 'colors.css';`), `settings.ini`, `window_decorations.css` und `assets` an; nach dem Wechsel auf Hell stehen dort `#f8fafc` und `#3f6fb5`. Von Colloid ist nichts mehr übrig.
 
 **Seit der Gesamtprüfung (0.33/0.34, 16.12.):** ohne Kvantum (acht Einstellungen statt neun); Begriffe nach der Wortliste in [VORGABEN.md](VORGABEN.md) (Update, Icon, Theme, Wallpaper); „Mein Desktop“ nennt Werte wie die Systemeinstellungen (Kennung in der Kurzinfo); deutsche Kurztexte für die Empfehlungen; häufige Meldungen fremder Werkzeuge werden erklärt (`system::explain`); Wallpaper › Anmeldebildschirm mit Regler für die Größe (50–200 %, `sddm-hintergrund groesse`); gelesene App-Daten liegen in `~/.cache/mikos-cockpit/software`; `mikos-cockpit --zeiten` misst das Einlesen je Seite, der Paketbau bricht über 400 ms ab.
+
+**0.35.3 (17.12.):** Die Seite System › Updates listet auch Flatpak-Updates (`system::check_flatpak_updates`: `flatpak remote-ls --updates` je Installation, für alle Benutzer und nur für den Benutzer; die Suche läuft neben `checkupdates` her, dauert also nicht länger). „Jetzt aktualisieren“ ist da, sobald irgendetwas ansteht – auch nur ein Flatpak, auch noch einmal nach einem teilweise gelungenen Update. Stehen nur Updates für Apps aus, die allein für den Benutzer installiert sind, geht es ohne Passwort und ohne Snapshot (`plan` ohne Befehl, `update_user_only`). Flatpak wird auch aktualisiert, wenn nur Laufzeiten installiert sind (vorher blieb deren Update stehen). Selbsttest im Paketbau mit einem nachgestellten Flatpak-Update.
 
 **0.35.2 (17.12.):** ergänzende Findings ([FINDINGS-2026-12-17.md](FINDINGS-2026-12-17.md)): Updates und Firmware kennen einen dritten Ausgang „teilweise“ (`system::Outcome`; Warnung statt grüner Meldung); nach einem Firmware-Update steht je Gerät da, was daraus wurde; AppImages: ein Download zur Zeit (Dateisperre), eigener Auspack-Ordner je Prüfung, Fehler beim Entfernen werden gemeldet; **in einer Sitzung, die aus einem Snapshot gestartet ist, ändert MikOS Cockpit nichts am System** (Rückfrage und `system-aendern` lehnen ab). Mindestversion von Rust 1.89.
 
@@ -149,10 +151,8 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **Mike, in GitHub:** Secret `MIKOS_REPO_TOKEN` im Repo `mikos` anlegen (sonst startet der Paketbau erst mit dem Zeitplan), alte Forks archivieren – Liste im Prüfbericht unter „In GitHub aufzuräumen“.
 - **Technischer Umsetzungsauftrag vom 16.12.2026** (zwölf Arbeitspakete aus einer statischen Prüfung): Stand je
   Paket, Abweichungen und Abschlussbericht in [UMSETZUNG-2026-12-16.md](UMSETZUNG-2026-12-16.md).
-- **Flatpak-Updates ohne Paket-Updates:** Die Seite System › Updates zählt nur Systempakete. Stehen nur Flatpak-Updates an,
-  nennt der Update-Hinweis sie, aber „Jetzt aktualisieren“ ist nicht aktiv (beim Umsetzen von CODE-003 bemerkt; nicht geändert).
-- **`pacman` in einer Sitzung aus einem Snapshot** wird nicht gehindert (nur MikOS Cockpit lehnt ab) – Riegel als pacman-Hook
-  ist eine offene Entscheidung, siehe SICHERHEIT.md „Bewusst offen“.
+- **`pacman` in einer Sitzung aus einem Snapshot** wird nicht gehindert (nur MikOS Cockpit lehnt ab). Ein Riegel als
+  pacman-Hook ist **zurückgestellt** (Mike, 17.12.2026) – nicht ungefragt bauen; siehe SICHERHEIT.md „Bewusst offen“.
 - **„Wiederherstellen“ aus einem Snapshot** (`limine-snapper-restore`) ist nicht im Bau geprüft: Das Werkzeug
   fragt im Dialog; das gehört an einen Testrechner oder in eine VM (Checkliste „ISO-Test“).
 - **Paketquelle während eines Updates:** Wird genau dann veröffentlicht, wenn ein Rechner aktualisiert, kann der
