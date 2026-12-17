@@ -29,6 +29,7 @@ pub mod qobject {
         #[qproperty(bool, result_partial, cxx_name = "resultPartial")]
         #[qproperty(QString, log_text, cxx_name = "logText")]
         #[qproperty(QString, news_json, cxx_name = "newsJson")]
+        #[qproperty(QString, noticed_json, cxx_name = "noticedJson")]
         type SystemInfo = super::SystemInfoRust;
 
         /// Den Stand einlesen (im Hintergrund).
@@ -126,6 +127,8 @@ pub struct SystemInfoRust {
     log_text: QString,
     /// dieselben Zeilen einzeln
     log_lines: Vec<String>,
+    /// der Stand der letzten Suche des Update-Hinweises in der Taskleiste (`notice::Saved`), „null“: keiner, der gilt
+    noticed_json: QString,
     /// „Was ist neu“ als JSON (`mikos_cockpit_core::news::View`)
     news_json: QString,
     /// dasselbe als Daten
@@ -155,13 +158,20 @@ impl qobject::SystemInfo {
             let tools = tools();
             let state = system::read(&mut SystemRunner, &Places::system(), &tools);
             // „Was ist neu“, der Teil ohne Netz: Ungelesenes und der Verlauf aus dem Protokoll von pacman
-            let local = news::local_view(&Places::system(), &Env::from_system().app_data(), &state.cleanup.snapshots.items, VERSION);
+            let app_data = Env::from_system().app_data();
+            let local = news::local_view(&Places::system(), &app_data, &state.cleanup.snapshots.items, VERSION);
+            // was der Update-Hinweis in der Taskleiste zuletzt gefunden hat (eine kleine Datei, kein Netz)
+            let noticed = mikos_cockpit_core::notice::saved_for(&Places::system(), &app_data, now());
+            let noticed = serde_json::to_string(&noticed).unwrap_or_else(|_| "null".to_string());
             trace("System: eingelesen, Übergabe an die Oberfläche");
             let queued = qt_thread.queue(move |mut this| {
                 // was die letzte Suche im Netz ergab, bleibt stehen
                 let old = this.rust().news.clone();
                 let view = news::View { upcoming: old.upcoming, arch: old.arch, searched: old.searched, note: old.note, ..local };
                 this.as_mut().apply_news(view);
+                if this.noticed_json().to_string() != noticed {
+                    this.as_mut().set_noticed_json(QString::from(&noticed));
+                }
                 let json = state.to_json();
                 trace(&format!("System: Oberfläche übernimmt den Stand ({} Zeichen)", json.len()));
                 this.as_mut().rust_mut().last = Some(state);

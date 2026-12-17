@@ -37,6 +37,9 @@ Kirigami.ScrollablePage {
     // AppImages mit neuerer Fassung (Main.qml setzt die Zahl) und der Weg zu ihrer Seite
     property int appImageUpdates: 0
     signal openAppImages()
+    // Was der Update-Hinweis in der Taskleiste zuletzt gefunden hat (seit 0.38.3) – null, wenn es keinen Stand gibt,
+    // der noch gilt. Die Startseite und der Knopf oben zeigen ihn, solange in diesem Fenster nicht selbst gesucht wurde.
+    readonly property var noticed: JSON.parse(backend.noticedJson.length > 0 ? backend.noticedJson : "null")
     // „Was ist neu“ (seit 0.36): Ungelesenes, Verlauf, und nach der Update-Suche, was das Update bringt
     readonly property var news: JSON.parse(backend.newsJson.length > 0 ? backend.newsJson : "{}")
     readonly property var newsFresh: news.fresh ?? []

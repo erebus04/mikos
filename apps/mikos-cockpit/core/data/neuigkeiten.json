@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.38.3",
+    "datum": "2026-12-17",
+    "titel": "Die Startseite kennt den Stand des Update-Hinweises",
+    "punkte": [
+      "Hat der Update-Hinweis in der Taskleiste schon nach Updates gesucht, zeigt die Startseite sein Ergebnis – vorher stand dort „Unbekannt“, bis man selbst suchte.",
+      "Im Live-System füllt das Fenster den Bildschirm, damit der Knopf „MikOS installieren“ ohne Blättern zu sehen ist."
+    ]
+  },
+  {
     "version": "0.38.2",
     "datum": "2026-12-17",
     "titel": "Installieren: mit der Tastatur durch alle Angaben",

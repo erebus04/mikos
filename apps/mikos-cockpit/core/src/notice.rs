@@ -5,7 +5,9 @@
 //! `flatpak remote-ls --updates` und die Abfrage der AppImage-Quellen lesen nur. Installiert wird
 //! ausschließlich in MikOS Cockpit, nach Rückfrage.
 
-use serde::Serialize;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
 
 use crate::appimage;
 use crate::run::Runner;
@@ -40,6 +42,56 @@ impl Notice {
             n => format!("{n} Updates: {}", parts.join(", ")),
         }
     }
+}
+
+/// Der Stand der letzten gelungenen Suche des Hinweises – für MikOS Cockpit selbst (seit 0.38.3). Der Hinweis in der
+/// Taskleiste und das Fenster sind zwei Programme; ohne diese Datei wusste die Startseite nichts von der Suche des
+/// Hinweises und zeigte nach einer frischen Installation „Unbekannt“, obwohl der Hinweis „aktuell“ meldete.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Saved {
+    /// Zeitpunkt der Suche (Sekunden seit 1970)
+    pub when: u64,
+    pub system: usize,
+    pub flatpak: usize,
+    pub appimages: usize,
+}
+
+/// So lange gilt ein gemerkter Stand höchstens.
+pub const SAVED_MAX_AGE: u64 = 24 * 3600;
+
+/// Wo der Stand liegt: bei den Daten von MikOS Cockpit im Benutzerordner.
+pub fn saved_file(app_data: &Path) -> PathBuf {
+    app_data.join("hinweis-stand.json")
+}
+
+/// Merkt sich den Stand einer Suche – nur, wenn sie vollständig gelungen ist. Eine gescheiterte Suche (kein Netz)
+/// lässt den vorigen Stand stehen; er verfällt von selbst.
+pub fn save(app_data: &Path, notice: &Notice, now: u64) -> Result<(), String> {
+    if !notice.problem.is_empty() {
+        return Ok(());
+    }
+    let saved = Saved { when: now, system: notice.system, flatpak: notice.flatpak, appimages: notice.appimages };
+    std::fs::create_dir_all(app_data).map_err(|e| e.to_string())?;
+    crate::store::write_json(&saved_file(app_data), &saved)
+}
+
+/// Der gemerkte Stand, wenn er noch gilt: nicht älter als ein Tag, nicht aus der Zukunft, und seitdem wurde kein
+/// Paket installiert, aktualisiert oder entfernt (`changed_at`: letzte Änderung am Paketbestand, 0: unbekannt).
+pub fn load_saved(app_data: &Path, now: u64, changed_at: u64) -> Option<Saved> {
+    let saved: Saved = crate::store::read_json(&saved_file(app_data))?;
+    let fresh = saved.when <= now + 120 && now.saturating_sub(saved.when) <= SAVED_MAX_AGE;
+    (fresh && saved.when >= changed_at).then_some(saved)
+}
+
+/// Der gemerkte Stand für dieses System: gilt nur, wenn sich der Paketbestand (`/var/lib/pacman/local`) seit der
+/// Suche nicht geändert hat.
+pub fn saved_for(places: &crate::system::Places, app_data: &Path, now: u64) -> Option<Saved> {
+    let changed_at = std::fs::metadata(places.at("/var/lib/pacman/local"))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
+    load_saved(app_data, now, changed_at)
 }
 
 /// Flatpaks mit neuerer Fassung, über alle Installationen (System und Benutzer). Ohne Flatpak: 0.
@@ -82,6 +134,30 @@ pub fn count(runner: &mut dyn Runner, appimages: &appimage::Paths) -> Notice {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn der_gemerkte_stand_gilt_einen_tag_und_nur_bis_zur_naechsten_aenderung() {
+        let dir = std::env::temp_dir().join(format!("mikos-hinweis-stand-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(load_saved(&dir, 1000, 0), None, "ohne Datei nichts");
+        let found = Notice { system: 3, flatpak: 1, appimages: 2, problem: String::new() };
+        save(&dir, &found, 10_000).unwrap();
+        let saved = load_saved(&dir, 10_500, 0).unwrap();
+        assert_eq!((saved.when, saved.system, saved.flatpak, saved.appimages), (10_000, 3, 1, 2));
+        // seitdem geänderter Paketbestand: gilt nicht mehr; davor geändert: gilt
+        assert_eq!(load_saved(&dir, 10_500, 10_001), None);
+        assert!(load_saved(&dir, 10_500, 9_999).is_some());
+        // älter als ein Tag, oder aus der Zukunft (verstellte Uhr): gilt nicht
+        assert_eq!(load_saved(&dir, 10_000 + SAVED_MAX_AGE + 1, 0), None);
+        assert!(load_saved(&dir, 10_000 + SAVED_MAX_AGE, 0).is_some());
+        assert_eq!(load_saved(&dir, 9_000, 0), None);
+        // eine gescheiterte Suche überschreibt den Stand nicht
+        save(&dir, &Notice { problem: "kein Netz".into(), ..Notice::default() }, 20_000).unwrap();
+        assert_eq!(load_saved(&dir, 10_500, 0).map(|s| s.when), Some(10_000));
+        std::fs::write(saved_file(&dir), "kaputt").unwrap();
+        assert_eq!(load_saved(&dir, 10_500, 0), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     use crate::run::{Output, RecordingRunner};
 
     struct Fixed(Vec<(&'static str, i32, &'static str)>);

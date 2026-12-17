@@ -28,6 +28,10 @@ Kirigami.ScrollablePage {
     readonly property var updates: loaded ? sys.updates : ({ lastUpgrade: 0, lastUpgradeText: "" })
     readonly property bool checked: sys !== null && sys.backend.checked
     readonly property int pending: checked ? sys.pending.length : -1
+    // Ohne eigene Suche in diesem Fenster: der Stand des Update-Hinweises in der Taskleiste, wenn er noch gilt
+    readonly property var noticed: !checked && loaded ? sys.noticed : null
+    readonly property int pendingShown: pending >= 0 ? pending : noticed ? noticed.system + noticed.flatpak : -1
+    readonly property string noticedTime: noticed ? new Date(noticed.when * 1000).toLocaleTimeString(Qt.locale("de_DE"), "HH:mm") : ""
     readonly property int issues: notes.length + hardwareMissing.length + (kernels.reboot ? 1 : 0)
     readonly property var firewall: loaded ? sys.firewall : ({ state: "", name: "", detail: "" })
     readonly property bool firmwareAvailable: loaded && sys.can.firmware === true
@@ -351,12 +355,13 @@ Kirigami.ScrollablePage {
             Tile {
                 label: "Updates"
                 iconName: "system-software-update-symbolic"
-                value: page.pending > 0 ? page.pending + " bereit" : page.pending === 0 ? "Aktuell"
+                value: page.pendingShown > 0 ? page.pendingShown + " bereit" : page.pendingShown === 0 ? "Aktuell"
                      : page.updates.lastUpgrade > 0 ? page.sys.ago(page.updates.lastUpgrade) : "Unbekannt"
                 detail: page.pending >= 0
                       ? (page.updates.lastUpgradeText.length > 0 ? "zuletzt aktualisiert am " + page.updates.lastUpgradeText : "gerade geprüft")
+                      : page.noticed ? "vom Update-Hinweis geprüft, " + page.sys.ago(page.noticed.when) + " um " + page.noticedTime + " Uhr"
                       : page.updates.lastUpgrade > 0 ? "zuletzt aktualisiert – jetzt prüfen" : "noch nicht geprüft"
-                level: page.pending > 0 ? 1 : page.pending === 0 ? 0 : 2
+                level: page.pendingShown > 0 ? 1 : page.pendingShown === 0 ? 0 : 2
                 main: "system"
                 sub: "updates"
             }

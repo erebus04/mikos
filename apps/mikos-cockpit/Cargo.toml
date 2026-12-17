@@ -6,7 +6,7 @@ resolver = "2"
 members = ["core", "app"]
 
 [workspace.package]
-version = "0.38.2"
+version = "0.38.3"
 edition = "2021"
 license = "GPL-3.0-or-later"
 rust-version = "1.89"

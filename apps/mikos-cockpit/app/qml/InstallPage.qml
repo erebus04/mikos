@@ -551,7 +551,10 @@ Kirigami.ScrollablePage {
                 // die Schritte
                 Card {
                     Layout.alignment: Qt.AlignTop
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 19
+                    // breit genug für den längsten Schritt; was trotzdem nicht passt, wird gekürzt (seit 0.38.3 –
+                    // vorher ragte „Kernel, Desktop und MikOS (pacstrap) – das dauert“ über die Karte hinaus)
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 23
+                    Layout.maximumWidth: page.width * 0.45
 
                     contentItem: ColumnLayout {
                         spacing: Kirigami.Units.smallSpacing
@@ -561,6 +564,9 @@ Kirigami.ScrollablePage {
                             text: page.installer.running ? "Installation läuft" : page.installer.ok ? "Installiert" : "Abgebrochen"
                         }
                         QQC2.Label {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+                            elide: Text.ElideMiddle
                             color: Kirigami.Theme.disabledTextColor
                             text: page.chosenText + "  ·  " + Math.floor(page.seconds / 60) + ":" + String(page.seconds % 60).padStart(2, "0") + " min"
                         }
@@ -587,6 +593,7 @@ Kirigami.ScrollablePage {
                                 }
                                 QQC2.Label {
                                     Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
                                     elide: Text.ElideRight
                                     font.weight: stepRow.now ? Font.DemiBold : Font.Normal
                                     color: stepRow.failed ? Kirigami.Theme.negativeTextColor

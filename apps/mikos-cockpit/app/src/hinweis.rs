@@ -74,8 +74,14 @@ impl qobject::Hinweis {
         self.as_mut().set_busy(true);
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
-            let found = notice::count(&mut SystemRunner, &Paths::from_env(&Env::from_system()));
+            let env = Env::from_system();
+            let found = notice::count(&mut SystemRunner, &Paths::from_env(&env));
             trace(&format!("Hinweis: {}", found.summary()));
+            // für die Startseite von MikOS Cockpit merken (nur eine gelungene Suche)
+            let now = std::time::SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            if let Err(e) = notice::save(&env.app_data(), &found, now) {
+                trace(&format!("Hinweis: Der Stand ließ sich nicht merken: {e}"));
+            }
             let _ = qt_thread.queue(move |mut this| {
                 this.as_mut().set_total(found.total() as i32);
                 this.as_mut().set_summary(QString::from(&found.summary()));

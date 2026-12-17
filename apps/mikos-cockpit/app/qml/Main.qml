@@ -26,6 +26,11 @@ Kirigami.ApplicationWindow {
     Component.onCompleted: {
         // gleich feststellen, ob dies das Live-System ist (zwei Blicke ins Dateisystem; die Platten liest ein Thread)
         installer.load()
+        // Im Live-System füllt das Fenster den Bildschirm: Auf einem kleinen (1280 × 800) lag der Knopf
+        // „MikOS installieren“ sonst am unteren Rand (seit 0.38.3).
+        if (installer.available && !installer.preview && !studio.selfTest) {
+            root.visibility = Window.Maximized
+        }
         sys = ensurePage(systemPage)
         show("start", "")
         // aufgenommene AppImages lesen (ohne Netz); bei den Quellen wird nur gefragt, wenn es
@@ -184,7 +189,10 @@ Kirigami.ApplicationWindow {
         readonly property int sysIssues: !sysLoaded ? 0
             : (root.sys.info.notes ?? []).length + root.sys.hardwareMissing.length + (root.sys.kernels.reboot ? 1 : 0)
         // Updates des Systems (-1: noch nicht geprüft) und der AppImages
-        readonly property int systemPending: root.sys !== null && root.sys.backend.checked ? root.sys.pending.length : -1
+        // ohne eigene Suche: der Stand des Update-Hinweises in der Taskleiste, wenn er noch gilt
+        readonly property var noticed: root.sys !== null && root.sys.loaded && !root.sys.backend.checked ? root.sys.noticed : null
+        readonly property int systemPending: root.sys !== null && root.sys.backend.checked ? root.sys.pending.length
+                                           : noticed ? noticed.system + noticed.flatpak : -1
         readonly property int pendingCount: systemPending < 0 && root.appImages.updateCount === 0 ? -1
                                             : Math.max(systemPending, 0) + root.appImages.updateCount
         readonly property var tabs: root.subTabs[root.mainTab] ?? []
