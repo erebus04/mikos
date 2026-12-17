@@ -167,6 +167,17 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   Bausteine der Abläufe in beiden Repos (einmal im Monat, siehe [DEPENDABOT.md](DEPENDABOT.md)); der ISO-Bau
   warnt ab 1950 MiB (ab 2000 MiB legt er das ISO in Teilen ab); Bild der hellen Darstellung über den Schalter
   der App. Nicht umgesetzt: clippy für den App-Teil (geringer Nutzen).
+- **Vier Vorhaben vom 17.12. (von Mike freigegeben), Stand:** (1) *Paketquelle ausfallsicher* – in Betrieb: Beim
+  Veröffentlichen von 0.35.6 blieb 0.35.5 liegen (`aufgehoben.txt`). (2) *„Was ist neu“* (0.36.0) und (3) *Farbtöne
+  und Wallpaper* (0.37.0) – veröffentlicht und in der Probe mit echtem Plasma gesehen (Lauf 50075710608): Startseite
+  mit „Neu in MikOS Cockpit“, Verlauf mit „Snapshot 5“, Zeile „Farbton“, Mitternacht und Fjord in Leiste, Startmenü
+  und Dolphin, alle neuen Wallpaper; „Gipfel (hell und dunkel)“ wechselte beim Umstellen von hell auf Mitternacht von
+  selbst auf die dunkle Fassung. Nicht mit echtem Netz gesehen: die Zeilen „Das bringt …“ und die Meldungen von Arch
+  Linux (im Paketbau mit nachgestelltem curl geprüft; der Aufbau des echten RSS entspricht dem, was `parse_feed`
+  erwartet). (4) *Seite „Installieren“* (0.38.0) – veröffentlicht, Selbsttest im Paketbau bestanden; **in einem
+  echten Live-System noch nicht gelaufen, wirkt erst mit dem nächsten ISO** (nur auf Mikes Wort).
+  **Offen für Mike:** Soll „MikOS Gipfel (hell und dunkel)“ das Standard-Wallpaper werden? Bekannt: Die Vorschau der
+  beiden Wallpaper mit zwei Fassungen zeigt in MikOS Cockpit immer die helle.
 - **Erste Pull Requests von Dependabot (17.12.):** #2 (`mikos`, `actions/cache` 6) und #4 (`mikos-repo`,
   `cache` 6, `upload-artifact` 7, `download-artifact` 8) zusammengeführt, „Prüfen“ und der Paketbau danach
   grün. #3 (`cxx` 1.0.206) von Mike geschlossen: Dependabot ließ `cxx-gen` auf 0.7.205, die App ließ sich
