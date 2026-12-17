@@ -184,6 +184,25 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   Übersetzung mit einer späteren Fassung der KDE Frameworks über `pacman -Syu` kommt (nicht nachgeprüft, ob sie bei
   KDE schon vorliegt); nichts geändert – ein eigener Katalog würde die Übersetzung von KIO
   einfrieren. (3) Kachel „Updates“ zeigte „Unbekannt“ – behoben mit 0.38.3 (siehe oben).
+- **Wunsch von Mike (17.12., abends), nur geprüft, nicht gebaut: Flatpak-Dateien wie AppImages einrichten** – über
+  dieselbe Eingabe; trägt ein Projekt beides, soll man wählen können. Befund aus zwei Proben (Läufe 50147551394 und
+  50148415547, Flatpak 1.18.6, Datei von RustDesk):
+  - Von zwölf nachgesehenen Projekten tragen drei im neuesten Release AppImage **und** `.flatpak` (RustDesk,
+    Sunshine, OrcaSlicer), acht nur AppImage, eines hatte kein „neuestes Release“. Alle drei mit `.flatpak` gibt es
+    auch bei Flathub (also schon über die Seite Software).
+  - Die Datei beginnt mit `flatpak\0`; GitHub nennt auch für sie Größe und SHA-256. Kennung, Laufzeit und Rechte
+    lassen sich vor dem Einrichten lesen (libflatpak, in der Probe über python-gobject) – Name, Symbol und
+    App-Daten enthielt die Datei nicht.
+  - `flatpak install --bundle` holt die Laufzeit von Flathub (hier 24.08, von Flathub als „end-of-life“ gemeldet;
+    rund 1,6 GB zu 17 MB App). Den Starter legt flatpak selbst an. Die Datei nennt keine Quelle: `flatpak update`
+    findet danach nichts – Updates müsste MikOS Cockpit wie bei AppImages über das Release holen.
+  - Neuere Datei über ältere: gelingt ohne Zusatz; dieselbe Datei noch einmal scheitert („already installed“), auch
+    mit `--or-update`; `--reinstall` geht immer (auch zurück), die Daten unter `~/.var/app` bleiben.
+  - Nur für den Benutzer (`--user`, ohne Passwort): geht, wenn die Laufzeit schon beim System liegt; liegt sie
+    nirgends, scheitert es, bis Flathub auch Quelle des Benutzers ist – die Laufzeit landet dann im Benutzerordner
+    (2,1 GB). Für alle (`--system`) als gewöhnlicher Benutzer ließ sich im Container nicht prüfen (kein Systembus).
+  - Entfernen nimmt unbenutzte Laufzeiten mit; die verborgene Quelle `…-origin` verschwindet.
+  Vorschlag an Mike: siehe Antwort vom 17.12.; Entscheidung steht aus.
 - **Vier Vorhaben vom 17.12. (von Mike freigegeben), Stand:** (1) *Paketquelle ausfallsicher* – in Betrieb: Beim
   Veröffentlichen von 0.35.6 blieb 0.35.5 liegen (`aufgehoben.txt`). (2) *„Was ist neu“* (0.36.0) und (3) *Farbtöne
   und Wallpaper* (0.37.0) – veröffentlicht und in der Probe mit echtem Plasma gesehen (Lauf 50075710608): Startseite
