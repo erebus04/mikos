@@ -424,11 +424,14 @@ Kirigami.ScrollablePage {
             // --- Snapshots (seit 0.30) ------------------------------------------------------------
             Kirigami.InlineMessage {
                 Layout.fillWidth: true
-                visible: page.part === "snapshots" && page.snaps.booted > 0
+                // auf jedem Teil der Seite: In einer solchen Sitzung ändert MikOS Cockpit nichts am System
+                visible: page.snaps.booted > 0
                 type: Kirigami.MessageType.Warning
                 text: "Das System läuft gerade aus Snapshot " + page.snaps.booted + " (über das Bootmenü gestartet). "
-                      + "Soll es bei diesem Stand bleiben, jetzt „Wiederherstellen“ wählen – sonst neu starten und im Bootmenü den normalen Eintrag nehmen. "
-                      + "Bis dahin besser nichts installieren oder ändern."
+                      + "Was jetzt am System geändert wird, liegt nur im Arbeitsspeicher und ist nach dem Neustart weg – "
+                      + "MikOS Cockpit ändert deshalb gerade nichts (kein Update, keine Pakete, keine Einstellungen des Systems). "
+                      + "Soll es bei diesem Stand bleiben, unter „Snapshots“ „Wiederherstellen“ wählen – sonst neu starten und im "
+                      + "Bootmenü den normalen Eintrag nehmen."
             }
             SystemSnapshots {
                 page: grid.owner

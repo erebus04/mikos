@@ -56,6 +56,17 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
     if !state.can.change {
         return Err("Das Werkzeug für Änderungen fehlt (/usr/lib/mikos-cockpit/system-aendern) – mikos-cockpit neu installieren.".into());
     }
+    // Aus einem Snapshot gestartet (über das Bootmenü)? Dann liegt über dem nur lesbaren Snapshot eine
+    // Schicht im Arbeitsspeicher: Was jetzt am System geändert wird, ist nach dem Neustart weg – und ein
+    // Update oder ein Kernel schriebe in den Startbereich (/boot), der zum eigentlichen System gehört und
+    // dann nicht mehr zu ihm passte. Deshalb hier kein Eingriff, gleich welcher; das Werkzeug lehnt
+    // dasselbe noch einmal ab.
+    let booted = state.cleanup.snapshots.booted;
+    if booted > 0 {
+        return Err(format!(
+            "Das System läuft gerade aus Snapshot {booted} (über das Bootmenü gestartet). Was jetzt am System geändert wird, liegt nur im Arbeitsspeicher und ist nach dem Neustart weg. Erst entscheiden: diesen Stand wiederherstellen (System › Snapshots) oder normal neu starten."
+        ));
+    }
     let one = || items.first().map(String::as_str).unwrap_or("");
     match kind {
         "verwaiste" => {
@@ -566,12 +577,6 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
             let snaps = &state.cleanup.snapshots;
             if snaps.state != "ok" {
                 return Err("Die Snapshots lassen sich hier nicht lesen – ohne Liste ändere ich nichts.".into());
-            }
-            if snaps.booted > 0 {
-                return Err(format!(
-                    "Das System läuft gerade aus Snapshot {} (über das Bootmenü gestartet). Erst entscheiden: diesen Stand wiederherstellen oder normal neu starten.",
-                    snaps.booted
-                ));
             }
             match kind {
                 "snapshot-anlegen" => {

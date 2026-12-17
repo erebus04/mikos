@@ -519,7 +519,12 @@ boot_order_with_first() {  # <Kernel>
 
 set_limine_setting() {  # <Name> <Wert> – in /etc/default/limine setzen (ersetzen oder anhängen)
   if grep -qE "^[[:space:]]*$1=" "$LIMINE_DEFAULT"; then
-    sed -i -E "s|^[[:space:]]*$1=.*|$1=\"$2\"|" "$LIMINE_DEFAULT"
+    # Der Wert stammt zum Teil aus der Datei selbst (BOOT_ORDER, vielleicht von Hand geändert): Zeichen, die
+    # sed im Ersatztext besonders liest (\ & und das Trennzeichen |), wörtlich nehmen.
+    local wert=${2//\\/\\\\}
+    wert=${wert//&/\\&}
+    wert=${wert//|/\\|}
+    sed -i -E "s|^[[:space:]]*$1=.*|$1=\"$wert\"|" "$LIMINE_DEFAULT"
   else
     printf '%s="%s"\n' "$1" "$2" >> "$LIMINE_DEFAULT"
   fi
@@ -1094,8 +1099,6 @@ booted_snapshot() {
 }
 snapshots_bereit() {
   command -v snapper > /dev/null || fail "snapper fehlt."
-  local b; b=$(booted_snapshot)
-  (( b == 0 )) || fail "Das System läuft gerade aus Snapshot $b – an den Snapshots ändere ich jetzt nichts."
   SNAPPER=(snapper)
   [[ -S /run/dbus/system_bus_socket ]] || SNAPPER+=(--no-dbus)
 }
@@ -1164,6 +1167,14 @@ aktualisieren() {
 (( $# > 0 )) || fail "Was soll ich tun? (siehe Kopf dieser Datei)"
 command=$1
 shift
+# Aus einem Snapshot gestartet (über das Bootmenü)? Dann ändert das Werkzeug nichts, gleich welcher Befehl:
+# Über dem nur lesbaren Snapshot liegt eine Schicht im Arbeitsspeicher (Hook sd-btrfs-overlayfs) – Pakete
+# und Einstellungen wären nach dem Neustart weg, und ein Update oder ein Kernel schriebe trotzdem in den
+# Startbereich (/boot liegt auf der EFI-Partition, außerhalb jedes Snapshots), der dann nicht mehr zum
+# eigentlichen System passte. MikOS Cockpit lehnt schon bei der Rückfrage ab; hier noch einmal für jeden,
+# der das Werkzeug direkt aufruft.
+gestartet_aus=$(booted_snapshot)
+(( gestartet_aus == 0 )) || fail "Das System läuft gerade aus Snapshot $gestartet_aus (über das Bootmenü gestartet) – jetzt ändere ich nichts. Erst diesen Stand wiederherstellen oder normal neu starten."
 before=$(last_snapshot)
 case $command in
   verwaiste) verwaiste "$@" ;;

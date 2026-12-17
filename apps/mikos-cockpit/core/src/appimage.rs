@@ -682,20 +682,47 @@ fn unpack_meta(runner: &mut dyn Runner, path: &Path, payload: u64, dir: &Path, e
 /// weiter (auf den Speicher für Release-Dateien), GitLab und Codeberg höchstens zweimal.
 const MAX_REDIRECTS: &str = "5";
 
-/// Wie viele Auspack-Ordner dieses Prozesses liegen bleiben (der neueste eingerechnet). Das Symbol einer
-/// Prüfung liegt in ihrem Ordner und wird noch gebraucht, solange die Oberfläche sie zeigt.
+/// Wie viele Auspack-Ordner dieses Prozesses mindestens liegen bleiben (der neueste eingerechnet). Das
+/// Symbol einer Prüfung liegt in ihrem Ordner und wird noch gebraucht, solange die Oberfläche sie zeigt.
 const KEEP_WORK_DIRS: usize = 4;
+/// Jüngere Ordner bleiben in jedem Fall – auch wenn es mehr sind (viele Prüfungen kurz nacheinander).
+const KEEP_WORK_SECONDS: u64 = 600;
+
+/// Die Auspack-Ordner, in denen gerade eine Prüfung dieses Prozesses arbeitet. Sie werden nie aufgeräumt.
+static BUSY_WORK_DIRS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Hält einen Auspack-Ordner als „in Arbeit“ fest, bis die Prüfung fertig ist.
+struct Busy(PathBuf);
+impl Drop for Busy {
+    fn drop(&mut self) {
+        if let Ok(mut busy) = BUSY_WORK_DIRS.lock() {
+            busy.retain(|p| p != &self.0);
+        }
+    }
+}
 
 /// Ein Ordner zum Auspacken, nur für eine Prüfung: `appimage-lesen-<Prozess>-<Zähler>` im Cache. Bis
 /// 0.35.1 gab es einen gemeinsamen Ordner – zwei gleichzeitige Prüfungen (zwei Fenster, zwei Fäden)
-/// überschrieben einander, und jede Prüfung löschte das Symbol der vorigen. Aufgeräumt wird hier:
-/// Ordner beendeter Prozesse und der frühere gemeinsame Ordner ganz, von den eigenen alle bis auf die
-/// neuesten. Der Ordner selbst wird erst beim Auspacken angelegt.
-fn work_dir(paths: &Paths) -> PathBuf {
+/// überschrieben einander, und jede Prüfung löschte das Symbol der vorigen.
+///
+/// Aufgeräumt wird hier: Ordner beendeter Prozesse und der frühere gemeinsame Ordner ganz. Von den
+/// eigenen bleiben die, in denen gerade gearbeitet wird, die neuesten [`KEEP_WORK_DIRS`] und alle, die
+/// jünger sind als [`KEEP_WORK_SECONDS`]; der Rest geht. Der Ordner selbst wird erst beim Auspacken
+/// angelegt.
+fn work_dir(paths: &Paths) -> (PathBuf, Busy) {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     const PREFIX: &str = "appimage-lesen-";
     let me = std::process::id();
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let work = paths.cache.join(format!("{PREFIX}{me}-{n}"));
+    // erst vormerken, dann aufräumen: Eine gleichzeitige Prüfung räumt diesen Ordner dann nicht weg
+    let busy: Vec<PathBuf> = match BUSY_WORK_DIRS.lock() {
+        Ok(mut list) => {
+            list.push(work.clone());
+            list.clone()
+        }
+        Err(_) => vec![work.clone()],
+    };
     let _ = fs::remove_dir_all(paths.cache.join("appimage-lesen"));
     if let Ok(dir) = fs::read_dir(&paths.cache) {
         let mut mine: Vec<(u64, PathBuf)> = Vec::new();
@@ -704,18 +731,24 @@ fn work_dir(paths: &Paths) -> PathBuf {
             let Some((pid, count)) = name.strip_prefix(PREFIX).and_then(|rest| rest.split_once('-')) else { continue };
             let (Ok(pid), Ok(count)) = (pid.parse::<u32>(), count.parse::<u64>()) else { continue };
             if pid == me {
-                mine.push((count, entry.path()));
+                if !busy.contains(&entry.path()) {
+                    mine.push((count, entry.path()));
+                }
             } else if !Path::new("/proc").join(pid.to_string()).exists() {
                 let _ = fs::remove_dir_all(entry.path());
             }
         }
         mine.sort();
+        // der neue Ordner zählt mit: von den fertigen bleiben die neuesten KEEP_WORK_DIRS - 1
         let extra = (mine.len() + 1).saturating_sub(KEEP_WORK_DIRS);
         for (_, old) in mine.into_iter().take(extra) {
-            let _ = fs::remove_dir_all(old);
+            let young = fs::metadata(&old).and_then(|m| m.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age.as_secs() < KEEP_WORK_SECONDS);
+            if !young {
+                let _ = fs::remove_dir_all(old);
+            }
         }
     }
-    paths.cache.join(format!("{PREFIX}{me}-{n}"))
+    (work.clone(), Busy(work))
 }
 
 /// Liest ein AppImage, ohne es zu starten. Ausgepackt wird in einen eigenen Ordner je Prüfung
@@ -750,7 +783,7 @@ pub fn inspect(runner: &mut dyn Runner, paths: &Paths, path: &Path) -> Result<In
     }
 
     // Starter und Symbol aus dem Dateisystem im AppImage – in einen Ordner nur für diese Prüfung
-    let work = work_dir(paths);
+    let (work, _busy) = work_dir(paths);
     if header.payload > 0 && header.payload < meta.len() && fs::create_dir_all(&paths.cache).is_ok() && unpack_meta(runner, path, header.payload, &work, &[]) {
         let mut desktops: Vec<PathBuf> =
             fs::read_dir(&work).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "desktop")).collect()).unwrap_or_default();
@@ -2674,7 +2707,14 @@ mod tests {
             }
         });
 
-        // aufgeräumt wird trotzdem: von diesem Prozess bleiben nur die letzten Ordner, von beendeten keiner
+        // aufgeräumt wird trotzdem. Frische Ordner bleiben alle (die zehn von eben) …
+        let count = || fs::read_dir(&paths.cache).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("appimage-lesen-")).count();
+        assert_eq!(count(), 10, "junge Ordner bleiben, auch wenn es viele sind");
+        // … ältere bis auf die neuesten nicht; Ordner beendeter Prozesse und der frühere gemeinsame Ordner gar nicht
+        let long_ago = SystemTime::now() - std::time::Duration::from_secs(KEEP_WORK_SECONDS + 60);
+        for entry in fs::read_dir(&paths.cache).unwrap().flatten() {
+            fs::File::open(entry.path()).unwrap().set_modified(long_ago).unwrap();
+        }
         let dead = paths.cache.join("appimage-lesen-999999999-1");
         fs::create_dir_all(&dead).unwrap();
         fs::write(dead.join("rest.png"), b"x").unwrap();
@@ -2682,8 +2722,7 @@ mod tests {
         fs::create_dir_all(&old_layout).unwrap();
         let last = inspect(&mut Fake::new(), &paths, &a).unwrap();
         assert!(!dead.exists() && !old_layout.exists(), "Ordner beendeter Prozesse und der frühere gemeinsame Ordner sind weg");
-        let mine = fs::read_dir(&paths.cache).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("appimage-lesen-")).count();
-        assert!(mine <= KEEP_WORK_DIRS, "es bleiben höchstens {KEEP_WORK_DIRS} Ordner, gefunden: {mine}");
+        assert_eq!(count(), KEEP_WORK_DIRS, "von den alten bleiben nur die neuesten");
         assert!(Path::new(&last.icon).is_file());
     }
 

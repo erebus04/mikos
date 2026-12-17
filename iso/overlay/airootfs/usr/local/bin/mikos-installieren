@@ -251,8 +251,9 @@ note "EFI: $esp (2 GiB, /boot) · Btrfs: $root (UUID $root_uuid), Subvolumes ${S
 ((encrypt)) && note "Verschlüsselt: $part_root (LUKS2, UUID $luks_uuid), entsperrt als $root" || true
 
 # --- Paketquellen -----------------------------------------------------------------------------
-conf=/tmp/mikos-pacman.conf
-cp /etc/pacman.conf "$conf"
+# eine eigene Datei mit zufälligem Namen (kein fester Pfad unter /tmp, den vorher jemand anlegen könnte)
+conf=$(mktemp /tmp/mikos-pacman.XXXXXX.conf)
+cat /etc/pacman.conf > "$conf"
 grep -q '^\[mikos\]' "$conf" || printf '\n[mikos]\nSigLevel = Optional TrustAll\nServer = %s\n' "$REPO_URL" >> "$conf"
 
 # --- Stufe 1: Grundsystem ---------------------------------------------------------------------

@@ -2349,6 +2349,16 @@ mod snapshot_tests {
         for kind in ["snapshot-anlegen", "snapshots-loeschen", "snapshots-aufraeumen"] {
             assert!(plan(&booted, kind, &["3".into()]).unwrap_err().contains("läuft gerade aus Snapshot 8"), "{kind}");
         }
+        // REV-001: Das gilt für jeden Eingriff – was in einer solchen Sitzung am System geändert wird, landet
+        // im Arbeitsspeicher und ist nach dem Neustart weg; ein Update schriebe zudem in den Startbereich des
+        // eigentlichen Systems. Abgelehnt wird schon bei der Rückfrage, vor jeder Passwortabfrage.
+        for (kind, item) in [
+            ("aktualisieren", "mesa"), ("verwaiste", "mesa"), ("zwischenspeicher", ""), ("kernel-installieren", "lts"), ("kernel-entfernen", "lts"),
+            ("standard-kernel", "lts"), ("bootmenue-eintragen", "lts"), ("energie", "tlp"), ("ladegrenze", "aus"), ("quelle-einbinden", "multilib"),
+        ] {
+            let e = plan(&booted, kind, &[item.to_string()]).unwrap_err();
+            assert!(e.contains("läuft gerade aus Snapshot 8") && e.contains("normal neu starten"), "{kind}: {e}");
+        }
         // Liste nicht lesbar: nichts ändern
         let mut denied = st;
         denied.cleanup.snapshots.state = "denied".into();

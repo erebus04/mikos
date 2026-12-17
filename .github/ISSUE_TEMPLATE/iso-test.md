@@ -75,6 +75,7 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] „Jetzt aufräumen“: läuft durch, die Meldung nennt die Zahl vorher und jetzt
 - [ ] (nur auf einem Testrechner oder in der VM) „Wiederherstellen …“ öffnet das Werkzeug von Limine in einem Konsolenfenster; dort lässt sich abbrechen, ohne dass etwas geschieht
 - [ ] (nur Testrechner/VM) im Bootmenü unter „Snapshots“ einen Stand starten: MikOS Cockpit › System › Snapshots zeigt oben den Hinweis „läuft gerade aus Snapshot …“, Anlegen und Löschen sind gesperrt
+- [ ] (nur Testrechner/VM) in diesem Snapshot-Start: MikOS Cockpit › System zeigt auf jedem Teil der Seite den Hinweis; „Jetzt aktualisieren“, ein Kernel oder eine App installieren wird abgelehnt, ohne dass nach dem Passwort gefragt wird (ab 0.35.2)
 - [ ] (nur Testrechner/VM) in diesem Snapshot-Start: Anmelden klappt, Plasma läuft wie gewohnt; eine Testdatei unter `/etc` lässt sich anlegen und ist nach dem nächsten gewöhnlichen Start wieder weg (Schicht im Arbeitsspeicher), eine Datei im Benutzerordner bleibt
 - [ ] Icons: Ordner in Dolphin sind die eisblauen MikOS-Ordner (Lasche schräg), Persönlicher Ordner, Downloads, Bilder … tragen ihr Zeichen; Papierkorb leer/voll unterscheidbar
 - [ ] Icons: im Startmenü sind Konsole, Dolphin, Systemeinstellungen, Kate, Ark, Spectacle, Gwenview, Okular, KCalc und Helium („He“) blaue Kacheln; in 22 px in der Leiste noch erkennbar
@@ -90,6 +91,7 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] MikOS Cockpit › Start: sechs Kacheln (System, Updates, Firmware, Snapshots, Aufräumen, Firewall); „Firewall“ zeigt „Eingeschaltet“ und öffnet die Firewall-Seite der Systemeinstellungen
 - [ ] System › Updates › „Nach Updates suchen“: darunter steht der Abschnitt „Firmware“ mit einem Satz (aktuell, n Updates oder warum es nicht ging); die Kachel „Firmware“ auf der Startseite zieht mit
 - [ ] (nur wenn Firmware angeboten wird, am Netzteil) „Firmware einspielen …“: Rückfrage nennt Gerät, alte und neue Fassung; nach dem Bestätigen fragt fwupd nach dem Passwort, die Ausgabe läuft mit; Neustart selbst
+- [ ] (nur wenn Firmware angeboten wird, ab 0.35.2) nach dem Einspielen nennt die Meldung jedes Gerät mit alter und neuer Fassung und dem Ausgang: „eingespielt“, „für den nächsten Neustart vorgemerkt“ oder „gescheitert: …“; ist nur ein Teil gelungen, ist die Meldung gelb statt grün
 - [ ] Geänderte Vorgaben: erscheint nach einem Update von mikos-settings oben auf der Startseite der Hinweis „MikOS hat … geändert“, stellen „Übernehmen“ bzw. „So lassen“ ihn ab (kommt nur vor, wenn MikOS eine Vorgabe ändert)
 - [ ] Update-Hinweis: gleich nach der Anmeldung steht in der Taskleiste das Icon mit den zwei Pfeilen (Kurzinfo: „Sucht in wenigen Minuten …“, danach „Alles ist aktuell.“); stehen Updates an, bekommt es einige Minuten nach der Anmeldung einen Punkt und es kommt eine Meldung (sofort prüfen: `mikos-cockpit --hinweis-stand` in der Konsole nennt die Zahlen)
 - [ ] Mauszeiger auf dem Icon nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Updates

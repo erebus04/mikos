@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 16.12.2026, Fassung 0.35.1. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 17.12.2026, Fassung 0.35.2. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `packages/mikos-sddm` und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -115,6 +115,11 @@ Pakete installiert, entfernt und aktualisiert nur `system-aendern` – mit `pacm
   Paketquellen vorsehen. Die Flatpak-Apps des Systems aktualisiert das Werkzeug danach, die des
   Benutzers die App selbst, ohne Verwalterrechte. Die Liste in der Rückfrage stammt aus der Suche;
   was in der Zwischenzeit dazukommt, wird mit aktualisiert (das sagt die Rückfrage).
+
+**Teilweise gelungen (seit 0.35.2).** Ein Update hat drei Teile: Systempakete, Flatpak-Apps des Systems,
+eigene Flatpak-Apps. Jeder wird für sich bewertet. Scheitert ein Flatpak-Teil, nachdem die Systempakete
+eingespielt sind, endet das Werkzeug mit 0 (der erste Teil lässt sich nicht zurücknehmen) und meldet es
+mit einer Zeile „Teilweise: …“; die Seite zeigt das Update dann als Warnung, nicht als geklappt.
 
 ### Reiter Software (0.22)
 
@@ -264,6 +269,13 @@ Paketquelle seines Entwicklers gibt. Was das bedeutet und wie es begrenzt ist:
   geändert wird, ist nach dem Neustart weg; der Snapshot bleibt, wie er war. `/home` ist ein eigenes
   Subvolume und wird wie immer geschrieben. Der gewöhnliche Start ist nicht betroffen.
 
+- **In einer solchen Sitzung ändert MikOS Cockpit nichts am System (seit 0.35.2).** Pakete und
+  Einstellungen lägen nur im Arbeitsspeicher und wären nach dem Neustart weg; ein Update oder ein Kernel
+  schriebe trotzdem in den Startbereich (`/boot` liegt auf der EFI-Partition, außerhalb jedes Snapshots),
+  der dann nicht mehr zum eigentlichen System passte. Die Rückfrage lehnt jeden Eingriff ab, bevor ein
+  Passwort verlangt wird, und `system-aendern` lehnt jeden Befehl noch einmal ab. Für `pacman` in der
+  Konsole gilt das nicht – siehe [Bewusst offen](#bewusst-offen).
+
 Dass der Start aus einem Snapshot wirklich funktioniert, prüft die Start-Probe in `mikos-repo`
 (`scripts/test-installation.sh` mit `MIKOS_SNAPSHOT=1`, auch mit verschlüsselter Platte) bei jeder
 Änderung an den Boot-Paketen und vor jedem ISO: zwei Snapshots, dazwischen eine erkennbare
@@ -281,6 +293,13 @@ Snapshot davor gibt es nicht, weil Firmware nicht im Dateisystem liegt – ein S
 nicht zurückholen. Dafür zeigt die Rückfrage jedes Gerät mit alter und neuer Fassung und warnt vor
 dem Ausschalten. Den Neustart macht der Benutzer selbst. Was die Firmware taugt, verantwortet der
 Hersteller; fwupd prüft die Signaturen des Linux Vendor Firmware Service.
+
+**Ergebnis je Gerät (seit 0.35.2).** Vor dem Einspielen merkt sich die App, was angeboten ist
+(`fwupdmgr get-updates --json`, ohne Netz), danach liest sie den Verlauf von fwupd
+(`fwupdmgr get-history --json`) – beides liest nur. Die Meldung nennt je Gerät: eingespielt, für den
+nächsten Neustart vorgemerkt, gescheitert (mit dem Grund von fwupd) oder „kein Ergebnis gemeldet“. Ist
+ein Teil gelungen und ein anderer nicht, ist das „teilweise“ (Warnung). Gezählt wird nur ein Eintrag zum
+selben Gerät und zur angebotenen Fassung; gibt fwupd keine Auskunft, entscheidet die Rückgabe von `fwupdmgr`.
 
 ## Firewall
 
@@ -351,6 +370,17 @@ Eine Verwaltung der Firewall hat MikOS Cockpit nicht – es zeigt ihren Zustand 
   Datei darf höchstens 4 GiB groß und nicht leer sein. Die Meldung nennt den Grund (kein Netz,
   Zeitüberschreitung, Zertifikat, zu groß, abgebrochen).
 
+Seit 0.35.2:
+
+- **Ein Download zur Zeit.** Die Teil-Datei hat einen festen Namen (die Oberfläche liest daran den
+  Fortschritt ab). Eine Dateisperre im Cache (`flock`, endet mit dem Prozess) sorgt dafür, dass ein zweiter
+  Download – etwa aus einem zweiten Fenster – nicht anläuft und das Stück des ersten nicht anrührt.
+- **Eigener Ordner je Prüfung.** Jedes Ansehen packt nach `~/.cache/mikos-cockpit/appimage-lesen-<Prozess>-<Zähler>`
+  aus. Aufgeräumt werden Ordner beendeter Prozesse sowie ältere eigene; nie einer, in dem gerade gearbeitet wird.
+- **Entfernen meldet Fehler.** Lässt sich eine Datei nicht löschen, hört das Entfernen dort auf, nennt Pfad
+  und Grund, und der Eintrag bleibt für einen neuen Versuch.
+- **Weiterleitungen.** `curl` folgt höchstens fünf (statt bis zu 50), weiter nur über https.
+
 ## Fremde Dateien und Downloads
 
 **Was MikOS Cockpit aus dem Netz holt** – vollständig:
@@ -406,7 +436,8 @@ eingebaut; das Symbol des Starters aus den Vorgaben darf nur Buchstaben, Ziffern
   `-Qdtq`, `-Qi` und `snapper list` (nur wenn der Benutzer darf). `checkupdates` läuft nur auf
   Knopfdruck; es lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System.
 - Der Reiter Software merkt sich die gelesenen App-Daten unter `~/.cache/mikos-cockpit/software`
-  (seit 0.34; gilt nur, solange Fassung der App, Größe und Zeitstempel der Quelldatei passen). Der
+  (seit 0.34; gilt nur, solange Fassung der App, Größe und Zeitstempel der Quelldatei passen; seit 0.35.2
+  trägt jede Ablage einen Hash über den Pfad ihrer Quelldatei im Namen, und überholte werden aufgeräumt). Der
   Ordner gehört dem Benutzer; ein unbrauchbarer Inhalt führt nur dazu, dass frisch gelesen wird.
 
 **Schreiben.** Als Benutzer nur im Benutzerordner: Einstellungen von Plasma (über deren Werkzeuge),
@@ -540,10 +571,18 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 - **`LAYOUT_COMMAND` und `APPLY_COMMAND`** aus den Vorgaben werden ausgeführt. Die Vorgaben-Datei
   gehört root (`/usr/share/mikos/defaults.conf`); eine andere über `MIKOS_COCKPIT_DEFAULTS`
   betrifft nur den, der sie setzt.
+- **`pacman` in einer Sitzung aus einem Snapshot.** MikOS Cockpit ändert dann nichts; wer in der Konsole
+  `sudo pacman -Syu` aufruft, wird nicht gehindert. Die Pakete lägen nur im Arbeitsspeicher, ein neuer
+  Kernel aber wirklich auf der EFI-Partition. Ob die Werkzeuge von Limine das selbst abfangen, ist nicht
+  geprüft. Ein Riegel für pacman (Hook) wäre möglich – das ist noch nicht entschieden.
 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**17.12.2026 (0.35.2).** Acht ergänzende Findings und FIRMWARE-001 geprüft und, soweit sie bestanden, behoben;
+gezielte Durchsicht von `system-aendern`, Installer, Theme-Import und `sddm-hintergrund`. Einzelheiten:
+[FINDINGS-2026-12-17.md](FINDINGS-2026-12-17.md).
 
 **16.12.2026 (0.33 bis 0.35.1).** Kvantum entfernt (ein Bestandteil weniger in Archiven); Firmware,
 Firewall-Anzeige und geänderte Vorgaben beschrieben; AppImages robuster (Grenzen beim Auspacken,
