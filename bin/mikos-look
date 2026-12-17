@@ -22,7 +22,7 @@ esac
 # Namen kommen aus den MikOS-Vorgaben; die Werte hier gelten nur, falls die Datei fehlt.
 LOOK_AND_FEEL="org.mikos.desktop"; GTK_THEME="Breeze"; ICON_THEME="MikOS-Dark"
 CURSOR_THEME="MikOS-Schnee"; LIGHT_COLOR_SCHEME="MikOSLight"
-PLASMA_THEME="MikOS"; COLOR_SCHEME="MikOSDark"; WALLPAPER_PATH="/usr/share/wallpapers/MikOS"
+PLASMA_THEME="MikOS"; COLOR_SCHEME="MikOSDark"; WALLPAPER_PATH="/usr/share/wallpapers/MikOS-Gipfel-Tag-und-Nacht"
 # shellcheck disable=SC1091
 [[ -r /usr/share/mikos/defaults.conf ]] && . /usr/share/mikos/defaults.conf
 
@@ -97,7 +97,7 @@ if [[ "${1:-}" == "--layout" ]]; then
 else
   plasma-apply-lookandfeel --apply "$LOOK_AND_FEEL"
   plasma-apply-wallpaperimage "$WALLPAPER_PATH/" >/dev/null 2>&1 \
-    || echo "    Hinweis: Wallpaper ließ sich nicht setzen (in den Einstellungen "MikOS Gipfel" wählen)"
+    || echo "    Hinweis: Wallpaper ließ sich nicht setzen (in den Einstellungen „MikOS Gipfel (hell und dunkel)“ wählen)"
 fi
 
 # Kein Startbild nach der Anmeldung: der Desktop erscheint direkt. Ein globales Design kann das

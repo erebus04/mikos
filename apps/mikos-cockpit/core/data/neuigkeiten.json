@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.38.1",
+    "datum": "2026-12-17",
+    "titel": "Das Standard-Wallpaper wechselt mit hell und dunkel",
+    "punkte": [
+      "Neues Standard-Wallpaper: „MikOS Gipfel (hell und dunkel)“. In der dunklen Darstellung sieht es aus wie bisher, in der hellen ist es hell.",
+      "Auf einem schon eingerichteten Rechner bleibt dein Wallpaper, wie es ist. Das neue steht unter Aussehen › Wallpaper zur Wahl.",
+      "Die Vorschau unter Aussehen zeigt bei Wallpapern mit zwei Fassungen jetzt die, die gerade gilt."
+    ]
+  },
+  {
     "version": "0.38.0",
     "datum": "2026-12-17",
     "titel": "Installieren mit Oberfläche",

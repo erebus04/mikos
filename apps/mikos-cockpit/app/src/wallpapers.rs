@@ -385,7 +385,8 @@ impl qobject::Wallpapers {
             let defaults = Defaults::load(&env.defaults_file);
             // Pakete: das Bild in der passenden Größe; Einzelbilder: zugeschnitten wie beim Setzen
             let image = if is_package {
-                match wallpaper::best_package_image(Path::new(&path), target) {
+                // der Anmeldebildschirm ist dunkel: aus einem Paket mit heller und dunkler Fassung die dunkle
+                match wallpaper::best_package_image_in(Path::new(&path), target, true) {
                     Some(p) => p,
                     None => return (false, "In diesem Wallpaper-Paket fand sich kein Bild.".to_string()),
                 }

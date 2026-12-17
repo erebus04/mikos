@@ -62,7 +62,7 @@ fn current_wallpaper(env: &Env, defaults: Option<&Defaults>) -> (String, String)
     };
     let path = Path::new(&first);
     let image = if path.is_dir() {
-        wallpaper::best_package_image(path, PREVIEW_TARGET).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
+        wallpaper::best_package_image_in(path, PREVIEW_TARGET, wallpaper::dark_now(env)).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
     } else if path.is_file() {
         first.clone()
     } else {

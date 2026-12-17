@@ -203,7 +203,7 @@ und nur geprüft: Installation, Start, auch aus einem Snapshot und mit verschlü
 
 ## Lizenz und Quellen
 
-MikOS steht unter der [GPL-3.0-or-later](LICENSE), das Wallpaper „MikOS Gipfel“ unter
+MikOS steht unter der [GPL-3.0-or-later](LICENSE), die Wallpaper unter
 [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt). Es baut auf [Arch Linux](https://archlinux.org) auf
 und verwendet Breeze von [KDE](https://kde.org). Was im Einzelnen von wem stammt, unter welcher
 Lizenz die verteilten Pakete und das ISO stehen und wo ihr Quelltext liegt:

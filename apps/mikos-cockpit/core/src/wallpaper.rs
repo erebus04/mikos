@@ -88,7 +88,15 @@ fn size_from_name(path: &Path) -> Option<(u32, u32)> {
 /// Das Bild eines Pakets, das am besten zum Bildschirm passt: zuerst nach Seitenverhältnis,
 /// bei Gleichstand das größere.
 pub fn best_package_image(package: &Path, target: (u32, u32)) -> Option<PathBuf> {
-    let images: Vec<PathBuf> = sorted_children(&package.join("contents/images")).into_iter().filter(|p| is_image(p)).collect();
+    best_package_image_in(package, target, false)
+}
+
+/// Wie [`best_package_image`], aber in einer dunklen Darstellung aus der dunklen Fassung des Pakets
+/// (`contents/images_dark`), wenn es eine hat – so zeigt auch Plasma das Paket. Sonst aus `contents/images`.
+pub fn best_package_image_in(package: &Path, target: (u32, u32), dark: bool) -> Option<PathBuf> {
+    let from = |folder: &str| -> Vec<PathBuf> { sorted_children(&package.join(folder)).into_iter().filter(|p| is_image(p)).collect() };
+    let dark_images = if dark { from("contents/images_dark") } else { Vec::new() };
+    let images = if dark_images.is_empty() { from("contents/images") } else { dark_images };
     let want = target.0.max(1) as f64 / target.1.max(1) as f64;
     let score = |p: &PathBuf| -> (f64, f64) {
         match size_from_name(p) {
@@ -116,8 +124,18 @@ fn package_metadata(package: &Path) -> (Option<String>, Option<String>) {
     (None, None)
 }
 
-fn package_entry(dir: &Path, target: (u32, u32)) -> Option<Entry> {
-    let preview = best_package_image(dir, target)?;
+/// Gilt gerade eine dunkle Darstellung? Gemessen an der Fensterfarbe des eingestellten Farbschemas; ohne lesbares
+/// Farbschema gilt die Auslieferung von MikOS (dunkel).
+pub fn dark_now(env: &Env) -> bool {
+    let scheme = crate::overview::read_setting(env, "kdeglobals", "General", "ColorScheme").unwrap_or_default();
+    let Some(colors) = crate::theme::scheme_colors(env, &scheme) else { return true };
+    let channel = |at: usize| u8::from_str_radix(colors.window.get(at..at + 2).unwrap_or("00"), 16).unwrap_or(0) as u32;
+    // gewichtete Helligkeit der Fensterfarbe (#rrggbb)
+    (channel(1) * 299 + channel(3) * 587 + channel(5) * 114) / 1000 < 128
+}
+
+fn package_entry(dir: &Path, target: (u32, u32), dark: bool) -> Option<Entry> {
+    let preview = best_package_image_in(dir, target, dark)?;
     let (name, author) = package_metadata(dir);
     let dir_name = dir.file_name()?.to_string_lossy().into_owned();
     let path = format!("{}/", dir.to_string_lossy().trim_end_matches('/'));
@@ -169,13 +187,15 @@ fn image_entry(file: &Path, group: Option<&str>) -> Entry {
 /// `target` ist die Größe des Bildschirms in Pixeln; danach richtet sich, welches Bild eines
 /// Pakets als Vorschau dient.
 pub fn catalog(env: &Env, defaults: Option<&Defaults>, target: (u32, u32)) -> Vec<Entry> {
+    // Vorschau wie auf der Arbeitsfläche: in einer dunklen Darstellung die dunkle Fassung eines Pakets
+    let dark = dark_now(env);
     let mut seen: HashSet<PathBuf> = HashSet::new();
     let mut first = |p: &Path| seen.insert(std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()));
     let own_output = env.wallpaper_output_dir();
 
     let mut default_entry: Vec<Entry> = Vec::new();
     if let Some(dir) = defaults.and_then(|d| d.get("WALLPAPER_PATH")).map(PathBuf::from) {
-        if let Some(mut e) = package_entry(&dir, target) {
+        if let Some(mut e) = package_entry(&dir, target, dark) {
             first(&dir);
             if let Some(name) = defaults.and_then(|d| d.get("WALLPAPER_NAME")) {
                 e.name = name.to_string();
@@ -195,7 +215,7 @@ pub fn catalog(env: &Env, defaults: Option<&Defaults>, target: (u32, u32)) -> Ve
                 continue; // die eigenen Zuschnitte sind keine Vorlagen
             }
             if child.is_dir() {
-                if let Some(e) = package_entry(&child, target).filter(|_| first(&child)) {
+                if let Some(e) = package_entry(&child, target, dark).filter(|_| first(&child)) {
                     packages.push(e);
                 }
             } else if is_image(&child) && first(&child) {
@@ -937,6 +957,13 @@ mod tests {
         // gleiches Seitenverhältnis: das größere
         assert_eq!(best_package_image(&d.0.join("usr/share/wallpapers/Next"), (2560, 1440)).unwrap().file_name().unwrap(), "5120x2880.png");
         assert!(best_package_image(&d.0.join("usr/share/wallpapers/leer"), (1, 1)).is_none());
+        // ein Paket mit dunkler Fassung: in der dunklen Darstellung kommt das Bild von dort, sonst nicht
+        d.write("usr/share/wallpapers/Next/contents/images_dark/1920x1080.png", "x");
+        let next = d.0.join("usr/share/wallpapers/Next");
+        assert!(best_package_image_in(&next, (1920, 1080), true).unwrap().ends_with("contents/images_dark/1920x1080.png"));
+        assert!(best_package_image_in(&next, (1920, 1080), false).unwrap().ends_with("contents/images/5120x2880.png"));
+        // ohne dunkle Fassung bleibt es bei der einen
+        assert!(best_package_image_in(&pkg, (3840, 2160), true).unwrap().to_string_lossy().contains("/contents/images/"));
     }
 
     #[test]
