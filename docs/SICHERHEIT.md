@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 17.12.2026, Fassung 0.38.1. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 17.12.2026, Fassung 0.38.2. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `packages/mikos-sddm` und der Installer unter `iso/`). Bei jeder neuen Stelle

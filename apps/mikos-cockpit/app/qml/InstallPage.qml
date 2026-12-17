@@ -106,6 +106,28 @@ Kirigami.ScrollablePage {
         }
     }
 
+    // Die Schreibmarke steht gleich im ersten Feld (kurz nach dem Aufbau der Seite – vorher nimmt die Seite selbst
+    // den Fokus). Danach geht es mit der Tabulatortaste durch alle Angaben bis zum Knopf.
+    Timer {
+        interval: 400
+        running: true
+        onTriggered: {
+            if (!page.showProgress && !page.installer.preview) {
+                nameField.forceActiveFocus()
+            }
+        }
+    }
+    // Ist die Installation gelungen, liegt der Fokus auf „Neu starten“
+    Connections {
+        target: page.installer
+
+        function onFinishedChanged() {
+            if (page.installer.finished && page.installer.ok) {
+                restartButton.forceActiveFocus()
+            }
+        }
+    }
+
     Timer {
         interval: 1000
         repeat: true
@@ -461,6 +483,8 @@ Kirigami.ScrollablePage {
                             text: "MikOS installieren"
                             enabled: page.confirmed && !page.installer.preview && page.installer.uefi && !page.installer.running
                             onClicked: page.begin()
+                            Keys.onReturnPressed: clicked()
+                            Keys.onEnterPressed: clicked()
                         }
                         QQC2.Label {
                             Layout.fillWidth: true
@@ -484,24 +508,40 @@ Kirigami.ScrollablePage {
                 visible: page.installer.finished
                 type: page.installer.ok ? Kirigami.MessageType.Positive : Kirigami.MessageType.Error
                 text: page.installer.message
-                actions: [
-                    Kirigami.Action {
-                        visible: page.installer.ok
-                        text: "Neu starten"
-                        icon.name: "system-reboot"
-                        onTriggered: page.installer.reboot()
-                    },
-                    Kirigami.Action {
-                        visible: !page.installer.ok
-                        text: "Zurück zu den Angaben"
-                        icon.name: "go-previous"
-                        onTriggered: {
-                            page.confirmed = false
-                            page.backToForm = true
-                            page.installer.load()
-                        }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: page.installer.finished
+                spacing: Kirigami.Units.smallSpacing
+
+                PillButton {
+                    id: restartButton
+
+                    visible: page.installer.ok
+                    highlighted: true
+                    icon.name: "system-reboot"
+                    text: "Neu starten"
+                    onClicked: page.installer.reboot()
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: page.installer.ok
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Vorher das Installationsmedium (USB-Stick) abziehen."
+                }
+                PillButton {
+                    visible: !page.installer.ok
+                    icon.name: "go-previous"
+                    text: "Zurück zu den Angaben"
+                    onClicked: {
+                        page.confirmed = false
+                        page.backToForm = true
+                        page.installer.load()
                     }
-                ]
+                }
             }
 
             RowLayout {

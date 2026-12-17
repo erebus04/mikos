@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.38.2",
+    "datum": "2026-12-17",
+    "titel": "Installieren: mit der Tastatur durch alle Angaben",
+    "punkte": [
+      "Auf der Seite „Installieren“ steht die Schreibmarke gleich im ersten Feld; mit der Tabulatortaste geht es bis zum Knopf.",
+      "Nach der Installation liegt „Neu starten“ unter der Eingabetaste."
+    ]
+  },
+  {
     "version": "0.38.1",
     "datum": "2026-12-17",
     "titel": "Das Standard-Wallpaper wechselt mit hell und dunkel",

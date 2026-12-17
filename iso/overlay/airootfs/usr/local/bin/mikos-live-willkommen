@@ -25,9 +25,20 @@ if [[ ${1:-} == --hintergrund ]]; then
 fi
 
 if [[ -z ${1:-} ]]; then
-  # Die Arbeitsfläche soll stehen, bevor das Fenster kommt. Dieses Skript bleibt, solange MikOS Cockpit läuft
-  # (die ISO-Prüfung erkennt die Begrüßung an diesem Prozess).
+  # Die Arbeitsfläche soll stehen und das Design eingerichtet sein, bevor das Fenster kommt: mikos-look läuft beim
+  # ersten Anmelden (Autostart mikos-first-login) und entfernt danach seinen Autostart. Käme MikOS Cockpit vorher,
+  # stünde es in den hellen Farben von Plasmas Vorgabe da (so gesehen in der ISO-Prüfung vom 17.12.2026).
+  # Höchstens anderthalb Minuten. Dieses Skript bleibt, solange MikOS Cockpit läuft (die ISO-Prüfung erkennt die
+  # Begrüßung an diesem Prozess).
   sleep 4
+  for _ in $(seq 1 43); do
+    if [[ ! -e ${XDG_CONFIG_HOME:-$HOME/.config}/autostart/mikos-first-login.desktop ]] \
+       && [[ -n $(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2> /dev/null) ]]; then
+      break
+    fi
+    sleep 2
+  done
+  sleep 2
   if command -v mikos-cockpit > /dev/null; then
     mikos-cockpit --seite installieren
     exit 0
