@@ -202,7 +202,8 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
     nirgends, scheitert es, bis Flathub auch Quelle des Benutzers ist – die Laufzeit landet dann im Benutzerordner
     (2,1 GB). Für alle (`--system`) als gewöhnlicher Benutzer ließ sich im Container nicht prüfen (kein Systembus).
   - Entfernen nimmt unbenutzte Laufzeiten mit; die verborgene Quelle `…-origin` verschwindet.
-  Vorschlag an Mike: siehe Antwort vom 17.12.; Entscheidung steht aus.
+  **Entscheidung von Mike (17.12.): wird nicht gebaut** – „dann lassen wir es wie es ist“. Flatpak-Apps kommen
+  weiter über die Seite Software von Flathub, AppImages über die AppImage-Seite. Nicht erneut vorschlagen.
 - **Vier Vorhaben vom 17.12. (von Mike freigegeben), Stand:** (1) *Paketquelle ausfallsicher* – in Betrieb: Beim
   Veröffentlichen von 0.35.6 blieb 0.35.5 liegen (`aufgehoben.txt`). (2) *„Was ist neu“* (0.36.0) und (3) *Farbtöne
   und Wallpaper* (0.37.0) – veröffentlicht und in der Probe mit echtem Plasma gesehen (Lauf 50075710608): Startseite
