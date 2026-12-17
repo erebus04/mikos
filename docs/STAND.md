@@ -146,6 +146,11 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   „Wiederherstellen“ und der Verschlüsselung. In GitHub: Beschreibung, Topics und Vorschaubild der Repos
   setzen (Vorschläge in [REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md); über die Schnittstelle lässt
   sich das aus der Arbeitsumgebung von Claude nicht setzen – versucht am 17.12.).
+- **Paketlisten durchgesehen (17.12., [PAKETE-2026-12-17.md](berichte/PAKETE-2026-12-17.md)):** `mikos-desktop`
+  ohne Oxygen (167 MiB) und mit `tesseract-data-deu`/`-eng` – tesseract ist eine feste Abhängigkeit von
+  Spectacle, pacman wählte als Sprachpaket sonst Afrikaans. Auf einem schon installierten Rechner bleiben Oxygen
+  (danach unter System › Aufräumen als verwaist) und `tesseract-data-afr` liegen. Offen: ob `base-devel` und
+  `git` (285 MiB, im Installer) weiter mitkommen sollen – Mikes Entscheidung, wirkte erst mit dem nächsten ISO.
 - **Aus den Vorschlägen der Durchsicht umgesetzt (17.12., von Mike freigegeben):** Dependabot auch für die
   Bausteine der Abläufe in beiden Repos (einmal im Monat, siehe [DEPENDABOT.md](DEPENDABOT.md)); der ISO-Bau
   warnt ab 1950 MiB (ab 2000 MiB legt er das ISO in Teilen ab); Bild der hellen Darstellung über den Schalter

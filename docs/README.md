@@ -36,7 +36,7 @@ nachgeführt – was daraus heute gilt, steht in den Dokumenten oben.
 
 | Bericht | Inhalt |
 |---|---|
-| [PAKETE-2026-12-17.md](berichte/PAKETE-2026-12-17.md) | was MikOS installiert und woran es hängt (Anlass: tesseract); Kandidaten zum Weglassen, nichts geändert |
+| [PAKETE-2026-12-17.md](berichte/PAKETE-2026-12-17.md) | was MikOS installiert und woran es hängt (Anlass: tesseract); Kandidaten zum Weglassen und was davon umgesetzt ist |
 | [REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md) | Durchsicht des ganzen Projekts nach allen Umbauten: Befunde, was behoben ist, was offen bleibt; neue Einstiegsseiten |
 | [FINDINGS-2026-12-17.md](berichte/FINDINGS-2026-12-17.md) | ergänzende Quellcode-Findings und FIRMWARE-001, Stand je Finding; Nachtrag Flatpak-Updates (0.35.3) |
 | [UMSETZUNG-2026-12-16.md](berichte/UMSETZUNG-2026-12-16.md) | Technischer Umsetzungsauftrag: zwölf Arbeitspakete, Stand je Paket, Abschlussbericht |
