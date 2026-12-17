@@ -2,14 +2,18 @@
 
 Das Live- und Installationsmedium von MikOS auf Basis von Arch Linux. Es entsteht aus dem Profil
 `releng` von archiso – dem Profil des offiziellen Arch-ISO – mit wenigen, geprüften Änderungen und
-dem eigenen Installer `mikos-installieren`. (Das frühere ISO auf CachyOS-Basis mit Calamares
-ist seit dem 14.12.2026 entfallen; sein Stand steht in der Git-Geschichte.)
+dem eigenen Installer `mikos-installieren`.
+
+![Der Installer im Live-System](../docs/bilder/live-installer.png)
+
+*Das Live-System des ISO vom 17.12.2026 in QEMU: Der Installer hat Platte und Angaben abgefragt und
+wartet auf die Bestätigung.*
 
 | Bereich | MikOS |
 |---|---|
 | Start | nur UEFI (in VMware: Firmware-Typ UEFI einstellen) |
 | Live-System | KDE Plasma, Anmeldung ohne Passwort als `liveuser`; WLAN über das Netzwerk-Icon; Fenster mit Begrüßung und Icon „MikOS installieren“ |
-| Platte | ganze Platte: EFI-Partition 2 GiB unter `/boot`, Rest Btrfs |
+| Platte | ganze Platte: EFI-Partition 2 GiB unter `/boot`, Rest Btrfs – auf Wunsch verschlüsselt (LUKS2; der Rechner fragt dann bei jedem Start nach dem Kennwort) |
 | Btrfs | Subvolumes `@`, `@home`, `@root`, `@srv`, `@cache`, `@tmp`, `@log` wie bei CachyOS; Snapper für `@` |
 | Bootmanager | Limine mit `limine-mkinitcpio-hook` und `limine-snapper-sync`: Eintrag „MikOS“ mit den Kerneln und den letzten 5 Snapshots |
 | Kernel | `linux` (Standard) und `linux-lts` (Reserve); Liquorix später über MikOS Cockpit |
@@ -54,8 +58,8 @@ Linux darauf. Vorher sichern, was bleiben soll (`/home`, Dokumente, Schlüssel, 
    rechts** verbinden, danach im Fenster die Eingabetaste drücken.
 4. Auf „MikOS jetzt installieren?“ mit `j` antworten (oder später das Icon „MikOS installieren“
    auf dem Desktop). Der Installer fragt nach der Platte (Nummer), dem Rechnernamen, dem
-   Benutzernamen, dem vollen Namen und dem Passwort; zum Löschen der Platte muss man **JA**
-   eingeben. Danach läuft alles ohne weitere Fragen, je nach Leitung 15 bis 40 Minuten (es werden
+   Benutzernamen, dem vollen Namen und dem Passwort und ob die Platte verschlüsselt werden soll;
+   zum Löschen der Platte muss man **JA** eingeben. Danach läuft alles ohne weitere Fragen, je nach Leitung 15 bis 40 Minuten (es werden
    rund 3 GB geladen).
 5. Am Ende fragt das Fenster nach dem Neustart: Stick abziehen, Eingabetaste.
 
@@ -70,7 +74,8 @@ Arbeitsspeicher, **2 Prozessorkerne**, **40 GB** Platte. **Firmware auf UEFI ste
 bricht der Installer mit einem Hinweis ab. Danach wie oben ab Schritt 2; vor dem Neustart das ISO
 aus dem CD-Laufwerk nehmen.
 
-Die Checkliste zum Abhaken ist die Issue-Vorlage „ISO-Test (Arch)“.
+Die Checkliste zum Abhaken ist die Issue-Vorlage
+[„ISO-Test“](https://github.com/erebus04/mikos/issues/new?template=iso-test.md).
 
 Wenn etwas nicht stimmt:
 
@@ -98,7 +103,7 @@ im BIOS), sieht der Kernel sie trotzdem (Modul `vmd`).
   (Flatpak-Apps wie Orca Slicer, Abgleich der Snapshots im Bootmenü) und schaltet sich danach ab.
 - **Erstes Anmelden:** `mikos-look` richtet einmalig GTK- und Flatpak-Programme auf das Design ein.
 - **Updates:** Die Paketquelle `[mikos]` (`x86_64`) ist eingetragen. MikOS-Pakete kommen mit
-  der normalen Systemaktualisierung (MikOS Cockpit, `mikos-update` oder `sudo pacman -Syu`).
+  jedem gewöhnlichen Update (MikOS Cockpit › System › Updates, `mikos-update` oder `sudo pacman -Syu`).
 
 ## Aufbau
 
@@ -136,6 +141,12 @@ dann neu bauen.
 
 ## Bekannte Grenzen
 
-- Nur UEFI und nur eine ganze Platte; keine Verschlüsselung, kein Nebeneinander mit Windows.
+- Nur UEFI und nur eine ganze Platte; kein Nebeneinander mit Windows oder einem anderen Linux.
+- Secure Boot muss ausgeschaltet sein (steht auf der Warteliste).
 - Sprache, Tastatur und Zeitzone sind fest auf Deutsch.
-- Das Live-System ist eine Konsole (wie beim Arch-ISO), kein Desktop zum Ausprobieren.
+- Der Installer lädt alle Pakete aus dem Netz – ohne Netz keine Installation. Er installiert den
+  Stand der Paketquellen zum Zeitpunkt der Installation, nicht den vom Tag des ISO.
+- Das Live-System ist zum Installieren da: eine schlanke Plasma-Oberfläche mit MikOS Cockpit, ohne
+  die Standardsoftware.
+- Das ISO muss unter 2 GiB bleiben (Grenze je Datei in einem GitHub-Release); das vom 17.12.2026
+  hat 1826 MiB.

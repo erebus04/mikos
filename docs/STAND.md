@@ -139,7 +139,14 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 ## Offen
 
 - **Mike:** Test am Notebook (siehe Tabelle); zweiter Rechner oder VM zum Ausprobieren von
-  „Wiederherstellen“ und der Verschlüsselung; alte Zweige löschen.
+  „Wiederherstellen“ und der Verschlüsselung. In GitHub: Beschreibung, Topics und Vorschaubild der Repos
+  setzen (Vorschläge in [REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md)).
+- **Durchsicht vom 17.12.2026** ([REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md)): Befunde, was behoben
+  ist, was offen bleibt. Seitdem: Einstiegsseiten der Repos neu, mit Bildern aus Probe-Installationen
+  ([bilder/](bilder/README.md)); Übersicht aller Dokumente in [README.md](README.md); Berichte unter `berichte/`.
+- **Die Start-Probe installiert seit dem 17.12. vollständig** – vorher ließ ihr Container Übersetzungen und
+  Sprachdaten weg (`NoExtract`), das geprobte System war englisch und ohne `de_DE`. Die Probe prüft die Sprache
+  jetzt, der Installer bricht ab, wenn sie sich nicht erzeugen lässt (wirkt ab dem nächsten ISO).
 - **ISO vom 17.12., veröffentlicht** (`mikos-2026.12.17-x86_64.iso`, 1826 MiB, Lauf 49970820599, SHA-256 `c92e8368…6ad721`): gebaut aus Commit 9ff7631, auf Mikes Wort. Das erste ISO, das vor dem Veröffentlichen geprüft wurde: beide Start-Proben (mit Snapshot-Start, auch verschlüsselt) und alle 26 Prüfungen der ISO-Prüfung im ersten Anlauf bestanden. Neu gegenüber dem ISO vom 15.12.: Live-System wie das installierte (MikOS-Pakete für Aussehen und Cockpit), kein Signalton im Bootmenü, Cockpit 0.35.1, Start aus einem Snapshot mit beschreibbarer Schicht, Installer bietet keine Geräte im Arbeitsspeicher mehr als Platte an. **Von Mike noch zu testen** (Checkliste „ISO-Test“).
 - **Davor: ISO vom 15.12., 19:39** (ersetzt) (`mikos-2026.12.15-x86_64.iso`, Lauf 49608777671, SHA-256 `01e53b11…ddef61`): Cockpit 0.32.1, eigene Symbole, Mauszeiger, Farbschemas und Plasma-Stil, Breeze für Qt und GTK, ohne Colloid und Kvantum. Probe im ISO-Bau vollständig: Live-System, Installation (ohne Verschlüsselung), erster Start bis zum Anmeldebildschirm (Foto angesehen), Bootmenü mit beiden Kerneln und Snapshot, Bestand vollständig (888 Pakete).
 - **Probe-ISO vom 16.12. (nicht veröffentlicht, Lauf 49856624167):** Stand 0c75f3f gebaut und geprüft – beide Start-Proben und alle 26 Prüfungen der ISO-Prüfung bestanden. Zwei Fehler im Stand für das nächste ISO wurden dabei gefunden und behoben (Hintergrundbild doppelt im Profil; `zram0` in der Plattenliste des Installers).
@@ -147,10 +154,9 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **Mauszeiger am Anmeldebildschirm:** in der Probe (QEMU, X11) zeigt SDDM den schwarzen Standardzeiger von X – das war auch mit Colloid schon so; in der Sitzung danach gilt MikOS-Schnee. Am echten Rechner ansehen.
 - **Umbenannt (0.33, 16.12.):** Ordner `apps/mikos-cockpit`, Rust-Teile `mikos-cockpit`/`mikos-cockpit-core`, `MIKOS_COCKPIT_*`, QML-Modul `io.github.erebus04.mikoscockpit`, `/var/lib/mikos-cockpit`. Der alte Name „Desktop Studio“ kommt nur noch dort vor, wo Altes übernommen wird (Einstellungsordner, Paket ersetzt `mikos-desktop-studio`) und im Archiv.
 - **Symbole, Mauszeiger, Design am Rechner ansehen:** in der Probe mit Anmeldung gesehen (QEMU); offen sind echte Hardware, SVG-Zeiger, Energieprofil am Akku, GTK-Programme (SYMBOLE.md, „Offen“). Die Probe lässt sich jederzeit wiederholen: `installer.yml` mit `desktop`.
-- **Schlüsselbund im Abbild der Probe:** Beim Nachinstallieren der GTK-Beispielprogramme meldete das frisch installierte System „No public key“ für Paketsignaturen von Arch, aber nicht für alle Pakete. Am Rechner prüfen: `sudo pacman -S gtk3-demos gtk4-demos` muss ohne Signaturfehler durchlaufen.
-- **Fork `erebus04/SilentSDDM`** wird nicht mehr gebraucht (eigener Anmeldebildschirm seit 15.12.) – Mike kann ihn archivieren.
+- **Schlüsselbund im Abbild der Probe – geklärt (17.12.):** Das „No public key“ beim Nachinstallieren der GTK-Beispielprogramme lag an der Probe, nicht an MikOS: Seit sie vollständig installiert (ohne `NoExtract`), tritt es nicht mehr auf (Lauf 50010151749: „GTK-Beispielprogramme installiert“). Ein frisch mit `pacstrap -K` angelegtes System hat denselben Schlüsselbund wie Arch selbst (Probe 50006665450: 183 Haupt- und 228 Unterschlüssel).
 - **Gesamtprüfung vom 16.12.2026:** Themen und Lösungswege in [PRUEFUNG-2026-12-16.md](berichte/PRUEFUNG-2026-12-16.md); umgesetzt am selben Tag bis auf das Signieren der Pakete (Warteliste); F1, F3, F4 kamen mit 0.35 dazu – Stand je Punkt steht dort unter „Umsetzung“.
-- **Mike, in GitHub:** Secret `MIKOS_REPO_TOKEN` im Repo `mikos` anlegen (sonst startet der Paketbau erst mit dem Zeitplan), alte Forks archivieren – Liste im Prüfbericht unter „In GitHub aufzuräumen“.
+- **In GitHub aufgeräumt (Stand 17.12.):** Das Secret `MIKOS_REPO_TOKEN` ist hinterlegt („Prüfen“ stößt den Paketbau an); die alten Forks (Colloid, SilentSDDM) und das Repo `Linux` gibt es nicht mehr; außer `main` und `probe-arch` keine Zweige.
 - **Technischer Umsetzungsauftrag vom 16.12.2026** (zwölf Arbeitspakete aus einer statischen Prüfung): Stand je
   Paket, Abweichungen und Abschlussbericht in [UMSETZUNG-2026-12-16.md](berichte/UMSETZUNG-2026-12-16.md).
 - **`pacman` in einer Sitzung aus einem Snapshot** wird nicht gehindert (nur MikOS Cockpit lehnt ab). Ein Riegel als

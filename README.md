@@ -1,105 +1,206 @@
-# MikOS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/mikos-wortmarke-dunkel.svg">
+    <img src="branding/mikos-wortmarke-hell.svg" alt="MikOS" width="280">
+  </picture>
+</p>
 
-Eigene Distribution auf Basis von **Arch Linux** mit KDE Plasma: eigenes Design, Limine als
-Bootmenü mit Snapshots, eigener Installer und die App **MikOS Cockpit**.
+<p align="center">
+  <b>Eine eigene Distribution auf Basis von Arch Linux mit KDE Plasma</b><br>
+  eigenes Design · Snapshots im Bootmenü · eigener Installer · die App MikOS Cockpit
+</p>
 
-Dieses Repo enthält den Quelltext: Design, Werkzeuge, die App, Paketbeschreibungen, ISO-Profil. Die
-fertigen Pakete und das ISO liegen in [mikos-repo](https://github.com/erebus04/mikos-repo); GitHub
-baut die Pakete automatisch, sobald sich hier oder in einem der Forks etwas ändert, das ISO nur
-auf Anforderung. Stand, Entscheidungen und offene Punkte: [docs/STAND.md](docs/STAND.md).
+<p align="center">
+  <a href="https://github.com/erebus04/mikos-repo/releases/tag/iso"><b>ISO laden</b></a> ·
+  <a href="iso/README.md">Installieren</a> ·
+  <a href="apps/mikos-cockpit/README.md">MikOS Cockpit</a> ·
+  <a href="docs/README.md">Dokumentation</a> ·
+  <a href="docs/STAND.md">Stand</a>
+</p>
 
-(Bis Dezember 2026 baute MikOS auf CachyOS auf; diese Fassung ist entfallen und steht nur noch in
-der Git-Geschichte.)
+<p align="center">
+  <a href="https://github.com/erebus04/mikos/actions/workflows/pruefen.yml"><img src="https://github.com/erebus04/mikos/actions/workflows/pruefen.yml/badge.svg" alt="Prüfen"></a>
+  <a href="https://github.com/erebus04/mikos-repo/actions/workflows/build.yml"><img src="https://github.com/erebus04/mikos-repo/actions/workflows/build.yml/badge.svg" alt="Pakete bauen"></a>
+</p>
 
-## Aufbau
+![Die Arbeitsfläche von MikOS mit geöffnetem MikOS Cockpit](docs/bilder/arbeitsflaeche.png)
+
+## Auf einen Blick
+
+- **Arch Linux darunter, unverändert.** Kernel, Plasma und alle Programme kommen aus den
+  Paketquellen von Arch; aus dem AUR kommt nichts. MikOS legt acht eigene Pakete darüber und baut
+  drei fremde Programme selbst, die Arch nicht hat.
+- **Ein Design aus einem Guss.** Eigene Farbschemas (dunkel und hell), eigener Plasma-Stil, eigene
+  Icons und Mauszeiger, eigener Anmeldebildschirm, Startbild und Bootmenü – alles mit dem
+  Gipfel-Logo in Eisblau.
+- **Snapshots, von denen man starten kann.** Btrfs mit Snapper; vor jedem Paketvorgang entsteht
+  ein Snapshot, die letzten fünf stehen im Bootmenü.
+- **MikOS Cockpit.** Eine App für Aussehen, Software, Updates, Kernel, Hardware, Snapshots und
+  Drucker – jede Änderung mit Rückfrage und Snapshot davor.
+- **Geprüft, bevor es erscheint.** Pakete und ISO baut GitHub; in die Paketquelle und ins Release
+  kommt nur, was installiert, gestartet und durchgeprüft wurde.
+
+> [!NOTE]
+> MikOS ist ein privates Projekt ohne Gewährleistung, auf Deutsch und für UEFI-Rechner mit
+> x86-64. Die Pakete sind noch nicht signiert, Secure Boot wird noch nicht unterstützt. Es steht
+> in keiner Verbindung zu Arch Linux oder KDE.
+
+## Bilder
+
+<table>
+<tr>
+<td width="50%"><img src="docs/bilder/sperrbild.png" alt="Sperrbild des Anmeldebildschirms mit Uhr"><br><sub><b>Anmeldebildschirm</b> – eigenes Theme, erst das Sperrbild …</sub></td>
+<td width="50%"><img src="docs/bilder/anmeldung.png" alt="Anmeldung"><br><sub>… dann die Anmeldung</sub></td>
+</tr>
+<tr>
+<td><img src="docs/bilder/startmenue.png" alt="Leiste und Startmenü"><br><sub><b>Arbeitsfläche</b> – Leiste und Startmenü in der Fensterfarbe</sub></td>
+<td><img src="docs/bilder/dateien.png" alt="Dolphin mit den Ordner-Icons von MikOS"><br><sub><b>Dateien</b> – eigene Icons für Ordner und Orte</sub></td>
+</tr>
+<tr>
+<td><img src="docs/bilder/bootmenue.png" alt="Bootmenü mit Snapshots"><br><sub><b>Bootmenü</b> – beide Kernel und die Snapshots zur Wahl</sub></td>
+<td><img src="docs/bilder/live-installer.png" alt="Installer im Live-System"><br><sub><b>Installer</b> – fragt nach Platte und Benutzer, läuft dann allein durch</sub></td>
+</tr>
+<tr>
+<td><img src="docs/bilder/cockpit-aussehen.png" alt="MikOS Cockpit, Aussehen"><br><sub><b>MikOS Cockpit › Aussehen</b> – der Desktop auf einen Blick, verglichen mit den MikOS-Vorgaben</sub></td>
+<td><img src="docs/bilder/cockpit-theme.png" alt="MikOS Cockpit, Theme"><br><sub><b>Theme</b> – hell oder dunkel, Akzentfarbe, eigene Themes</sub></td>
+</tr>
+</table>
+
+Alle Bilder stammen aus Probe-Installationen in QEMU, die GitHub ausführt – nichts ist
+nachgestellt. Woher jedes einzelne kommt: [docs/bilder](docs/bilder/README.md).
+
+## Installieren
+
+1. Das ISO aus dem Release [`iso`](https://github.com/erebus04/mikos-repo/releases/tag/iso) laden
+   und mit der Prüfsumme daneben vergleichen.
+2. Auf einen USB-Stick schreiben, im BIOS Secure Boot ausschalten, vom Stick starten.
+3. Im Live-System auf „MikOS jetzt installieren?“ mit `j` antworten. Der Installer fragt nach
+   Platte, Rechnername, Benutzer und Passwort und ob die Platte verschlüsselt werden soll; danach
+   läuft er allein durch (15 bis 40 Minuten, rund 3 GB aus dem Netz).
+
+**Die Installation löscht die gewählte Platte vollständig.** Voraussetzungen, Schritte im
+Einzelnen, Test in einer VM und bekannte Grenzen: [iso/README.md](iso/README.md). Zum Testen gibt
+es eine [Checkliste zum Abhaken](https://github.com/erebus04/mikos/issues/new?template=iso-test.md).
+
+## Was dabei ist
+
+| Bereich | MikOS |
+|---|---|
+| Basis | Arch Linux, rollend; Kernel `linux`, dazu `linux-lts` als Reserve |
+| Desktop | KDE Plasma (Wayland), Anmeldung über SDDM |
+| Start | Limine als Bootmanager, Startbild mit dem Gipfel-Logo |
+| Dateisystem | Btrfs mit Subvolumes, auf Wunsch verschlüsselt (LUKS2); Snapper, `snap-pac`, Snapshots im Bootmenü |
+| Software | Helium (Browser) und FreeCAD als Pakete; OnlyOffice und Orca Slicer von Flathub beim ersten Start; alles Weitere über MikOS Cockpit › Software |
+| Paketquellen | Arch Linux und `[mikos]`; multilib und Chaotic-AUR lassen sich in MikOS Cockpit zuschalten, die Quelle von Liquorix kommt mit dessen Kernel |
+| Drucken | CUPS und ipp-usb – die meisten Drucker laufen ohne Treiber; MikOS Cockpit richtet sie ein |
+| Sicherheit | Firewall (ufw) eingeschaltet, root gesperrt, Firmware-Updates über fwupd |
+| Konsole | fish, Begrüßung mit fastfetch |
+| Sprache | Deutsch, deutsche Tastatur, Zeitzone Europe/Berlin |
+
+## MikOS Cockpit
+
+<img src="docs/bilder/cockpit-system.png" alt="MikOS Cockpit: System, Kernel und Start" width="640">
+
+| Reiter | Inhalt |
+|---|---|
+| **Start** | Überblick: System, Updates, Firmware, Snapshots, Aufräumen, Firewall |
+| **Aussehen** | Mein Desktop, Wallpaper, Layout, Theme (hell/dunkel, Akzentfarbe), Profile |
+| **Software** | Apps suchen, installieren, entfernen; AppImages mit Quelle für Updates |
+| **System** | Kernel & Start, Hardware, Updates (Pakete, Flatpak, Firmware), Paketquellen, Snapshots, Aufräumen |
+| **Drucker**, **Vela** | Drucker einrichten; die zweite Desktop-Umgebung Vela zum Ausprobieren |
+
+Mehr dazu, auch zum Aufbau und zu den Grundsätzen für Eingriffe ins System:
+[apps/mikos-cockpit](apps/mikos-cockpit/README.md).
+
+## Im Betrieb
+
+Updates kommen über MikOS Cockpit (Knopf „Updates“ in der Kopfzeile; ein Icon in der Taskleiste
+meldet sie) oder im Terminal:
+
+```bash
+mikos-update          # System und MikOS-Pakete aktualisieren (wie sudo pacman -Syu)
+mikos-info            # Stand des Systems: Fassungen, Design, Dienste – für die Fehlersuche
+mikos-look            # das MikOS-Design wieder anwenden; Leisten bleiben, wie sie sind
+mikos-look --layout   # dazu das MikOS-Standardlayout (ersetzt die vorhandenen Leisten)
+sudo mikos-apply      # Systemeinstellungen von MikOS neu einrichten (selten nötig)
+```
+
+<details>
+<summary><b>Wie es gebaut ist</b> – Startbild, Snapshots, Design, Anmeldebildschirm</summary>
+
+**Vorgaben an einer Stelle.** Die verbindlichen Grundeinstellungen (Theme-Namen,
+Fensterdekoration, Wallpaper, Anmeldebildschirm, Paketquelle) stehen in `branding/defaults.conf`,
+installiert als `/usr/share/mikos/defaults.conf`. MikOS Cockpit und die Werkzeuge lesen sie dort;
+die Regeln dazu stehen in [docs/VORGABEN.md](docs/VORGABEN.md).
+
+**Startbild.** Plymouth zeigt das Gipfel-Logo. Damit der Bildschirm währenddessen nicht kurz
+schwarz wird, lädt `mikos-apply` bei Intel- und AMD-Grafik den Grafiktreiber schon im Initramfs
+(`/etc/mkinitcpio.conf.d/10-mikos-kms.conf`) und lässt Plymouth auf ihn warten (`UseSimpledrm=0`).
+Rechner, auf denen nur der NVIDIA-Treiber läuft, bleiben unverändert.
+
+**Snapshots.** `snap-pac` legt bei jedem Paketvorgang Snapshots an, `limine-snapper-sync` trägt
+die letzten fünf ins Bootmenü ein (`MAX_SNAPSHOT_ENTRIES=5`, gesetzt von `mikos-apply`). Aus einem
+Snapshot gestartet, läuft das System auf einer Schicht im Arbeitsspeicher; MikOS Cockpit ändert
+in so einer Sitzung nichts am System und sagt das auf jeder Seite.
+
+**Design.** Das Global Theme `org.mikos.desktop` setzt die Farbschemas MikOS Dunkel und MikOS
+Hell, den Plasma-Stil MikOS (Leiste und Startmenü deckend in der Fensterfarbe), die Icons
+`MikOS-Dark`/`MikOS-Light` und die Mauszeiger, Breeze als Anwendungsstil und Fensterdekoration
+(beide folgen dem Farbschema, auch für GTK-Programme), dazu das Gipfel-Wallpaper und eine Leiste
+unten mit dem Logo als Startknopf. Ein Startbild nach der Anmeldung gibt es nicht; der Desktop
+erscheint direkt. Wie die Icons entstehen: [docs/SYMBOLE.md](docs/SYMBOLE.md).
+
+**Anmeldebildschirm.** SDDM mit dem eigenen Theme „mikos“ (`branding/sddm/mikos`): Sperrbild mit
+Uhr, Anmeldung mit Benutzerbild, Auswahl von Sitzung und Tastaturbelegung, Bildschirmtastatur,
+Ein/Aus. Ohne installierten X-Server läuft SDDM unter Wayland.
+
+</details>
+
+## Wie MikOS entsteht
+
+```mermaid
+flowchart LR
+    A["<b>mikos</b><br>Quelltext"] -- "Prüfen" --> B["<b>mikos-repo</b><br>bauen und prüfen"]
+    B --> C["Paketquelle<br><b>[mikos]</b>"]
+    B -. "nur auf Anforderung" .-> D["<b>ISO</b>"]
+    C --> E["Rechner<br><i>Update</i>"]
+    D --> E
+```
+
+Dieses Repo enthält den Quelltext. Nach jeder Änderung läuft hier der Ablauf **Prüfen**
+(shellcheck, Tests und clippy der App-Logik, die QML-Seiten, die Erzeuger für Icons und
+Farbschemas); ist er grün, baut [mikos-repo](https://github.com/erebus04/mikos-repo) die Pakete,
+installiert sie zur Probe und veröffentlicht sie erst dann. Das ISO entsteht nur auf Anforderung
+und nur geprüft: Installation, Start, auch aus einem Snapshot und mit verschlüsselter Platte.
+
+## Aufbau des Repos
 
 | Ordner | Inhalt |
 |---|---|
-| `apps/mikos-cockpit/` | **MikOS Cockpit** (Befehl `mikos-cockpit`; Rust, Kirigami): Aussehen, Software samt AppImages, System, Drucker, Vela – siehe [apps/mikos-cockpit/README.md](apps/mikos-cockpit/README.md) |
-| `packages/mikos-cockpit/` | Paket der App |
-| `packages/mikos-settings/` | Branding, Plymouth-Theme, Global Theme, Werkzeuge `mikos-update`, `mikos-look`, `mikos-apply`, `mikos-info`, fish mit fastfetch |
-| `packages/mikos-desktop/` | Meta-Paket: Plasma (ohne Discover), Design, Standardsoftware, Drucken, Firewall |
-| `packages/mikos-boot/` | Meta-Paket für Snapper und Snapshots im Bootmenü (Limine) |
-| `packages/mikos-stil/` | Plasma-Stil „MikOS“: Leiste, Startmenü und Kurzinfos deckend in der Fensterfarbe (Flächen aus Breeze, folgt dem Farbschema) |
-| `packages/mikos-sddm/` | Anmeldebildschirm: eigenes SDDM-Theme „mikos“ aus `branding/sddm/mikos` |
-| `packages/mikos-vela/` | Vela, eine eigenständige Desktop-Umgebung, als zweite Sitzung neben Plasma (aus Fork `vela`, Stand `main`) – zum Testen; installieren über MikOS Cockpit |
-| `branding/` | Logo, Wortmarken, Plymouth-Theme, Farbschema, Wallpaper, Global Theme, `defaults.conf` |
-| `bin/` | Die Werkzeuge im Quelltext |
+| [`apps/mikos-cockpit/`](apps/mikos-cockpit/README.md) | die App **MikOS Cockpit** (Rust, Kirigami) |
+| `packages/` | die Bauanleitungen der acht MikOS-Pakete: `mikos-settings` (Vorgaben, Werkzeuge, Startbild, Global Theme), `mikos-desktop` und `mikos-boot` (Meta-Pakete), `mikos-cockpit`, `mikos-stil`, `mikos-symbole`, `mikos-sddm`, `mikos-vela` |
+| `branding/` | Logo, Farbschemas, Plasma-Stil, Icons und Mauszeiger (mit ihren Erzeugern), Wallpaper, Startbild, Anmeldebildschirm, `defaults.conf` |
+| `bin/` | die Werkzeuge `mikos-apply`, `mikos-look`, `mikos-info`, `mikos-update` |
 | `system/` | Bausteine für die Installation: Einrichtung im Installer, beim ersten Start, beim ersten Anmelden |
-| `iso/` | Bauskript, Profil und Installer des MikOS-ISO, siehe [iso/README.md](iso/README.md) |
-| `docs/` | Stand, Sicherheit, Lizenzen, Vorgaben, Testanleitungen |
+| [`iso/`](iso/README.md) | Profil und Bauskript des ISO, der Installer `mikos-installieren` |
+| [`docs/`](docs/README.md) | Stand, Vorgaben, Sicherheit, Lizenzen, Berichte, Bilder |
+| `.github/` | der Ablauf „Prüfen“, die Checklisten für Tests |
 
-Die verbindlichen Grundeinstellungen (Theme-Namen, Fensterdekoration, Wallpaper, Anmeldebildschirm,
-Paketquelle) stehen in `branding/defaults.conf`, installiert als `/usr/share/mikos/defaults.conf`.
-MikOS Cockpit und die Werkzeuge lesen sie dort; die Regeln dazu stehen in
-[docs/VORGABEN.md](docs/VORGABEN.md).
+## Dokumentation
 
-## Installieren und testen
-
-Das ISO aus dem Release [`iso`](https://github.com/erebus04/mikos-repo/releases/tag/iso) auf einen
-Stick schreiben und davon starten; `iso/README.md` beschreibt den Ablauf. Checkliste zum Abhaken:
-[Test-Protokoll anlegen](https://github.com/erebus04/mikos/issues/new?template=iso-test.md).
-
-## Laufender Betrieb
-
-Aktualisieren über MikOS Cockpit (Knopf „Aktualisierungen“ in der Kopfzeile) oder im Terminal:
-
-```bash
-mikos-update      # System und MikOS-Pakete aktualisieren (auch: sudo pacman -Syu)
-sudo mikos-apply  # nur nötig, wenn sich Systemeinstellungen geändert haben
-```
-
-## Standardsoftware
-
-Helium (Browser) und FreeCAD kommen als Pakete, OnlyOffice und Orca Slicer beim ersten Start von
-Flathub. Weitere Software: MikOS Cockpit › Software – Pakete von Arch, Flatpaks von Flathub und
-AppImages mit Quelle für Updates. Aus dem AUR kommt nichts; Chaotic-AUR und multilib lassen sich
-in Cockpit zuschalten. Zum Drucken bringt MikOS CUPS, ipp-usb und die Druckereinstellungen von KDE
-mit – ohne Treiberpakete; die meisten Drucker brauchen keine, und Cockpit (Seite Drucker) zeigt,
-wenn doch. Die Firewall (ufw) ist eingeschaltet.
-
-## Startbild
-
-Plymouth zeigt das Gipfel-Logo. Damit der Bildschirm währenddessen nicht kurz schwarz wird,
-lädt `mikos-apply` bei Intel- und AMD-Grafik den Grafiktreiber schon im Initramfs
-(`/etc/mkinitcpio.conf.d/10-mikos-kms.conf`) und lässt Plymouth auf ihn warten
-(`UseSimpledrm=0`). Rechner, auf denen nur der NVIDIA-Treiber läuft, bleiben unverändert.
-
-## Snapshots
-
-Btrfs mit Snapper, `snap-pac` legt bei jedem Paketvorgang Snapshots an,
-`limine-snapper-sync` trägt die letzten fünf ins Limine-Bootmenü ein
-(`MAX_SNAPSHOT_ENTRIES=5`, gesetzt von `mikos-apply`).
-
-## Design
-
-Das Global Theme `org.mikos.desktop` setzt das eigene Design mit Eisblau-Akzent: die Farbschemas
-MikOS Dunkel und MikOS Hell, den Plasma-Stil MikOS (Leiste und Startmenü deckend in der Fensterfarbe),
-eigene Symbole und Mauszeiger, Breeze als Anwendungsstil und Fensterdekoration (beide folgen dem Farbschema),
-dazu das Gipfel-Wallpaper und eine Leiste unten mit dem Gipfel-Logo als Startknopf.
-Ein Startbild nach der Anmeldung gibt es nicht; der Desktop erscheint direkt. `mikos-look` richtet zusätzlich GTK- und Flatpak-Programme ein.
-
-```bash
-mikos-look            # Design anwenden – Leisten bleiben, wie sie sind
-mikos-look --layout   # zusätzlich das MikOS-Standardlayout (ersetzt die vorhandenen Leisten)
-```
-
-Die Anpassungen an den Themes liegen in den Forks jeweils auf dem Branch `mikos`;
-der Standard-Branch bleibt unverändert, damit sich Neuerungen aus dem Original übernehmen lassen.
-Das Farbschema „MikOS Nord“ (Breeze-basiert) bleibt als Rückfalloption installiert.
-
-Der Anmeldebildschirm ist SDDM mit dem eigenen Theme „mikos“ (`branding/sddm/mikos`): Sperrbild mit Uhr,
-Anmeldung mit Benutzerbild, Auswahl von Sitzung und Tastaturbelegung, Bildschirmtastatur, Ein/Aus. `sudo mikos-apply --sddm`
-stellt vom Plasma Login Manager auf SDDM um; wirksam wird das nach einem Neustart.
-Ohne installierten X-Server läuft SDDM dabei unter Wayland.
+| Dokument | Inhalt |
+|---|---|
+| [docs/STAND.md](docs/STAND.md) | wo das Projekt steht: was gilt, was geprüft ist, was offen ist |
+| [docs/VORGABEN.md](docs/VORGABEN.md) | die Grundeinstellungen von MikOS und die Wortliste für Texte |
+| [docs/SICHERHEIT.md](docs/SICHERHEIT.md) | wie MikOS Cockpit mit Systemrechten umgeht |
+| [docs/LIZENZEN.md](docs/LIZENZEN.md) | was von wem stammt und unter welcher Lizenz |
+| [iso/README.md](iso/README.md) | das ISO: bauen, testen, installieren |
+| [alle Dokumente](docs/README.md) | Übersicht, auch der Berichte und der Geschichte |
 
 ## Lizenz und Quellen
 
 MikOS steht unter der [GPL-3.0-or-later](LICENSE), das Wallpaper „MikOS Gipfel“ unter
-[CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt). Es baut auf
-[Arch Linux](https://archlinux.org) auf und verwendet Breeze von [KDE](https://kde.org) (auch für GTK-Programme). Der
-Anmeldebildschirm war bis Dezember 2026 eine Fassung von [SilentSDDM](https://github.com/uiriansan/SilentSDDM) (uiriansan). MikOS
-ist ein privates Projekt und steht in keiner Verbindung zu diesen Projekten.
-
-Was im Einzelnen von wem stammt, unter welcher Lizenz die verteilten Pakete und das ISO stehen
-und wo ihr Quelltext liegt: [docs/LIZENZEN.md](docs/LIZENZEN.md).
+[CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt). Es baut auf [Arch Linux](https://archlinux.org) auf
+und verwendet Breeze von [KDE](https://kde.org). Was im Einzelnen von wem stammt, unter welcher
+Lizenz die verteilten Pakete und das ISO stehen und wo ihr Quelltext liegt:
+[docs/LIZENZEN.md](docs/LIZENZEN.md).
