@@ -187,3 +187,7 @@ zweiter Versuch hilft).
 
 **Bereit für ein ISO?** Ja. Der Stand 0c75f3f (`mikos`) hat als Probe-ISO alle 26 Prüfungen und beide
 Start-Proben bestanden. Gebaut und veröffentlicht wird es erst auf Mikes Wort.
+
+**Nachtrag 17.12.2026:** Auf Mikes Wort gebaut und veröffentlicht – `mikos-2026.12.17-x86_64.iso` aus Commit
+9ff7631 (Lauf 49970820599). Beide Start-Proben und alle 26 Prüfungen im ersten Anlauf bestanden; die
+Beschreibung des Release nennt Quell-Stand und Prüfung, der Verweis zeigt auf `main` (P3-001 damit sichtbar).
