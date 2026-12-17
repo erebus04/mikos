@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "MikOS"
+            }
+        ],
+        "Id": "MikOS-Gipfel-Tag-und-Nacht",
+        "License": "CC-BY-SA-4.0",
+        "Name": "MikOS Gipfel (hell und dunkel)"
+    }
+}

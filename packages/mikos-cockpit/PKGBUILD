@@ -110,9 +110,18 @@ check() {
   # die Vorgaben von MikOS ändert der Aufruf nichts (Rückgabe 1). Hier stehen noch keine Attrappen im Pfad – es
   # darf also auch nichts gestartet werden. Den Schalter selbst prüfen die Tests des Kerns und, mit echtem Plasma,
   # die Probe „Installation prüfen“ mit dem Haken Arbeitsfläche.
-  local ende=0
-  "$app" --darstellung quer > /dev/null 2>&1 || ende=$?
-  [[ $ende == 2 ]] || { echo "mikos-cockpit: --darstellung nimmt einen unbekannten Wert an (Rückgabe $ende)." >&2; return 1; }
+  local ende=0 wert
+  for wert in quer farbton= ""; do
+    ende=0
+    "$app" --darstellung $wert > /dev/null 2>&1 || ende=$?
+    [[ $ende == 2 ]] || { echo "mikos-cockpit: --darstellung nimmt „$wert“ an (Rückgabe $ende)." >&2; return 1; }
+  done
+  # Farbton (seit 0.37): ohne die Vorgaben von MikOS ändert auch er nichts (Rückgabe 1)
+  ende=0
+  HOME="$srcdir/home" XDG_CONFIG_HOME="$srcdir/home/.config" MIKOS_COCKPIT_DEFAULTS="$srcdir/keine-vorgaben.conf" \
+    "$app" --darstellung farbton=MikOSFjord > "$srcdir/farbton.txt" 2>&1 || ende=$?
+  [[ $ende == 1 ]] && grep -q 'nichts geändert' "$srcdir/farbton.txt" \
+    || { cat "$srcdir/farbton.txt"; echo "mikos-cockpit: --darstellung farbton=… ohne Vorgaben: Rückgabe $ende." >&2; return 1; }
   ende=0
   HOME="$srcdir/home" XDG_CONFIG_HOME="$srcdir/home/.config" MIKOS_COCKPIT_DEFAULTS="$srcdir/keine-vorgaben.conf" \
     "$app" --darstellung hell > "$srcdir/darstellung.txt" 2>&1 || ende=$?

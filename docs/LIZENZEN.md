@@ -13,7 +13,7 @@ Haftung, soweit das Gesetz das zulässt – siehe Abschnitte 15 und 16 der [GPL]
 | Was | Lizenz |
 |---|---|
 | Alles in diesem Repo, soweit unten nichts anderes steht: Skripte, Paketbeschreibungen, ISO-Profil, MikOS Cockpit, Dokumentation, Logo und Wortmarke als Bilddateien | [GPL-3.0-or-later](../LICENSE) |
-| Wallpaper „MikOS Gipfel“ (`branding/wallpaper/MikOS`) | [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt) |
+| Wallpaper (`branding/wallpaper/`: Gipfel, Gipfel hell und dunkel, Nordlicht, Grat, Höhenlinien – eigene Zeichnungen, Quelle `erzeugen.py`) | [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt) |
 
 Copyright © 2026 erebus04 und Mitwirkende. Große Teile sind mit Unterstützung einer KI (Claude)
 entstanden; der Verlauf des Repos weist das je Commit aus.
@@ -64,7 +64,7 @@ Verteilt werden sie über [erebus04/mikos-repo](https://github.com/erebus04/miko
 
 | Paket | Quelltext | Lizenz |
 |---|---|---|
-| `mikos-settings`, `mikos-desktop`, `mikos-boot` | dieses Repo | GPL-3.0-or-later; das Wallpaper in `mikos-settings` CC-BY-SA-4.0 |
+| `mikos-settings`, `mikos-desktop`, `mikos-boot` | dieses Repo | GPL-3.0-or-later; die Wallpaper in `mikos-settings` CC-BY-SA-4.0 |
 | `mikos-cockpit` (die App MikOS Cockpit) | dieses Repo, `apps/mikos-cockpit` | GPL-3.0-or-later. Eingebaut sind 63 Rust-Bausteine von [crates.io](https://crates.io) unter MIT, Apache-2.0, Zlib und Unicode-3.0 (wo ein Baustein mehrere Lizenzen zur Wahl stellt – meist „MIT OR Apache-2.0“, dreimal „Unlicense OR MIT“ – gilt hier MIT; darunter [cxx-qt](https://github.com/KDAB/cxx-qt) und [cxx](https://github.com/dtolnay/cxx)); ihre Lizenztexte liegen im Paket unter `/usr/share/licenses/mikos-cockpit`. Qt und KDE Frameworks (LGPL) werden zur Laufzeit vom System geladen und sind nicht Teil des Pakets. |
 | `mikos-symbole` | Eigene Zeichnungen (`branding/symbole/`, `branding/zeiger/`), abgeleitet aus dem Gipfel-Logo; die Namenslisten nennen nur die Symbolnamen von breeze-icons, keine Zeichnungen daraus. Die Buchstaben „2“ und „He“ im Helium-Symbol sind Umrisse aus der Schrift [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1). Das Helium-Symbol ist ein eigener Entwurf und nicht das Logo des Helium-Projekts. | GPL-3.0-or-later |
 | `mikos-stil` | Plasma-Stil „MikOS“. Die Grafiken sind unveränderte Kopien der deckenden Flächen aus dem Plasma-Stil Breeze ([libplasma](https://invent.kde.org/plasma/libplasma), KDE Visual Design Group), beim Paketbau aus dem installierten libplasma übernommen; `HERKUNFT.md` im Paket nennt die Fassung. | LGPL-2.0-or-later (Grafiken), GPL-3.0-or-later (Rest) |

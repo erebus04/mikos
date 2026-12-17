@@ -243,8 +243,14 @@ impl qobject::Themes {
 
     /// Die Darstellung umstellen (im Hintergrund).
     pub fn apply_appearance(self: Pin<&mut Self>, mode: &QString) {
-        let light = mode.to_string() == "light";
-        self.work(move |env, defaults| appearance::apply(&mut SystemRunner, env, defaults, light, now()));
+        // „light“ und „dark“ sind die beiden Darstellungen; alles andere ist ein dunkler Farbton (Kennung eines
+        // Farbschemas der Vorgaben – geprüft wird sie in appearance::apply_variant).
+        let mode = mode.to_string();
+        self.work(move |env, defaults| match mode.as_str() {
+            "light" => appearance::apply(&mut SystemRunner, env, defaults, true, now()),
+            "dark" => appearance::apply(&mut SystemRunner, env, defaults, false, now()),
+            scheme => appearance::apply_variant(&mut SystemRunner, env, defaults, scheme, now()),
+        });
     }
 
     /// Die eigene Akzentfarbe zurücknehmen (im Hintergrund).

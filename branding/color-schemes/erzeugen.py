@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Schreibt die Farbschemas von MikOS: MikOSDark.colors und MikOSLight.colors (in diesen Ordner).
+"""Schreibt die Farbschemas von MikOS (in diesen Ordner): MikOSDark.colors und MikOSLight.colors – die beiden
+Darstellungen – und seit dem 17.12.2026 zwei weitere dunkle: MikOSMitternacht.colors und MikOSFjord.colors.
 
 Die Farben sind die des MikOS-Designs (docs/VORGABEN.md): Fensterfarbe #242932, Eisblau #6CB4EE im dunklen,
 MikOS-Blau #3F6FB5 im hellen Schema; Meldungsfarben aus der Nord-Palette. Der Aufbau der Datei (Abschnitte und
@@ -32,6 +33,24 @@ SCHEMAS = {
     Tooltip=("#F8FAFC", "#EEF1F6"), Complementary=("#2E3440", "#3B4252"),
     wm=("#EDF0F5", "#2E3440", "#F8FAFC", "#626D80"), wm_blend=("#2E3440", "#C3CCDB"),
     aus="200,200,200", inaktiv="112,111,110"),
+ # Weitere dunkle Farbschemas (in branding/defaults.conf unter DARK_COLOR_SCHEMES genannt; MikOS Cockpit bietet sie
+ # unter Aussehen › Theme als „Farbton“ an). Alles andere – Icons, Plasma-Stil, GTK – ist das der dunklen Darstellung.
+ # Mitternacht: fast schwarz, Eisblau bleibt (für OLED und dunkle Räume; Schrift auf Inhalt 14,4 : 1).
+ "MikOSMitternacht": dict(
+    name="MikOS Mitternacht", akzent="#6CB4EE", akzent_text="#0A0C10",
+    text="#E6EAF0", blass="#98A2B3", link="#88C0D0", besucht="#C6A5C0", rot="#E08A93", gelb="#EBCB8B", gruen="#A3BE8C",
+    Window=("#0F1217", "#161A21"), View=("#161A21", "#1B2029"), Button=("#222833", "#2A313D"), Header=("#0A0C10", "#0F1217"),
+    Tooltip=("#07090C", "#0F1217"), Complementary=("#0A0C10", "#0F1217"),
+    wm=("#0A0C10", "#E6EAF0", "#0F1217", "#98A2B3"), wm_blend=("#E6EAF0", "#3A4352"),
+    aus="56,56,56", inaktiv="112,111,110"),
+ # Fjord: tiefes Blaugrün, Akzent Gletschergrün (Schrift auf Inhalt 11,5 : 1).
+ "MikOSFjord": dict(
+    name="MikOS Fjord", akzent="#5FCFC0", akzent_text="#0F1921",
+    text="#DCE7EE", blass="#93A7B5", link="#7FC4E8", besucht="#B9A6CE", rot="#E58E93", gelb="#E9CC8D", gruen="#9CCB96",
+    Window=("#15212B", "#1B2933"), View=("#1C2B37", "#223340"), Button=("#2A3C4A", "#324656"), Header=("#0F1921", "#15212B"),
+    Tooltip=("#0C141B", "#15212B"), Complementary=("#0F1921", "#15212B"),
+    wm=("#0F1921", "#DCE7EE", "#15212B", "#93A7B5"), wm_blend=("#DCE7EE", "#3E5362"),
+    aus="56,56,56", inaktiv="112,111,110"),
 }
 
 

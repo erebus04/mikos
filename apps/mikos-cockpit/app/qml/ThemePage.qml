@@ -217,6 +217,69 @@ Kirigami.ScrollablePage {
                     }
                 }
 
+                // Farbton (seit 0.37): die dunklen Farbschemas von MikOS. Nur das Farbschema wechselt; aus der
+                // hellen Darstellung heraus wird zuerst auf die dunkle umgestellt.
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: Kirigami.Units.largeSpacing
+                    visible: page.appearance.available === true && (page.appearance.variants ?? []).length > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 4
+                        text: "Farbton"
+                    }
+                    Repeater {
+                        model: page.appearance.variants ?? []
+
+                        delegate: PillButton {
+                            id: tone
+
+                            required property var modelData
+                            readonly property bool current: page.appearance.current === "dark" && page.appearance.scheme === modelData.id
+
+                            text: modelData.name
+                            checkable: true
+                            checked: current
+                            enabled: !page.backend.busy
+                            // Farbfeld: Fensterfarbe mit einem Punkt in der Akzentfarbe
+                            leftPadding: swatch.width + Kirigami.Units.largeSpacing * 1.4
+                            rightPadding: Kirigami.Units.largeSpacing * 1.6
+                            QQC2.ToolTip.text: "Das dunkle Farbschema „MikOS " + modelData.name + "“; Icons, Leisten und Wallpaper bleiben"
+                            QQC2.ToolTip.visible: hovered
+                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                            onClicked: {
+                                checked = Qt.binding(() => tone.current)
+                                if (!tone.current) {
+                                    page.backend.applyAppearance(modelData.id)
+                                }
+                            }
+
+                            Rectangle {
+                                id: swatch
+
+                                x: Kirigami.Units.largeSpacing * 0.8
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Kirigami.Units.iconSizes.small
+                                height: width
+                                radius: width / 4
+                                color: tone.modelData.window
+                                border.width: 1
+                                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.35)
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: parent.width * 0.45
+                                    height: width
+                                    radius: width / 2
+                                    color: tone.modelData.accent
+                                }
+                            }
+                        }
+                    }
+                }
+
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing

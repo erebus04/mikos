@@ -5,7 +5,7 @@ pkgver=2
 pkgrel=1
 pkgdesc="MikOS: Branding, Plymouth-Theme und Systemvoreinstellungen"
 arch=('any')
-# Alles GPL-3.0-or-later; das Wallpaper „MikOS Gipfel“ CC-BY-SA-4.0 (docs/LIZENZEN.md)
+# Alles GPL-3.0-or-later; die Wallpaper CC-BY-SA-4.0 (docs/LIZENZEN.md)
 license=('GPL-3.0-or-later' 'CC-BY-SA-4.0')
 options=('!debug')
 depends=('plymouth' 'breeze' 'breeze-icons' 'plasma-workspace' 'zram-generator' 'hicolor-icon-theme')
@@ -30,21 +30,30 @@ package() {
       grep -qxF "$v" "$d" || { echo "defaults.conf und Global Theme weichen ab: $v" >&2; exit 1; }
     done
     # die Farbschemas der Vorgaben liegen bei, heißen innen wie ihre Datei und nennen die Farben der Vorgaben
-    for v in "$COLOR_SCHEME" "$LIGHT_COLOR_SCHEME"; do
+    # shellcheck disable=SC2086  # DARK_COLOR_SCHEMES ist eine Liste, durch Leerzeichen getrennt
+    for v in "$COLOR_SCHEME" "$LIGHT_COLOR_SCHEME" $DARK_COLOR_SCHEMES; do
       grep -qxF "ColorScheme=$v" "$_root/branding/color-schemes/$v.colors" || { echo "Farbschema $v fehlt oder heißt innen anders" >&2; exit 1; }
     done
     python3 "$_root/branding/color-schemes/erzeugen.py" > /dev/null && git -C "$_root" diff --quiet -- branding/color-schemes \
       || { echo "Die Farbschemas im Repo sind nicht die, die erzeugen.py schreibt" >&2; exit 1; }
     [[ -d "$_root/branding/wallpaper/${WALLPAPER_PATH##*/}" ]] || { echo "Wallpaper-Ordner fehlt: $WALLPAPER_PATH" >&2; exit 1; }
+    # Die Wallpaper liegen fertig im Repo (Quelle: branding/wallpaper/erzeugen.py, läuft von Hand – es braucht
+    # Zeichenbibliotheken, die es im Paketbau nicht gibt). Hier nur: Jedes ist vollständig, in allen Größen.
+    python3 "$_root/branding/wallpaper/erzeugen.py" --pruefen || { echo "Ein Wallpaper ist unvollständig" >&2; exit 1; }
   ) || return 1
   install -Dm644 "$_root/branding/defaults.conf" "$pkgdir/usr/share/mikos/defaults.conf"
   install -Dm644 -t "$pkgdir/usr/share/plymouth/themes/mikos" "$_root"/branding/plymouth/mikos/*
   install -Dm644 "$_root/branding/mikos-logo.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/mikos-logo.svg"
   install -Dm644 -t "$pkgdir/usr/share/mikos/branding" "$_root"/branding/*.svg
-  install -Dm644 -t "$pkgdir/usr/share/color-schemes" "$_root/branding/color-schemes/MikOSDark.colors" "$_root/branding/color-schemes/MikOSLight.colors"
+  install -Dm644 -t "$pkgdir/usr/share/color-schemes" "$_root"/branding/color-schemes/MikOS*.colors
   install -d "$pkgdir/usr/share/plasma/look-and-feel" "$pkgdir/usr/share/wallpapers"
   cp -r "$_root/branding/look-and-feel/org.mikos.desktop" "$pkgdir/usr/share/plasma/look-and-feel/"
-  cp -r "$_root/branding/wallpaper/MikOS" "$pkgdir/usr/share/wallpapers/"
+  # alle Wallpaper: jeder Ordner mit metadata.json (das Skript daneben gehört nicht ins Paket)
+  local w
+  for w in "$_root"/branding/wallpaper/*/metadata.json; do
+    cp -r "${w%/metadata.json}" "$pkgdir/usr/share/wallpapers/"
+  done
+  [[ $(find "$pkgdir/usr/share/wallpapers" -mindepth 1 -maxdepth 1 -type d | wc -l) == 5 ]] || { echo "mikos-settings: erwartet werden fünf Wallpaper" >&2; return 1; }
   install -Dm755 -t "$pkgdir/usr/bin" "$_root/bin/mikos-apply" "$_root/bin/mikos-look" "$_root/bin/mikos-info"
   # Für Installationen vom MikOS-ISO: Einrichtung im Installer, beim ersten Start und beim ersten
   # Anmelden. Auf einem bestehenden System bleibt das alles inaktiv (der Dienst ist nicht aktiviert).

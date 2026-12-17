@@ -51,7 +51,7 @@ Aufruf: mikos-cockpit [Option]
   --seite SEITE[/TEIL]
                   die Oberfläche gleich bei einer Seite öffnen, etwa system/updates oder
                   software/appimages
-  --darstellung hell|dunkel
+  --darstellung hell|dunkel|farbton=KENNUNG
                   die helle oder dunkle Darstellung von MikOS einstellen – derselbe Schalter wie
                   auf der Seite Aussehen › Theme (Farbschema, Plasma-Stil, Icons, GTK; braucht
                   eine laufende Plasma-Sitzung, keine Verwalterrechte)
@@ -282,24 +282,35 @@ fn crop(args: &[String]) -> i32 {
     }
 }
 
-/// `--darstellung hell|dunkel`: der Schalter Hell/Dunkel der Seite Aussehen › Theme, ohne Oberfläche.
-/// Dieselbe Funktion des Kerns wie der Knopf (`appearance::apply`), also auch dieselben Prüfungen (sind
-/// alle Teile installiert?) und dieselbe Meldung.
+/// `--darstellung hell|dunkel|farbton=KENNUNG`: der Schalter Hell/Dunkel und die Auswahl „Farbton“ der Seite
+/// Aussehen › Theme, ohne Oberfläche. Dieselben Funktionen des Kerns wie die Knöpfe (`appearance::apply`,
+/// `appearance::apply_variant`), also auch dieselben Prüfungen (sind alle Teile installiert? gehört das
+/// Farbschema zu den dunklen von MikOS?) und dieselbe Meldung.
 fn darstellung(wahl: Option<&String>) -> i32 {
     use mikos_cockpit_core::run::SystemRunner;
     use mikos_cockpit_core::{appearance, Defaults};
-    let light = match wahl.map(String::as_str) {
-        Some("hell") => true,
-        Some("dunkel") => false,
+    enum Wahl<'a> {
+        Hell,
+        Dunkel,
+        Farbton(&'a str),
+    }
+    let wahl = match wahl.map(String::as_str) {
+        Some("hell") => Wahl::Hell,
+        Some("dunkel") => Wahl::Dunkel,
+        Some(other) if other.strip_prefix("farbton=").is_some_and(|k| !k.is_empty()) => Wahl::Farbton(&other["farbton=".len()..]),
         _ => {
-            eprintln!("Aufruf: mikos-cockpit --darstellung hell|dunkel");
+            eprintln!("Aufruf: mikos-cockpit --darstellung hell|dunkel|farbton=KENNUNG (etwa farbton=MikOSMitternacht)");
             return 2;
         }
     };
     let env = Env::from_system();
     let defaults = Defaults::load(&env.defaults_file);
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let (ok, text) = appearance::apply(&mut SystemRunner, &env, defaults.as_ref(), light, now);
+    let (ok, text) = match wahl {
+        Wahl::Hell => appearance::apply(&mut SystemRunner, &env, defaults.as_ref(), true, now),
+        Wahl::Dunkel => appearance::apply(&mut SystemRunner, &env, defaults.as_ref(), false, now),
+        Wahl::Farbton(scheme) => appearance::apply_variant(&mut SystemRunner, &env, defaults.as_ref(), scheme, now),
+    };
     if ok {
         println!("{text}");
         0

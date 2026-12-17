@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "MikOS"
+            }
+        ],
+        "Id": "MikOS-Nordlicht",
+        "License": "CC-BY-SA-4.0",
+        "Name": "MikOS Nordlicht"
+    }
+}

@@ -37,6 +37,7 @@ ersten `=`.
 | `SPLASH` | Startbild nach der Anmeldung, `none` = keines |
 | `ACCENT_COLOR`, `ACCENT_COLOR_DARK`, `WINDOW_COLOR` | Eisblau hell und dunkel, Fensterhintergrund |
 | `LIGHT_COLOR_SCHEME`, `LIGHT_PLASMA_THEME`, `LIGHT_GTK_THEME`, `LIGHT_ICON_THEME` | Helle Darstellung: dieselben Einstellungen wie ohne `LIGHT_`, für den Schalter Hell/Dunkel in MikOS Cockpit. Was keinen `LIGHT_`-Schlüssel hat, gilt in beiden Darstellungen |
+| `DARK_COLOR_SCHEMES` | Weitere dunkle Farbschemas neben `COLOR_SCHEME`, durch Leerzeichen getrennt (seit 17.12.2026: `MikOSMitternacht MikOSFjord`). MikOS Cockpit bietet sie unter Aussehen › Theme als „Farbton“ an; alles andere bleibt das der dunklen Darstellung |
 | `LIGHT_ACCENT_COLOR` | Akzentfarbe der hellen Darstellung (das dunklere MikOS-Blau; Eisblau wäre auf hellem Grund zu blass) |
 | `WALLPAPER_NAME`, `WALLPAPER_PATH` | Anzeigename und Ordner des Standard-Wallpapers |
 | `LAYOUT_COMMAND` | Befehl, der das Standardlayout herstellt |

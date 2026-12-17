@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.37.0",
+    "datum": "2026-12-17",
+    "titel": "Zwei neue dunkle Farbtöne und vier neue Wallpaper",
+    "punkte": [
+      "Aussehen › Theme hat eine neue Zeile „Farbton“: neben dem bisherigen Dunkel gibt es Mitternacht (fast schwarz) und Fjord (Blaugrün mit türkisem Akzent).",
+      "Neue Wallpaper unter Aussehen › Wallpaper: Nordlicht, Grat und Höhenlinien.",
+      "„MikOS Gipfel (hell und dunkel)“ und „MikOS Höhenlinien“ wechseln mit der Darstellung: hell am Tag, dunkel in der Nacht."
+    ]
+  },
+  {
     "version": "0.36.0",
     "datum": "2026-12-17",
     "titel": "Was ist neu",

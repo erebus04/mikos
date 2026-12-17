@@ -4,6 +4,11 @@
 //! docs/VORGABEN.md); alles andere – Globales Design, Anwendungsstil, Mauszeiger,
 //! Fensterdekoration, Wallpaper und Leisten – bleibt beim Wechsel, wie es ist.
 //!
+//! Weitere dunkle Farbschemas („Farbton“, seit 0.37): Die Vorgaben können unter `DARK_COLOR_SCHEMES`
+//! neben `COLOR_SCHEME` weitere dunkle Farbschemas nennen (MikOS Mitternacht, MikOS Fjord). Sie gehören
+//! zur dunklen Darstellung – Icons, Plasma-Stil und GTK bleiben dieselben –, nur das Farbschema ist ein
+//! anderes ([`variants`], [`apply_variant`]).
+//!
 //! Neben den Einstellungen von Plasma gibt es Kopien im Benutzerordner, die `mikos-look` anlegt
 //! und die sonst dunkel blieben:
 //!
@@ -31,6 +36,22 @@ const PARTS: [(&str, &str, &str); 4] = [
     ("gtk-theme", "GTK_THEME", "GTK-Theme"),
 ];
 
+/// Schlüssel der Vorgaben: weitere dunkle Farbschemas, durch Leerzeichen getrennt.
+pub const DARK_SCHEMES_KEY: &str = "DARK_COLOR_SCHEMES";
+
+/// Ein dunkles Farbschema zur Auswahl („Farbton“).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Variant {
+    /// Kennung des Farbschemas (Dateiname ohne `.colors`)
+    pub id: String,
+    /// Anzeigename ohne das führende „MikOS“
+    pub name: String,
+    /// Fensterfarbe, Inhaltsfläche und Akzent als `#rrggbb` – für das Farbfeld
+    pub window: String,
+    pub view: String,
+    pub accent: String,
+}
+
 /// Der Stand für die Oberfläche.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct State {
@@ -38,6 +59,40 @@ pub struct State {
     pub available: bool,
     /// `light`, `dark` oder leer, wenn das Farbschema zu keiner der beiden gehört
     pub current: &'static str,
+    /// das eingestellte Farbschema
+    pub scheme: String,
+    /// die dunklen Farbschemas zur Auswahl; leer, wenn es nur das eine gibt
+    pub variants: Vec<Variant>,
+}
+
+/// Die dunklen Farbschemas der Vorgaben: zuerst `COLOR_SCHEME`, dann die unter `DARK_COLOR_SCHEMES`.
+/// Nur schlichte Namen (Buchstaben und Ziffern), jeder einmal.
+pub fn dark_schemes(defaults: &Defaults) -> Vec<String> {
+    let mut list: Vec<String> = Vec::new();
+    let extra = defaults.get(DARK_SCHEMES_KEY).unwrap_or_default();
+    for name in defaults.get("COLOR_SCHEME").into_iter().chain(extra.split_whitespace()) {
+        let plain = !name.is_empty() && name.len() <= 40 && name.bytes().all(|b| b.is_ascii_alphanumeric());
+        if plain && !list.iter().any(|n| n == name) && Some(name) != defaults.get("LIGHT_COLOR_SCHEME") {
+            list.push(name.to_string());
+        }
+    }
+    list
+}
+
+/// Die dunklen Farbschemas, die installiert sind, mit Namen und Farben. Leer, wenn es nur eines gibt –
+/// dann gibt es nichts auszuwählen.
+pub fn variants(env: &Env, defaults: &Defaults) -> Vec<Variant> {
+    let list: Vec<Variant> = dark_schemes(defaults)
+        .into_iter()
+        .filter_map(|id| {
+            let colors = theme::scheme_colors(env, &id)?;
+            let file = theme::find_in_data(env, &format!("color-schemes/{id}.colors"))?;
+            let shown = crate::ini::Ini::load(&file).and_then(|ini| ini.get("General", "Name").map(str::to_string)).unwrap_or_else(|| id.clone());
+            let name = shown.strip_prefix("MikOS ").unwrap_or(&shown).to_string();
+            Some(Variant { id, name, window: colors.window, view: colors.view, accent: colors.accent })
+        })
+        .collect();
+    if list.len() > 1 { list } else { Vec::new() }
 }
 
 /// Nennen die Vorgaben beide Darstellungen vollständig?
@@ -51,17 +106,17 @@ pub fn available(defaults: Option<&Defaults>) -> bool {
 /// Welche Darstellung gilt, erkennbar am Farbschema.
 pub fn state(env: &Env, defaults: Option<&Defaults>) -> State {
     let Some(d) = defaults.filter(|d| available(Some(d))) else {
-        return State { available: false, current: "" };
+        return State { available: false, current: "", scheme: String::new(), variants: Vec::new() };
     };
     let scheme = overview::read_setting(env, "kdeglobals", "General", "ColorScheme").unwrap_or_default();
     let current = if Some(scheme.as_str()) == d.get("LIGHT_COLOR_SCHEME") {
         "light"
-    } else if Some(scheme.as_str()) == d.get("COLOR_SCHEME") {
+    } else if dark_schemes(d).contains(&scheme) {
         "dark"
     } else {
         ""
     };
-    State { available: true, current }
+    State { available: true, current, scheme, variants: variants(env, d) }
 }
 
 /// Was die Darstellung einstellt: Kennung → Wert.
@@ -152,10 +207,49 @@ pub(crate) fn mode_of(defaults: Option<&Defaults>, components: &BTreeMap<String,
     let scheme = components.get("color-scheme")?;
     if Some(scheme.as_str()) == d.get("LIGHT_COLOR_SCHEME") {
         Some(true)
-    } else if Some(scheme.as_str()) == d.get("COLOR_SCHEME") {
+    } else if dark_schemes(d).contains(scheme) {
         Some(false)
     } else {
         None
+    }
+}
+
+/// Stellt ein dunkles Farbschema der Vorgaben ein („Farbton“). Gilt gerade die helle Darstellung (oder
+/// keine von beiden), wird zuerst auf die dunkle umgestellt – Icons, Plasma-Stil und GTK gehören dazu.
+/// Der Stand davor wird festgehalten („Zurücknehmen“ auf der Theme-Seite).
+pub fn apply_variant(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, scheme: &str, now: u64) -> (bool, String) {
+    let Some(d) = defaults.filter(|d| available(Some(d))) else {
+        return (false, "Die Vorgaben nennen keine helle und dunkle Darstellung; nichts geändert.".to_string());
+    };
+    if !dark_schemes(d).iter().any(|s| s == scheme) {
+        return (false, "Dieses Farbschema gehört nicht zu den dunklen Farbschemas von MikOS; nichts geändert.".to_string());
+    }
+    if !theme::is_installed(env, "color-scheme", scheme) {
+        return (false, format!("Das Farbschema „{scheme}“ ist auf diesem Rechner nicht installiert. Nichts geändert – bitte zuerst das System aktualisieren (sudo pacman -Syu)."));
+    }
+    let before = state(env, defaults);
+    if before.current == "dark" && before.scheme == scheme {
+        return (true, "Dieser Farbton ist schon eingestellt.".to_string());
+    }
+    // den Stand vor allem anderen festhalten: das Ziel ist die dunkle Darstellung mit diesem Farbschema
+    let mut target = theme::current_map(env);
+    target.extend(targets(d, false));
+    target.insert("color-scheme".to_string(), scheme.to_string());
+    theme::remember_previous(env, &target, now);
+    if before.current != "dark" {
+        let (ok, why) = switch(runner, env, defaults, false, now, false);
+        if !ok {
+            return (false, why);
+        }
+    }
+    let shown = variants(env, d).into_iter().find(|v| v.id == scheme).map_or_else(|| scheme.to_string(), |v| v.name);
+    if d.get("COLOR_SCHEME") == Some(scheme) && before.current != "dark" {
+        // die Umstellung hat es schon gesetzt
+        return (true, format!("Der Farbton „{shown}“ ist eingestellt. {}", theme::RESTART_HINT));
+    }
+    match theme::apply_component(runner, env, "color-scheme", scheme) {
+        None => (true, format!("Der Farbton „{shown}“ ist eingestellt. {}", theme::RESTART_HINT)),
+        Some(why) => (false, format!("Der Farbton „{shown}“ ließ sich nicht einstellen. Farbschema: {why}")),
     }
 }
 
@@ -313,7 +407,7 @@ mod tests {
     fn stand_erkennen() {
         let (env, root) = scratch("stand");
         let d = Defaults::load(&env.defaults_file).unwrap();
-        assert_eq!(state(&env, Some(&d)), State { available: true, current: "dark" });
+        assert_eq!((state(&env, Some(&d)).available, state(&env, Some(&d)).current, state(&env, Some(&d)).variants.len()), (true, "dark", 0));
         fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Tag\n").unwrap();
         assert_eq!(state(&env, Some(&d)).current, "light");
         assert!(overview::is_light(&env, Some(&d)));
@@ -322,9 +416,72 @@ mod tests {
         assert!(state_json(&env, Some(&d)).contains("\"available\":true"));
         // ohne vollständige helle Vorgaben gibt es den Schalter nicht
         let partial = Defaults::parse(&DEFAULTS.replace("LIGHT_GTK_THEME=\"Gtk-Hell\"\n", ""));
-        assert_eq!(state(&env, Some(&partial)), State { available: false, current: "" });
-        assert_eq!(state(&env, None), State { available: false, current: "" });
+        assert!(!state(&env, Some(&partial)).available && state(&env, Some(&partial)).current.is_empty());
+        assert!(!state(&env, None).available);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn dunkle_farbtoene() {
+        let (env, root) = scratch("farbton");
+        let share = env.data_dirs[0].clone();
+        // vollständige Farbschemas (mit Schriftfarbe); „Nacht“ nennt innen keinen Namen
+        for (scheme, name) in [("Nacht", ""), ("Mitternacht", "Name=MikOS Mitternacht\n"), ("Fjord", "Name=MikOS Fjord\n")] {
+            fs::write(share.join(format!("color-schemes/{scheme}.colors")),
+                      format!("[Colors:Window]\nBackgroundNormal=15,18,23\nForegroundNormal=230,234,240\n[Colors:Selection]\nBackgroundNormal=95,207,192\n[General]\nColorScheme={scheme}\n{name}")).unwrap();
+        }
+        // „Tag“ ist das helle, „../x“ kein schlichter Name, „Fehlt“ ist nicht installiert
+        let d = Defaults::parse(&format!("{DEFAULTS}DARK_COLOR_SCHEMES=\"Mitternacht Fjord Tag ../x Nacht Fehlt\"\n"));
+        assert_eq!(dark_schemes(&d), ["Nacht", "Mitternacht", "Fjord", "Fehlt"]);
+        let shown = variants(&env, &d);
+        assert_eq!(shown.iter().map(|v| (v.id.as_str(), v.name.as_str())).collect::<Vec<_>>(), [("Nacht", "Nacht"), ("Mitternacht", "Mitternacht"), ("Fjord", "Fjord")]);
+        assert_eq!((shown[2].window.as_str(), shown[2].accent.as_str()), ("#0f1217", "#5fcfc0"));
+
+        // aus der dunklen Darstellung: nur das Farbschema wird gesetzt, der Stand davor ist festgehalten
+        let mut r = RecordingRunner::default();
+        let (ok, text) = apply_variant(&mut r, &env, Some(&d), "Fjord", 2000);
+        assert!(ok && text.starts_with("Der Farbton „Fjord“ ist eingestellt."), "{text}");
+        assert_eq!(calls(&r), ["plasma-apply-colorscheme Fjord"]);
+        let previous = theme::saved(&env).into_iter().find(|(slug, _)| slug == "vor-dem-letzten-wechsel").unwrap();
+        assert_eq!(previous.1.components.get("color-scheme").map(String::as_str), Some("Nacht"));
+        // ein Farbton zählt als dunkle Darstellung
+        fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Fjord\n[Icons]\nTheme=Symbole-Dunkel\n").unwrap();
+        let now = state(&env, Some(&d));
+        assert_eq!((now.current, now.scheme.as_str(), now.variants.len()), ("dark", "Fjord", 3));
+        assert!(!overview::is_light(&env, Some(&d)));
+        let mut r = RecordingRunner::default();
+        assert_eq!(apply_variant(&mut r, &env, Some(&d), "Fjord", 2001), (true, "Dieser Farbton ist schon eingestellt.".to_string()));
+        assert!(r.calls.is_empty());
+
+        // aus der hellen: erst die dunkle Darstellung (Icons, GTK …), dann der Farbton
+        fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Tag\n[Icons]\nTheme=Symbole-Hell\n").unwrap();
+        let mut r = RecordingRunner::default();
+        let (ok, text) = apply_variant(&mut r, &env, Some(&d), "Mitternacht", 2002);
+        assert!(ok, "{text}");
+        let made = calls(&r);
+        assert_eq!(made.first().map(String::as_str), Some("plasma-apply-colorscheme Nacht"));
+        assert!(made.contains(&"kwriteconfig6 --file kdeglobals --group Icons --key Theme Symbole-Dunkel".to_string()));
+        assert_eq!(made.last().map(String::as_str), Some("plasma-apply-colorscheme Mitternacht"));
+
+        // abgelehnt, ohne etwas zu tun: das helle, ein fremdes, ein nicht installiertes
+        for (scheme, part) in [("Tag", "gehört nicht"), ("BreezeDark", "gehört nicht"), ("Fehlt", "nicht installiert")] {
+            let mut r = RecordingRunner::default();
+            let (ok, text) = apply_variant(&mut r, &env, Some(&d), scheme, 2003);
+            assert!(!ok && text.contains(part) && r.calls.is_empty(), "{scheme}: {text}");
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn die_farbtoene_der_echten_vorgaben_gibt_es_im_repo() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../branding");
+        let d = Defaults::load(&repo.join("defaults.conf")).expect("branding/defaults.conf fehlt");
+        let schemes = dark_schemes(&d);
+        assert_eq!(schemes, ["MikOSDark", "MikOSMitternacht", "MikOSFjord"]);
+        for scheme in schemes {
+            let text = fs::read_to_string(repo.join(format!("color-schemes/{scheme}.colors"))).unwrap_or_else(|_| panic!("{scheme}.colors fehlt"));
+            assert!(theme::parse_colors(&text).is_some() && text.contains(&format!("ColorScheme={scheme}\n")), "{scheme}");
+        }
     }
 
     #[test]
@@ -463,7 +620,7 @@ mod tests {
         fs::write(&env.defaults_file, text).unwrap();
         let d = Defaults::load(&env.defaults_file).unwrap();
         fs::write(env.config_home.join("plasmarc"), "[Theme]\nname=Stil-dunkel\n").unwrap();
-        assert_eq!(state(&env, Some(&d)), State { available: true, current: "dark" });
+        assert_eq!((state(&env, Some(&d)).available, state(&env, Some(&d)).current, state(&env, Some(&d)).variants.len()), (true, "dark", 0));
         let mut r = RecordingRunner::default();
         let (ok, text) = apply(&mut r, &env, Some(&d), true, 1000);
         assert!(ok, "{text}");
