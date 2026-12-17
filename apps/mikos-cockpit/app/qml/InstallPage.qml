@@ -568,11 +568,16 @@ Kirigami.ScrollablePage {
                     clip: true
 
                     Image {
+                        // nur, wenn es das Wallpaper gibt – sonst bleibt die Fläche einfarbig; und erst, wenn
+                        // installiert wird (vorher wäre das große Bild umsonst geladen)
+                        readonly property string wanted: page.showProgress ? page.installer.picture(slides.get(page.slide).image) : ""
+
                         anchors.fill: parent
+                        visible: wanted.length > 0
                         asynchronous: true
                         fillMode: Image.PreserveAspectCrop
                         sourceSize.width: 1280
-                        source: "file://" + slides.get(page.slide).image
+                        source: wanted
                     }
                     Rectangle {
                         anchors.left: parent.left

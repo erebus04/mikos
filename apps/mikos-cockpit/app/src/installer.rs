@@ -48,6 +48,11 @@ pub mod qobject {
         /// Den Rechner neu starten (nach dem Installieren).
         #[qinvokable]
         fn reboot(self: &Self) -> bool;
+
+        /// Die Adresse eines Wallpapers für die Bilder während der Installation – leer, wenn es die Datei nicht
+        /// gibt (dann bleibt die Fläche einfarbig, statt dass Qt einen Fehler meldet).
+        #[qinvokable]
+        fn picture(self: &Self, path: &QString) -> QString;
     }
 
     impl cxx_qt::Threading for Installer {}
@@ -245,6 +250,13 @@ impl qobject::Installer {
                 this.as_mut().set_finished(true);
             });
         });
+    }
+
+    /// Die Adresse eines Wallpapers, wenn es die Datei gibt.
+    pub fn picture(&self, path: &QString) -> QString {
+        let path = path.to_string();
+        let plain = path.starts_with("/usr/share/wallpapers/") && !path.contains("..") && path.ends_with(".png");
+        if plain && Path::new(&path).is_file() { QString::from(&format!("file://{path}")) } else { QString::default() }
     }
 
     /// Neu starten.
