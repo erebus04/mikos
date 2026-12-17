@@ -141,6 +141,13 @@ weich wirken. Das kommt erst, wenn die Zeiger auf einem echten Bildschirm gesehe
 3. Pushen – der Paketbau erzeugt das Thema und prüft es (kein Name doppelt, kein Verweis ins Leere,
    jede Linie folgt dem Farbschema, jede Zeigerdatei ist gültig).
 
+**Nur einfache Formen.** Plasma zeichnet Icons mit dem SVG-Zeichner von Qt, und der beachtet
+Beschneidungspfade (`clip-path`), Masken und Filter nicht. Was über eine Form hinausragt, muss deshalb
+gerechnet beschnitten sein, nicht per `<clipPath>` – so macht es `erzeugen.py` bei den Gipfeln im Grund der
+Programm-Kacheln (`_beschnitten`). Bis zum 17.12.2026 standen sie unten und an den Ecken über die Kachel
+hinaus; mit librsvg gezeichnet fiel das nicht auf, in Plasma in der hellen Darstellung deutlich. Der Paketbau
+lehnt solche Mittel jetzt ab.
+
 Die Listen in `branding/symbole/namen/` und `branding/zeiger/verweise.txt` sind die Namen aus
 `breeze-icons` und `breeze_cursors` auf Arch (15.12.2026, `scripts/probe-namen.sh` in mikos-repo).
 

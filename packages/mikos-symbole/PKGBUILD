@@ -45,7 +45,9 @@ check() {
     done
   done
   # jede Datei ist lesbares XML, kein Verweis zeigt ins Leere, kein Symbol braucht eine Schrift oder lädt etwas nach;
-  # jede Linie trägt das Stylesheet, das Plasma durch sein Farbschema ersetzt
+  # jede Linie trägt das Stylesheet, das Plasma durch sein Farbschema ersetzt. Keines benutzt Beschneidungspfade,
+  # Masken oder Filter: Der SVG-Zeichner von Qt beachtet sie nicht – die Gipfel der Programm-Kacheln standen
+  # deshalb bis zum 17.12.2026 über die Kachel hinaus (in der hellen Darstellung deutlich zu sehen).
   python - "$t" <<'PY'
 import os, sys, xml.dom.minidom
 n = 0
@@ -59,7 +61,7 @@ for thema in ("MikOS-Dark/scalable", "MikOS-Dark/symbolic", "MikOS-Light/symboli
                 continue
             text = open(p, encoding="utf-8").read()
             xml.dom.minidom.parseString(text)
-            for bad in ("<text", "href=", "<image", "<script", "font-family"):
+            for bad in ("<text", "href=", "<image", "<script", "font-family", "clip-path", "<clipPath", "<mask", "<filter"):
                 if bad in text:
                     sys.exit(f"{p}: enthält {bad}")
             if "/symbolic/" in p and ('id="current-color-scheme"' not in text or "ColorScheme-" not in text or "#" in text.split("</defs>")[1]):

@@ -131,9 +131,55 @@ def flaeche(name):
     return KOPF + grad + koerper + "</svg>"
 
 
+def _kachel_umriss(x=3.0, y=3.0, seite=58.0, r=15.0, teile=24):
+    """Die abgerundete Kachel als Vieleck (im Uhrzeigersinn, y nach unten), jede Ecke in `teile` Stücken.
+    Die Punkte liegen auf dem Umriss, das Vieleck also nirgends außerhalb der Kachel."""
+    import math
+    punkte = []
+    for mx, my, start in ((x + seite - r, y + r, -90), (x + seite - r, y + seite - r, 0), (x + r, y + seite - r, 90), (x + r, y + r, 180)):
+        for i in range(teile + 1):
+            w = math.radians(start + 90 * i / teile)
+            punkte.append((mx + r * math.cos(w), my + r * math.sin(w)))
+    return punkte
+
+
+def _beschnitten(vieleck, umriss):
+    """Ein Vieleck auf ein gewölbtes Vieleck beschneiden (Sutherland–Hodgman) und als SVG-Pfad zurückgeben."""
+    def innen(p, a, b):      # rechts von der Kante a→b (Umriss im Uhrzeigersinn bei y nach unten)
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0
+    def schnitt(p, q, a, b):
+        dx, dy, ex, ey = q[0] - p[0], q[1] - p[1], b[0] - a[0], b[1] - a[1]
+        s = ((a[0] - p[0]) * ey - (a[1] - p[1]) * ex) / (dx * ey - dy * ex)
+        return (p[0] + s * dx, p[1] + s * dy)
+    punkte = list(vieleck)
+    for i, a in enumerate(umriss):
+        b = umriss[(i + 1) % len(umriss)]
+        neu = []
+        for j, q in enumerate(punkte):
+            p = punkte[j - 1]
+            if innen(q, a, b):
+                if not innen(p, a, b):
+                    neu.append(schnitt(p, q, a, b))
+                neu.append(q)
+            elif innen(p, a, b):
+                neu.append(schnitt(p, q, a, b))
+        punkte = neu
+        if not punkte:
+            return ""
+    zahl = lambda v: f"{v:.2f}".rstrip("0").rstrip(".")
+    return "M" + "L".join(f"{zahl(px)} {zahl(py)}" for px, py in punkte) + "z"
+
+
+# Die Gipfel im Grund der Kachel reichen über ihren Rand hinaus und müssen auf die abgerundete Kachel beschnitten
+# sein. Das ist hier gerechnet, nicht mit <clipPath> gelöst: Qt – und damit Plasma – zeichnet Icons mit einem
+# SVG-Zeichner, der clip-path nicht beachtet. Die Gipfel standen deshalb unten und an den Ecken über die Kachel
+# hinaus; auf dunklem Grund fiel das kaum auf, in der hellen Darstellung deutlich (bemerkt am 17.12.2026 an den
+# Bildern der Probe; mit librsvg gezeichnet sah es immer richtig aus).
+_UMRISS = _kachel_umriss()
 KACHEL = ('<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7CC0F4"/><stop offset="1" stop-color="#3766AC"/></linearGradient>'
-          '<clipPath id="c"><rect x="3" y="3" width="58" height="58" rx="15"/></clipPath></defs><rect x="3" y="3" width="58" height="58" rx="15" fill="url(#g)"/>'
-          '<g clip-path="url(#c)" fill="#1F3F78"><path d="M-6 66 20 26l26 40z" opacity=".28"/><path d="M22 66 46 30l28 36z" opacity=".38"/></g>')
+          '</defs><rect x="3" y="3" width="58" height="58" rx="15" fill="url(#g)"/>'
+          f'<g fill="#1F3F78"><path d="{_beschnitten([(-6, 66), (20, 26), (46, 66)], _UMRISS)}" opacity=".28"/>'
+          f'<path d="{_beschnitten([(22, 66), (46, 30), (74, 66)], _UMRISS)}" opacity=".38"/></g>')
 
 
 def eis(kennung):
