@@ -694,20 +694,52 @@ pub fn apply(runner: &mut dyn Runner, tools: &Tools, plan: &Plan) -> Result<Stri
     apply_lines(runner, tools, plan, &mut |_| {})
 }
 
+/// Wie ein Eingriff ausgegangen ist, der aus mehreren Teilen besteht. Beim Aktualisieren sind das die
+/// Systempakete, die Flatpak-Apps des Systems und die eigenen Flatpak-Apps: Scheitert einer davon, ist
+/// das Update nicht „geklappt“ – aber auch nicht ganz gescheitert.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// alles gelungen
+    Done(String),
+    /// ein Teil ist gelungen, ein anderer nicht; der Satz nennt, welcher
+    Partial(String),
+    /// nichts geändert oder abgebrochen
+    Failed(String),
+}
+
 /// Wie [`apply`]; jede Zeile, die das Werkzeug schreibt, geht schon während des Laufs an `on_line`.
+/// „Teilweise“ gilt hier als gelungen (der Satz dazu steht im Text) – wer es unterscheiden muss, nimmt
+/// [`apply_outcome`].
 pub fn apply_lines(runner: &mut dyn Runner, tools: &Tools, plan: &Plan, on_line: &mut dyn FnMut(&str)) -> Result<String, String> {
-    let tool = tools.change.as_ref().ok_or("Das Werkzeug für Änderungen fehlt – mikos-cockpit neu installieren.")?;
+    match apply_outcome(runner, tools, plan, on_line) {
+        Outcome::Done(text) | Outcome::Partial(text) => Ok(text),
+        Outcome::Failed(text) => Err(text),
+    }
+}
+
+/// Führt einen Eingriff aus und sagt, ob er ganz, teilweise oder nicht gelungen ist. „Teilweise“ meldet
+/// das Werkzeug selbst mit einer Zeile, die mit `Teilweise:` beginnt (es endet dann trotzdem mit 0, weil
+/// der erste Teil getan ist und sich nicht zurücknehmen lässt).
+pub fn apply_outcome(runner: &mut dyn Runner, tools: &Tools, plan: &Plan, on_line: &mut dyn FnMut(&str)) -> Outcome {
+    let Some(tool) = tools.change.as_ref() else {
+        return Outcome::Failed("Das Werkzeug für Änderungen fehlt – mikos-cockpit neu installieren.".into());
+    };
     let mut args = vec![tool.to_string_lossy().into_owned()];
     args.extend(plan.args.iter().cloned());
     match runner.run_lines("pkexec", &args, on_line) {
-        Err(e) => Err(format!("pkexec ließ sich nicht starten: {e}")),
+        Err(e) => Outcome::Failed(format!("pkexec ließ sich nicht starten: {e}")),
         Ok(out) if out.code == 0 => {
             let mut text = plan.done.clone();
+            let mut partial = false;
             for line in out.text.lines().map(str::trim) {
                 if let Some(numbers) = line.strip_prefix("Neue Snapshots:") {
                     text.push_str(&format!(" Snapshots dazu: {}.", numbers.trim().replace(' ', ", ")));
                 } else if let Some(n) = line.strip_prefix("Snapshot ").and_then(|r| r.strip_suffix(" angelegt.")) {
                     text.push_str(&format!(" Snapshot {n} davor."));
+                } else if let Some(what) = line.strip_prefix("Teilweise:") {
+                    partial = true;
+                    text.push(' ');
+                    text.push_str(what.trim());
                 } else if line.starts_with("Hinweis:") || line.starts_with("Aufgeräumt:") {
                     text.push(' ');
                     text.push_str(line);
@@ -716,16 +748,36 @@ pub fn apply_lines(runner: &mut dyn Runner, tools: &Tools, plan: &Plan, on_line:
                     text.push_str(&done);
                 }
             }
-            Ok(text)
+            if partial {
+                Outcome::Partial(text)
+            } else {
+                Outcome::Done(text)
+            }
         }
         // pkexec: 126 – Anmeldung abgebrochen, 127 – nicht erlaubt; das Werkzeug lief dann nicht
-        Ok(out) if out.code == 126 => Err("Abgebrochen – es wurde kein Passwort eingegeben. Nichts geändert.".into()),
-        Ok(out) if out.code == 127 => Err("Nicht erlaubt – die Anmeldung als Verwalter hat nicht geklappt. Nichts geändert.".into()),
+        Ok(out) if out.code == 126 => Outcome::Failed("Abgebrochen – es wurde kein Passwort eingegeben. Nichts geändert.".into()),
+        Ok(out) if out.code == 127 => Outcome::Failed("Nicht erlaubt – die Anmeldung als Verwalter hat nicht geklappt. Nichts geändert.".into()),
         Ok(out) => {
             let lines: Vec<&str> = out.text.lines().filter(|l| !l.trim().is_empty()).collect();
             let tail = lines[lines.len().saturating_sub(12)..].join("\n");
-            Err(format!("Das hat nicht geklappt (Rückgabewert {}):\n{tail}", out.code))
+            Outcome::Failed(format!("Das hat nicht geklappt (Rückgabewert {}):\n{tail}", out.code))
         }
+    }
+}
+
+/// Führt das Ergebnis des Updates der Systempakete (samt Flatpak-Apps des Systems) mit dem der eigenen
+/// Flatpak-Apps zusammen (`None`: der Benutzer hat keine). Ein gescheiterter Teil macht aus „gelungen“
+/// „teilweise“; der Text beginnt dann mit „Nicht alles ist aktualisiert.“ und nennt jeden Teil.
+pub fn update_outcome(system: Outcome, user: Option<Result<String, String>>) -> Outcome {
+    const LEAD: &str = "Nicht alles ist aktualisiert.";
+    let lead = |text: String| if text.starts_with(LEAD) { text } else { format!("{LEAD} {text}") };
+    match (system, user) {
+        (Outcome::Failed(text), _) => Outcome::Failed(text),
+        (Outcome::Done(text), None) => Outcome::Done(text),
+        (Outcome::Done(text), Some(Ok(more))) => Outcome::Done(format!("{text} {more}")),
+        (Outcome::Done(text), Some(Err(more))) => Outcome::Partial(lead(format!("{text} {more}"))),
+        (Outcome::Partial(text), None) => Outcome::Partial(lead(text)),
+        (Outcome::Partial(text), Some(Ok(more) | Err(more))) => Outcome::Partial(lead(format!("{text} {more}"))),
     }
 }
 

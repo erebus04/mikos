@@ -678,7 +678,48 @@ fn unpack_meta(runner: &mut dyn Runner, path: &Path, payload: u64, dir: &Path, e
     fs::read_dir(dir).is_ok_and(|d| d.flatten().any(|e| e.path().extension().is_some_and(|x| x == "desktop")))
 }
 
-/// Liest ein AppImage, ohne es zu starten. `work`: ein Ordner zum Auspacken (wird geleert).
+/// Wie vielen Weiterleitungen curl folgt (Abfragen und Downloads). GitHub leitet einen Download einmal
+/// weiter (auf den Speicher für Release-Dateien), GitLab und Codeberg höchstens zweimal.
+const MAX_REDIRECTS: &str = "5";
+
+/// Wie viele Auspack-Ordner dieses Prozesses liegen bleiben (der neueste eingerechnet). Das Symbol einer
+/// Prüfung liegt in ihrem Ordner und wird noch gebraucht, solange die Oberfläche sie zeigt.
+const KEEP_WORK_DIRS: usize = 4;
+
+/// Ein Ordner zum Auspacken, nur für eine Prüfung: `appimage-lesen-<Prozess>-<Zähler>` im Cache. Bis
+/// 0.35.1 gab es einen gemeinsamen Ordner – zwei gleichzeitige Prüfungen (zwei Fenster, zwei Fäden)
+/// überschrieben einander, und jede Prüfung löschte das Symbol der vorigen. Aufgeräumt wird hier:
+/// Ordner beendeter Prozesse und der frühere gemeinsame Ordner ganz, von den eigenen alle bis auf die
+/// neuesten. Der Ordner selbst wird erst beim Auspacken angelegt.
+fn work_dir(paths: &Paths) -> PathBuf {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    const PREFIX: &str = "appimage-lesen-";
+    let me = std::process::id();
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let _ = fs::remove_dir_all(paths.cache.join("appimage-lesen"));
+    if let Ok(dir) = fs::read_dir(&paths.cache) {
+        let mut mine: Vec<(u64, PathBuf)> = Vec::new();
+        for entry in dir.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Some((pid, count)) = name.strip_prefix(PREFIX).and_then(|rest| rest.split_once('-')) else { continue };
+            let (Ok(pid), Ok(count)) = (pid.parse::<u32>(), count.parse::<u64>()) else { continue };
+            if pid == me {
+                mine.push((count, entry.path()));
+            } else if !Path::new("/proc").join(pid.to_string()).exists() {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+        mine.sort();
+        let extra = (mine.len() + 1).saturating_sub(KEEP_WORK_DIRS);
+        for (_, old) in mine.into_iter().take(extra) {
+            let _ = fs::remove_dir_all(old);
+        }
+    }
+    paths.cache.join(format!("{PREFIX}{me}-{n}"))
+}
+
+/// Liest ein AppImage, ohne es zu starten. Ausgepackt wird in einen eigenen Ordner je Prüfung
+/// ([`work_dir`]).
 pub fn inspect(runner: &mut dyn Runner, paths: &Paths, path: &Path) -> Result<Inspect, String> {
     // der wirkliche, absolute Pfad: Verweise aufgelöst, und nichts, was ein Programm für eine Option hielte
     let path = &fs::canonicalize(path).map_err(|_| "Die Datei gibt es nicht (mehr).".to_string())?;
@@ -708,9 +749,8 @@ pub fn inspect(runner: &mut dyn Runner, paths: &Paths, path: &Path) -> Result<In
         Err(note) => out.source_note = note,
     }
 
-    // Starter und Symbol aus dem Dateisystem im AppImage
-    let work = paths.cache.join("appimage-lesen");
-    let _ = fs::remove_dir_all(&work);
+    // Starter und Symbol aus dem Dateisystem im AppImage – in einen Ordner nur für diese Prüfung
+    let work = work_dir(paths);
     if header.payload > 0 && header.payload < meta.len() && fs::create_dir_all(&paths.cache).is_ok() && unpack_meta(runner, path, header.payload, &work, &[]) {
         let mut desktops: Vec<PathBuf> =
             fs::read_dir(&work).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "desktop")).collect()).unwrap_or_default();
@@ -950,9 +990,20 @@ fn in_apps(paths: &Paths, file: &Path) -> bool {
 }
 
 fn remove_owned(paths: &Paths, file: &str) {
+    let _ = remove_owned_checked(paths, file);
+}
+
+/// Löscht eine Datei, wenn sie in ~/Applications liegt. Was schon fehlt oder woanders liegt, ist kein
+/// Fehler; alles andere (keine Rechte, Datenträger nur lesbar, ein Ordner an der Stelle) schon.
+fn remove_owned_checked(paths: &Paths, file: &str) -> Result<(), String> {
     let p = Path::new(file);
-    if !file.is_empty() && in_apps(paths, p) {
-        let _ = fs::remove_file(p);
+    if file.is_empty() || !in_apps(paths, p) {
+        return Ok(());
+    }
+    match fs::remove_file(p) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("{file} lässt sich nicht löschen: {e}")),
     }
 }
 
@@ -1105,15 +1156,33 @@ pub fn add_file(runner: &mut dyn Runner, paths: &Paths, file: &Path) -> Result<E
 /// wenn sie in `~/Applications` liegen. Sagt, was gelöscht wurde.
 pub fn remove(paths: &Paths, id: &str) -> Result<String, String> {
     let e = find(paths, id)?;
-    remove_owned(paths, &e.path);
-    remove_owned(paths, &e.previous);
+    // Reihenfolge: erst die vorige Fassung, dann die Datei, zuletzt der Starter. Scheitert ein Schritt,
+    // hört das Entfernen dort auf und sagt, woran – der Eintrag bleibt, damit es sich wiederholen lässt.
+    remove_owned_checked(paths, &e.previous).map_err(|why| format!("{} ist nicht entfernt – die aufgehobene vorige Fassung: {why}", e.name))?;
+    remove_owned_checked(paths, &e.path).map_err(|why| format!("{} ist nicht entfernt: {why}", e.name))?;
+    // Symbole: ein Rest stört nicht, wird aber genannt
+    let mut left = Vec::new();
     for ext in ["png", "svg"] {
-        let _ = fs::remove_file(paths.icons.join(format!("{id}.{ext}")));
+        let icon = paths.icons.join(format!("{id}.{ext}"));
+        match fs::remove_file(&icon) {
+            Ok(()) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => left.push(format!("{} ({err})", icon.display())),
+        }
     }
-    fs::remove_file(paths.entry_file(id)).map_err(|e| format!("Der Starter lässt sich nicht löschen: {e}"))?;
+    fs::remove_file(paths.entry_file(id)).map_err(|err| format!("{}: Die Datei ist gelöscht, aber der Starter lässt sich nicht löschen: {err}", e.name))?;
     forget_state(paths, id);
-    let kept = Path::new(&e.path).exists();
-    Ok(if kept { format!("{} ist aus dem Startmenü entfernt. Die Datei liegt außerhalb von ~/Applications und bleibt: {}", e.name, e.path) } else { format!("{} ist entfernt.", e.name) })
+    // eine Datei außerhalb von ~/Applications gehört MikOS Cockpit nicht und bleibt
+    let outside = !e.path.is_empty() && !in_apps(paths, Path::new(&e.path)) && Path::new(&e.path).exists();
+    let mut text = if outside {
+        format!("{} ist aus dem Startmenü entfernt. Die Datei liegt außerhalb von ~/Applications und bleibt: {}", e.name, e.path)
+    } else {
+        format!("{} ist entfernt.", e.name)
+    };
+    if !left.is_empty() {
+        text.push_str(&format!(" Das Symbol ließ sich nicht löschen: {}", left.join(", ")));
+    }
+    Ok(text)
 }
 
 /// Zur vorigen Datei zurück (die jetzige wird dann die vorige).
@@ -1444,7 +1513,8 @@ pub fn fetch_release(runner: &mut dyn Runner, source: &Source) -> Result<Release
     }
     let service = source.service();
     let url = source.api();
-    let common = ["-sS", "-L", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "10", "--max-time", "25", "-A", "mikos-cockpit"];
+    // --max-redirs: curl folgte sonst bis zu 50 Weiterleitungen; die Dienste brauchen höchstens zwei oder drei
+    let common = ["-sS", "-L", "--max-redirs", MAX_REDIRECTS, "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "10", "--max-time", "25", "-A", "mikos-cockpit"];
     let unreachable = |text: &str| format!("{service} ist nicht erreichbar ({}).", clean(text.lines().last().unwrap_or("kein Netz?"), 160));
     match source.kind.as_str() {
         "zsync" => {
@@ -1563,8 +1633,26 @@ fn same_file(runner: &mut dyn Runner, asset: &Asset, file: &Path) -> bool {
 }
 
 /// Wohin ein Download zunächst geschrieben wird (die Oberfläche liest daran den Fortschritt ab).
+/// Der Name ist fest – deshalb läuft höchstens ein Download zur Zeit, siehe [`download_lock`].
 pub fn part_file(paths: &Paths) -> PathBuf {
     paths.apps.join(".mikos-cockpit-download.teil")
+}
+
+/// Die Sperre für Downloads: Wer sie hält, darf die Teil-Datei schreiben und einsortieren. Ein zweiter
+/// Download – aus einem zweiten Fenster von MikOS Cockpit oder einem zweiten Faden – bekommt sie nicht
+/// und rührt die Teil-Datei des ersten nicht an. Die Sperre hängt an der geöffneten Datei (`flock`):
+/// Sie endet, wenn der Rückgabewert verworfen wird oder der Prozess endet; nach einem Absturz bleibt
+/// nichts zurück, das von Hand zu lösen wäre.
+pub fn download_lock(paths: &Paths) -> Result<fs::File, String> {
+    // im Cache, nicht in ~/Applications: Dort soll nichts liegen, was keine App ist
+    fs::create_dir_all(&paths.cache).map_err(|e| format!("{} lässt sich nicht anlegen: {e}", paths.cache.display()))?;
+    let file = paths.cache.join("download.sperre");
+    let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open(&file).map_err(|e| format!("{} lässt sich nicht anlegen: {e}", file.display()))?;
+    match lock.try_lock() {
+        Ok(()) => Ok(lock),
+        Err(fs::TryLockError::WouldBlock) => Err("Es läuft schon ein Download von MikOS Cockpit (in einem anderen Fenster?). Bitte warten, bis er fertig ist.".into()),
+        Err(fs::TryLockError::Error(e)) => Err(format!("Die Sperre für Downloads ließ sich nicht setzen: {e}")),
+    }
 }
 
 /// Lädt eine Datei eines Releases und prüft sie. Ergebnis: die Teil-Datei und ein Satz zur Prüfung.
@@ -1584,7 +1672,7 @@ fn download(runner: &mut dyn Runner, paths: &Paths, source: &Source, asset: &Ass
         .run(
             "curl",
             &args(&[
-                "-sS", "-f", "-L", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "15",
+                "-sS", "-f", "-L", "--max-redirs", MAX_REDIRECTS, "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "15",
                 // eine Verbindung, die stockt (unter 1 KiB/s über eine Minute), gilt als abgebrochen
                 "--speed-limit", "1024", "--speed-time", "60", "--max-filesize", &MAX_DOWNLOAD.to_string(), "-A", "mikos-cockpit", "-o",
                 &part.to_string_lossy(), &asset.url,
@@ -1662,6 +1750,8 @@ pub fn install(runner: &mut dyn Runner, paths: &Paths, source: &Source, asset_na
 
 /// Geladenes prüfen, ablegen und eintragen. `known`: die App, die aktualisiert wird.
 fn take_in(runner: &mut dyn Runner, paths: &Paths, source: &Source, release: &Release, asset: &Asset, known: Option<&Entry>) -> Result<(Entry, String), String> {
+    // bis diese Funktion endet: kein zweiter Download (die Teil-Datei hat einen festen Namen)
+    let _lock = download_lock(paths)?;
     let (part, checked) = download(runner, paths, source, asset)?;
     let seen = match inspect(runner, paths, &part) {
         Ok(s) => s,
@@ -2464,6 +2554,139 @@ mod tests {
         assert!(outside.exists() && !paths.entry_file("fremd").exists());
     }
 
+    /// CODE-007: Lässt sich beim Entfernen eine Datei nicht löschen, wird das gemeldet – und der Eintrag
+    /// bleibt, damit man es noch einmal versuchen kann. (Als „Datei“, die sich nicht löschen lässt, dient
+    /// ein gefüllter Ordner: Das scheitert auch für root.)
+    #[test]
+    fn fehler_beim_entfernen_werden_gemeldet() {
+        let dir = Scratch::new("entfernen");
+        let paths = Paths::under(&dir.0);
+        fs::create_dir_all(&paths.entries).unwrap();
+        fs::create_dir_all(&paths.apps).unwrap();
+        fs::create_dir_all(&paths.icons).unwrap();
+        let app = paths.apps.join("Demo.AppImage");
+        let old = paths.apps.join("Demo.AppImage.vorige");
+        let starter = |previous: &Path| {
+            fs::write(paths.entry_file("demo"), format!("[Desktop Entry]\nName=Demo\nX-MikOS-AppImage={}\nX-MikOS-Previous={}\n", app.display(), previous.display())).unwrap();
+        };
+        let stuck = |p: &Path| {
+            fs::create_dir_all(p).unwrap();
+            fs::write(p.join("inhalt"), b"x").unwrap();
+        };
+
+        // die vorige Fassung lässt sich nicht löschen: Fehler mit Pfad und Grund; App und Eintrag unberührt
+        fs::write(&app, b"x").unwrap();
+        stuck(&old);
+        starter(&old);
+        let e = remove(&paths, "demo").unwrap_err();
+        assert!(e.contains(&old.display().to_string()) && e.contains("lässt sich nicht löschen"), "{e}");
+        assert!(app.is_file() && paths.entry_file("demo").is_file(), "nach dem Fehler ist nichts weiter gelöscht");
+        fs::remove_dir_all(&old).unwrap();
+
+        // die App selbst lässt sich nicht löschen: Fehler; der Eintrag bleibt für den nächsten Versuch
+        fs::remove_file(&app).unwrap();
+        stuck(&app);
+        fs::write(&old, b"alt").unwrap();
+        starter(&old);
+        let e = remove(&paths, "demo").unwrap_err();
+        assert!(e.contains(&app.display().to_string()) && e.contains("lässt sich nicht löschen") && !e.contains("außerhalb"), "{e}");
+        assert!(paths.entry_file("demo").is_file() && list(&paths).len() == 1, "der Eintrag bleibt");
+        fs::remove_dir_all(&app).unwrap();
+
+        // ein Symbol, das sich nicht löschen lässt, hält das Entfernen nicht auf – steht aber in der Meldung
+        fs::write(&app, b"x").unwrap();
+        starter(Path::new(""));
+        stuck(&paths.icons.join("demo.png"));
+        let done = remove(&paths, "demo").unwrap();
+        assert!(done.starts_with("Demo ist entfernt.") && done.contains("demo.png") && done.contains("ließ sich nicht löschen"), "{done}");
+        assert!(!app.exists() && !paths.entry_file("demo").exists());
+
+        // was schon fehlt, ist kein Fehler
+        fs::remove_dir_all(paths.icons.join("demo.png")).unwrap();
+        starter(&old);
+        assert_eq!(remove(&paths, "demo").unwrap(), "Demo ist entfernt.");
+    }
+
+    /// CODE-006: Es läuft höchstens ein Download zur Zeit – auch über zwei Fenster von MikOS Cockpit hinweg.
+    /// Ein zweiter rührt das Stück des ersten nicht an und meldet, warum er nicht anläuft.
+    #[test]
+    fn nur_ein_download_zur_zeit() {
+        let dir = Scratch::new("sperre");
+        let paths = Paths::under(&dir.0);
+        let mut fake = Fake::new();
+        fake.payload = fake_appimage("", 2);
+        fake.sum = "b".repeat(64);
+        fake.release = release_json("v1.0", &[("Demo-1.0-x86_64.AppImage", fake.payload.len(), &"b".repeat(64))]);
+        let found = lookup(&mut fake, "https://github.com/demo/app").unwrap();
+
+        // ein anderer Download läuft (hält die Sperre) und hat schon ein Stück geladen
+        let running = download_lock(&paths).unwrap();
+        fs::create_dir_all(&paths.apps).unwrap();
+        fs::write(part_file(&paths), b"das Stueck des anderen").unwrap();
+        let calls = fake.calls.len();
+        let e = install(&mut fake, &paths, &found.source, &found.chosen).unwrap_err();
+        assert!(e.contains("läuft schon ein Download"), "{e}");
+        assert_eq!(fs::read(part_file(&paths)).unwrap(), b"das Stueck des anderen", "das Stück des laufenden Downloads bleibt unberührt");
+        assert!(!fake.calls[calls..].iter().any(|c| c[0] == "curl" && c.contains(&"-o".to_string())), "es wurde nichts geladen");
+        assert!(list(&paths).is_empty());
+        // gleichzeitig aus einem zweiten Faden: dasselbe
+        std::thread::scope(|s| {
+            let blocked = s.spawn(|| download_lock(&paths).is_err()).join().unwrap();
+            assert!(blocked, "auch ein zweiter Faden bekommt die Sperre nicht");
+        });
+
+        // der andere ist fertig (oder abgestürzt – die Sperre endet mit dem Prozess): jetzt geht es
+        drop(running);
+        let (e, _) = install(&mut fake, &paths, &found.source, &found.chosen).unwrap();
+        assert!(Path::new(&e.path).is_file() && !part_file(&paths).exists());
+        // und nach dem Download ist die Sperre wieder frei
+        assert!(download_lock(&paths).is_ok());
+        // ein abgebrochener Download gibt sie auch frei
+        fake.curl_code = 18;
+        assert!(update(&mut fake, &paths, "demo-programm", "").is_err());
+        assert!(download_lock(&paths).is_ok() && !part_file(&paths).exists());
+    }
+
+    /// CODE-005: Jedes Ansehen packt in einen eigenen Ordner aus. Zwei gleichzeitige Prüfungen stören sich
+    /// nicht, und das Symbol einer früheren bleibt liegen, bis es nicht mehr gebraucht wird.
+    #[test]
+    fn jedes_ansehen_hat_seinen_eigenen_ordner() {
+        let dir = Scratch::new("ordner");
+        let paths = Paths::under(&dir.0);
+        let a = dir.0.join("Eins-1.0-x86_64.AppImage");
+        let b = dir.0.join("Zwei-1.0-x86_64.AppImage");
+        fs::write(&a, fake_appimage("", 2)).unwrap();
+        fs::write(&b, fake_appimage("", 2)).unwrap();
+
+        // nacheinander: das Symbol der ersten Prüfung ist nach der zweiten noch da
+        let first = inspect(&mut Fake::new(), &paths, &a).unwrap();
+        let second = inspect(&mut Fake::new(), &paths, &b).unwrap();
+        assert!(!first.icon.is_empty() && Path::new(&first.icon).is_file(), "Symbol der ersten Prüfung: {}", first.icon);
+        assert!(Path::new(&second.icon).is_file());
+        assert_ne!(Path::new(&first.icon).parent(), Path::new(&second.icon).parent(), "jede Prüfung hat ihren Ordner");
+
+        // gleichzeitig, mehrfach: jede Prüfung liest ihr eigenes Ergebnis
+        std::thread::scope(|s| {
+            let jobs: Vec<_> = (0..8).map(|i| { let (paths, file) = (&paths, if i % 2 == 0 { &a } else { &b }); s.spawn(move || inspect(&mut Fake::new(), paths, file)) }).collect();
+            for j in jobs {
+                let seen = j.join().unwrap().unwrap();
+                assert!(seen.read && Path::new(&seen.icon).is_file(), "gleichzeitig: {seen:?}");
+            }
+        });
+
+        // aufgeräumt wird trotzdem: von diesem Prozess bleiben nur die letzten Ordner, von beendeten keiner
+        let dead = paths.cache.join("appimage-lesen-999999999-1");
+        fs::create_dir_all(&dead).unwrap();
+        fs::write(dead.join("rest.png"), b"x").unwrap();
+        let old_layout = paths.cache.join("appimage-lesen");
+        fs::create_dir_all(&old_layout).unwrap();
+        let last = inspect(&mut Fake::new(), &paths, &a).unwrap();
+        assert!(!dead.exists() && !old_layout.exists(), "Ordner beendeter Prozesse und der frühere gemeinsame Ordner sind weg");
+        let mine = fs::read_dir(&paths.cache).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("appimage-lesen-")).count();
+        assert!(mine <= KEEP_WORK_DIRS, "es bleiben höchstens {KEEP_WORK_DIRS} Ordner, gefunden: {mine}");
+        assert!(Path::new(&last.icon).is_file());
+    }
+
     #[test]
     fn aus_github_holen_und_aktualisieren() {
         let dir = Scratch::new("github");
@@ -2483,6 +2706,9 @@ mod tests {
         // der Download ging nur über https und ohne Umweg über andere Protokolle
         let dl = fake.calls.iter().find(|c| c[0] == "curl" && c.contains(&"-o".to_string())).unwrap();
         assert!(dl.windows(2).any(|w| w == ["--proto", "=https"]) && dl.windows(2).any(|w| w == ["--proto-redir", "=https"]));
+        // CODE-008: und folgt nur wenigen Weiterleitungen – beim Download wie bei jeder Abfrage
+        assert!(dl.windows(2).any(|w| w == ["--max-redirs", "5"]), "{dl:?}");
+        assert!(fake.calls.iter().filter(|c| c[0] == "curl").all(|c| c.windows(2).any(|w| w == ["--max-redirs", "5"]) && c.windows(2).any(|w| w == ["--proto-redir", "=https"])), "jeder Aufruf von curl");
         assert_eq!(dl.last().unwrap(), "https://github.com/demo/app/releases/download/v1.0/Demo-1.0-x86_64.AppImage");
 
         // Stand abfragen: nichts Neues; innerhalb von sechs Stunden keine zweite Abfrage

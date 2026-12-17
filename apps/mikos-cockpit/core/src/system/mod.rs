@@ -2146,11 +2146,11 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         assert!(apply(&mut Scripted::default(), &Tools::default(), &p).is_err(), "ohne Werkzeug");
         // Aktualisieren: die Zeilen kommen einzeln an; „Hinweis:“ wandert in die Meldung
         let p = plan(&state, "aktualisieren", &["mesa".into()]).unwrap();
-        let mut runner = Scripted::default().answer("pkexec", 0, "==> Systempakete (pacman -Syu)\n(1/1) upgrading mesa\nHinweis: Die Flatpak-Apps ließen sich nicht aktualisieren.\nNeue Snapshots: 60 61");
+        let mut runner = Scripted::default().answer("pkexec", 0, "==> Systempakete (pacman -Syu)\n(1/1) upgrading mesa\nHinweis: Ein Dienst wurde neu gestartet.\nNeue Snapshots: 60 61");
         let mut seen = Vec::new();
         let text = apply_lines(&mut runner, &tools, &p, &mut |l| seen.push(l.to_string())).unwrap();
         assert_eq!(seen.len(), 4);
-        assert_eq!(text, "Das System ist aktualisiert. Hinweis: Die Flatpak-Apps ließen sich nicht aktualisieren. Snapshots dazu: 60, 61.");
+        assert_eq!(text, "Das System ist aktualisiert. Hinweis: Ein Dienst wurde neu gestartet. Snapshots dazu: 60, 61.");
         assert_eq!(runner.calls[0][2], "aktualisieren");
         // die eigenen Flatpak-Apps: nur, wenn es welche gibt
         let mut runner = Scripted::default().answer("flatpak --user list", 0, "");
@@ -2162,6 +2162,50 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         let mut runner = Scripted::default().answer("flatpak --user list", 0, "org.example.App\n").answer("flatpak --user update", 1, "error: no network");
         assert!(update_user_flatpaks(&mut runner, &mut |_| {}).unwrap().unwrap_err().ends_with("error: no network"));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// CODE-003: Ein Update, bei dem ein Teil scheitert, ist nicht „geklappt“. Die Systempakete, die
+    /// Flatpak-Apps des Systems und die eigenen Flatpak-Apps werden je für sich bewertet.
+    #[test]
+    fn teilweise_gescheitertes_update_ist_kein_erfolg() {
+        let tools = Tools { change: Some(PathBuf::from("/usr/lib/mikos-cockpit/system-aendern")), ..Tools::default() };
+        let p = Plan {
+            title: "Aktualisieren".into(),
+            lines: Vec::new(),
+            note: String::new(),
+            confirm: String::new(),
+            done: "Das System ist aktualisiert.".into(),
+            args: vec!["aktualisieren".into()],
+        };
+        let gut = "==> Systempakete (pacman -Syu)\n(1/1) upgrading mesa\n==> Flatpak-Apps (flatpak update)\nNothing to do.\nUpdate abgeschlossen.\nNeue Snapshots: 60 61";
+        let halb = "==> Systempakete (pacman -Syu)\n(1/1) upgrading mesa\n==> Flatpak-Apps (flatpak update)\nerror: Unable to load summary from remote flathub\nTeilweise: Die Flatpak-Apps des Systems ließen sich nicht aktualisieren; die Systempakete sind aktuell.\nNeue Snapshots: 60 61";
+
+        // alles gelungen
+        let done = apply_outcome(&mut Scripted::default().answer("pkexec", 0, gut), &tools, &p, &mut |_| {});
+        assert_eq!(done, Outcome::Done("Das System ist aktualisiert. Snapshots dazu: 60, 61.".into()));
+        // die Flatpak-Apps des Systems sind gescheitert: das Werkzeug endet mit 0, meldet es aber
+        let partial = apply_outcome(&mut Scripted::default().answer("pkexec", 0, halb), &tools, &p, &mut |_| {});
+        let Outcome::Partial(text) = &partial else { panic!("erwartet: teilweise – bekommen: {partial:?}") };
+        assert!(text.contains("Die Flatpak-Apps des Systems ließen sich nicht aktualisieren") && text.contains("Snapshots dazu: 60, 61."), "{text}");
+        assert!(!text.contains("Teilweise:"), "die Kennung gehört nicht in die Meldung: {text}");
+        // ganz gescheitert (pacman bricht ab)
+        let failed = apply_outcome(&mut Scripted::default().answer("pkexec", 1, "error: failed to synchronize all databases"), &tools, &p, &mut |_| {});
+        assert!(matches!(&failed, Outcome::Failed(t) if t.contains("Rückgabewert 1")), "{failed:?}");
+        // wer nur „geklappt oder nicht“ wissen will, bekommt für „teilweise“ kein Scheitern – aber den Satz dazu
+        assert!(apply_lines(&mut Scripted::default().answer("pkexec", 0, halb), &tools, &p, &mut |_| {}).unwrap().contains("ließen sich nicht aktualisieren"));
+
+        // dazu die eigenen Flatpak-Apps
+        let user_ok = || Some(Ok::<String, String>("Die eigenen Flatpak-Apps sind ebenfalls aktuell.".into()));
+        let user_bad = || Some(Err::<String, String>("Die eigenen Flatpak-Apps ließen sich nicht aktualisieren: error: no network".into()));
+        assert_eq!(update_outcome(done.clone(), None), done, "keine eigenen Flatpak-Apps");
+        assert_eq!(update_outcome(done.clone(), user_ok()), Outcome::Done("Das System ist aktualisiert. Snapshots dazu: 60, 61. Die eigenen Flatpak-Apps sind ebenfalls aktuell.".into()));
+        let mixed = update_outcome(done.clone(), user_bad());
+        assert!(matches!(&mixed, Outcome::Partial(t) if t.starts_with("Nicht alles ist aktualisiert.") && t.contains("Das System ist aktualisiert.") && t.contains("eigenen Flatpak-Apps ließen sich nicht")), "{mixed:?}");
+        let both = update_outcome(partial.clone(), user_bad());
+        assert!(matches!(&both, Outcome::Partial(t) if t.matches("Nicht alles ist aktualisiert.").count() == 1 && t.contains("des Systems ließen") && t.contains("eigenen Flatpak-Apps ließen")), "{both:?}");
+        assert!(matches!(update_outcome(partial, user_ok()), Outcome::Partial(t) if t.starts_with("Nicht alles ist aktualisiert.")));
+        // ist schon das Update des Systems gescheitert, bleibt es dabei
+        assert_eq!(update_outcome(failed.clone(), user_ok()), failed);
     }
 
     #[test]

@@ -26,6 +26,7 @@ pub mod qobject {
         #[qproperty(bool, working)]
         #[qproperty(QString, result_text, cxx_name = "resultText")]
         #[qproperty(bool, result_ok, cxx_name = "resultOk")]
+        #[qproperty(bool, result_partial, cxx_name = "resultPartial")]
         #[qproperty(QString, log_text, cxx_name = "logText")]
         type SystemInfo = super::SystemInfoRust;
 
@@ -104,6 +105,9 @@ pub struct SystemInfoRust {
     result_text: QString,
     /// Hat er geklappt?
     result_ok: bool,
+    /// der letzte Eingriff ist nur teilweise gelungen (ein Update, bei dem ein Teil gescheitert ist);
+    /// `result_ok` ist dann wahr, weil der erste Teil getan ist – die Seite zeigt es als Warnung
+    result_partial: bool,
     /// Was das Werkzeug beim letzten Eingriff geschrieben hat (die letzten Zeilen)
     log_text: QString,
     /// dieselben Zeilen einzeln
@@ -174,6 +178,7 @@ impl qobject::SystemInfo {
             Ok(plan) => plan,
             Err(e) => {
                 self.as_mut().set_result_ok(false);
+                self.as_mut().set_result_partial(false);
                 self.as_mut().set_result_text(QString::from(&e));
                 return;
             }
@@ -192,36 +197,34 @@ impl qobject::SystemInfo {
                 let line = line.to_string();
                 let _ = lines_thread.queue(move |mut this| this.as_mut().append_log(line));
             };
-            let mut result = system::apply_lines(&mut SystemRunner, &tools, &plan, &mut on_line);
-            // Beim Aktualisieren danach die eigenen Flatpak-Apps (ohne Verwalterrechte)
-            if update {
-                if let Ok(text) = &mut result {
-                    match system::update_user_flatpaks(&mut SystemRunner, &mut on_line) {
-                        Some(Ok(more)) | Some(Err(more)) => {
-                            text.push(' ');
-                            text.push_str(&more);
-                        }
-                        None => {}
-                    }
-                }
+            let mut result = system::apply_outcome(&mut SystemRunner, &tools, &plan, &mut on_line);
+            // Beim Aktualisieren danach die eigenen Flatpak-Apps (ohne Verwalterrechte) – auch wenn die
+            // Flatpak-Apps des Systems gescheitert sind: Die Teile hängen nicht voneinander ab, und jeder
+            // wird für sich bewertet.
+            if update && !matches!(result, system::Outcome::Failed(_)) {
+                let user = system::update_user_flatpaks(&mut SystemRunner, &mut on_line);
+                result = system::update_outcome(result, user);
             }
             // danach den neuen Stand lesen, damit die Seite ihn gleich zeigt
             let state = system::read(&mut SystemRunner, &Places::system(), &tools);
             let _ = qt_thread.queue(move |mut this| {
-                let (ok, text) = match result {
-                    Ok(text) => (true, text),
-                    Err(text) => (false, text),
+                let (ok, partial, text) = match result {
+                    system::Outcome::Done(text) => (true, false, text),
+                    system::Outcome::Partial(text) => (true, true, text),
+                    system::Outcome::Failed(text) => (false, false, text),
                 };
                 let json = state.to_json();
                 this.as_mut().rust_mut().last = Some(state);
                 this.as_mut().set_state_json(QString::from(&json));
                 if update && ok {
-                    // die Liste der ausstehenden Updates ist erledigt
+                    // Die Liste nennt die Systempakete – die sind auch bei „teilweise“ eingespielt
+                    // (gescheitert ist dann ein Flatpak-Teil, der in dieser Liste nicht steht).
                     this.as_mut().set_updates_json(QString::from("[]"));
                     this.as_mut().set_updates_message(QString::default());
                     this.as_mut().set_checked(false);
                 }
                 this.as_mut().set_result_ok(ok);
+                this.as_mut().set_result_partial(partial);
                 this.as_mut().set_result_text(QString::from(&text));
                 this.as_mut().set_working(false);
             });
@@ -296,12 +299,14 @@ impl qobject::SystemInfo {
             // die Abfrage ist schnell und zeigt, was erst nach dem Neustart erledigt ist)
             let after = mikos_cockpit_core::firmware::check(&mut SystemRunner, &Places::system());
             let _ = qt_thread.queue(move |mut this| {
-                let (ok, text) = match result {
-                    Ok(text) => (true, text),
-                    Err(text) => (false, text),
+                let (ok, partial, text) = match result {
+                    system::Outcome::Done(text) => (true, false, text),
+                    system::Outcome::Partial(text) => (true, true, text),
+                    system::Outcome::Failed(text) => (false, false, text),
                 };
                 this.as_mut().apply_firmware(after);
                 this.as_mut().set_result_ok(ok);
+                this.as_mut().set_result_partial(partial);
                 this.as_mut().set_result_text(QString::from(&text));
                 this.as_mut().set_working(false);
             });
@@ -310,6 +315,7 @@ impl qobject::SystemInfo {
 
     /// Die Meldung schließen.
     pub fn dismiss_result(mut self: Pin<&mut Self>) {
+        self.as_mut().set_result_partial(false);
         self.as_mut().set_result_text(QString::default());
     }
 

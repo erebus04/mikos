@@ -1149,8 +1149,14 @@ aktualisieren() {
   stdbuf -oL -eL "${PACMAN[@]}" -Syu
   if command -v flatpak > /dev/null && [[ -n $(flatpak --system list --app --columns=application 2> /dev/null) ]]; then
     echo "==> Flatpak-Apps (flatpak update)"
-    stdbuf -oL -eL flatpak --system update --noninteractive \
-      || echo "Hinweis: Die Flatpak-Apps ließen sich nicht aktualisieren (siehe Ausgabe); die Systempakete sind aktuell."
+    # Scheitert dieser Teil, sind die Systempakete trotzdem aktuell – zurücknehmen lässt sich das nicht.
+    # Das Werkzeug endet deshalb mit 0 und meldet es mit einer Zeile „Teilweise: …“; MikOS Cockpit zeigt
+    # das Update dann als nur teilweise gelungen an (nicht als geklappt).
+    if ! stdbuf -oL -eL flatpak --system update --noninteractive; then
+      echo "Teilweise: Die Flatpak-Apps des Systems ließen sich nicht aktualisieren (siehe Ausgabe); die Systempakete sind aktuell."
+      echo "Update nur teilweise abgeschlossen."
+      return 0
+    fi
   fi
   echo "Update abgeschlossen."
 }

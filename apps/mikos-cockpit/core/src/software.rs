@@ -416,6 +416,42 @@ pub fn cache_dir() -> Option<PathBuf> {
     Some(base.join("mikos-cockpit").join("software"))
 }
 
+/// Der Dateiname der Ablage zu einer Quelldatei: ihr Name (zum Wiedererkennen, gekürzt und auf harmlose
+/// Zeichen beschränkt) und ein Hash über den ganzen Pfad (FNV-1a, 64 Bit – fest, also bei jedem Start
+/// und mit jeder Rust-Fassung derselbe). Bis 0.35.1 wurde der Pfad nur zeichenweise ersetzt: `/a/b_c`
+/// und `/a/b/c` bekamen dieselbe Ablage. Falsche Daten gab es dadurch nicht (der Pfad steht auch in der
+/// Ablage), aber die beiden verdrängten einander.
+fn cache_name(file: &Path) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in file.as_os_str().as_encoded_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let base: String = file
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+        .chars()
+        .take(60)
+        .map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' })
+        .collect();
+    format!("{base}-{hash:016x}.json")
+}
+
+/// Räumt den Ordner der Ablagen auf: Jede Ablage (`.json`), die zu keiner der gerade gelesenen
+/// Quelldateien gehört, wird gelöscht – Namen aus früheren Fassungen und Ablagen verschwundener Quellen.
+/// Anderes im Ordner bleibt. Fehler sind gleichgültig.
+fn prune_cache(dir: &Path, used: &[PathBuf]) {
+    let keep: HashSet<String> = used.iter().map(|f| cache_name(f)).collect();
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.ends_with(".json") && !keep.contains(&name) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 fn stamp(file: &Path) -> Option<(u64, u128)> {
     let meta = std::fs::metadata(file).ok()?;
     let mtime = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
@@ -428,8 +464,8 @@ fn stamp(file: &Path) -> Option<(u64, u128)> {
 fn read_gz_cached(file: &Path, cache: Option<&Path>) -> Result<(String, Vec<Raw>), String> {
     let (Some(dir), Some((len, mtime))) = (cache, stamp(file)) else { return read_gz(file) };
     let key = file.to_string_lossy().to_string();
-    let name: String = key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
-    let stored_at = dir.join(format!("{name}.json"));
+    let name = cache_name(file);
+    let stored_at = dir.join(&name);
     let app = env!("CARGO_PKG_VERSION");
     if let Ok(f) = std::fs::File::open(&stored_at) {
         if let Ok(s) = serde_json::from_reader::<_, Stored>(std::io::BufReader::with_capacity(1 << 16, f)) {
@@ -440,7 +476,7 @@ fn read_gz_cached(file: &Path, cache: Option<&Path>) -> Result<(String, Vec<Raw>
     }
     let (origin, apps) = read_gz(file)?;
     let stored = Stored { app: app.to_string(), file: key, len, mtime, origin, apps };
-    let tmp = dir.join(format!("{name}.json.{}", std::process::id()));
+    let tmp = dir.join(format!("{name}.{}", std::process::id()));
     let written = std::fs::create_dir_all(dir)
         .and_then(|_| std::fs::File::create(&tmp))
         .and_then(|f| {
@@ -594,12 +630,15 @@ impl Catalog {
 
         // Arch: alle Sammlungen im Ordner
         let mut arch: Vec<(String, Vec<Raw>, PathBuf)> = Vec::new();
+        // welche Quelldateien gelesen wurden – für das Aufräumen der Ablagen
+        let mut sources: Vec<PathBuf> = Vec::new();
         let icons_root = places.at("/usr/share/swcatalog/icons");
         for dir in ["/usr/share/swcatalog/xml", "/usr/share/app-info/xmls"] {
             let Ok(entries) = std::fs::read_dir(places.at(dir)) else { continue };
             let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().ends_with(".xml.gz")).collect();
             files.sort();
             for file in files {
+                sources.push(file.clone());
                 match read_gz_cached(&file, cache) {
                     Ok((origin, apps)) => {
                         let icons = icons_root.join(&origin);
@@ -621,6 +660,7 @@ impl Catalog {
         let flat_dir = places.at("/var/lib/flatpak/appstream/flathub/x86_64/active");
         let flat_file = flat_dir.join("appstream.xml.gz");
         let (flathub, flat_apps) = if flat_file.is_file() {
+            sources.push(flat_file.clone());
             match read_gz_cached(&flat_file, cache) {
                 Ok((_, apps)) => (true, apps),
                 Err(e) => {
@@ -631,6 +671,9 @@ impl Catalog {
         } else {
             (false, Vec::new())
         };
+        if let Some(dir) = cache {
+            prune_cache(dir, &sources);
+        }
 
         let mut apps: Vec<App> = Vec::new();
         let mut by_id: HashMap<String, usize> = HashMap::new();
@@ -1166,6 +1209,39 @@ mod tests {
         assert_eq!(read_gz_cached(&file, Some(&cache)).unwrap().1[0].name, "Zweitens");
         assert_eq!(read_gz_cached(&file, Some(Path::new("/proc/nichts/da"))).unwrap().1[0].name, "Zweitens");
         assert_eq!(read_gz_cached(&file, None).unwrap().1[0].name, "Zweitens");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// CODE-004: Zwei Quelldateien, deren Pfade sich nur in Zeichen unterscheiden, die im Namen der Ablage
+    /// nicht vorkommen dürfen („/“ und „_“), bekamen bis 0.35.1 dieselbe Ablage und verdrängten einander.
+    #[test]
+    fn jede_quelldatei_hat_ihre_eigene_ablage() {
+        let dir = std::env::temp_dir().join(format!("mikos-cockpit-swcache-namen-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("a")).unwrap();
+        let (one, two, cache) = (dir.join("a_b.xml.gz"), dir.join("a/b.xml.gz"), dir.join("cache"));
+        let xml = |name: &str| format!("<components origin=\"archlinux-arch-extra\"><component type=\"desktop-application\"><id>a.b.C</id><pkgname>c</pkgname><name>{name}</name></component></components>");
+        gz(&one, &xml("Eins"));
+        gz(&two, &xml("Zwei"));
+        assert_ne!(cache_name(&one), cache_name(&two));
+        assert_eq!(cache_name(&one), cache_name(&one), "derselbe Pfad, derselbe Name – auch beim nächsten Start");
+        assert!(cache_name(&one).bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_')), "{}", cache_name(&one));
+        assert_eq!(cache_name(Path::new("/usr/share/swcatalog/xml/extra.xml.gz")), "extra.xml.gz-b38081d94971616d.json", "der Name hängt nur am Pfad (FNV-1a)");
+        assert_eq!(read_gz_cached(&one, Some(&cache)).unwrap().1[0].name, "Eins");
+        assert_eq!(read_gz_cached(&two, Some(&cache)).unwrap().1[0].name, "Zwei");
+        assert_eq!(std::fs::read_dir(&cache).unwrap().count(), 2, "je Quelldatei eine Ablage");
+        // beide kommen danach aus ihrer Ablage: Die erste wird verändert, die zweite nicht
+        let stored = cache.join(cache_name(&one));
+        std::fs::write(&stored, std::fs::read_to_string(&stored).unwrap().replace("Eins", "Zwischen")).unwrap();
+        assert_eq!(read_gz_cached(&one, Some(&cache)).unwrap().1[0].name, "Zwischen");
+        assert_eq!(read_gz_cached(&two, Some(&cache)).unwrap().1[0].name, "Zwei");
+        // Aufräumen: was zu keiner der gelesenen Dateien gehört (frühere Namen, verschwundene Quellen), geht weg
+        std::fs::write(cache.join("_usr_share_swcatalog_xml_extra.xml.gz.json"), "{}").unwrap();
+        std::fs::write(cache.join("fremd.txt"), "bleibt").unwrap();
+        prune_cache(&cache, std::slice::from_ref(&one));
+        let mut left: Vec<String> = std::fs::read_dir(&cache).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, vec![cache_name(&one), "fremd.txt".to_string()], "nur Ablagen (.json) werden aufgeräumt");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

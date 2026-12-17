@@ -295,7 +295,9 @@ Kirigami.ScrollablePage {
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: page.backend.resultText.length > 0 && !page.backend.working
-            type: page.backend.resultOk ? Kirigami.MessageType.Positive : Kirigami.MessageType.Error
+            // drei Ausgänge: geklappt, nur teilweise (ein Teil eines Updates ist gescheitert), gescheitert
+            type: !page.backend.resultOk ? Kirigami.MessageType.Error
+                  : (page.backend.resultPartial ? Kirigami.MessageType.Warning : Kirigami.MessageType.Positive)
             text: page.backend.resultText
             // nicht showCloseButton: Das setzte „visible“ fest und die nächste Meldung bliebe unsichtbar
             actions: [
