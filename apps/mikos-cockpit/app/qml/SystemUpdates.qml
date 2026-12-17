@@ -262,7 +262,10 @@ SysSection {
              : page.backend.firmwareMessage.length > 0 && !page.backend.firmwareChecked ? Kirigami.Theme.negativeTextColor
              : Kirigami.Theme.textColor
         text: page.backend.checking ? "Suche läuft …"
-            : page.backend.firmwareMessage.length > 0 ? page.backend.firmwareMessage
+            : page.backend.firmwareMessage.length > 0
+              ? page.backend.firmwareMessage + (page.backend.firmwareChecked && page.backend.firmwareWhen > 0
+                    ? " Zuletzt gesucht " + page.ago(page.backend.firmwareWhen) + " um "
+                      + new Date(page.backend.firmwareWhen * 1000).toLocaleTimeString(Qt.locale("de_DE"), "HH:mm") + " Uhr." : "")
             : "Noch nicht gesucht – „Nach Updates suchen“ fragt auch nach Firmware für die Geräte dieses Rechners."
     }
     Repeater {

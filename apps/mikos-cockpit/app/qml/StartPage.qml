@@ -37,6 +37,10 @@ Kirigami.ScrollablePage {
     readonly property bool firmwareAvailable: loaded && sys.can.firmware === true
     readonly property bool firmwareChecked: sys !== null && sys.backend.firmwareChecked
     readonly property int firmwareCount: firmwareChecked ? sys.firmware.length : -1
+    // > 0: das Ergebnis ist ein gemerktes (Zeitpunkt der Suche); 0: in diesem Fenster gesucht
+    readonly property real firmwareWhen: firmwareChecked ? sys.backend.firmwareWhen : 0
+    readonly property string firmwareSince: firmwareWhen > 0 ? "geprüft " + sys.ago(firmwareWhen) + " um "
+                                                             + new Date(firmwareWhen * 1000).toLocaleTimeString(Qt.locale("de_DE"), "HH:mm") + " Uhr" : ""
     // Vorgaben, die MikOS mit einem Update geändert hat und auf denen dieser Desktop noch steht
     readonly property var changes: JSON.parse(studio.changesJson.length > 0 ? studio.changesJson : "[]")
     property string settingsError: ""
@@ -372,8 +376,9 @@ Kirigami.ScrollablePage {
                      : page.firmwareCount > 0 ? page.firmwareCount + " bereit" : page.firmwareCount === 0 ? "Aktuell" : "Nicht geprüft"
                 detail: !page.loaded ? "UEFI, SSD, Docks"
                       : !page.firmwareAvailable ? "fwupd ist nicht installiert"
-                      : page.firmwareCount > 0 ? "vom Hersteller, über fwupd"
-                      : page.firmwareCount === 0 ? "nichts vom Hersteller offen" : "wird mit den Updates gesucht"
+                      : page.firmwareCount > 0 ? (page.firmwareSince.length > 0 ? page.firmwareSince : "vom Hersteller, über fwupd")
+                      : page.firmwareCount === 0 ? (page.firmwareSince.length > 0 ? page.firmwareSince : "nichts vom Hersteller offen")
+                      : "wird mit den Updates gesucht"
                 level: page.firmwareCount > 0 ? 1 : page.firmwareCount === 0 ? 0 : 2
                 main: "system"
                 sub: "updates"

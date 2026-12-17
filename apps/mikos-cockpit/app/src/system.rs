@@ -23,6 +23,7 @@ pub mod qobject {
         #[qproperty(QString, firmware_json, cxx_name = "firmwareJson")]
         #[qproperty(QString, firmware_message, cxx_name = "firmwareMessage")]
         #[qproperty(bool, firmware_checked, cxx_name = "firmwareChecked")]
+        #[qproperty(f64, firmware_when, cxx_name = "firmwareWhen")]
         #[qproperty(bool, working)]
         #[qproperty(QString, result_text, cxx_name = "resultText")]
         #[qproperty(bool, result_ok, cxx_name = "resultOk")]
@@ -112,8 +113,12 @@ pub struct SystemInfoRust {
     firmware_json: QString,
     /// Ergebnis der Firmware-Suche in Worten, oder warum sie nicht ging (leer: fwupdmgr fehlt)
     firmware_message: QString,
-    /// Wurde nach Firmware gesucht (seit dem Öffnen) und fwupdmgr ist da?
+    /// Gibt es ein Ergebnis der Firmware-Suche – aus diesem Fenster oder ein gemerktes, das noch gilt?
     firmware_checked: bool,
+    /// Zeitpunkt der Suche, wenn das Ergebnis ein gemerktes ist (Sekunden seit 1970); 0: in diesem Fenster gesucht
+    firmware_when: f64,
+    /// In diesem Fenster wurde nach Firmware gesucht (auch vergeblich) – das Einlesen lässt das Ergebnis dann stehen
+    firmware_searched: bool,
     /// Läuft gerade ein Eingriff?
     working: bool,
     /// Meldung zum letzten Eingriff (leer: keine)
@@ -163,6 +168,8 @@ impl qobject::SystemInfo {
             // was der Update-Hinweis in der Taskleiste zuletzt gefunden hat (eine kleine Datei, kein Netz)
             let noticed = mikos_cockpit_core::notice::saved_for(&Places::system(), &app_data, now());
             let noticed = serde_json::to_string(&noticed).unwrap_or_else(|_| "null".to_string());
+            // was die letzte Firmware-Suche ergab (ebenfalls eine kleine Datei)
+            let firmware_saved = mikos_cockpit_core::firmware::saved_for(&Places::system(), &app_data, now());
             trace("System: eingelesen, Übergabe an die Oberfläche");
             let queued = qt_thread.queue(move |mut this| {
                 // was die letzte Suche im Netz ergab, bleibt stehen
@@ -171,6 +178,9 @@ impl qobject::SystemInfo {
                 this.as_mut().apply_news(view);
                 if this.noticed_json().to_string() != noticed {
                     this.as_mut().set_noticed_json(QString::from(&noticed));
+                }
+                if !this.rust().firmware_searched {
+                    this.as_mut().apply_firmware_saved(firmware_saved);
                 }
                 let json = state.to_json();
                 trace(&format!("System: Oberfläche übernimmt den Stand ({} Zeichen)", json.len()));
@@ -320,23 +330,58 @@ impl qobject::SystemInfo {
         }
     }
 
-    /// Das Ergebnis einer Firmware-Suche in die Eigenschaften übernehmen.
+    /// Der Satz zu einer Liste offener Firmware-Updates.
+    fn firmware_sentence(count: usize) -> String {
+        match count {
+            0 => "Die Firmware ist auf dem neuesten Stand.".to_string(),
+            1 => "Ein Firmware-Update steht aus.".to_string(),
+            n => format!("{n} Firmware-Updates stehen aus."),
+        }
+    }
+
+    /// Das Ergebnis einer Firmware-Suche in diesem Fenster in die Eigenschaften übernehmen.
     fn apply_firmware(mut self: Pin<&mut Self>, found: Result<Option<Vec<mikos_cockpit_core::firmware::Update>>, String>) {
         let (json, text, checked) = match found {
             Ok(None) => ("[]".to_string(), String::new(), false),
-            Ok(Some(list)) => {
-                let text = match list.len() {
-                    0 => "Die Firmware ist auf dem neuesten Stand.".to_string(),
-                    1 => "Ein Firmware-Update steht aus.".to_string(),
-                    n => format!("{n} Firmware-Updates stehen aus."),
-                };
-                (mikos_cockpit_core::firmware::to_json(&list), text, true)
-            }
+            Ok(Some(list)) => (mikos_cockpit_core::firmware::to_json(&list), Self::firmware_sentence(list.len()), true),
             Err(e) => ("[]".to_string(), e, false),
         };
+        self.as_mut().rust_mut().firmware_searched = true;
         self.as_mut().set_firmware_json(QString::from(&json));
         self.as_mut().set_firmware_message(QString::from(&text));
+        self.as_mut().set_firmware_when(0.0);
         self.as_mut().set_firmware_checked(checked);
+    }
+
+    /// Das gemerkte Ergebnis der letzten Firmware-Suche übernehmen (beim Einlesen, solange in diesem Fenster nicht
+    /// gesucht wurde); gilt keines mehr, steht die Seite wieder auf „nicht geprüft“. Eigenschaften ändern sich nur,
+    /// wenn sich der Inhalt ändert – das Einlesen läuft bei jedem Wiederkommen ins Fenster.
+    fn apply_firmware_saved(mut self: Pin<&mut Self>, saved: Option<mikos_cockpit_core::firmware::Saved>) {
+        let (json, text, when) = match &saved {
+            Some(s) => (mikos_cockpit_core::firmware::to_json(&s.updates), Self::firmware_sentence(s.updates.len()), s.when as f64),
+            None => ("[]".to_string(), String::new(), 0.0),
+        };
+        if self.firmware_json().to_string() != json {
+            self.as_mut().set_firmware_json(QString::from(&json));
+        }
+        if self.firmware_message().to_string() != text {
+            self.as_mut().set_firmware_message(QString::from(&text));
+        }
+        if *self.firmware_when() != when {
+            self.as_mut().set_firmware_when(when);
+        }
+        if *self.firmware_checked() != saved.is_some() {
+            self.as_mut().set_firmware_checked(saved.is_some());
+        }
+    }
+
+    /// Ein gelungenes Suchergebnis merken (läuft im Hintergrund, nicht im Faden der Oberfläche).
+    fn remember_firmware(found: &Result<Option<Vec<mikos_cockpit_core::firmware::Update>>, String>) {
+        if let Ok(Some(list)) = found {
+            if let Err(e) = mikos_cockpit_core::firmware::save(&Env::from_system().app_data(), list, now()) {
+                mikos_cockpit_core::run::trace(&format!("System: Firmware-Stand nicht gemerkt: {e}"));
+            }
+        }
     }
 
     /// Firmware-Updates einspielen.
@@ -359,6 +404,7 @@ impl qobject::SystemInfo {
             // danach neu fragen, was noch aussteht (ohne die Liste der Hersteller neu zu laden, wäre es dasselbe –
             // die Abfrage ist schnell und zeigt, was erst nach dem Neustart erledigt ist)
             let after = mikos_cockpit_core::firmware::check(&mut SystemRunner, &Places::system());
+            Self::remember_firmware(&after);
             let _ = qt_thread.queue(move |mut this| {
                 let (ok, partial, text) = match result {
                     system::Outcome::Done(text) => (true, false, text),
@@ -403,6 +449,7 @@ impl qobject::SystemInfo {
             };
             // Firmware: dieselbe Suche fragt auch fwupd (wenn installiert); ein Fehler dort ist ein eigener Satz
             let firmware = mikos_cockpit_core::firmware::check(&mut SystemRunner, &Places::system());
+            Self::remember_firmware(&firmware);
             let found = found.join().unwrap_or_default();
             let _ = qt_thread.queue(move |mut this| {
                 let old = this.rust().news.clone();

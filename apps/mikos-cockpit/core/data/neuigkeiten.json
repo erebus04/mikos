@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.38.4",
+    "datum": "2026-12-17",
+    "titel": "Die Firmware-Kachel merkt sich die letzte Suche",
+    "punkte": [
+      "Nach einem Neustart zeigt die Startseite bei Firmware das Ergebnis der letzten Suche mit ihrem Zeitpunkt – vorher stand dort wieder „Nicht geprüft“.",
+      "Das Ergebnis gilt eine Woche. Standen Firmware-Updates aus, gilt es nur bis zum nächsten Neustart, weil viele erst dabei geschrieben werden."
+    ]
+  },
+  {
     "version": "0.38.3",
     "datum": "2026-12-17",
     "titel": "Die Startseite kennt den Stand des Update-Hinweises",

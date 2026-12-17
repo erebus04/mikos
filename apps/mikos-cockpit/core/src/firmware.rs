@@ -10,14 +10,20 @@
 //!   Neustart vorgemerkt, gescheitert). Liest nur.
 //!
 //! Fehlt `fwupdmgr`, wird nichts gestartet.
+//!
+//! Das Ergebnis der letzten gelungenen Suche wird gemerkt ([`Saved`], seit 0.38.4), damit die Startseite nach
+//! einem Neustart nicht wieder „Nicht geprüft“ zeigt.
 
-use serde::Serialize;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
 
 use crate::run::Runner;
 use crate::system::{first_line, Outcome, Places};
 
 /// Ein Gerät, für das es neuere Firmware gibt.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Update {
     /// Kennung des Geräts bei fwupd (leer, wenn fwupd keine nennt)
     pub id: String,
@@ -98,6 +104,58 @@ pub fn check(runner: &mut dyn Runner, places: &Places) -> Result<Option<Vec<Upda
             Err(format!("Die Suche nach Firmware-Updates ging nicht: {why}"))
         }
     }
+}
+
+/// Das Ergebnis der letzten gelungenen Suche – für die Zeit nach dem Schließen des Fensters und nach einem
+/// Neustart (seit 0.38.4). Vorher stand das Ergebnis nur im Fenster; nach jedem Start zeigte die Startseite
+/// „Nicht geprüft“, obwohl kurz zuvor gesucht worden war.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Saved {
+    /// Zeitpunkt der Suche (Sekunden seit 1970)
+    pub when: u64,
+    /// was dabei offen war (leer: alles auf dem neuesten Stand)
+    pub updates: Vec<Update>,
+}
+
+/// So lange gilt ein gemerktes Ergebnis höchstens. Hersteller stellen Firmware selten bereit; die Oberfläche
+/// nennt den Zeitpunkt der Suche dazu.
+pub const SAVED_MAX_AGE: u64 = 7 * 24 * 3600;
+
+/// Wo das Ergebnis liegt: bei den Daten von MikOS Cockpit im Benutzerordner.
+pub fn saved_file(app_data: &Path) -> PathBuf {
+    app_data.join("firmware-stand.json")
+}
+
+/// Merkt sich das Ergebnis einer gelungenen Suche.
+pub fn save(app_data: &Path, updates: &[Update], now: u64) -> Result<(), String> {
+    std::fs::create_dir_all(app_data).map_err(|e| e.to_string())?;
+    crate::store::write_json(&saved_file(app_data), &Saved { when: now, updates: updates.to_vec() })
+}
+
+/// Das gemerkte Ergebnis, wenn es noch gilt: nicht älter als [`SAVED_MAX_AGE`] und nicht aus der Zukunft. Standen
+/// Updates aus und der Rechner ist seitdem neu gestartet (`booted_at`, 0: unbekannt), gilt es nicht mehr – viele
+/// Firmware-Updates werden erst beim Neustart geschrieben, die Liste könnte also Erledigtes nennen.
+pub fn load_saved(app_data: &Path, now: u64, booted_at: u64) -> Option<Saved> {
+    let saved: Saved = crate::store::read_json(&saved_file(app_data))?;
+    let fresh = saved.when <= now + 120 && now.saturating_sub(saved.when) <= SAVED_MAX_AGE;
+    let overtaken = !saved.updates.is_empty() && booted_at > saved.when;
+    (fresh && !overtaken).then_some(saved)
+}
+
+/// Wann der Rechner gestartet ist (Zeile `btime` in `/proc/stat`); 0, wenn es sich nicht lesen lässt.
+pub fn booted_at(places: &Places) -> u64 {
+    std::fs::read_to_string(places.at("/proc/stat"))
+        .ok()
+        .and_then(|text| text.lines().find_map(|l| l.strip_prefix("btime ").and_then(|v| v.trim().parse().ok())))
+        .unwrap_or(0)
+}
+
+/// Das gemerkte Ergebnis für dieses System; nichts, wenn `fwupdmgr` fehlt.
+pub fn saved_for(places: &Places, app_data: &Path, now: u64) -> Option<Saved> {
+    if !available(places) {
+        return None;
+    }
+    load_saved(app_data, now, booted_at(places))
 }
 
 /// Als JSON für die Oberfläche.
@@ -254,6 +312,50 @@ pub fn update(runner: &mut dyn Runner, places: &Places, on_line: &mut dyn FnMut(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn das_gemerkte_ergebnis_gilt_eine_woche_und_offenes_nur_bis_zum_neustart() {
+        let dir = std::env::temp_dir().join(format!("mikos-firmware-stand-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(load_saved(&dir, 1000, 0), None, "ohne Datei nichts");
+        // nichts offen: gilt auch nach einem Neustart
+        save(&dir, &[], 10_000).unwrap();
+        assert_eq!(load_saved(&dir, 10_500, 0), Some(Saved { when: 10_000, updates: vec![] }));
+        assert!(load_saved(&dir, 10_500, 10_400).is_some(), "Neustart nach der Suche, nichts offen");
+        assert!(load_saved(&dir, 10_000 + SAVED_MAX_AGE, 0).is_some());
+        assert_eq!(load_saved(&dir, 10_000 + SAVED_MAX_AGE + 1, 0), None, "zu alt");
+        assert_eq!(load_saved(&dir, 9_000, 0), None, "aus der Zukunft");
+        // etwas offen: nur, solange der Rechner seitdem nicht neu gestartet ist
+        let offen = vec![Update { id: "a".into(), name: "System Firmware".into(), vendor: "HP".into(), from: "1".into(), to: "2".into(), summary: String::new() }];
+        save(&dir, &offen, 20_000).unwrap();
+        assert_eq!(load_saved(&dir, 20_500, 15_000).map(|s| s.updates), Some(offen.clone()), "vor der Suche gestartet");
+        assert_eq!(load_saved(&dir, 20_500, 0).map(|s| s.updates.len()), Some(1), "Startzeit unbekannt");
+        assert_eq!(load_saved(&dir, 20_500, 20_100), None, "seit der Suche neu gestartet");
+        // eine Datei mit unbekannten oder fehlenden Feldern ist lesbar, Unlesbares zählt nicht
+        std::fs::write(saved_file(&dir), r#"{"when":30000,"updates":[{"name":"Dock","to":"7","neu":true}],"mehr":1}"#).unwrap();
+        assert_eq!(load_saved(&dir, 30_100, 0).map(|s| (s.updates[0].name.clone(), s.updates[0].from.clone())), Some(("Dock".to_string(), String::new())));
+        std::fs::write(saved_file(&dir), "kaputt").unwrap();
+        assert_eq!(load_saved(&dir, 30_100, 0), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn startzeit_und_ohne_fwupdmgr_nichts() {
+        let root = std::env::temp_dir().join(format!("mikos-firmware-start-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("proc")).unwrap();
+        let places = Places::under(&root);
+        assert_eq!(booted_at(&places), 0, "ohne Datei");
+        std::fs::write(root.join("proc/stat"), "cpu  1 2 3\nintr 5\nbtime 1765990000\nprocesses 7\n").unwrap();
+        assert_eq!(booted_at(&places), 1_765_990_000);
+        let data = root.join("daten");
+        save(&data, &[], 1_765_995_000).unwrap();
+        assert_eq!(saved_for(&places, &data, 1_765_996_000), None, "fwupdmgr fehlt");
+        std::fs::create_dir_all(root.join("usr/bin")).unwrap();
+        std::fs::write(root.join("usr/bin/fwupdmgr"), "").unwrap();
+        assert_eq!(saved_for(&places, &data, 1_765_996_000).map(|s| s.when), Some(1_765_995_000));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     const SAMPLE: &str = r#"{
   "Devices" : [
