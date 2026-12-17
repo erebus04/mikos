@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 17.12.2026, Fassung 0.35.6. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 17.12.2026, Fassung 0.36.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `packages/mikos-sddm` und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -587,6 +587,17 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**17.12.2026 (0.36.0) – „Was ist neu“.** Zwei neue Abrufe aus dem Netz, beide nur bei „Nach Updates suchen“ und nur,
+wenn Pakete anstehen: `https://archlinux.org/feeds/news/` (Meldungen von Arch Linux) und – wenn ein Paket von MikOS
+ansteht – `neuigkeiten.json` aus dem Repo von MikOS (raw.githubusercontent.com). Abgerufen mit `curl`, nur https
+(auch bei Weiterleitungen), höchstens drei Weiterleitungen, 15 Sekunden, begrenzte Größe (1 MiB bzw. 256 KiB).
+Übertragen wird nichts über den Rechner außer der Anfrage selbst. Was zurückkommt, ist Text zum Anzeigen: reiner
+Text (`Text.PlainText`), Steuerzeichen entfernt, Länge und Zahl begrenzt (`news.rs`: `parse`, `parse_feed`). Ein
+Verweis wird nur angenommen, wenn er mit `https://archlinux.org/news/` beginnt und danach nur Buchstaben, Ziffern,
+`-`, `_`, `/` und `.` enthält; nur solche Verweise öffnet der Knopf „Lesen“ im Browser. Ausgeführt wird von alledem
+nichts, und kein Eingriff hängt davon ab. Der Verlauf liest `/var/log/pacman.log` (für alle lesbar), höchstens die
+letzten 8 MiB. Fällt ein Abruf aus, steht ein Satz auf der Seite; die Update-Suche selbst ist davon unberührt.
 
 **17.12.2026 (0.35.6).** `system-aendern aktualisieren` wiederholt `pacman -Syu` genau einmal, wenn der Lauf
 scheitert und eine Paketquelle mit „404“ geantwortet hat (sie wird dann meist gerade aktualisiert). Kein neuer

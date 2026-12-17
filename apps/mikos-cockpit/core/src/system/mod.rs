@@ -1124,15 +1124,15 @@ fn format_snapper_date(date: &str) -> String {
 }
 
 /// Ein Zeitpunkt aus einem Protokoll.
-struct Stamp {
+pub(crate) struct Stamp {
     /// Sekunden seit 1970 (UTC), wenn eine Zeitzone angegeben war
-    seconds: Option<u64>,
+    pub(crate) seconds: Option<u64>,
     /// „TT.MM.JJJJ, HH:MM“ in der Ortszeit des Protokolls
-    text: String,
+    pub(crate) text: String,
 }
 
 /// `2026-12-10T12:34:56+0100` oder `2026-12-10 12:34:56`.
-fn parse_stamp(stamp: &str) -> Option<Stamp> {
+pub(crate) fn parse_stamp(stamp: &str) -> Option<Stamp> {
     let s = stamp.trim();
     let num = |from: usize, len: usize| -> Option<i64> {
         let part = s.get(from..from + len)?;
@@ -1161,7 +1161,7 @@ fn parse_stamp(stamp: &str) -> Option<Stamp> {
 }
 
 /// Höchstens so viel vom Ende des Protokolls lesen.
-const LOG_TAIL: u64 = 8 * 1024 * 1024;
+pub(crate) const LOG_TAIL: u64 = 8 * 1024 * 1024;
 
 fn read_updates(log: &Path) -> Updates {
     let Ok(mut file) = std::fs::File::open(log) else { return Updates::default() };

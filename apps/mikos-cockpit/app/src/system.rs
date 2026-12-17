@@ -28,6 +28,7 @@ pub mod qobject {
         #[qproperty(bool, result_ok, cxx_name = "resultOk")]
         #[qproperty(bool, result_partial, cxx_name = "resultPartial")]
         #[qproperty(QString, log_text, cxx_name = "logText")]
+        #[qproperty(QString, news_json, cxx_name = "newsJson")]
         type SystemInfo = super::SystemInfoRust;
 
         /// Den Stand einlesen (im Hintergrund).
@@ -59,6 +60,11 @@ pub mod qobject {
         #[cxx_name = "dismissResult"]
         fn dismiss_result(self: Pin<&mut Self>);
 
+        /// „Was ist neu“ als gelesen merken (bis zur laufenden Fassung).
+        #[qinvokable]
+        #[cxx_name = "markNewsSeen"]
+        fn mark_news_seen(self: Pin<&mut Self>);
+
         /// Das Werkzeug zum Zurückgehen auf einen Snapshot öffnen (`limine-snapper-restore`, fester
         /// Pfad; es fragt selbst nach, welcher Snapshot und ob wirklich). `false`: nicht gestartet.
         #[qinvokable]
@@ -75,8 +81,16 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use mikos_cockpit_core::defaults::Defaults;
 use mikos_cockpit_core::env::Env;
+use mikos_cockpit_core::news;
 use mikos_cockpit_core::run::SystemRunner;
 use mikos_cockpit_core::system::{self, Places, Tools};
+
+/// Die laufende Fassung von MikOS Cockpit.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
 
 /// Die Daten hinter dem Objekt `SystemInfo`.
 #[derive(Default)]
@@ -112,6 +126,10 @@ pub struct SystemInfoRust {
     log_text: QString,
     /// dieselben Zeilen einzeln
     log_lines: Vec<String>,
+    /// „Was ist neu“ als JSON (`mikos_cockpit_core::news::View`)
+    news_json: QString,
+    /// dasselbe als Daten
+    news: news::View,
     /// der zuletzt gelesene Stand – für die Pläne
     last: Option<system::State>,
     /// die Werkzeuge (beim Einlesen ermittelt)
@@ -136,8 +154,14 @@ impl qobject::SystemInfo {
             trace("System: Einlesen beginnt");
             let tools = tools();
             let state = system::read(&mut SystemRunner, &Places::system(), &tools);
+            // „Was ist neu“, der Teil ohne Netz: Ungelesenes und der Verlauf aus dem Protokoll von pacman
+            let local = news::local_view(&Places::system(), &Env::from_system().app_data(), &state.cleanup.snapshots.items, VERSION);
             trace("System: eingelesen, Übergabe an die Oberfläche");
             let queued = qt_thread.queue(move |mut this| {
+                // was die letzte Suche im Netz ergab, bleibt stehen
+                let old = this.rust().news.clone();
+                let view = news::View { upcoming: old.upcoming, arch: old.arch, searched: old.searched, note: old.note, ..local };
+                this.as_mut().apply_news(view);
                 let json = state.to_json();
                 trace(&format!("System: Oberfläche übernimmt den Stand ({} Zeichen)", json.len()));
                 this.as_mut().rust_mut().last = Some(state);
@@ -154,6 +178,25 @@ impl qobject::SystemInfo {
                 trace("System: Übergabe an die Oberfläche gescheitert");
             }
         });
+    }
+
+    /// „Was ist neu“ übernehmen; die Eigenschaft ändert sich nur, wenn sich der Inhalt ändert.
+    fn apply_news(mut self: Pin<&mut Self>, view: news::View) {
+        let json = serde_json::to_string(&view).unwrap_or_else(|_| "{}".to_string());
+        self.as_mut().rust_mut().news = view;
+        if self.news_json().to_string() != json {
+            self.as_mut().set_news_json(QString::from(&json));
+        }
+    }
+
+    /// „Was ist neu“ als gelesen merken.
+    pub fn mark_news_seen(mut self: Pin<&mut Self>) {
+        if let Err(e) = news::mark_seen(&Env::from_system().app_data(), VERSION) {
+            mikos_cockpit_core::run::trace(&format!("Was ist neu: {e}"));
+        }
+        let mut view = self.rust().news.clone();
+        view.fresh.clear();
+        self.as_mut().apply_news(view);
     }
 
     /// Was ein Eingriff tun würde.
@@ -333,6 +376,7 @@ impl qobject::SystemInfo {
             return;
         }
         self.as_mut().set_checking(true);
+        let last_upgrade = self.rust().last.as_ref().map_or(0, |s| s.updates.last_upgrade);
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
             // Flatpak nebenher fragen, damit die Suche nicht länger dauert als bisher
@@ -341,9 +385,18 @@ impl qobject::SystemInfo {
             let flatpak = flatpak.join().unwrap_or_else(|_| Err("die Abfrage ist abgebrochen".to_string()));
             let (list, text) = system::updates_summary(packages, flatpak);
             let json = system::pending_json(&list);
+            // „Was ist neu“: nur wenn Pakete anstehen – was das Update an MikOS bringt und was Arch Linux meldet.
+            // Läuft neben der Firmware-Suche her.
+            let found = {
+                let list = list.clone();
+                std::thread::spawn(move || news::search(&mut SystemRunner, &list, VERSION, last_upgrade, now()))
+            };
             // Firmware: dieselbe Suche fragt auch fwupd (wenn installiert); ein Fehler dort ist ein eigener Satz
             let firmware = mikos_cockpit_core::firmware::check(&mut SystemRunner, &Places::system());
+            let found = found.join().unwrap_or_default();
             let _ = qt_thread.queue(move |mut this| {
+                let old = this.rust().news.clone();
+                this.as_mut().apply_news(news::View { upcoming: found.upcoming, arch: found.arch, note: found.note, searched: true, ..old });
                 this.as_mut().apply_firmware(firmware);
                 this.as_mut().set_updates_json(QString::from(&json));
                 this.as_mut().set_updates_message(QString::from(&text));

@@ -23,6 +23,7 @@ pub mod hardware;
 pub mod ini;
 pub mod layout;
 pub mod login;
+pub mod news;
 pub mod notice;
 pub mod overview;
 pub mod power;

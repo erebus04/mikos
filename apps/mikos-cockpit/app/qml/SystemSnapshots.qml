@@ -51,11 +51,14 @@ SysSection {
             QQC2.Label {
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5
                 horizontalAlignment: Text.AlignRight
-                color: Kirigami.Theme.disabledTextColor
+                // vom Verlauf der Updates aus angesteuert: hervorgehoben
+                color: snapRow.modelData.number === page.markedSnap ? Kirigami.Theme.highlightColor : Kirigami.Theme.disabledTextColor
+                font.weight: snapRow.modelData.number === page.markedSnap ? Font.Bold : Font.Normal
                 text: snapRow.modelData.number
             }
             QQC2.Label {
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+                font.weight: snapRow.modelData.number === page.markedSnap ? Font.DemiBold : Font.Normal
                 text: snapRow.modelData.date
             }
             QQC2.Label {

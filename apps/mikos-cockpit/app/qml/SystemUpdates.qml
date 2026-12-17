@@ -89,6 +89,81 @@ SysSection {
         text: page.showAllPending ? "Weniger zeigen" : "Alle " + page.pending.length + " zeigen"
         onClicked: page.showAllPending = !page.showAllPending
     }
+    // --- Was ist neu: was das Update an MikOS bringt, und was Arch Linux vorher meldet ---
+    // Die Texte kommen aus dem Netz und werden nur angezeigt (reiner Text).
+    Repeater {
+        model: page.newsUpcoming
+
+        delegate: ColumnLayout {
+            id: coming
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            spacing: 0
+
+            SysLine {
+                textFormat: Text.PlainText
+                font.weight: Font.DemiBold
+                text: "Das bringt MikOS Cockpit " + coming.modelData.version + ": " + coming.modelData.title
+            }
+            Repeater {
+                model: coming.modelData.points
+
+                delegate: SysLine {
+                    required property string modelData
+
+                    textFormat: Text.PlainText
+                    leftPadding: Kirigami.Units.largeSpacing
+                    text: "•  " + modelData
+                }
+            }
+        }
+    }
+    SysLine {
+        visible: page.newsArch.length > 0
+        font.weight: Font.DemiBold
+        color: Kirigami.Theme.neutralTextColor
+        text: page.newsArch.length === 1 ? "Arch Linux hat seit deinem letzten Update eine Meldung veröffentlicht – bitte vor dem Aktualisieren lesen:"
+                                         : "Arch Linux hat seit deinem letzten Update " + page.newsArch.length + " Meldungen veröffentlicht – bitte vor dem Aktualisieren lesen:"
+    }
+    Repeater {
+        model: page.newsArch
+
+        delegate: RowLayout {
+            id: archRow
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            SysLine {
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                wrapMode: Text.NoWrap
+                text: archRow.modelData.date + "  " + archRow.modelData.title
+            }
+            PillButton {
+                flat: true
+                icon.name: "internet-services"
+                text: "Lesen"
+                Accessible.name: "Meldung lesen: " + archRow.modelData.title
+                onClicked: Qt.openUrlExternally(archRow.modelData.link)
+            }
+        }
+    }
+    SysLine {
+        visible: page.newsArch.length > 0
+        color: Kirigami.Theme.disabledTextColor
+        text: "Die Meldungen sind auf Englisch und öffnen sich im Browser (archlinux.org). Die meisten verlangen nichts; steht dort „manual intervention“, erst lesen, dann aktualisieren."
+    }
+    SysLine {
+        visible: (page.news.note ?? "").length > 0 && page.backend.checked && !page.backend.checking
+        textFormat: Text.PlainText
+        color: Kirigami.Theme.disabledTextColor
+        text: page.news.note ?? ""
+    }
     PillButton {
         visible: page.pending.length > 0 && page.can.change
         enabled: page.changeable
@@ -100,9 +175,75 @@ SysSection {
         color: Kirigami.Theme.disabledTextColor
         text: "Die Suche lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System"
               + (page.can.flatpak ? "; bei Flatpak fragt sie nur nach, was es Neues gibt. " : ". ")
+              + "Stehen Pakete an, fragt sie außerdem bei archlinux.org nach Meldungen und, für Pakete von MikOS, im Repo von MikOS, was sie bringen. "
               + "„Jetzt aktualisieren“ tut dasselbe wie „sudo pacman -Syu“ – mit Snapshot davor"
               + (page.can.flatpak ? " –, danach kommen die Flatpak-Apps dran. Stehen nur Updates für Flatpak-Apps aus, "
                                     + "die allein für dich installiert sind, geht es ohne Passwort." : ".")
+    }
+
+    // --- Verlauf: die letzten Paketvorgänge aus dem Protokoll von pacman, mit dem Snapshot davor ---
+    Kirigami.Separator {
+        Layout.fillWidth: true
+        visible: page.newsHistory.length > 0
+    }
+    SysLine {
+        visible: page.newsHistory.length > 0
+        font.weight: Font.DemiBold
+        text: "Verlauf"
+    }
+    Repeater {
+        model: page.showAllHistory ? page.newsHistory : page.newsHistory.slice(0, 4)
+
+        delegate: RowLayout {
+            id: past
+
+            required property var modelData
+            readonly property var parts: [
+                modelData.upgraded > 0 ? modelData.upgraded + " aktualisiert" : "",
+                modelData.installed > 0 ? modelData.installed + " installiert" : "",
+                modelData.removed > 0 ? modelData.removed + " entfernt" : ""].filter(t => t.length > 0)
+
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                SysLine {
+                    text: past.modelData.date + " Uhr  ·  " + (past.modelData.full ? "Update" : "Paketvorgang") + "  ·  " + past.parts.join(", ")
+                }
+                SysLine {
+                    visible: past.modelData.notable.length > 0
+                    textFormat: Text.PlainText
+                    color: Kirigami.Theme.disabledTextColor
+                    elide: Text.ElideRight
+                    wrapMode: Text.NoWrap
+                    text: past.modelData.notable.join("  ·  ")
+                }
+            }
+            PillButton {
+                visible: past.modelData.snapshot > 0
+                flat: true
+                icon.name: "go-next"
+                text: "Snapshot " + past.modelData.snapshot
+                QQC2.ToolTip.text: "Der Snapshot unmittelbar vor diesem Vorgang – unter Snapshots lässt sich auf ihn zurückgehen"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                onClicked: page.showSnapshot(past.modelData.snapshot)
+            }
+        }
+    }
+    PillButton {
+        visible: page.newsHistory.length > 4
+        flat: true
+        text: page.showAllHistory ? "Weniger zeigen" : "Alle " + page.newsHistory.length + " zeigen"
+        onClicked: page.showAllHistory = !page.showAllHistory
+    }
+    SysLine {
+        visible: page.newsHistory.length > 0
+        color: Kirigami.Theme.disabledTextColor
+        text: "Aus dem Protokoll von pacman. Steht ein Snapshot dabei, entstand er unmittelbar vor dem Vorgang; ältere räumt snapper mit der Zeit weg."
     }
 
     // --- Firmware (fwupd): UEFI/BIOS, SSDs, Docks – was der Hersteller bereitstellt ---

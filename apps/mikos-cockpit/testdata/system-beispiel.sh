@@ -111,6 +111,7 @@ then=$(date -d '2 days ago' +%Y-%m-%dT%H:%M:%S%z)
   echo "[$then] [PACMAN] Running 'pacman -Syu'"
   echo "[$then] [PACMAN] synchronizing package lists"
   echo "[$then] [PACMAN] starting full system upgrade"
+  echo "[$then] [ALPM] transaction started"
   for p in "linux (6.18.0.arch1-1 -> 6.18.1.arch1-2)" "mesa (1:25.3.1-1 -> 1:25.3.2-1)" "plasma-workspace (6.5.3-1 -> 6.5.4-1)"; do
     echo "[$then] [ALPM] upgraded $p"
   done

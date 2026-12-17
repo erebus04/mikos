@@ -1,0 +1,31 @@
+[
+  {
+    "version": "0.36.0",
+    "datum": "2026-12-17",
+    "titel": "Was ist neu",
+    "punkte": [
+      "Vor einem Update zeigt System › Updates, was es an MikOS ändert – in ganzen Sätzen statt nur in Versionsnummern.",
+      "Verlangt Arch Linux vor einem Update einen Handgriff, steht die Meldung jetzt dort, bevor du aktualisierst.",
+      "Neu: der Verlauf der letzten Updates, jedes mit dem Snapshot davor – ein Klick führt zum Zurückgehen.",
+      "Die Startseite zeigt nach einem Update, was dazugekommen ist."
+    ]
+  },
+  {
+    "version": "0.35.6",
+    "datum": "2026-12-17",
+    "titel": "Updates, auch wenn die Paketquelle gerade erneuert wird",
+    "punkte": [
+      "Fehlt der Paketquelle während eines Updates kurz eine Datei, versucht MikOS Cockpit es von selbst noch einmal.",
+      "Ältere Fassungen der MikOS-Pakete bleiben einen Tag länger in der Paketquelle liegen."
+    ]
+  },
+  {
+    "version": "0.35.3",
+    "datum": "2026-12-17",
+    "titel": "Flatpak-Updates auf der Update-Seite",
+    "punkte": [
+      "System › Updates zeigt jetzt auch Updates für Flatpak-Apps und spielt sie mit ein.",
+      "Bildschirmfotos mit Texterkennung: Spectacle erkennt Deutsch und Englisch."
+    ]
+  }
+]

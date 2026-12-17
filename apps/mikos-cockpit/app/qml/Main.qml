@@ -570,6 +570,7 @@ Kirigami.ApplicationWindow {
         SystemPage {
             appImageUpdates: root.appImages.updateCount
             onOpenAppImages: root.show("software", "appimages")
+            onOpenPart: part => root.show("system", part)
         }
     }
     Component {
@@ -889,6 +890,9 @@ Kirigami.ApplicationWindow {
                         return
                     }
                     root.studio.report("Selbsttest Updates: " + (current.backend.checking ? "nicht fertig geworden" : current.backend.updatesMessage))
+                    root.studio.report("Selbsttest Neuigkeiten: " + current.selfTestNews())
+                    current.backend.markNewsSeen()
+                    root.studio.report("Selbsttest Neuigkeiten gelesen: noch ungelesen " + current.newsFresh.length)
                     root.studio.report("Selbsttest Rückfragen: " + current.selfTestPlans())
                     root.studio.report("Selbsttest Snapshots: " + current.selfTestSnapshots())
                     systemState = current.selfTestAskOrphan() ? 2 : 4

@@ -37,6 +37,22 @@ Kirigami.ScrollablePage {
     // AppImages mit neuerer Fassung (Main.qml setzt die Zahl) und der Weg zu ihrer Seite
     property int appImageUpdates: 0
     signal openAppImages()
+    // „Was ist neu“ (seit 0.36): Ungelesenes, Verlauf, und nach der Update-Suche, was das Update bringt
+    readonly property var news: JSON.parse(backend.newsJson.length > 0 ? backend.newsJson : "{}")
+    readonly property var newsFresh: news.fresh ?? []
+    readonly property var newsUpcoming: news.upcoming ?? []
+    readonly property var newsArch: news.arch ?? []
+    readonly property var newsHistory: news.history ?? []
+    property bool showAllHistory: false
+    // Vom Verlauf zu einem Snapshot: Die Liste der Snapshots hebt ihn hervor (gewählt wird dabei nichts).
+    property int markedSnap: 0
+    signal openPart(string part)
+
+    function showSnapshot(number) {
+        markedSnap = number
+        showAllSnaps = true
+        openPart("snapshots")
+    }
     readonly property var sources: info.sources ?? ({ active: [], offers: [] })
     readonly property var power: info.power ?? ({ battery: false, batteries: [], manager: "", version: "", switcherMissing: false, limit: false,
                                                    savedStart: -1, savedStop: -1, vendor: "", limitNote: "", firmwareSetting: "", firmwareValue: "" })
@@ -141,6 +157,16 @@ Kirigami.ScrollablePage {
     }
 
     // Für den Selbsttest: der Reiter Snapshots in einer Zeile – Liste und Rückfragen.
+    // Selbsttest: „Was ist neu“ in einer Zeile
+    function selfTestNews() {
+        const h = newsHistory.length > 0 ? newsHistory[0] : null
+        return "ungelesen " + newsFresh.map(e => e.version).join(",")
+             + "; das Update bringt " + newsUpcoming.map(e => e.version + " (" + e.points.length + " Punkte)").join(",")
+             + "; Arch Linux: " + newsArch.map(a => a.title + " <" + a.link + ">").join(",")
+             + "; Verlauf: " + newsHistory.length + (h ? " (" + (h.full ? "Update" : "Vorgang") + ", " + h.upgraded + " aktualisiert, " + h.notable.length + " genannt)" : "")
+             + (news.note ? "; Hinweis: " + news.note : "")
+    }
+
     function selfTestSnapshots() {
         const title = (kind, items) => {
             const plan = JSON.parse(backend.planFor(kind, JSON.stringify(items)))

@@ -156,11 +156,27 @@ STUB
   printf '#!/bin/sh\nif [ "$1" = show ]; then exec "%s" "$@"; fi\necho "systemctl $*" >> "%s"\n' \
     "$srcdir/system-beispiel/stubs/systemctl" "$calls" > "$srcdir/stubs/systemctl"
   # System-Seite: die Suche nach Updates findet zwei (ohne Netz)
-  printf '#!/bin/sh\necho "checkupdates $*" >> "%s"\nprintf "mesa 1:25.3.2-1 -> 1:25.3.3-1\\nfirefox 146.0-1 -> 146.0.1-1\\n"\n' "$calls" > "$srcdir/stubs/checkupdates"
+  printf '#!/bin/sh\necho "checkupdates $*" >> "%s"\nprintf "mesa 1:25.3.2-1 -> 1:25.3.3-1\\nfirefox 146.0-1 -> 146.0.1-1\\nmikos-cockpit 0.1.0.r1-1 -> 99.0.0.r2-1\\n"\n' "$calls" > "$srcdir/stubs/checkupdates"
+  # „Was ist neu“ (seit 0.36): Die Update-Suche fragt mit curl nach den Meldungen von Arch Linux und – weil ein
+  # Paket von MikOS ansteht – nach den Neuigkeiten zu MikOS. Die Attrappe antwortet ohne Netz: eine Meldung von
+  # heute, eine mit fremdem Verweis (muss wegfallen), und Neuigkeiten für die Fassungen 99.0.0 und 100.0.0
+  # (die zweite liegt über dem, was das Update bringt, und darf nicht erscheinen).
+  cat > "$srcdir/stubs/curl" <<STUB
+#!/bin/sh
+echo "curl \$*" >> "$calls"
+case "\$*" in
+  *"-- https://archlinux.org/feeds/news/")
+    echo "<rss><channel><item><title>Probe: manual intervention &amp; more</title><link>https://archlinux.org/news/probe-meldung/</link><pubDate>\$(LC_ALL=C date -u -R)</pubDate></item>"
+    echo "<item><title>Fremd</title><link>https://example.org/news/x/</link><pubDate>\$(LC_ALL=C date -u -R)</pubDate></item></channel></rss>" ;;
+  *"-- https://raw.githubusercontent.com/erebus04/mikos/main/apps/mikos-cockpit/core/data/neuigkeiten.json")
+    echo '[{"version":"100.0.0","datum":"2027-01-01","titel":"Zu neu","punkte":["x"]},{"version":"99.0.0","datum":"2026-12-31","titel":"Probe","punkte":["eins","zwei"]}]' ;;
+  *) echo "curl: unerwarteter Aufruf" >&2; exit 22 ;;
+esac
+STUB
   # … und bei Flatpak eines, für eine App, die nur für den Benutzer installiert ist (seit 0.35.3 steht es
   # in derselben Liste). Alle anderen Aufrufe schreibt die Attrappe wie bisher nur mit.
   printf '#!/bin/sh\necho "flatpak $*" >> "%s"\ncase "$*" in "remote-ls --updates --user "*) printf "org.example.Probe\\tProbe-App\\t2.0\\n" ;; esac\n' "$calls" > "$srcdir/stubs/flatpak"
-  chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl" "$srcdir/stubs/checkupdates" "$srcdir/stubs/flatpak"
+  chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl" "$srcdir/stubs/checkupdates" "$srcdir/stubs/flatpak" "$srcdir/stubs/curl"
   install -dm755 "$srcdir/home/.config"
   # Die Leisten-Datei, wie Plasma sie schreibt: das MikOS-Wallpaper als Hintergrund und eine Leiste
   # unten. Daraus zeichnet die Übersicht ihre Vorschau.
@@ -601,7 +617,7 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
     && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-lts ist schon installiert. | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-lts entfernen? | kernel-entfernen standard: linux läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | hardware-einrichten: Hardware einrichten (2 Punkte)? | standard-kernel lts: linux-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-lts steht schon im Bootmenü. | aktualisieren mesa: System aktualisieren?' "$out" \
     && grep -qxF 'Selbsttest Ändern: geklappt – Entfernt: python-alt.' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern verwaiste python-alt" "$calls" \
-    && grep -qxF 'Selbsttest Updates: 3 Updates stehen aus: 2 Pakete, 1 Flatpak.' "$out" \
+    && grep -qxF 'Selbsttest Updates: 4 Updates stehen aus: 3 Pakete, 1 Flatpak.' "$out" \
     && grep -qxF 'checkupdates ' "$calls" \
     && grep -qxF 'flatpak remote-ls --updates --system --columns=application,name,version' "$calls" \
     && grep -qxF 'flatpak remote-ls --updates --user --columns=application,name,version' "$calls" \
@@ -639,7 +655,18 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
   # (checkupdates und seit 0.35.3 zwei Abfragen bei Flatpak: für alle Benutzer, nur für diesen),
   # 1 für das Entfernen eines verwaisten Pakets, 1 für den Standard-Kernel, 1 für das Einrichten eines
   # Druckers, 1 für Vela, 1 für die installierten Flatpak-Apps (Reiter Software, nur lesend)
-  [[ $(wc -l < "$calls") == 62 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 62)." >&2; return 1; }
+  # Was ist neu: ungelesen ist der Eintrag der laufenden Fassung; das Update bringt 99.0.0 (nicht 100.0.0); von
+  # Arch Linux die eine Meldung mit Verweis auf archlinux.org; der Verlauf aus dem Protokoll von pacman; nach
+  # „Gelesen“ ist nichts mehr ungelesen, und der Merkzettel nennt die laufende Fassung.
+  local version_app
+  version_app=$(sed -nE '/^\[workspace\.package\]/,/^\[/ s/^version[[:space:]]*=[[:space:]]*"([0-9]+(\.[0-9]+)+)".*/\1/p' "$_app/Cargo.toml" | head -n 1)
+  grep -qxF "Selbsttest Neuigkeiten: ungelesen $version_app; das Update bringt 99.0.0 (2 Punkte); Arch Linux: Probe: manual intervention & more <https://archlinux.org/news/probe-meldung/>; Verlauf: 1 (Update, 3 aktualisiert, 3 genannt)" "$out" \
+    && grep -qxF 'Selbsttest Neuigkeiten gelesen: noch ungelesen 0' "$out" \
+    && grep -qF -- '-- https://archlinux.org/feeds/news/' "$calls" \
+    && [[ $(grep -c '^curl ' "$calls") == 2 ]] \
+    && [[ $(cat "$srcdir/home/.local/share/mikos-cockpit/neuigkeiten-gelesen") == "$version_app" ]] \
+    || { grep 'Selbsttest Neuigkeiten' "$out"; grep '^curl ' "$calls"; echo "mikos-cockpit: „Was ist neu“ im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
+  [[ $(wc -l < "$calls") == 64 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 64)." >&2; return 1; }
 }
 
 package() {

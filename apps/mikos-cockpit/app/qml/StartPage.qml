@@ -281,6 +281,28 @@ Kirigami.ScrollablePage {
                 }
             ]
         }
+        // Was ist neu (seit 0.36): nach einem Update, bis „Gelesen“ gedrückt ist. Der Text steckt im Programm.
+        Kirigami.InlineMessage {
+            readonly property var fresh: page.loaded ? page.sys.newsFresh : []
+
+            Layout.fillWidth: true
+            visible: fresh.length > 0
+            type: Kirigami.MessageType.Positive
+            icon.name: "mikos-cockpit"
+            text: fresh.map(e => "Neu in MikOS Cockpit " + e.version + " – " + e.title + "\n" + e.points.map(p => "•  " + p).join("\n")).join("\n\n")
+            actions: [
+                Kirigami.Action {
+                    text: "Verlauf"
+                    icon.name: "view-history"
+                    onTriggered: page.goRequested("system", "updates")
+                },
+                Kirigami.Action {
+                    text: "Gelesen"
+                    icon.name: "dialog-ok"
+                    onTriggered: page.sys.backend.markNewsSeen()
+                }
+            ]
+        }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: page.settingsError.length > 0

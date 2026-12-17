@@ -13,7 +13,7 @@ heißen `mikos-cockpit`. Geschrieben in Rust, die Oberfläche mit Kirigami (QML)
 | **Start** | – | Überblick in sechs Kacheln (System, Updates, Firmware, Snapshots, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Liste „Einrichten“ |
 | **Aussehen** | Mein Desktop, Wallpaper, Layout, Theme, Profile | Vorschau des Desktops und Vergleich mit den MikOS-Vorgaben; Wallpaper je Bildschirm, Sperrbildschirm, Diashow, Anmeldebildschirm; Leisten-Layouts; hell/dunkel, Akzentfarbe, eigene Themes; der ganze Desktop als Profil |
 | **Software** | Entdecken, Installiert, AppImages | Apps von Arch Linux, MikOS und Flathub suchen, installieren, entfernen; AppImages aufnehmen, mit Quelle für Updates |
-| **System** | Kernel & Start, Hardware, Updates, Paketquellen, Snapshots, Aufräumen | Kernel und Bootmenü; Treiber, Energie und Akku; Updates für Pakete, Flatpak und Firmware; zusätzliche Paketquellen; Snapshots ansehen, anlegen, zurückgehen; verwaiste Pakete und Zwischenspeicher |
+| **System** | Kernel & Start, Hardware, Updates, Paketquellen, Snapshots, Aufräumen | Kernel und Bootmenü; Treiber, Energie und Akku; Updates für Pakete, Flatpak und Firmware – mit „Was ist neu“ (was ein Update bringt, Meldungen von Arch Linux, Verlauf mit dem Snapshot davor); zusätzliche Paketquellen; Snapshots ansehen, anlegen, zurückgehen; verwaiste Pakete und Zwischenspeicher |
 | **Drucker** | – | Druckdienst, eingerichtete und gefundene Drucker; Einrichten ohne Treiber, Testseite |
 | **Vela** | – | die zweite Desktop-Umgebung Vela installieren und entfernen, mit Prüfung der Voraussetzungen |
 | **Info** | – | Fassung, Lizenz, Bericht für die Fehlersuche |
