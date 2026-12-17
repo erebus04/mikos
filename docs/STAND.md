@@ -70,7 +70,7 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.35.5)
+## MikOS Cockpit – was es kann (0.35.6)
 
 | Reiter | Inhalt |
 |---|---|
@@ -87,6 +87,8 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 **Ohne Colloid-kde und Kvantum** (seit 15.12.): Farbschemas `MikOSDark`/`MikOSLight` (mikos-settings; Quelle `branding/color-schemes/erzeugen.py`), Plasma-Stil `MikOS` (Paket `mikos-stil`: die deckenden Flächen aus dem Breeze-Stil von libplasma, beim Bau kopiert; folgt dem Farbschema, deshalb derselbe Stil für hell und dunkel), Anwendungsstil und Fensterdekoration Breeze. Die Vorgaben nennen kein Kvantum-Theme mehr; MikOS Cockpit behandelt Kvantum als freiwilligen Bestandteil (eigene Themes mit Kvantum gehen weiter). Auch GTK-Programme nutzen seit dem 15.12. Breeze (`breeze-gtk`): kde-gtk-config schreibt die Farben des Farbschemas nach `~/.config/gtk-3.0` und `gtk-4.0` (`colors.css`), deshalb ist das GTK-Theme hell wie dunkel `Breeze`. `mikos-look` und Cockpit kopieren nichts mehr nach `~/.config/gtk-4.0`; das Paket `mikos-theme-gtk` ist entfernt. Gesehen in der Probe mit Anmeldung: Plasma legt in beiden Ordnern `colors.css`, `gtk.css` (eine Zeile `@import 'colors.css';`), `settings.ini`, `window_decorations.css` und `assets` an; nach dem Wechsel auf Hell stehen dort `#f8fafc` und `#3f6fb5`. Von Colloid ist nichts mehr übrig.
 
 **Seit der Gesamtprüfung (0.33/0.34, 16.12.):** ohne Kvantum (acht Einstellungen statt neun); Begriffe nach der Wortliste in [VORGABEN.md](VORGABEN.md) (Update, Icon, Theme, Wallpaper); „Mein Desktop“ nennt Werte wie die Systemeinstellungen (Kennung in der Kurzinfo); deutsche Kurztexte für die Empfehlungen; häufige Meldungen fremder Werkzeuge werden erklärt (`system::explain`); Wallpaper › Anmeldebildschirm mit Regler für die Größe (50–200 %, `sddm-hintergrund groesse`); gelesene App-Daten liegen in `~/.cache/mikos-cockpit/software`; `mikos-cockpit --zeiten` misst das Einlesen je Seite, der Paketbau bricht über 400 ms ab.
+
+**0.35.6 (17.12.):** Update, während die Paketquelle gerade aktualisiert wird: Antwortet sie mit „404“, holt das Werkzeug die Paketliste neu und versucht es genau einmal noch (nach 20 Sekunden); bei jedem anderen Fehler bleibt es bei dem einen Lauf. Der Paketbau prüft das mit einem nachgestellten pacman. Dazu in `mikos-repo`: Abgelöste Pakete bleiben mindestens 24 Stunden in der Paketquelle liegen (`aufgehoben.txt`).
 
 **0.35.5 (17.12.):** `mikos-cockpit --darstellung hell|dunkel` – der Schalter Hell/Dunkel der Seite Aussehen › Theme als Befehl (dieselbe Funktion des Kerns, keine Verwalterrechte). Anlass: Die Probe mit Anmeldung fotografiert damit die helle Darstellung so, wie der Knopf sie einstellt.
 
@@ -188,9 +190,12 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   pacman-Hook ist **zurückgestellt** (Mike, 17.12.2026) – nicht ungefragt bauen; siehe SICHERHEIT.md „Bewusst offen“.
 - **„Wiederherstellen“ aus einem Snapshot** (`limine-snapper-restore`) ist nicht im Bau geprüft: Das Werkzeug
   fragt im Dialog; das gehört an einen Testrechner oder in eine VM (Checkliste „ISO-Test“).
-- **Paketquelle während eines Updates:** Wird genau dann veröffentlicht, wenn ein Rechner aktualisiert, kann der
-  Rechner eine Datei verlangen, die eben ersetzt wurde (Fehler 404; in den Proben am 16.12. einmal gesehen).
-  Ein zweiter Versuch hilft. Lösung für später: die vorige Fassung eine Veröffentlichung lang liegen lassen.
+- **Paketquelle während eines Updates – behoben (17.12.):** Wurde genau dann veröffentlicht, wenn ein Rechner
+  aktualisierte, konnte er eine Datei verlangen, die eben ersetzt worden war (Fehler 404; in den Proben am 16.12.
+  einmal gesehen). Seitdem bleiben abgelöste Pakete mindestens 24 Stunden liegen (`promote.sh`, `aufgehoben.txt`,
+  vier Fälle in `test-vorstufe.sh`), und MikOS Cockpit versucht es bei „404“ einmal von selbst noch einmal (0.35.6).
+  Bleibt: Die Paketliste `mikos.db` fehlt beim Ersetzen für einen Augenblick (GitHub kann eine Datei eines Release
+  nicht überschreiben, nur löschen und neu ablegen) – das fängt der zweite Versuch ab.
 
 ## Warteliste (bewusst zurückgestellt)
 

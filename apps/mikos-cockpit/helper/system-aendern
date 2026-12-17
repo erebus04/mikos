@@ -1142,14 +1142,39 @@ snapshots_aufraeumen() {
   echo "Aufgeräumt: vorher $vorher, jetzt $nachher Snapshots."
 }
 
+# >>> pacman-syu (der Paketbau prüft diesen Abschnitt mit einem nachgestellten pacman)
+# Ein Lauf von „pacman -Syu“. Scheitert er, weil eine Paketquelle eine Datei nicht hat (Antwort 404), wurde
+# sie meist gerade aktualisiert: Die Liste, die pacman eben geholt hat, nennt eine Fassung, die es dort nicht
+# mehr gibt – oder die Liste selbst wird in diesem Augenblick ersetzt. Dann hilft ein zweiter Versuch, der
+# die Liste neu holt; genau einer, nach kurzer Pause (seit 0.35.6). Die Meldung von curl („returned error:
+# 404“) ist in jeder Sprache dieselbe. Bei jedem anderen Fehler bleibt es bei dem einen Lauf.
+pacman_syu() {
+  local mit rc versuch
+  mit=$(mktemp)
+  for versuch in 1 2; do
+    rc=0
+    # stdbuf: zeilenweise ausgeben, auch wenn die Ausgabe in eine Leitung geht (die App zeigt sie laufend).
+    # Die Fehlermeldungen laufen durch tee zusätzlich in eine Datei, die danach ausgewertet wird; die übrige
+    # Ausgabe geht über Kanal 3 daran vorbei. Mit „pipefail“ (oben gesetzt) ist das Ergebnis das von pacman.
+    { stdbuf -oL -eL "${PACMAN[@]}" -Syu 2>&1 1>&3 | tee "$mit" >&2; } 3>&1 || rc=$?
+    if (( rc == 0 || versuch == 2 )) || ! grep -q 'returned error: 404' "$mit"; then
+      break
+    fi
+    echo "Die Paketquelle hat eine Datei gerade nicht – vermutlich wird sie in diesem Moment aktualisiert. Zweiter Versuch in 20 Sekunden."
+    sleep 20
+  done
+  rm -f "$mit"
+  return "$rc"
+}
+# <<< pacman-syu
+
 aktualisieren() {
   # snap-pac legt den Snapshot vor dem Update an (sonst dieses Werkzeug selbst)
   snapshot_before "dem Update"
   echo "==> Systempakete (pacman -Syu)"
   # --noconfirm beantwortet Rückfragen mit ihrer Vorgabe; bei einem Paketkonflikt ist das „nein“ –
   # dann bricht pacman ab, ohne etwas zu ändern, und die Meldung steht in der Ausgabe.
-  # stdbuf: zeilenweise ausgeben, auch wenn die Ausgabe in eine Leitung geht (die App zeigt sie laufend)
-  stdbuf -oL -eL "${PACMAN[@]}" -Syu
+  pacman_syu
   # ohne --app: Auch eine Laufzeit allein kann ein Update haben (die Update-Seite listet sie dann auf)
   if command -v flatpak > /dev/null && [[ -n $(flatpak --system list --columns=application 2> /dev/null) ]]; then
     echo "==> Flatpak-Apps (flatpak update)"
