@@ -13,7 +13,8 @@ Die Probe schreibt ihre Bilder ins Protokoll des Laufs; von dort sind sie unver�
 | `hell-dateien.png`, `hell-cockpit.png` | die helle Darstellung, eingestellt mit `mikos-cockpit --darstellung hell` (derselbe Schalter wie in der App) | derselbe | |
 | `sperrbild.png`, `anmeldung.png` | Anmeldebildschirm: Sperrbild mit Uhr, Anmeldung | „Installation prüfen“ [50000259876](https://github.com/erebus04/mikos-repo/actions/runs/50000259876) | `mikos-sddm` 2.r19 |
 | `bootmenue.png` | Limine mit beiden Kerneln und zwei Snapshots, einer davon gewählt | „Installation prüfen“ [49986500301](https://github.com/erebus04/mikos-repo/actions/runs/49986500301), Schalter „Snapshot-Probe“ | |
-| `live-installer.png` | das Live-System des ISO vom 17.12.2026, der Installer vor der Bestätigung | „ISO bauen“ [49970820599](https://github.com/erebus04/mikos-repo/actions/runs/49970820599) – der Lauf, der dieses ISO geprüft und veröffentlicht hat | ISO `mikos-2026.12.17` |
+| `live-installer.png` | das Live-System des ISO vom 17.12.2026 (abends): MikOS Cockpit auf der Seite „Installieren“, Angaben ausgefüllt | „ISO bauen“ [50108475171](https://github.com/erebus04/mikos-repo/actions/runs/50108475171), Bild `iso-3-angaben` | MikOS Cockpit 0.38.2 |
+| `live-installiert.png` | dieselbe Seite nach der Installation: alle Schritte abgehakt, „Neu starten“ | derselbe Lauf, Bild `iso-4-installation-ende` | MikOS Cockpit 0.38.2 |
 | `vorschau-1280x640.png` | Vorschaubild für die Einstellungen des Repos (Settings › Social preview) | aus Logo und Wortmarke erzeugt, kein Bildschirmfoto | |
 
 Was die Bilder nicht zeigen: einen echten Rechner. In QEMU zeichnet der Prozessor das Bild

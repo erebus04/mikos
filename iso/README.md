@@ -139,12 +139,14 @@ Profil umgebaut), bricht der Bau mit einer Meldung ab, statt ein ISO mit „Arch
 zu bauen. Ein altes ISO installiert irgendwann nicht mehr (veraltete Schlüssel und Mirrorlisten):
 dann neu bauen.
 
-## Installieren mit Oberfläche (ab dem nächsten ISO)
+## Installieren mit Oberfläche (seit dem ISO vom 17.12.2026, abends)
 
 Nach dem Start des Live-Systems öffnet sich MikOS Cockpit auf dem Reiter **Installieren**: Platte wählen,
 Benutzer anlegen, auf Wunsch verschlüsseln, bestätigen. Dahinter läuft derselbe Installer wie bisher
 (`mikos-installieren`): ganze Platte, automatisch aufgeteilt. Wer lieber im Terminal installiert, nimmt das
 Icon „MikOS installieren (Textmodus)“ auf dem Desktop.
+
+![Nach der Installation: alle Schritte abgehakt](../docs/bilder/live-installiert.png)
 
 ## Bekannte Grenzen
 
