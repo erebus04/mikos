@@ -178,8 +178,9 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   `mikos-settings` r76 ausgeblendet wie die Entwicklerwerkzeuge von Qt (`menue-ausblenden`, Hook); der Paketbau
   prüft, dass Werkzeug und Hook dieselben Einträge nennen. (2) Dolphin, Rechtsklick auf einen Ordner: „Open Folder
   With“ auf Englisch. Das ist kein Fehler von MikOS: Der Text steht in KIO (`libKF6KIOWidgets`, kio 6.33.0), und der
-  deutsche Katalog `kio6.mo` dieser Fassung enthält ihn nicht (Probe 50144541646). Er kommt mit einer späteren
-  Fassung der KDE Frameworks über `pacman -Syu`; nichts geändert – ein eigener Katalog würde die Übersetzung von KIO
+  deutsche Katalog `kio6.mo` dieser Fassung enthält ihn nicht (Probe 50144541646). Zu erwarten ist, dass die
+  Übersetzung mit einer späteren Fassung der KDE Frameworks über `pacman -Syu` kommt (nicht nachgeprüft, ob sie bei
+  KDE schon vorliegt); nichts geändert – ein eigener Katalog würde die Übersetzung von KIO
   einfrieren. (3) Kachel „Updates“ zeigte „Unbekannt“ – behoben mit 0.38.3 (siehe oben).
 - **Vier Vorhaben vom 17.12. (von Mike freigegeben), Stand:** (1) *Paketquelle ausfallsicher* – in Betrieb: Beim
   Veröffentlichen von 0.35.6 blieb 0.35.5 liegen (`aufgehoben.txt`). (2) *„Was ist neu“* (0.36.0) und (3) *Farbtöne
