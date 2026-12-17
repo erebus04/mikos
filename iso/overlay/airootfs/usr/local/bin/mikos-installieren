@@ -285,7 +285,10 @@ sed -i -E 's/^#(de_DE\.UTF-8 UTF-8|en_US\.UTF-8 UTF-8)/\1/' "$TARGET/etc/locale.
 in_target locale-gen > /dev/null
 # locale-gen meldet eine fehlende Sprache nur als Zeile – ohne diese Prüfung liefe die Installation durch, und das
 # System wäre danach englisch (so geschehen in der Start-Probe, deren Container die Sprachdaten wegließ; 17.12.2026).
-in_target locale -a 2> /dev/null | grep -qiE '^de_DE\.utf-?8$' \
+# (erst einsammeln, dann suchen: In einer Leitung beendet „grep -q“ sich beim ersten Treffer, und mit pipefail
+# gälte das abgebrochene „locale -a“ dann als Fehler)
+sprachen=$(in_target locale -a 2> /dev/null || true)
+grep -qiE '^de_DE\.utf-?8$' <<< "$sprachen" \
   || die "Die Sprache de_DE.UTF-8 ließ sich nicht einrichten (locale-gen). Fehlen dem System die Sprachdaten von glibc?"
 echo "LANG=de_DE.UTF-8" > "$TARGET/etc/locale.conf"
 # XKBLAYOUT: für das Startbild (Plymouth) – dort wird bei verschlüsselter Platte das Kennwort getippt
