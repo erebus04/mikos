@@ -244,7 +244,7 @@ Kirigami.ScrollablePage {
                             checked: current
                             enabled: !page.backend.busy
                             // Farbfeld: Fensterfarbe mit einem Punkt in der Akzentfarbe
-                            leftPadding: swatch.width + Kirigami.Units.largeSpacing * 1.4
+                            leftPadding: toneSwatch.width + Kirigami.Units.largeSpacing * 1.4
                             rightPadding: Kirigami.Units.largeSpacing * 1.6
                             QQC2.ToolTip.text: "Das dunkle Farbschema „MikOS " + modelData.name + "“; Icons, Leisten und Wallpaper bleiben"
                             QQC2.ToolTip.visible: hovered
@@ -257,7 +257,7 @@ Kirigami.ScrollablePage {
                             }
 
                             Rectangle {
-                                id: swatch
+                                id: toneSwatch
 
                                 x: Kirigami.Units.largeSpacing * 0.8
                                 anchors.verticalCenter: parent.verticalCenter
