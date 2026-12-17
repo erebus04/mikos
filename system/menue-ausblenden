@@ -4,8 +4,11 @@
 # zwischen den Programmen des Alltags. Setzt NoDisplay=true im Abschnitt [Desktop Entry]. Läuft als
 # pacman-Hook nach jeder Installation und jedem Update dieser Einträge (zz-mikos-menue.hook).
 # Wieder einblenden: einzeln im Menü-Editor (gilt dann für den eigenen Benutzer).
+# vkcube, vkcubepp (seit dem 17.12.2026): die beiden Vorführprogramme „Vulkan Cube“ aus vulkan-tools. Das Paket
+# braucht MikOS Cockpit wegen vulkaninfo (Seite Vela: kann die Grafikkarte Vulkan 1.4?); die Würfel braucht niemand
+# im Startmenü.
 set -u
-EINTRAEGE=(assistant designer linguist qdbusviewer qv4l2 qvidcap lstopo)
+EINTRAEGE=(assistant designer linguist qdbusviewer qv4l2 qvidcap lstopo vkcube vkcubepp)
 for name in "${EINTRAEGE[@]}"; do
   f=/usr/share/applications/$name.desktop
   [[ -f $f ]] || continue

@@ -91,7 +91,7 @@ Akzentfarbe) und Geräte (gleicher Name, die farbigen gelten erst ab 33 px). Bew
 Chat-Aktionen, Eingabemethoden für Chinesisch/Japanisch/Koreanisch, Wetter, sehr seltene Aktionen.
 
 Außerdem blendet `mikos-settings` seit dem 16.12.2026 Entwicklerwerkzeuge im Startmenü aus (Qt Assistant, Designer,
-Linguist, D-Bus Viewer, V4L2-Testprogramme, lstopo; pacman-Hook `zz-mikos-menue.hook`).
+Linguist, D-Bus Viewer, V4L2-Testprogramme, lstopo, seit dem 17.12.2026 auch „Vulkan Cube“ und „Vulkan Cube PP“ aus vulkan-tools; pacman-Hook `zz-mikos-menue.hook`).
 
 `erzeugen.py --abdeckung` zeigt, wie viele der Namen von Breeze das Thema selbst mitbringt (Stand
 16.12., nach Teil 2: Zustände 619 von 828, Aktionen 733 von 3905, Einstellungen 85 von 230, Dateitypen 234 von 518, Geräte klein 120 von 149, groß 59 von 65).

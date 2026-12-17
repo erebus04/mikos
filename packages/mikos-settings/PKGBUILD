@@ -40,6 +40,11 @@ package() {
     # Die Wallpaper liegen fertig im Repo (Quelle: branding/wallpaper/erzeugen.py, läuft von Hand – es braucht
     # Zeichenbibliotheken, die es im Paketbau nicht gibt). Hier nur: Jedes ist vollständig, in allen Größen.
     python3 "$_root/branding/wallpaper/erzeugen.py" --pruefen || { echo "Ein Wallpaper ist unvollständig" >&2; exit 1; }
+    # Ausgeblendete Menüeinträge: Liste des Werkzeugs und Auslöser des Hooks müssen dieselben nennen – sonst bliebe
+    # ein Eintrag sichtbar, bis zufällig ein anderer aktualisiert wird.
+    werkzeug=$(sed -n 's/^EINTRAEGE=(\(.*\))$/\1/p' "$_root/system/menue-ausblenden" | tr ' ' '\n' | sort | tr '\n' ' ')
+    hook=$(sed -n 's|^Target = usr/share/applications/\(.*\)\.desktop$|\1|p' "$_root/system/zz-mikos-menue.hook" | sort | tr '\n' ' ')
+    [[ -n $werkzeug && $werkzeug == "$hook" ]] || { echo "menue-ausblenden ($werkzeug) und zz-mikos-menue.hook ($hook) nennen nicht dieselben Einträge" >&2; exit 1; }
   ) || return 1
   install -Dm644 "$_root/branding/defaults.conf" "$pkgdir/usr/share/mikos/defaults.conf"
   install -Dm644 -t "$pkgdir/usr/share/plymouth/themes/mikos" "$_root"/branding/plymouth/mikos/*

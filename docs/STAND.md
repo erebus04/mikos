@@ -173,6 +173,14 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   Bausteine der Abläufe in beiden Repos (einmal im Monat, siehe [DEPENDABOT.md](DEPENDABOT.md)); der ISO-Bau
   warnt ab 1950 MiB (ab 2000 MiB legt er das ISO in Teilen ab); Bild der hellen Darstellung über den Schalter
   der App. Nicht umgesetzt: clippy für den App-Teil (geringer Nutzen).
+- **Von Mike nach der Installation vom ISO (17.12., abends) gemeldet:** (1) „Vulkan Cube“ und „Vulkan Cube PP“ im
+  Startmenü – Vorführprogramme aus `vulkan-tools`, das MikOS Cockpit wegen `vulkaninfo` braucht (Seite Vela). Seit
+  `mikos-settings` r76 ausgeblendet wie die Entwicklerwerkzeuge von Qt (`menue-ausblenden`, Hook); der Paketbau
+  prüft, dass Werkzeug und Hook dieselben Einträge nennen. (2) Dolphin, Rechtsklick auf einen Ordner: „Open Folder
+  With“ auf Englisch. Das ist kein Fehler von MikOS: Der Text steht in KIO (`libKF6KIOWidgets`, kio 6.33.0), und der
+  deutsche Katalog `kio6.mo` dieser Fassung enthält ihn nicht (Probe 50144541646). Er kommt mit einer späteren
+  Fassung der KDE Frameworks über `pacman -Syu`; nichts geändert – ein eigener Katalog würde die Übersetzung von KIO
+  einfrieren. (3) Kachel „Updates“ zeigte „Unbekannt“ – behoben mit 0.38.3 (siehe oben).
 - **Vier Vorhaben vom 17.12. (von Mike freigegeben), Stand:** (1) *Paketquelle ausfallsicher* – in Betrieb: Beim
   Veröffentlichen von 0.35.6 blieb 0.35.5 liegen (`aufgehoben.txt`). (2) *„Was ist neu“* (0.36.0) und (3) *Farbtöne
   und Wallpaper* (0.37.0) – veröffentlicht und in der Probe mit echtem Plasma gesehen (Lauf 50075710608): Startseite
