@@ -222,7 +222,13 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   Bildschirme, echte Hardware. Ein Umstieg hieße: `mikos-sddm` (Theme, Helfer `sddm-hintergrund`) ablösen, die
   Seite Wallpaper › Anmeldebildschirm in MikOS Cockpit umbauen, Installer und Live-System anpassen.
   Andere: greetd mit eigener Oberfläche (reines Wayland, eigenes Design möglich, aber ein selbst gepflegtes
-  Anmeldeprogramm), GDM (zieht GNOME nach, kein eigenes Design). **Entscheidung bei Mike, steht aus.**
+  Anmeldeprogramm), GDM (zieht GNOME nach, kein eigenes Design).
+  **Mike (18.12.): „Die Oberfläche sieht ok aus“, Umsetzung prüfen.** Geprüft und als Bericht mit Umbauplan in
+  vier Stufen abgelegt: [ANMELDUNG-2026-12-18.md](berichte/ANMELDUNG-2026-12-18.md). Kurz: Textkonsole und
+  zurück klappt beim Plasma Login Manager (Lauf 50246526583); der Zielzustand ohne SDDM und ohne X-Server mit
+  eigenem Hintergrund und automatischer Anmeldung läuft (Lauf 50250086536). Einstellungen in
+  `/etc/plasmalogin.conf`. **Gebaut ist nichts; als Nächstes Stufe 0 (Mike probiert am eigenen Rechner), dann
+  entscheidet er über Stufe 1.**
 - **Wunsch von Mike (17.12., abends), nur geprüft, nicht gebaut: Flatpak-Dateien wie AppImages einrichten** – über
   dieselbe Eingabe; trägt ein Projekt beides, soll man wählen können. Befund aus zwei Proben (Läufe 50147551394 und
   50148415547, Flatpak 1.18.6, Datei von RustDesk):

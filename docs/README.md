@@ -36,6 +36,7 @@ nachgeführt – was daraus heute gilt, steht in den Dokumenten oben.
 
 | Bericht | Inhalt |
 |---|---|
+| [ANMELDUNG-2026-12-18.md](berichte/ANMELDUNG-2026-12-18.md) | Anmeldebildschirm: X-Server-Fehler bei Arch, SDDM unter Wayland, Prüfung des Plasma Login Managers und Umbauplan in vier Stufen (nichts gebaut) |
 | [PAKETE-2026-12-17.md](berichte/PAKETE-2026-12-17.md) | was MikOS installiert und woran es hängt (Anlass: tesseract); Kandidaten zum Weglassen und was davon umgesetzt ist |
 | [REVIEW-2026-12-17.md](berichte/REVIEW-2026-12-17.md) | Durchsicht des ganzen Projekts nach allen Umbauten: Befunde, was behoben ist, was offen bleibt; neue Einstiegsseiten |
 | [FINDINGS-2026-12-17.md](berichte/FINDINGS-2026-12-17.md) | ergänzende Quellcode-Findings und FIRMWARE-001, Stand je Finding; Nachtrag Flatpak-Updates (0.35.3) |
