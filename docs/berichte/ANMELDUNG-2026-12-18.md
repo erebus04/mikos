@@ -4,8 +4,11 @@ Anlass: Am 17.12.2026 brachte Arch `xorg-server 26.1.0-1` ohne passenden Eingabe
 (SDDM unter X11) nahm bei Mike weder Maus noch Tastatur an. Am 18.12. wurde SDDM auf Wayland gestellt
 (`mikos-sddm 2.r20-1`), dabei zeigte sich ein Mangel. Mike fragte nach einem Login-Manager, der nur auf Wayland
 aufsetzt, fand die Oberfläche des Plasma Login Managers in Ordnung und bat um eine Prüfung der Umsetzung.
-Dieser Bericht hält fest, was geprüft wurde, und schlägt einen Umbau in Stufen vor. **Gebaut ist davon nichts;
-die Entscheidung liegt bei Mike.**
+Dieser Bericht hält fest, was geprüft wurde, und schlägt einen Umbau in Stufen vor.
+
+**Nachtrag, 18.12.2026, 09:00:** Mike hat Stufe 0 an seinem Rechner für gut befunden und den Umbau freigegeben –
+ohne Rücksicht auf bestehende Installationen, alles umbauen und aufräumen. Umgesetzt am selben Tag; was daraus
+wurde, steht am Ende unter „Umsetzung“.
 
 ## Was geprüft wurde
 
@@ -96,6 +99,33 @@ das Update ohne Rückfrage durchläuft); `mikos-desktop` verlangt es nicht mehr.
 `xf86-input-libinput` sind danach verwaist und lassen sich in MikOS Cockpit entfernen. Dokumente (README, VORGABEN,
 SICHERHEIT, LIZENZEN, Checkliste), `test-repo.sh`. Erst, wenn Stufe 0 bis 2 am Rechner bestätigt sind – bis dahin
 bleibt SDDM als Rückweg installiert.
+
+## Umsetzung (18.12.2026)
+
+Die Stufen 1 bis 3 in einem Zug, ohne Übergang für bestehende Installationen (so entschieden):
+
+- **Einrichtung:** `mikos-apply --anmeldung` (statt `--sddm`) schaltet `plasmalogin.service` ein; `firstboot` und
+  `installer-setup` rufen es so auf. Der Installer installiert `sddm` nicht mehr.
+- **Werkzeug:** `system/anmeldung-hintergrund` mit Polkit-Regel `org.mikos.anmeldung-hintergrund`, im Paket
+  `mikos-settings`. Vorgaben `LOGIN_MANAGER`, `LOGIN_CONFIG`, `LOGIN_BACKGROUND_*`.
+- **MikOS Cockpit 0.39.0:** Wallpaper › „Für die Anmeldung übernehmen“ auf dem neuen Weg; statt des Größenreglers
+  der Knopf „Anmeldebildschirm einstellen“ (öffnet das Modul der Systemeinstellungen).
+- **Entfernt:** Paket `mikos-sddm`, `branding/sddm`; `mikos-desktop` verlangt es nicht mehr.
+- **Live-System:** `plasma-login-manager` statt `sddm` und `xorg-server`, automatische Anmeldung über
+  `etc/plasmalogin.conf`. Wirksam mit dem nächsten ISO; bis dahin ungeprüft.
+- **Abweichung vom Plan:** kein Nachfolgepaket für `mikos-sddm` und kein Knopf zum Umstellen in MikOS Cockpit –
+  beides hätte nur bestehenden Installationen gedient. Wer von einem älteren Stand kommt:
+  `sudo mikos-apply --anmeldung`, danach `sudo pacman -Rns mikos-sddm sddm xorg-server xf86-input-libinput`.
+
+Geprüft: Paketbau 50267723293 – die Prüfung der Paketquelle verlangt, dass `mikos-desktop` weder `sddm` noch
+`xorg-server` nachzieht, und lässt das Werkzeug laufen; zwei frische Installationen (unverschlüsselt und
+verschlüsselt, je mit Start aus einem Snapshot): Plasma Login Manager eingeschaltet, kein SDDM und kein X-Server im
+Abbild, anmelden über die Tastatur, abmelden, zweite Anmeldung. Die Desktop-Probe steht in [STAND.md](../STAND.md).
+
+Dabei gefunden und behoben, ohne Bezug zum Anmeldebildschirm: Die Start-Probe des Paketbaus fuhr beide
+Installationen nacheinander im selben Container; die zweite scheiterte dort an Resten der ersten (zuletzt lieferte
+`lsblk` im Installer nichts mehr). Seit dem 18.12. läuft jede in einem eigenen Container. Die Ursache im Einzelnen
+ist nicht untersucht.
 
 ## Proben und Läufe
 

@@ -247,8 +247,23 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
     Werkzeug laufen; „Installation prüfen“ fährt den Plasma Login Manager als Normalfall (Auswahl `anmeldung`:
     `hintergrund`).
   - Kein Übergang für bestehende Installationen (so entschieden): Wer von einem älteren Stand kommt, schaltet mit
-    `sudo mikos-apply --anmeldung` um; `sddm`, `mikos-sddm` und `xorg-server` bleiben dort als verwaiste Pakete
-    liegen, bis sie entfernt werden.
+    `sudo mikos-apply --anmeldung` um und räumt mit `sudo pacman -Rns mikos-sddm sddm xorg-server
+    xf86-input-libinput` auf.
+  - **Veröffentlicht (Paketbau 50267723293):** `mikos-cockpit 0.39.0.r157-1`, `mikos-settings 2.r77-1`,
+    `mikos-desktop 2.r23-1`; `mikos-sddm` steht nicht mehr in der Paketdatenbank.
+  - **Geprüft:** Prüfung der Paketquelle (kein `sddm`, kein `xorg-server` unter den Abhängigkeiten von
+    `mikos-desktop`; das Werkzeug läuft als root mit den echten Pfaden); zwei frische Installationen,
+    unverschlüsselt und verschlüsselt, je mit Start aus einem Snapshot (anmelden über die Tastatur, abmelden,
+    zweite Anmeldung); Desktop-Probe 50272128760 mit `anmeldung=hintergrund`: automatische Anmeldung über
+    `/etc/plasmalogin.conf`, die Seite Wallpaper zeigt „Anmeldebildschirm: eigenes Bild“ mit den Knöpfen „Für die
+    Anmeldung übernehmen“, „Vorgabe“ und „Anmeldebildschirm einstellen“, und nach dem Abmelden zeigt der
+    Anmeldebildschirm das Bild, das das Werkzeug eingetragen hat.
+  - **Nicht geprüft:** das Live-System (erst mit dem nächsten ISO); die Knöpfe der Seite Wallpaper wirklich
+    gedrückt (Passwortabfrage, Öffnen der Systemeinstellungen – im Paketbau nur mit Attrappen); echte Hardware:
+    Größe auf dem großen Monitor, mehrere Bildschirme, Fingerabdruck, Bildschirmtastatur.
+  - **Nebenbei:** Die Start-Probe des Paketbaus fuhr beide Installationen im selben Container; die zweite
+    scheiterte an Resten der ersten (Läufe 50258821454, 50262809965). Jetzt je ein eigener Container. Die Ursache
+    im Einzelnen (zuletzt lieferte `lsblk` im Installer nichts) ist nicht untersucht.
 - **Wunsch von Mike (17.12., abends), nur geprüft, nicht gebaut: Flatpak-Dateien wie AppImages einrichten** – über
   dieselbe Eingabe; trägt ein Projekt beides, soll man wählen können. Befund aus zwei Proben (Läufe 50147551394 und
   50148415547, Flatpak 1.18.6, Datei von RustDesk):
