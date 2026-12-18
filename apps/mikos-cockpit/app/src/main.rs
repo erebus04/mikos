@@ -41,6 +41,7 @@ Aufruf: mikos-cockpit [Option]
   --print         Übersicht als Text ausgeben
   --report        Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht)
   --system        Kernel, Hardware und Treiber, Aufräumen, Stand der Updates ausgeben (nur lesend)
+  --zustand       Platten, Dateisystem, Platz, gescheiterte Dienste, Sicherung, Ruhezustand ausgeben (nur lesend)
   --hardware-fehlt
                   die Kennungen der Hardware-Regeln ausgeben, bei denen etwas fehlt (eine Zeile;
                   leer, wenn nichts fehlt) – für „system-aendern hardware-einrichten“
@@ -349,6 +350,29 @@ fn main() {
         let state = mikos_cockpit_core::system::read(&mut mikos_cockpit_core::run::SystemRunner, &mikos_cockpit_core::system::Places::system(), &tools);
         println!("{}", state.text(now));
         return;
+    }
+
+    if has("--zustand") {
+        use mikos_cockpit_core::system::Places;
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let places = Places::system();
+        let health = mikos_cockpit_core::health::read(&mut mikos_cockpit_core::run::SystemRunner, &places, &mikos_cockpit_core::system::esp_path(&places), &Env::from_system().config_home, now);
+        println!("{}", health.text());
+        let sleep = mikos_cockpit_core::hibernate::state(&places);
+        println!(
+            "Ruhezustand:     {}",
+            match sleep.state.as_str() {
+                "an" => "eingerichtet".to_string(),
+                "aus" => format!("nicht eingerichtet (ließe sich einrichten, Auslagerungsdatei {} GiB)", sleep.ram_gib),
+                _ => sleep.note.clone(),
+            }
+        );
+        // Rückgabewert: 0 in Ordnung, 1 Hinweise, 2 Handeln nötig
+        std::process::exit(match health.level.as_str() {
+            "bad" => 2,
+            "warn" => 1,
+            _ => 0,
+        });
     }
 
     if has("--firmware") {

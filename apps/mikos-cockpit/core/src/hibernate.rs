@@ -51,8 +51,7 @@ pub fn ram_gib(meminfo: &str) -> u64 {
 pub fn systemd_initramfs(conf: &str) -> bool {
     conf.lines()
         .map(str::trim)
-        .filter(|l| l.starts_with("HOOKS=("))
-        .next_back()
+        .rfind(|l| l.starts_with("HOOKS=("))
         .is_some_and(|l| l.trim_start_matches("HOOKS=(").trim_end_matches(')').split_whitespace().any(|h| h == "systemd"))
 }
 
@@ -84,10 +83,7 @@ pub fn state(places: &Places) -> Hibernate {
         h.note = format!("Es gibt schon eine Auslagerung auf der Platte ({name}), die nicht über MikOS Cockpit eingerichtet ist – daran ändert die Seite nichts.");
         return h;
     }
-    let reason = if !read(places, "/proc/mounts").lines().any(|l| {
-        let mut parts = l.split_whitespace();
-        matches!((parts.next(), parts.next(), parts.next()), (Some(_), Some("/"), Some("btrfs")))
-    }) {
+    let reason = if !crate::system::root_is_btrfs(places) {
         "Das System liegt nicht auf Btrfs – dafür ist das Einrichten nicht vorgesehen."
     } else if !places.at("/sys/firmware/efi/efivars").is_dir() {
         "Der Rechner ist nicht über UEFI gestartet – ohne die UEFI-Variable findet der Start das Abbild nicht."

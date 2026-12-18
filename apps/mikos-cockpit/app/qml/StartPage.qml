@@ -32,6 +32,8 @@ Kirigami.ScrollablePage {
     readonly property var noticed: !checked && loaded ? sys.noticed : null
     readonly property int pendingShown: pending >= 0 ? pending : noticed ? noticed.system + noticed.flatpak : -1
     readonly property string noticedTime: noticed ? new Date(noticed.when * 1000).toLocaleTimeString(Qt.locale("de_DE"), "HH:mm") : ""
+    // Zustand (Platten, Dateisystem, Platz, Dienste) und Sicherung – kommen kurz nach dem Stand; null: noch nicht gelesen
+    readonly property var health: sys !== null && sys.backend.healthJson.length > 0 ? sys.health : null
     // seit dem Start aktualisiert und erst nach einem Neustart neu (ohne den Kernel, der hat seinen eigenen Hinweis)
     readonly property var restartFor: loaded ? (sys.followup?.restart ?? []) : []
     readonly property int issues: notes.length + hardwareMissing.length + (kernels.reboot || restartFor.length > 0 ? 1 : 0)
@@ -339,7 +341,8 @@ Kirigami.ScrollablePage {
         // --- Zustand in sechs Kacheln -----------------------------------------------------------
         GridLayout {
             Layout.fillWidth: true
-            columns: page.width >= Kirigami.Units.gridUnit * 44 ? 3 : 2
+            // acht Kacheln: vier nebeneinander, wo der Platz reicht – sonst zwei
+            columns: page.width >= Kirigami.Units.gridUnit * 48 ? 4 : 2
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true
@@ -358,6 +361,18 @@ Kirigami.ScrollablePage {
                 level: !page.loaded ? 2 : page.issues === 0 ? 0 : 1
                 main: "system"
                 sub: page.kernels.reboot ? "kernel" : page.restartFor.length > 0 ? "updates" : page.hardwareMissing.length > 0 ? "hardware" : "kernel"
+            }
+            Tile {
+                label: "Zustand"
+                iconName: "emblem-ok-symbolic"
+                value: page.health === null ? "…" : page.health.summary
+                detail: page.health === null ? "Platten, Dateisystem, Platz, Dienste"
+                      : page.health.findings.length > 0 ? page.health.findings[0]
+                      : page.health.disks.length === 1 ? "1 Platte, Dateisystem und Dienste ohne Befund"
+                      : page.health.disks.length + " Platten, Dateisystem und Dienste ohne Befund"
+                level: page.health === null ? 2 : page.health.level === "ok" ? 0 : 1
+                main: "system"
+                sub: "zustand"
             }
             Tile {
                 label: "Updates"
@@ -410,6 +425,17 @@ Kirigami.ScrollablePage {
                 level: !page.loaded ? 2 : page.cleanup.orphans.length === 0 ? 0 : 1
                 main: "system"
                 sub: "cleanup"
+            }
+            Tile {
+                label: "Sicherung"
+                iconName: "document-save-symbolic"
+                value: page.health === null ? "…" : !page.health.backup.available ? "Nicht verfügbar"
+                     : page.health.backup.level === "ok" ? "Aktuell" : page.health.backup.level === "warn" ? "Überfällig" : "Nicht eingerichtet"
+                detail: page.health === null ? "eigene Daten auf einen anderen Datenträger"
+                      : !page.health.backup.available ? "Kup ist nicht installiert" : page.health.backup.summary
+                level: page.health === null ? 2 : page.health.backup.level === "ok" ? 0 : page.health.backup.level === "warn" ? 1 : 2
+                main: "system"
+                sub: "zustand"
             }
             Tile {
                 label: "Firewall"

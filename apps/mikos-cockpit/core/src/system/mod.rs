@@ -410,6 +410,9 @@ pub struct Abilities {
     pub flatpak: bool,
     /// `fwupdmgr` ist da – Firmware-Updates lassen sich suchen und einspielen (seit 0.35).
     pub firmware: bool,
+    /// Der Prüflauf von Btrfs lässt sich hier starten und einplanen: Das System liegt auf Btrfs, und
+    /// btrfs-progs bringt Dienst und Zeitplan mit (seit 0.41).
+    pub scrub: bool,
 }
 
 /// Die beiden Werkzeuge, die über pkexec laufen. Sie gehören zum Paket mikos-cockpit;
@@ -526,6 +529,7 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
         paccache: places.at("/usr/bin/paccache").is_file(),
         flatpak: places.at("/usr/bin/flatpak").is_file(),
         firmware: crate::firmware::available(places),
+        scrub: places.at("/usr/lib/systemd/system/btrfs-scrub@.timer").is_file() && root_is_btrfs(places),
     };
     let boot = read_boot(runner, places, tools);
     let mut cleanup = cleanup;
@@ -543,6 +547,23 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, firewall, followup, hibernate, notes, can, installed };
     offers(&mut state);
     state
+}
+
+/// Liegt das System (`/`) auf Btrfs? Aus `/proc/mounts`.
+pub(crate) fn root_is_btrfs(places: &Places) -> bool {
+    std::fs::read_to_string(places.at("/proc/mounts")).unwrap_or_default().lines().any(|l| {
+        let mut parts = l.split_whitespace();
+        matches!((parts.next(), parts.next(), parts.next()), (Some(_), Some("/"), Some("btrfs")))
+    })
+}
+
+/// Wo die EFI-Partition eingehängt ist: `ESP_PATH` aus `/etc/default/limine`, sonst `/boot` (so richtet MikOS es ein).
+pub fn esp_path(places: &Places) -> String {
+    std::fs::read_to_string(places.at("/etc/default/limine"))
+        .ok()
+        .and_then(|t| limine_setting(&t, "ESP_PATH"))
+        .filter(|p| p.starts_with('/') && p.len() <= 64 && p.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-' | b'.')))
+        .unwrap_or_else(|| "/boot".to_string())
 }
 
 /// Was sich ändern ließe – nach den Regeln der Seite (docs/STAND.md): nur die Kernel aus
@@ -2086,6 +2107,54 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
     }
 
     #[test]
+    fn prueflauf_und_ruhezustand_nur_wo_sie_gehen() {
+        let (root, state, tools) = sample("pruefung", "");
+        // ohne Btrfs: weder Prüflauf noch Ruhezustand
+        assert!(!state.can.scrub);
+        assert!(plan(&state, "pruefung-starten", &[]).unwrap_err().contains("nicht auf Btrfs"));
+        assert!(plan(&state, "ruhezustand", &["an".into()]).unwrap_err().contains("nicht auf Btrfs"));
+        // MikOS ab Werk: Btrfs, UEFI, Initramfs mit systemd, btrfs-progs
+        write(&root, "proc/mounts", "/dev/vda2 / btrfs rw,noatime 0 0\n");
+        write(&root, "usr/lib/systemd/system/btrfs-scrub@.timer", "");
+        write(&root, "proc/meminfo", "MemTotal:       16303412 kB\n");
+        write(&root, "proc/swaps", "Filename Type Size Used Priority\n/dev/zram0 partition 8151704 0 100\n");
+        write(&root, "sys/power/state", "freeze mem disk\n");
+        write(&root, "etc/mkinitcpio.conf", "HOOKS=(base systemd block filesystems)\n");
+        fs::create_dir_all(root.join("sys/firmware/efi/efivars")).unwrap();
+        let places = Places::under(&root);
+        let mut runner = Scripted::default().answer("pacman -Q", 0, "linux 6.18.1-2\n");
+        let state = read(&mut runner, &places, &tools);
+        assert!(state.can.scrub);
+        let p = plan(&state, "pruefung-timer", &["an".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.confirm.as_str(), p.args.as_slice()), ("Dateisystem monatlich prüfen?", "Einschalten", &["pruefung-timer".to_string(), "an".to_string()][..]));
+        assert_eq!(plan(&state, "pruefung-timer", &["aus".into()]).unwrap().title, "Monatliche Prüfung ausschalten?");
+        assert_eq!(plan(&state, "pruefung-timer", &["vielleicht".into()]).unwrap_err(), "an oder aus?");
+        let p = plan(&state, "pruefung-starten", &[]).unwrap();
+        assert!(p.args == ["pruefung-starten"] && p.note.contains("Geändert wird nichts"));
+        // Ruhezustand: einrichtbar, die Rückfrage nennt die Größe
+        assert_eq!((state.hibernate.state.as_str(), state.hibernate.ram_gib), ("aus", 16));
+        let p = plan(&state, "ruhezustand", &["an".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("Ruhezustand einrichten?", &["ruhezustand".to_string(), "an".to_string()][..]));
+        assert_eq!(p.lines[0], "Auslagerungsdatei /swap/swapfile anlegen: 16 GiB, so groß wie der Arbeitsspeicher");
+        assert!(p.note.contains("Gebraucht werden 16 GiB und 10 GiB Luft") && p.note.contains("Snapshot"));
+        assert_eq!(plan(&state, "ruhezustand", &["aus".into()]).unwrap_err(), "Der Ruhezustand ist nicht eingerichtet.");
+        assert_eq!(plan(&state, "ruhezustand", &["vielleicht".into()]).unwrap_err(), "an oder aus?");
+        // eingerichtet: Entfernen nennt, was frei wird
+        write(&root, "etc/fstab", "UUID=x / btrfs rw 0 0\n# >>> MikOS Cockpit: Ruhezustand (Auslagerungsdatei) – entfernen über MikOS Cockpit (System › Hardware)\n/swap/swapfile none swap defaults,pri=1 0 0\n# <<< MikOS Cockpit: Ruhezustand\n");
+        write(&root, "proc/swaps", "Filename Type Size Used Priority\n/dev/zram0 partition 8151704 0 100\n/swap/swapfile file 16777212 0 1\n");
+        let state = read(&mut runner, &places, &tools);
+        let p = plan(&state, "ruhezustand", &["aus".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.lines[0].as_str()), ("Ruhezustand wieder entfernen?", "Auslagerungsdatei /swap/swapfile löschen (16,0 GiB werden frei)"));
+        assert_eq!(plan(&state, "ruhezustand", &["an".into()]).unwrap_err(), "Der Ruhezustand ist schon eingerichtet.");
+        // dieselben Befehle kennt das Werkzeug
+        let tool = include_str!("../../../helper/system-aendern");
+        for command in ["pruefung-timer)", "pruefung-starten)", "ruhezustand)", "bootmenue-wartezeit)", "bootmenue-snapshots)", "vorlage-verwerfen)", "vorlage-uebernehmen)", "dienste-neustarten)"] {
+            assert!(tool.contains(&format!("\n  {command}")), "{command} fehlt im Werkzeug");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn neustart_in_die_firmware_ohne_werkzeug() {
         let mut lines = Vec::new();
         let mut runner = Scripted::default().answer("systemctl reboot --firmware-setup", 0, "");
@@ -2126,7 +2195,7 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         // vulkan-radeon fehlt: die Hardware-Regel bietet Einrichten an
         assert_eq!(state.hardware.missing(), ["firmware", "grafik-amd"]);
         let json = state.to_json();
-        assert!(json.contains("\"can\":{\"change\":true,\"paccache\":true,\"flatpak\":false,\"firmware\":false}") && !json.contains("installed\":{"), "{json}");
+        assert!(json.contains("\"can\":{\"change\":true,\"paccache\":true,\"flatpak\":false,\"firmware\":false,\"scrub\":false}") && !json.contains("installed\":{"), "{json}");
         let _ = fs::remove_dir_all(&root);
 
         // nur ein Kernel: Er bleibt, LTS wird angeboten; die Intel-Grafikpakete fehlen

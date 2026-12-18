@@ -372,6 +372,7 @@ Kirigami.ApplicationWindow {
             { id: "appimages", text: "AppImages" }
         ],
         "system": [
+            { id: "zustand", text: "Zustand" },
             { id: "kernel", text: "Kernel & Start" },
             { id: "hardware", text: "Hardware" },
             { id: "updates", text: "Updates" },
@@ -920,6 +921,7 @@ Kirigami.ApplicationWindow {
                     root.studio.report("Selbsttest Neuigkeiten: " + current.selfTestNews())
                     root.studio.report("Selbsttest Ampel: " + current.selfTestAmpel())
                     root.studio.report("Selbsttest Nacharbeiten: " + current.selfTestFollowup())
+                    root.studio.report("Selbsttest Zustand: " + current.selfTestHealth())
                     current.backend.markNewsSeen()
                     root.studio.report("Selbsttest Neuigkeiten gelesen: noch ungelesen " + current.newsFresh.length)
                     root.studio.report("Selbsttest Rückfragen: " + current.selfTestPlans())

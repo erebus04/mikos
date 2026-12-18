@@ -38,6 +38,8 @@
 #   system-aendern bootmenue-wartezeit SEKUNDEN   Wartezeit des Bootmenüs (timeout in limine.conf): 1, 2, 3, 5, 8, 10, 15 oder 30
 #   system-aendern bootmenue-snapshots ANZAHL     so viele Snapshots höchstens im Bootmenü (3 bis 10; MAX_SNAPSHOT_ENTRIES
 #                                                 von limine-snapper-sync), danach das Bootmenü abgleichen
+#   system-aendern pruefung-timer an|aus          Btrfs monatlich prüfen lassen (btrfs-scrub@-.timer) – oder nicht mehr
+#   system-aendern pruefung-starten               den Prüflauf von Btrfs jetzt im Hintergrund starten (scrub, ändert nichts)
 #   system-aendern ruhezustand an|aus             Ruhezustand einrichten: Auslagerungsdatei in der Größe des Arbeitsspeichers
 #                                                 in einem eigenen Btrfs-Subvolume (@swap, unter /swap) – oder wieder entfernen
 #   system-aendern vorlage-verwerfen PFAD         abgelegte Einstellungsdatei unter /etc (.pacnew, .pacsave) entfernen;
@@ -1226,6 +1228,31 @@ pacman_syu() {
 }
 # <<< pacman-syu
 
+# --- Prüflauf des Dateisystems (seit 0.41) -----------------------------------------------------------
+# Btrfs liest dabei alle Daten und vergleicht sie mit ihren Prüfsummen (scrub). Dienst und Zeitplan bringt
+# btrfs-progs mit; „-“ steht in ihrem Namen für das Dateisystem unter /.
+pruefung_moeglich() {
+  [[ -f /usr/lib/systemd/system/btrfs-scrub@.timer && -f /usr/lib/systemd/system/btrfs-scrub@.service ]] \
+    || fail "Dienst und Zeitplan für den Prüflauf fehlen (Paket btrfs-progs)."
+  [[ $(findmnt -no FSTYPE /) == btrfs ]] || fail "Das System liegt nicht auf Btrfs – den Prüflauf gibt es hier nicht."
+}
+
+pruefung_timer() {
+  pruefung_moeglich
+  case ${1:-} in
+    an) systemctl enable --now 'btrfs-scrub@-.timer'; echo "Monatliche Prüfung: eingeschaltet" ;;
+    aus) systemctl disable --now 'btrfs-scrub@-.timer'; echo "Monatliche Prüfung: ausgeschaltet" ;;
+    *) fail "pruefung-timer an|aus" ;;
+  esac
+}
+
+pruefung_starten() {
+  pruefung_moeglich
+  # nicht warten: Der Lauf dauert, und sein Ergebnis steht danach im Journal
+  systemctl start --no-block 'btrfs-scrub@-.service'
+  echo "Der Prüflauf ist gestartet (btrfs-scrub@-.service)."
+}
+
 # --- Ruhezustand (seit 0.41) ------------------------------------------------------------------------
 # Der Ruhezustand schreibt den Arbeitsspeicher auf die Platte und schaltet aus. MikOS lagert sonst nur in den
 # Arbeitsspeicher aus (zram) – dorthin lässt sich nichts schreiben, was das Ausschalten überlebt. Eingerichtet wird
@@ -1484,6 +1511,8 @@ case $command in
   bootmenue-eintragen) (( $# == 1 )) || fail "bootmenue-eintragen standard|lts|lqx"; bootmenue_eintragen "$1" ;;
   bootmenue-wartezeit) (( $# == 1 )) || fail "bootmenue-wartezeit SEKUNDEN"; bootmenue_wartezeit "$1" ;;
   bootmenue-snapshots) (( $# == 1 )) || fail "bootmenue-snapshots ANZAHL"; bootmenue_snapshots "$1" ;;
+  pruefung-timer) (( $# == 1 )) || fail "pruefung-timer an|aus"; pruefung_timer "$1" ;;
+  pruefung-starten) (( $# == 0 )) || fail "pruefung-starten nimmt keine Argumente."; pruefung_starten ;;
   ruhezustand) (( $# == 1 )) || fail "ruhezustand an|aus"; ruhezustand "$1" ;;
   vorlage-verwerfen) (( $# == 1 )) || fail "vorlage-verwerfen PFAD"; vorlage_verwerfen "$1" ;;
   vorlage-uebernehmen) (( $# == 1 )) || fail "vorlage-uebernehmen PFAD"; vorlage_uebernehmen "$1" ;;

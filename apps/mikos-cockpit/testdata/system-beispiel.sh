@@ -128,6 +128,26 @@ printf 'name=probe\nfarbe=rot\n' > "$root/etc/beispiel.conf.pacnew"
 printf 'Server = https://example.invalid/$repo/os/$arch\n' > "$root/etc/pacman.d/mirrorlist"
 printf '#Server = https://example.invalid/neu/$repo/os/$arch\n' > "$root/etc/pacman.d/mirrorlist.pacnew"
 
+# Zustand, Start-Einstellungen und Ruhezustand (seit 0.41): ein System wie MikOS ab Werk – Btrfs, über UEFI gestartet,
+# Initramfs mit systemd, nur Auslagerung in den Arbeitsspeicher –, ein Dateisystem ohne gezählte Fehler, Kup und
+# limine-snapper-sync installiert. Die Attrappen weiter unten liefern dazu eine SATA-Platte ohne Befund, die
+# Belegung und einen gescheiterten Dienst.
+btrfs_uuid=11111111-2222-3333-4444-555555555555
+install -d "$root/sys/fs/btrfs/$btrfs_uuid/devinfo/1" "$root/sys/firmware/efi/efivars" "$root/sys/power" "$root/usr/lib/systemd/system" "$root/usr/bin"
+printf 'write_errs 0\nread_errs 0\nflush_errs 0\ncorruption_errs 0\ngeneration_errs 0\n' > "$root/sys/fs/btrfs/$btrfs_uuid/devinfo/1/error_stats"
+printf '/dev/nvme0n1p2 / btrfs rw,noatime 0 0\n/dev/nvme0n1p1 /boot vfat rw 0 0\n' > "$root/proc/mounts"
+printf 'MemTotal:       16303412 kB\n' > "$root/proc/meminfo"
+printf 'Filename Type Size Used Priority\n/dev/zram0 partition 8151704 0 100\n' > "$root/proc/swaps"
+printf 'freeze mem disk\n' > "$root/sys/power/state"
+printf 'HOOKS=(base systemd plymouth microcode modconf kms keyboard sd-vconsole block filesystems fsck)\n' > "$root/etc/mkinitcpio.conf"
+# OsIndicationsSupported: vier Bytes Merkmale, dann der Wert – das unterste Bit heißt „kann in die Einstellungen starten“
+printf '\006\000\000\000\001\000\000\000\000\000\000\000' > "$root/sys/firmware/efi/efivars/OsIndicationsSupported-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+: > "$root/usr/lib/systemd/system/btrfs-scrub@.timer"
+: > "$root/usr/lib/systemd/system/btrfs-scrub@.service"
+: > "$root/usr/bin/limine-snapper-sync"
+: > "$root/usr/bin/kup-daemon"
+printf 'LIMIT_USAGE_PERCENT=85\nMAX_SNAPSHOT_ENTRIES=5\n' > "$root/etc/limine-snapper-sync.conf"
+
 # Ein nachgestelltes Live-System des ISO (seit 0.38, Seite „Installieren“): archiso hängt sein Medium unter
 # /run/archiso ein, der Rechner ist über UEFI gestartet, und unter dem festen Pfad liegt der Installer – hier
 # eine Attrappe. Sie nennt zwei Platten (eine zu klein) und spielt einen Lauf ab: die Schritte des echten
@@ -212,7 +232,12 @@ usb 1-4:1.0 bInterfaceClass=03
 
 cat > "$stubs/systemctl" <<'STUB'
 #!/bin/sh
-# nur „systemctl show“ für die Drucker-Seite: Druckdienst bereit (startet bei Bedarf), Druckersuche an
+# Zustand (seit 0.41): ein gescheiterter Dienst des Systems, keiner des Benutzers
+case "$*" in
+  "list-units --failed"*) echo '[{"unit":"probe-dienst.service","load":"loaded","active":"failed","sub":"failed","description":"Probe-Dienst"}]'; exit 0 ;;
+  "--user list-units --failed"*) echo '[]'; exit 0 ;;
+esac
+# sonst nur „systemctl show“ für die Drucker-Seite: Druckdienst bereit (startet bei Bedarf), Druckersuche an
 [ "$1" = show ] || exit 0
 printf 'Id=cups.socket\nLoadState=loaded\nActiveState=active\nUnitFileState=enabled\n\n'
 printf 'Id=cups.service\nLoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\n\n'
@@ -220,6 +245,36 @@ printf 'Id=avahi-daemon.service\nLoadState=loaded\nActiveState=active\nUnitFileS
 # für die Hardware-Regeln (Seite System): Bluetooth ist aus
 printf 'Id=bluetooth.service\nLoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\n'
 STUB
+# Zustand (seit 0.41): UDisks nennt eine SATA-Platte, die sich selbst für gesund hält; df die Belegung von System
+# und EFI-Partition (60 GiB von 100 frei, 0,7 GiB von 2 frei)
+cat > "$stubs/udisksctl" <<'STUB'
+#!/bin/sh
+[ "$1" = dump ] || exit 1
+cat <<'DUMP'
+/org/freedesktop/UDisks2/drives/Samsung_SSD_870_S5Y1NX0R123456:
+  org.freedesktop.UDisks2.Drive:
+    ConnectionBus:              
+    MediaRemovable:             false
+    Model:                      Samsung SSD 870
+    Optical:                    false
+    Removable:                  false
+    Size:                       500107862016
+  org.freedesktop.UDisks2.Drive.Ata:
+    SmartEnabled:                               true
+    SmartFailing:                               false
+    SmartNumAttributesFailing:                  0
+    SmartNumBadSectors:                         0
+    SmartPowerOnSeconds:                        3600000
+    SmartSupported:                             true
+    SmartTemperature:                           305.15
+    SmartUpdated:                               1797613570
+DUMP
+STUB
+cat > "$stubs/df" <<'STUB'
+#!/bin/sh
+printf '   1B-blocks        Used        Avail Mounted on\n107374182400 42949672960  64424509440 /\n  2147483648  1395864371    751619277 /boot\n'
+STUB
+chmod 755 "$stubs/udisksctl" "$stubs/df"
 cat > "$stubs/journalctl" <<'STUB'
 #!/bin/sh
 # nur das Kernel-Protokoll dieses Starts (Seite System, Firmware)

@@ -767,6 +767,47 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 args: Vec::new(),
             })
         }
+        "pruefung-timer" | "pruefung-starten" => {
+            if !state.can.scrub {
+                return Err("Den Prüflauf gibt es hier nicht: Das System liegt nicht auf Btrfs, oder btrfs-progs fehlt.".into());
+            }
+            if kind == "pruefung-starten" {
+                return Ok(Plan {
+                    title: "Dateisystem jetzt prüfen?".into(),
+                    lines: vec!["Btrfs liest alle Daten des Systems und vergleicht sie mit ihren Prüfsummen (scrub).".into()],
+                    note: "Der Lauf arbeitet im Hintergrund mit niedriger Priorität und dauert je nach Platte und Belegung Minuten bis Stunden; der Rechner \
+                           bleibt benutzbar. Geändert wird nichts – findet er beschädigte Daten, stehen sie danach unter System › Zustand. Am Notebook \
+                           besser am Netzteil."
+                        .into(),
+                    confirm: "Prüfen".into(),
+                    done: "Der Prüflauf ist gestartet – das Ergebnis steht nach seinem Ende unter System › Zustand.".into(),
+                    args: vec!["pruefung-starten".into()],
+                });
+            }
+            let on = match one() {
+                "an" => true,
+                "aus" => false,
+                _ => return Err("an oder aus?".into()),
+            };
+            Ok(Plan {
+                title: if on { "Dateisystem monatlich prüfen?".into() } else { "Monatliche Prüfung ausschalten?".into() },
+                lines: vec![if on {
+                    "btrfs-scrub@-.timer: einmal im Monat liest Btrfs alle Daten und vergleicht sie mit ihren Prüfsummen.".into()
+                } else {
+                    "btrfs-scrub@-.timer wird ausgeschaltet; beschädigte Daten fallen dann erst auf, wenn sie gelesen werden.".into()
+                }],
+                note: if on {
+                    "Der Lauf arbeitet im Hintergrund mit niedriger Priorität. War der Rechner zur geplanten Zeit aus, holt er ihn nach dem nächsten Start nach. \
+                     Rückgängig machen geht mit demselben Schalter."
+                        .into()
+                } else {
+                    "Rückgängig machen geht mit demselben Schalter.".into()
+                },
+                confirm: if on { "Einschalten".into() } else { "Ausschalten".into() },
+                done: if on { "Das Dateisystem wird jetzt monatlich geprüft.".into() } else { "Die monatliche Prüfung ist ausgeschaltet.".into() },
+                args: vec!["pruefung-timer".into(), one().to_string()],
+            })
+        }
         "ruhezustand" => {
             let h = &state.hibernate;
             match (one(), h.state.as_str()) {

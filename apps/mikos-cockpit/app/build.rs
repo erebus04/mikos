@@ -31,6 +31,8 @@ fn main() {
             "qml/SysItemBlock.qml",
             "qml/SysLine.qml",
             "qml/SystemUpdates.qml",
+            "qml/SystemHealth.qml",
+            "qml/SystemSleep.qml",
             "qml/SystemKernel.qml",
             "qml/SystemDrivers.qml",
             "qml/SystemPower.qml",

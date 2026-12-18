@@ -29,7 +29,7 @@ Kirigami.ScrollablePage {
     readonly property var drivers: info.drivers ?? ({ gpus: [], unbound: [], nvidiaMissing: [], nvidiaFix: [] })
     readonly property var hardware: info.hardware ?? ({ rules: false, items: [], wifi: [], bluetooth: [], firmwareMissing: [], journal: false })
     readonly property var hardwareMissing: hardware.items.filter(i => !i.ok)
-    readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false, firmware: false })
+    readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false, firmware: false, scrub: false })
     // Firewall (nur lesend) und Firmware-Updates (fwupd; gefüllt nach „Nach Updates suchen“)
     readonly property var firewall: info.firewall ?? ({ state: "", name: "", detail: "" })
     readonly property var firmware: JSON.parse(backend.firmwareJson.length > 0 ? backend.firmwareJson : "[]")
@@ -47,15 +47,33 @@ Kirigami.ScrollablePage {
     readonly property var newsUpcoming: news.upcoming ?? []
     readonly property var newsArch: news.arch ?? []
     readonly property var newsHistory: news.history ?? []
+    // Zustand (seit 0.41): Platten, Dateisystem, Platz, Dienste, Sicherung – eigene Abfrage, kommt kurz nach dem Stand
+    readonly property var health: JSON.parse(backend.healthJson.length > 0 ? backend.healthJson : "null")
+        ?? ({ disks: [], filesystems: [], scrub: { available: false, timer: false, running: false, last: 0, result: "", detail: "", next: 0 },
+              space: [], failed: [], backup: { available: false, configured: false, plans: 0, last: 0, level: "", summary: "" },
+              level: "", summary: "", findings: [], notes: [] })
+    // Ruhezustand: eingerichtet, einrichtbar oder nicht möglich
+    readonly property var hibernate: info.hibernate ?? ({ state: "", note: "", ramGib: 0, swapBytes: 0 })
     // Nacharbeiten nach einem Update: abgelegte Einstellungsdateien, Neustart, Dienste in alter Fassung
     readonly property var followup: info.followup ?? ({ leftovers: [], restart: [], services: [] })
     // der Vergleich, den der Dialog gerade zeigt
     property string diffTitle: ""
     property string diffText: ""
 
+    // Erklärung über dem Text des Dialogs (leer: keine)
+    property string diffHint: ""
+
     function showDiff(left) {
-        diffTitle = left.kind === "pacsave" ? left.path : left.base + "  ↔  " + left.path.split("/").pop()
-        diffText = backend.leftoverDiff(left.path)
+        showText(left.kind === "pacsave" ? left.path : left.base + "  ↔  " + left.path.split("/").pop(),
+                 "Zeilen mit „-“ stehen nur in deiner Datei, Zeilen mit „+“ nur in der abgelegten. Gezeigt werden die geänderten Stellen mit zwei Zeilen davor und danach.",
+                 backend.leftoverDiff(left.path))
+    }
+
+    // Einen Text in einem Dialog zeigen (Unterschied zweier Dateien, Protokoll eines Dienstes) – reiner Text.
+    function showText(title, hint, text) {
+        diffTitle = title
+        diffHint = hint
+        diffText = text
         diffDialog.open()
     }
 
@@ -198,6 +216,21 @@ Kirigami.ScrollablePage {
              + (left.length > 0 ? "; Vergleich: " + backend.leftoverDiff(left[0].path).split("\n").join(" / ")
                                   + "; " + left.map(l => title("vorlage-uebernehmen", [l.path]) + " – " + title("vorlage-verwerfen", [l.path])).join(", ") : "")
              + (followup.services.length > 0 ? "; " + title("dienste-neustarten", followup.services.map(s => s.unit)) : "")
+    }
+
+    // Selbsttest: Zustand, Start-Einstellungen und Ruhezustand in einer Zeile – Stand und Rückfragen
+    function selfTestHealth() {
+        const title = (kind, items) => {
+            const plan = JSON.parse(backend.planFor(kind, JSON.stringify(items)))
+            return plan.ok ? plan.title : "abgelehnt"
+        }
+        return health.summary + " (" + health.level + "); Platten: " + health.disks.map(d => d.name + " " + d.level).join(", ")
+             + "; Dienste: " + health.failed.map(f => f.unit).join(", ") + "; Sicherung: " + health.backup.level
+             + "; Hinweise: " + health.findings.length + (health.findings.length > 0 ? " – " + health.findings[0] : "")
+             + "; Prüflauf: " + (can.scrub ? title("pruefung-timer", ["an"]) + " / " + title("pruefung-starten", []) : "nicht möglich")
+             + "; Ruhezustand: " + hibernate.state + " – " + title("ruhezustand", ["an"])
+             + "; Start: " + boot.timeout + " s, " + boot.snapshotEntries + " Snapshots, UEFI " + (boot.firmwareSetup ? "ja" : "nein")
+             + " – " + title("bootmenue-wartezeit", ["10"]) + " / " + title("bootmenue-snapshots", ["8"]) + " / " + title("firmware-neustart", [])
     }
 
     // Selbsttest: die Update-Ampel in einer Zeile
@@ -471,6 +504,16 @@ Kirigami.ScrollablePage {
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true
 
+            // --- Zustand (seit 0.41) --------------------------------------------------------------
+            SystemHealth {
+                page: grid.owner
+            }
+
+            // --- Ruhezustand (seit 0.41, beim Reiter Hardware) -------------------------------------
+            SystemSleep {
+                page: grid.owner
+            }
+
             // --- Updates ---------------------------------------------------------------
             SystemUpdates {
                 page: grid.owner
@@ -525,7 +568,8 @@ Kirigami.ScrollablePage {
         }
     }
 
-    // Der Unterschied zwischen einer Einstellungsdatei und ihrer abgelegten Fassung (reiner Text aus Dateien unter /etc)
+    // Ein Text zum Lesen: der Unterschied zwischen einer Einstellungsdatei und ihrer abgelegten Fassung, das Protokoll
+    // eines Dienstes (reiner Text aus Dateien unter /etc bzw. aus dem Journal)
     Kirigami.Dialog {
         id: diffDialog
 
@@ -541,9 +585,10 @@ Kirigami.ScrollablePage {
 
             QQC2.Label {
                 Layout.fillWidth: true
+                visible: page.diffHint.length > 0
                 wrapMode: Text.WordWrap
                 color: Kirigami.Theme.disabledTextColor
-                text: "Zeilen mit „-“ stehen nur in deiner Datei, Zeilen mit „+“ nur in der abgelegten. Gezeigt werden die geänderten Stellen mit zwei Zeilen davor und danach."
+                text: page.diffHint
             }
             QQC2.Label {
                 Layout.fillWidth: true
@@ -551,7 +596,7 @@ Kirigami.ScrollablePage {
                 wrapMode: Text.WrapAnywhere
                 font.family: "monospace"
                 text: page.diffText
-                Accessible.name: "Unterschied der beiden Dateien"
+                Accessible.name: page.diffTitle
             }
         }
     }

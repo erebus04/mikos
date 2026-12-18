@@ -495,11 +495,11 @@ fn read_space(runner: &mut dyn Runner, esp: &str) -> Vec<Space> {
         let mut space = Space { mount: mount.clone(), size, used, free, level: "ok".into(), ..Space::default() };
         if mount == "/" {
             space.label = "System und eigene Dateien".into();
-            let percent_free = free * 100 / size;
-            if free < 3 * GIB || percent_free < 3 {
+            // feste Grenzen, kein Anteil: Auf einer großen Platte sind zehn Prozent frei kein Mangel
+            if free < 3 * GIB {
                 space.level = "bad".into();
                 space.hint = "Fast voll – Updates und Snapshots können scheitern. Unter System › Aufräumen und System › Snapshots Platz schaffen.".into();
-            } else if free < 10 * GIB || percent_free < 10 {
+            } else if free < 10 * GIB {
                 space.level = "warn".into();
                 space.hint = "Der Platz wird knapp. Unter System › Aufräumen und System › Snapshots lässt sich welcher schaffen.".into();
             }

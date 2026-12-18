@@ -32,6 +32,7 @@ pub mod qobject {
         #[qproperty(QString, news_json, cxx_name = "newsJson")]
         #[qproperty(QString, noticed_json, cxx_name = "noticedJson")]
         #[qproperty(QString, ampel_json, cxx_name = "ampelJson")]
+        #[qproperty(QString, health_json, cxx_name = "healthJson")]
         type SystemInfo = super::SystemInfoRust;
 
         /// Den Stand einlesen (im Hintergrund).
@@ -67,6 +68,18 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "markNewsSeen"]
         fn mark_news_seen(self: Pin<&mut Self>);
+
+        /// Die letzten Zeilen aus dem Journal zu einem gescheiterten Dienst (reiner Text) – nur für Dienste aus dem
+        /// gelesenen Zustand.
+        #[qinvokable]
+        #[cxx_name = "unitLog"]
+        fn unit_log(self: &Self, unit: &QString) -> QString;
+
+        /// Ein Modul der Systemeinstellungen öffnen: `sicherung` (Kup) oder `energie` (Energieverwaltung). Andere
+        /// Namen nimmt die Funktion nicht an. `false`: nicht gestartet.
+        #[qinvokable]
+        #[cxx_name = "openSettings"]
+        fn open_settings(self: &Self, which: &QString) -> bool;
 
         /// Der Unterschied zwischen einer Einstellungsdatei und ihrer abgelegten Fassung (`.pacnew`, `.pacsave`),
         /// Zeile für Zeile – oder der Satz, warum er sich nicht zeigen lässt. Nur für Dateien aus dem gelesenen Stand.
@@ -141,6 +154,10 @@ pub struct SystemInfoRust {
     log_lines: Vec<String>,
     /// der Stand der letzten Suche des Update-Hinweises in der Taskleiste (`notice::Saved`), „null“: keiner, der gilt
     noticed_json: QString,
+    /// der Zustand als JSON (`mikos_cockpit_core::health::Health`); leer bis zum ersten Einlesen
+    health_json: QString,
+    /// die gescheiterten Dienste aus dem zuletzt gelesenen Zustand (Name, Dienst des Benutzers?) – für `unit_log`
+    failed_units: Vec<(String, bool)>,
     /// die Update-Ampel zur letzten Suche als JSON (`mikos_cockpit_core::ampel::Verdict`); leer: nicht gefragt
     ampel_json: QString,
     /// „Was ist neu“ als JSON (`mikos_cockpit_core::news::View`)
@@ -200,12 +217,25 @@ impl qobject::SystemInfo {
                 if this.state_json().to_string() != json {
                     this.as_mut().set_state_json(QString::from(&json));
                 }
-                this.as_mut().set_busy(false);
                 trace("System: Seite aufgebaut");
             });
             if queued.is_err() {
                 trace("System: Übergabe an die Oberfläche gescheitert");
             }
+            // Danach der Zustand (Platten, Dateisystem, Platz, Dienste, Sicherung): eigene Abfragen, die die Seite
+            // nicht aufhalten sollen – der Stand oben ist schon zu sehen.
+            let places = Places::system();
+            let env = Env::from_system();
+            let health = mikos_cockpit_core::health::read(&mut SystemRunner, &places, &system::esp_path(&places), &env.config_home, now());
+            trace("System: Zustand gelesen");
+            let _ = qt_thread.queue(move |mut this| {
+                let json = health.to_json();
+                this.as_mut().rust_mut().failed_units = health.failed.iter().map(|f| (f.unit.clone(), f.user)).collect();
+                if this.health_json().to_string() != json {
+                    this.as_mut().set_health_json(QString::from(&json));
+                }
+                this.as_mut().set_busy(false);
+            });
         });
     }
 
@@ -337,6 +367,44 @@ impl qobject::SystemInfo {
             None => "Diese Datei steht nicht mehr in der Liste – bitte neu einlesen.".to_string(),
         };
         QString::from(&text)
+    }
+
+    /// Die letzten Zeilen aus dem Journal zu einem gescheiterten Dienst. Ohne Verwalterrechte (Mitglieder der
+    /// Gruppe wheel dürfen das Journal lesen); der Name muss aus dem gelesenen Zustand stammen.
+    pub fn unit_log(&self, unit: &QString) -> QString {
+        let unit = unit.to_string();
+        let Some((_, user)) = self.rust().failed_units.iter().find(|(name, _)| *name == unit) else {
+            return QString::from("Dieser Dienst steht nicht mehr in der Liste – bitte neu einlesen.");
+        };
+        let mut args: Vec<String> = Vec::new();
+        if *user {
+            args.push("--user".into());
+        }
+        args.extend(["--unit", unit.as_str(), "--boot", "--lines", "40", "--no-pager", "--output", "short"].iter().map(|s| (*s).to_string()));
+        use mikos_cockpit_core::run::Runner;
+        let text = match SystemRunner.run("journalctl", &args) {
+            Ok(out) if !out.text.trim().is_empty() => out.text.lines().map(|l| l.chars().filter(|c| !c.is_control() || *c == '\t').take(300).collect::<String>()).collect::<Vec<_>>().join("\n"),
+            Ok(_) => "Das Journal nennt zu diesem Dienst seit dem Start nichts.".to_string(),
+            Err(e) => format!("Das Journal ließ sich nicht lesen: {e}"),
+        };
+        QString::from(&text)
+    }
+
+    /// Ein Modul der Systemeinstellungen öffnen (feste Auswahl).
+    pub fn open_settings(&self, which: &QString) -> bool {
+        let module = match which.to_string().as_str() {
+            "sicherung" => "kcm_kup",
+            "energie" => "kcm_powerdevilprofilesconfig",
+            _ => return false,
+        };
+        for program in ["kcmshell6", "systemsettings"] {
+            if let Ok(mut child) = std::process::Command::new(program).arg(module).stdin(std::process::Stdio::null()).spawn() {
+                // auf das Ende warten, damit kein Zombie zurückbleibt – ohne das Fenster aufzuhalten
+                std::thread::spawn(move || drop(child.wait()));
+                return true;
+            }
+        }
+        false
     }
 
     /// Das Werkzeug zum Zurückgehen öffnen. Es öffnet selbst ein Konsolenfenster, zeigt die
