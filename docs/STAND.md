@@ -202,6 +202,27 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   mit `[General]` und `DisplayServer=x11`. Nicht prüfbar aus der Probe und am Rechner anzusehen: die Größe auf
   Mikes großem Monitor (unter X11 von ihm abgenommen), mehrere Bildschirme, Bildschirmtastatur, Mauszeiger-Theme.
   Das Live-System des ISO bleibt, wie es ist (eigene Paketliste mit `xorg-server`, automatische Anmeldung).
+  **Geprüft mit `mikos-sddm 2.r20-1` (Lauf 50241111714):** Anmelden über die Tastatur, Maus, Abmelden, neuer
+  Anmeldebildschirm, zweite Anmeldung – alles gelungen. **Bekannter Mangel (Lauf 50235803221):** Vom
+  Anmeldebildschirm mit Strg+Alt+F3 auf die Textkonsole und mit Strg+Alt+F1 zurück – der Bildschirm bleibt schwarz,
+  Eingaben kommen nicht an. Aus der Sitzung heraus klappt derselbe Wechsel (Lauf 50237283467), es liegt also nicht
+  an der Maschine der Probe. Abhilfe: auf der Textkonsole `sudo systemctl restart sddm`. Zu SDDM unter Wayland
+  gibt es weitere Berichte über schwarze Bildschirme (Abmelden, Nvidia); SDDM nennt die Betriebsart selbst
+  „experimentell“. Das hätte vor der Empfehlung geprüft gehört – nachgeholt.
+  „Installation prüfen“ fährt jetzt: anmelden (Tastatur), Maus bewegen, abmelden, zweite Anmeldung, Textkonsole
+  aus der Sitzung; Auswahl `anmeldung` (wayland, x11, plm) und `konsole` (Textkonsole vor der Anmeldung).
+- **Frage von Mike (18.12.): ein Login-Manager, der nur auf Wayland aufsetzt?** Geprüft: der **Plasma Login
+  Manager** von KDE (`plasma-login-manager 6.8.4`, Nachfolger von SDDM, aus SDDM hervorgegangen; mit
+  `mikos-desktop` schon installiert, Dienst `plasmalogin.service` nicht eingeschaltet). Aus der Probe: verlangt
+  keinen X-Server (nur XWayland über plasma-workspace), startet KWin und den Anmeldebildschirm als Dienste des
+  Benutzers `plasmalogin`, Bildschirmtastatur `plasma-keyboard`; das Paket enthält keine QML-Dateien – eine
+  eigene Oberfläche wie unser Theme „mikos“ geht damit nicht. Lauf 50243224432 (`anmeldung=plm`): anmelden,
+  abmelden, zweite Anmeldung gelungen; er zeigte von sich aus das Gipfel-Wallpaper (weichgezeichnet) und dunkle
+  Farben. Nicht geprüft: Textkonsole am Anmeldebildschirm, wie Hintergrund und Farben gesetzt werden, mehrere
+  Bildschirme, echte Hardware. Ein Umstieg hieße: `mikos-sddm` (Theme, Helfer `sddm-hintergrund`) ablösen, die
+  Seite Wallpaper › Anmeldebildschirm in MikOS Cockpit umbauen, Installer und Live-System anpassen.
+  Andere: greetd mit eigener Oberfläche (reines Wayland, eigenes Design möglich, aber ein selbst gepflegtes
+  Anmeldeprogramm), GDM (zieht GNOME nach, kein eigenes Design). **Entscheidung bei Mike, steht aus.**
 - **Wunsch von Mike (17.12., abends), nur geprüft, nicht gebaut: Flatpak-Dateien wie AppImages einrichten** – über
   dieselbe Eingabe; trägt ein Projekt beides, soll man wählen können. Befund aus zwei Proben (Läufe 50147551394 und
   50148415547, Flatpak 1.18.6, Datei von RustDesk):
