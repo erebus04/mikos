@@ -179,6 +179,10 @@ case "\$*" in
     echo "<item><title>Fremd</title><link>https://example.org/news/x/</link><pubDate>\$(LC_ALL=C date -u -R)</pubDate></item></channel></rss>" ;;
   *"-- https://raw.githubusercontent.com/erebus04/mikos/main/apps/mikos-cockpit/core/data/neuigkeiten.json")
     echo '[{"version":"100.0.0","datum":"2027-01-01","titel":"Zu neu","punkte":["x"]},{"version":"99.0.0","datum":"2026-12-31","titel":"Probe","punkte":["eins","zwei"]}]' ;;
+  # Update-Ampel (seit 0.40): die Probe hat bestanden; mesa steht in der geprüften Fassung an, firefox neuer als
+  # geprüft, mikos-cockpit gehört (hier) nicht zur Probe – das ergibt Gelb.
+  *"-- https://raw.githubusercontent.com/erebus04/mikos-repo/ampel/stand.json")
+    echo '{"format":1,"zeit":1797600000,"ergebnis":"bestanden","lauf":7,"pakete":{"mesa":"1:25.3.3-1","firefox":"146.0-1","linux":"7.3.9.arch1-1"}}' ;;
   *) echo "curl: unerwarteter Aufruf" >&2; exit 22 ;;
 esac
 STUB
@@ -678,9 +682,17 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
   grep -qxF "Selbsttest Neuigkeiten: ungelesen $version_app; das Update bringt 99.0.0 (2 Punkte); Arch Linux: Probe: manual intervention & more <https://archlinux.org/news/probe-meldung/>; Verlauf: 1 (Update, 3 aktualisiert, 3 genannt)" "$out" \
     && grep -qxF 'Selbsttest Neuigkeiten gelesen: noch ungelesen 0' "$out" \
     && grep -qF -- '-- https://archlinux.org/feeds/news/' "$calls" \
-    && [[ $(grep -c '^curl ' "$calls") == 2 ]] \
+    && [[ $(grep -c '^curl ' "$calls") == 3 ]] \
     && [[ $(cat "$srcdir/home/.local/share/mikos-cockpit/neuigkeiten-gelesen") == "$version_app" ]] \
     || { grep 'Selbsttest Neuigkeiten' "$out"; grep '^curl ' "$calls"; echo "mikos-cockpit: „Was ist neu“ im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
+  # Update-Ampel: Gelb mit den drei Zeilen dazu (neuer als geprüft, eines wie geprüft, eines außerhalb der Probe)
+  grep -qF 'Selbsttest Ampel: gelb; Gelb – die letzte Probe hat bestanden, aber 1 anstehendes Paket weicht vom geprüften Stand ab. | Neuer als geprüft – Arch Linux hat seit der Probe nachgelegt: firefox 146.0.1-1 (geprüft: 146.0-1). | 1 Paket steht in genau der geprüften Fassung an. | 1 Paket gehört nicht zur Probe (mikos-cockpit) – dazu sagt die Ampel nichts. | ' "$out" \
+    && grep -qF -- '-- https://raw.githubusercontent.com/erebus04/mikos-repo/ampel/stand.json' "$calls" \
+    || { grep 'Selbsttest Ampel' "$out"; echo "mikos-cockpit: Die Update-Ampel im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
+  # Nacharbeiten (seit 0.40): zwei abgelegte Einstellungsdateien (die Liste der Spiegelserver ist geschützt und lässt
+  # sich nur verwerfen), der Vergleich Zeile für Zeile, und der Neustart-Hinweis für das Update seit dem Start.
+  grep -qxF 'Selbsttest Nacharbeiten: 2 abgelegt (beispiel.conf.pacnew, mirrorlist.pacnew geschützt); Neustart: Mesa (Grafik), Plasma; Dienste: ; Vergleich:   name=probe / - farbe=blau / + farbe=rot; Neue Vorlage übernehmen? – Neue Vorlage verwerfen?, abgelehnt – Neue Vorlage verwerfen?' "$out" \
+    || { grep 'Selbsttest Nacharbeiten' "$out"; echo "mikos-cockpit: Die Nacharbeiten im Selbsttest sehen nicht aus wie erwartet." >&2; return 1; }
   # Installieren: Die Seite liest die Platten vom Installer (eine passt, eine ist zu klein), kennt seine 13 Schritte
   # und beanstandet leere Angaben. Mit ausgefüllten Angaben startet sie ihn über sudo von seinem festen Pfad; die
   # Datei mit den Antworten ist nur für den Benutzer lesbar (600), enthält das Passwort unverändert (es endet auf

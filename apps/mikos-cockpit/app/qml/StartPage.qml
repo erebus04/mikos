@@ -32,7 +32,9 @@ Kirigami.ScrollablePage {
     readonly property var noticed: !checked && loaded ? sys.noticed : null
     readonly property int pendingShown: pending >= 0 ? pending : noticed ? noticed.system + noticed.flatpak : -1
     readonly property string noticedTime: noticed ? new Date(noticed.when * 1000).toLocaleTimeString(Qt.locale("de_DE"), "HH:mm") : ""
-    readonly property int issues: notes.length + hardwareMissing.length + (kernels.reboot ? 1 : 0)
+    // seit dem Start aktualisiert und erst nach einem Neustart neu (ohne den Kernel, der hat seinen eigenen Hinweis)
+    readonly property var restartFor: loaded ? (sys.followup?.restart ?? []) : []
+    readonly property int issues: notes.length + hardwareMissing.length + (kernels.reboot || restartFor.length > 0 ? 1 : 0)
     readonly property var firewall: loaded ? sys.firewall : ({ state: "", name: "", detail: "" })
     readonly property bool firmwareAvailable: loaded && sys.can.firmware === true
     readonly property bool firmwareChecked: sys !== null && sys.backend.firmwareChecked
@@ -348,13 +350,14 @@ Kirigami.ScrollablePage {
                 value: !page.loaded ? "Wird gelesen …" : page.issues === 0 ? "In Ordnung" : page.issues === 1 ? "1 Hinweis" : page.issues + " Hinweise"
                 detail: !page.loaded ? "Kernel, Hardware, Bootmenü"
                       : page.kernels.reboot ? "Neustart nötig: Der Kernel wurde aktualisiert"
+                      : page.restartFor.length > 0 ? "Neustart empfohlen: " + page.restartFor.join(", ") + " aktualisiert"
                       : page.hardwareMissing.length > 0 ? "Bei der Hardware fehlt noch etwas"
                       : page.notes.length > 0 ? page.notes[0]
                       : page.kernels.installed.length + " Kernel · " + page.hardwareItems.length
                         + (page.hardwareItems.length === 1 ? " Gerätegruppe" : " Gerätegruppen") + " eingerichtet"
                 level: !page.loaded ? 2 : page.issues === 0 ? 0 : 1
                 main: "system"
-                sub: page.hardwareMissing.length > 0 ? "hardware" : "kernel"
+                sub: page.kernels.reboot ? "kernel" : page.restartFor.length > 0 ? "updates" : page.hardwareMissing.length > 0 ? "hardware" : "kernel"
             }
             Tile {
                 label: "Updates"

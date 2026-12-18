@@ -377,7 +377,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "mikos-cockpit"
-version = "0.39.0"
+version = "0.40.0"
 dependencies = [
  "cxx",
  "cxx-qt",
@@ -390,7 +390,7 @@ dependencies = [
 
 [[package]]
 name = "mikos-cockpit-core"
-version = "0.39.0"
+version = "0.40.0"
 dependencies = [
  "crc32fast",
  "flate2",

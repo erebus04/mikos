@@ -35,6 +35,13 @@
 #   system-aendern snapshots-loeschen NUMMER…     ausgewählte Snapshots löschen (nie den, aus dem das
 #                                                 System gerade läuft)
 #   system-aendern snapshots-aufraeumen           die Aufräum-Läufe von snapper jetzt ausführen
+#   system-aendern vorlage-verwerfen PFAD         abgelegte Einstellungsdatei unter /etc (.pacnew, .pacsave) entfernen;
+#                                                 eine Kopie bleibt unter /var/lib/mikos-cockpit/abgelegt
+#   system-aendern vorlage-uebernehmen PFAD       neue Vorlage (.pacnew) an die Stelle der Datei setzen; die bisherige
+#                                                 Datei bleibt als Kopie – nicht für Dateien mit Einstellungen
+#                                                 dieses Systems (Benutzer, Start, Paketquellen …)
+#   system-aendern dienste-neustarten DIENST…     Dienste neu starten, die nach einem Update noch in alter Fassung
+#                                                 laufen (nie den Anmeldebildschirm oder Dienste von systemd)
 #   system-aendern standard-kernel standard|lts|lqx
 #                                                 Kernel, den Limine ohne Wahl startet (fester Standard)
 #   system-aendern bootmenue-eintragen standard|lts|lqx
@@ -1168,6 +1175,88 @@ pacman_syu() {
 }
 # <<< pacman-syu
 
+# --- Nacharbeiten nach einem Update (seit 0.40) ---------------------------------------------------
+# Abgelegte Einstellungsdateien: pacman legt eine neue Vorlage neben eine Datei, die hier angepasst wurde
+# (.pacnew), und hebt geänderte Dateien entfernter Pakete auf (.pacsave). Angenommen werden nur solche
+# Dateien unter /etc, gewöhnliche Dateien von root in Ordnern ohne symbolische Verweise im Weg. Vor jedem
+# Schritt bleibt eine Kopie unter /var/lib/mikos-cockpit/abgelegt – ein Snapshot entsteht dafür nicht
+# (kein Paketvorgang; die Kopie ist der Rückweg). Dateien mit Einstellungen dieses Systems lassen sich
+# verwerfen, aber nicht übernehmen: dieselbe Liste wie mikos_cockpit_core::followup::PROTECTED.
+readonly VORLAGE_GESCHUETZT=(/etc/passwd /etc/group /etc/shadow /etc/gshadow /etc/sudoers /etc/sudoers.d/ /etc/pam.d/
+  /etc/security/ /etc/fstab /etc/crypttab /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/ /etc/mkinitcpio.d/
+  /etc/default/limine /etc/limine-snapper-sync.conf /etc/snapper/ /etc/pacman.conf /etc/pacman.d/ /etc/locale.gen
+  /etc/locale.conf /etc/vconsole.conf /etc/nsswitch.conf /etc/hosts /etc/plasmalogin.conf /etc/ssh/)
+readonly ABLAGE="$STATE_DIR/abgelegt"
+
+vorlage_pruefen() {  # <Pfad>: bricht ab, wenn das keine abgelegte Einstellungsdatei ist
+  local p=$1 dir
+  [[ ${#p} -le 240 && $p =~ ^/etc/[A-Za-z0-9._+@/-]+\.(pacnew|pacsave)$ && $p != *//* && $p != */./* && $p != */../* ]] \
+    || fail "Das ist keine abgelegte Einstellungsdatei unter /etc: $p"
+  dir=$(dirname -- "$p")
+  [[ $(realpath -e -- "$dir" 2> /dev/null) == "$dir" ]] || fail "Der Ordner von $p ist nicht, was er scheint (symbolischer Verweis im Weg)."
+  [[ -f $p && ! -L $p ]] || fail "$p gibt es nicht (oder es ist keine gewöhnliche Datei)."
+  [[ $(stat -c %u -- "$p") == 0 ]] || fail "$p gehört nicht root – das hat pacman nicht abgelegt."
+}
+
+vorlage_geschuetzt() {  # <Datei ohne Endung>
+  local g
+  for g in "${VORLAGE_GESCHUETZT[@]}"; do
+    if [[ $g == */ ]]; then [[ $1 == "$g"* ]] && return 0; else [[ $1 == "$g" ]] && return 0; fi
+  done
+  return 1
+}
+
+vorlage_kopie() {  # <Pfad>: legt eine Kopie ab und nennt sie
+  local ziel
+  install -d -m 700 "$ABLAGE"
+  ziel="$ABLAGE/$(date +%Y%m%d-%H%M%S)$(tr / _ <<< "$1")"
+  cp -a -- "$1" "$ziel"
+  echo "Kopie: $ziel"
+  # Kopien, die älter als ein halbes Jahr sind, wegräumen
+  find "$ABLAGE" -maxdepth 1 -type f -mtime +180 -delete 2> /dev/null || true
+}
+
+vorlage_verwerfen() {
+  vorlage_pruefen "$1"
+  vorlage_kopie "$1"
+  rm -f -- "$1"
+  echo "Entfernt: $1"
+}
+
+vorlage_uebernehmen() {
+  local p=$1 base
+  vorlage_pruefen "$p"
+  [[ $p == *.pacnew ]] || fail "Übernehmen lässt sich nur eine neue Vorlage (.pacnew)."
+  base=${p%.pacnew}
+  if vorlage_geschuetzt "$base"; then
+    fail "$base enthält Einstellungen dieses Systems – die Vorlage übernehme ich nicht. Vergleichen und von Hand zusammenführen."
+  fi
+  [[ -f $base && ! -L $base ]] || fail "$base gibt es nicht (oder es ist keine gewöhnliche Datei)."
+  vorlage_kopie "$base"
+  mv -f -- "$p" "$base"
+  echo "Übernommen: $base ist jetzt die Vorlage des Pakets."
+}
+
+# Dienste neu starten: nur Dienste, die ein Paket unter /usr/lib/systemd/system mitbringt und die gerade laufen.
+dienste_neustarten() {
+  (( $# >= 1 && $# <= 40 )) || fail "dienste-neustarten DIENST…"
+  local d
+  for d in "$@"; do
+    [[ $d =~ ^[A-Za-z0-9:_.-]{1,112}\.service$ ]] || fail "Das ist kein Name eines Dienstes: $d"
+    case $d in
+      systemd-*|dbus*|plasmalogin*|display-manager*|getty*|user*|NetworkManager*|polkit*)
+        fail "$d starte ich nicht neu – damit endete die Sitzung oder das Netz. Dafür den Rechner neu starten." ;;
+    esac
+    [[ -f /usr/lib/systemd/system/$d && ! -L /usr/lib/systemd/system/$d ]] || fail "$d gehört zu keinem Paket."
+    pacman -Qqo "/usr/lib/systemd/system/$d" > /dev/null 2>&1 || fail "$d gehört zu keinem Paket."
+    systemctl is-active --quiet "$d" || fail "$d läuft nicht – es gibt nichts neu zu starten."
+  done
+  for d in "$@"; do
+    systemctl restart "$d"
+    echo "Neu gestartet: $d"
+  done
+}
+
 aktualisieren() {
   # snap-pac legt den Snapshot vor dem Update an (sonst dieses Werkzeug selbst)
   snapshot_before "dem Update"
@@ -1229,6 +1318,9 @@ case $command in
   snapshots-aufraeumen) (( $# == 0 )) || fail "snapshots-aufraeumen nimmt keine Argumente."; snapshots_aufraeumen ;;
   standard-kernel) (( $# == 1 )) || fail "standard-kernel standard|lts|lqx"; standard_kernel "$1" ;;
   bootmenue-eintragen) (( $# == 1 )) || fail "bootmenue-eintragen standard|lts|lqx"; bootmenue_eintragen "$1" ;;
+  vorlage-verwerfen) (( $# == 1 )) || fail "vorlage-verwerfen PFAD"; vorlage_verwerfen "$1" ;;
+  vorlage-uebernehmen) (( $# == 1 )) || fail "vorlage-uebernehmen PFAD"; vorlage_uebernehmen "$1" ;;
+  dienste-neustarten) dienste_neustarten "$@" ;;
   *) fail "Unbekannter Befehl: $command" ;;
 esac
 # Welche Snapshots dabei entstanden sind (snap-pac legt einen davor und einen danach an)

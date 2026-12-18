@@ -118,6 +118,16 @@ then=$(date -d '2 days ago' +%Y-%m-%dT%H:%M:%S%z)
   echo "[$then] [ALPM] transaction completed"
 } > "$root/var/log/pacman.log"
 
+# Nacharbeiten nach einem Update (seit 0.40): Der Rechner läuft seit drei Tagen – das Update von vor zwei Tagen
+# (mesa, plasma-workspace) wirkt also erst nach einem Neustart. Dazu zwei abgelegte Einstellungsdateien: eine
+# gewöhnliche (lässt sich übernehmen) und die Liste der Spiegelserver (geschützt).
+install -d "$root/proc" "$root/etc/pacman.d"
+printf 'cpu  1 2 3 4\nbtime %s\n' "$(date -d '3 days ago' +%s)" > "$root/proc/stat"
+printf 'name=probe\nfarbe=blau\n' > "$root/etc/beispiel.conf"
+printf 'name=probe\nfarbe=rot\n' > "$root/etc/beispiel.conf.pacnew"
+printf 'Server = https://example.invalid/$repo/os/$arch\n' > "$root/etc/pacman.d/mirrorlist"
+printf '#Server = https://example.invalid/neu/$repo/os/$arch\n' > "$root/etc/pacman.d/mirrorlist.pacnew"
+
 # Ein nachgestelltes Live-System des ISO (seit 0.38, Seite „Installieren“): archiso hängt sein Medium unter
 # /run/archiso ein, der Rechner ist über UEFI gestartet, und unter dem festen Pfad liegt der Installer – hier
 # eine Attrappe. Sie nennt zwei Platten (eine zu klein) und spielt einen Lauf ab: die Schritte des echten

@@ -918,6 +918,8 @@ Kirigami.ApplicationWindow {
                     }
                     root.studio.report("Selbsttest Updates: " + (current.backend.checking ? "nicht fertig geworden" : current.backend.updatesMessage))
                     root.studio.report("Selbsttest Neuigkeiten: " + current.selfTestNews())
+                    root.studio.report("Selbsttest Ampel: " + current.selfTestAmpel())
+                    root.studio.report("Selbsttest Nacharbeiten: " + current.selfTestFollowup())
                     current.backend.markNewsSeen()
                     root.studio.report("Selbsttest Neuigkeiten gelesen: noch ungelesen " + current.newsFresh.length)
                     root.studio.report("Selbsttest Rückfragen: " + current.selfTestPlans())

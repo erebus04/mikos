@@ -31,6 +31,7 @@ pub mod qobject {
         #[qproperty(QString, log_text, cxx_name = "logText")]
         #[qproperty(QString, news_json, cxx_name = "newsJson")]
         #[qproperty(QString, noticed_json, cxx_name = "noticedJson")]
+        #[qproperty(QString, ampel_json, cxx_name = "ampelJson")]
         type SystemInfo = super::SystemInfoRust;
 
         /// Den Stand einlesen (im Hintergrund).
@@ -66,6 +67,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "markNewsSeen"]
         fn mark_news_seen(self: Pin<&mut Self>);
+
+        /// Der Unterschied zwischen einer Einstellungsdatei und ihrer abgelegten Fassung (`.pacnew`, `.pacsave`),
+        /// Zeile für Zeile – oder der Satz, warum er sich nicht zeigen lässt. Nur für Dateien aus dem gelesenen Stand.
+        #[qinvokable]
+        #[cxx_name = "leftoverDiff"]
+        fn leftover_diff(self: &Self, path: &QString) -> QString;
 
         /// Das Werkzeug zum Zurückgehen auf einen Snapshot öffnen (`limine-snapper-restore`, fester
         /// Pfad; es fragt selbst nach, welcher Snapshot und ob wirklich). `false`: nicht gestartet.
@@ -134,6 +141,8 @@ pub struct SystemInfoRust {
     log_lines: Vec<String>,
     /// der Stand der letzten Suche des Update-Hinweises in der Taskleiste (`notice::Saved`), „null“: keiner, der gilt
     noticed_json: QString,
+    /// die Update-Ampel zur letzten Suche als JSON (`mikos_cockpit_core::ampel::Verdict`); leer: nicht gefragt
+    ampel_json: QString,
     /// „Was ist neu“ als JSON (`mikos_cockpit_core::news::View`)
     news_json: QString,
     /// dasselbe als Daten
@@ -291,6 +300,7 @@ impl qobject::SystemInfo {
                     // ein Flatpak-Teil ist gescheitert: Die nächste Suche zeigt ihn wieder, und
                     // „Jetzt aktualisieren“ lässt sich dann noch einmal drücken.
                     this.as_mut().set_updates_json(QString::from("[]"));
+                    this.as_mut().set_ampel_json(QString::default());
                     this.as_mut().set_updates_message(QString::default());
                     this.as_mut().set_checked(false);
                 }
@@ -312,6 +322,17 @@ impl qobject::SystemInfo {
         }
         let text = self.rust().log_lines.join("\n");
         self.as_mut().set_log_text(QString::from(&text));
+    }
+
+    /// Der Unterschied zu einer abgelegten Einstellungsdatei. Gelesen werden zwei kleine Textdateien unter /etc
+    /// (höchstens 256 KiB) – das geht im Faden der Oberfläche.
+    pub fn leftover_diff(&self, path: &QString) -> QString {
+        let path = path.to_string();
+        let text = match self.rust().last.as_ref().and_then(|s| s.followup.leftovers.iter().find(|l| l.path == path)) {
+            Some(left) => mikos_cockpit_core::followup::diff(&Places::system(), left).unwrap_or_else(|e| e),
+            None => "Diese Datei steht nicht mehr in der Liste – bitte neu einlesen.".to_string(),
+        };
+        QString::from(&text)
     }
 
     /// Das Werkzeug zum Zurückgehen öffnen. Es öffnet selbst ein Konsolenfenster, zeigt die
@@ -447,11 +468,18 @@ impl qobject::SystemInfo {
                 let list = list.clone();
                 std::thread::spawn(move || news::search(&mut SystemRunner, &list, VERSION, last_upgrade, now()))
             };
+            // Update-Ampel: nur wenn Systempakete anstehen – was sagt die Probe zu genau diesen Fassungen?
+            let ampel = {
+                let list = list.clone();
+                std::thread::spawn(move || mikos_cockpit_core::ampel::check(&mut SystemRunner, &list))
+            };
             // Firmware: dieselbe Suche fragt auch fwupd (wenn installiert); ein Fehler dort ist ein eigener Satz
             let firmware = mikos_cockpit_core::firmware::check(&mut SystemRunner, &Places::system());
             Self::remember_firmware(&firmware);
             let found = found.join().unwrap_or_default();
+            let ampel = serde_json::to_string(&ampel.join().unwrap_or_default()).unwrap_or_default();
             let _ = qt_thread.queue(move |mut this| {
+                this.as_mut().set_ampel_json(QString::from(&ampel));
                 let old = this.rust().news.clone();
                 this.as_mut().apply_news(news::View { upcoming: found.upcoming, arch: found.arch, note: found.note, searched: true, ..old });
                 this.as_mut().apply_firmware(firmware);

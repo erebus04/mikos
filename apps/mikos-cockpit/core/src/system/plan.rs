@@ -702,6 +702,66 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 }
             }
         }
+        "vorlage-verwerfen" | "vorlage-uebernehmen" => {
+            let path = one();
+            let left = state.followup.leftovers.iter().find(|l| l.path == path).ok_or("Diese Datei steht nicht in der Liste der abgelegten Einstellungsdateien.")?;
+            if kind == "vorlage-verwerfen" {
+                return Ok(Plan {
+                    title: if left.kind == "pacsave" { "Aufgehobene Datei entfernen?".into() } else { "Neue Vorlage verwerfen?".into() },
+                    lines: vec![
+                        format!("{} wird entfernt", left.path),
+                        if left.kind == "pacsave" { "Sie stammt von einem entfernten Paket.".to_string() } else { format!("{} bleibt, wie sie ist", left.base) },
+                    ],
+                    note: "Eine Kopie der Datei bleibt unter /var/lib/mikos-cockpit/abgelegt (ein halbes Jahr). Einen Snapshot gibt es dafür nicht – es ändert sich kein Paket.".into(),
+                    confirm: if left.kind == "pacsave" { "Entfernen".into() } else { "Verwerfen".into() },
+                    done: format!("Entfernt: {}.", left.path),
+                    args: vec!["vorlage-verwerfen".into(), left.path.clone()],
+                });
+            }
+            if left.kind != "pacnew" {
+                return Err("Übernehmen lässt sich nur eine neue Vorlage (.pacnew).".into());
+            }
+            if left.protected {
+                return Err(format!(
+                    "{} enthält Einstellungen dieses Systems (Benutzer, Start, Paketquellen …). Die Vorlage zu übernehmen würde sie überschreiben – vergleichen und nur von Hand zusammenführen.",
+                    left.base
+                ));
+            }
+            if !left.adoptable {
+                return Err(format!("{} gibt es nicht mehr – es gibt nichts zu ersetzen.", left.base));
+            }
+            Ok(Plan {
+                title: "Neue Vorlage übernehmen?".into(),
+                lines: vec![format!("{} wird durch die Vorlage des Pakets ersetzt", left.base), "deine Anpassungen an dieser Datei gehen dabei verloren".into()],
+                note: "Vorher am besten den Unterschied ansehen. Eine Kopie deiner bisherigen Datei bleibt unter /var/lib/mikos-cockpit/abgelegt (ein halbes Jahr). \
+                       Einen Snapshot gibt es dafür nicht – es ändert sich kein Paket."
+                    .into(),
+                confirm: "Übernehmen".into(),
+                done: format!("{} ist jetzt die Vorlage des Pakets.", left.base),
+                args: vec!["vorlage-uebernehmen".into(), left.path.clone()],
+            })
+        }
+        "dienste-neustarten" => {
+            if items.is_empty() {
+                return Err("Keine Dienste ausgewählt.".into());
+            }
+            let mut lines = Vec::new();
+            for unit in items {
+                let service = state.followup.services.iter().find(|s| &s.unit == unit).ok_or_else(|| format!("{unit} steht nicht in der Liste der Dienste in alter Fassung."))?;
+                lines.push(format!("{} (Paket {})", service.unit, service.package));
+            }
+            let n = items.len();
+            Ok(Plan {
+                title: if n == 1 { "Dienst neu starten?".into() } else { format!("{n} Dienste neu starten?") },
+                lines,
+                note: "Die Dienste laufen noch in der Fassung von vor dem Update; nach dem Neustart des Dienstes läuft die neue. Was der Dienst gerade tut, \
+                       bricht dabei ab (ein laufender Druckauftrag etwa). Ein Neustart des Rechners erledigt dasselbe."
+                    .into(),
+                confirm: "Neu starten".into(),
+                done: if n == 1 { format!("Neu gestartet: {}.", items[0]) } else { format!("{n} Dienste sind neu gestartet.") },
+                args: std::iter::once("dienste-neustarten".to_string()).chain(items.iter().cloned()).collect(),
+            })
+        }
         _ => Err(format!("Unbekannter Eingriff: {kind}")),
     }
 }

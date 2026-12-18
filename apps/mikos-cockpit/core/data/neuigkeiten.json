@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.40.0",
+    "datum": "2026-12-18",
+    "titel": "Update-Ampel und Nacharbeiten nach dem Update",
+    "punkte": [
+      "Update-Ampel: MikOS wird mehrmals am Tag mit dem aktuellen Stand von Arch Linux in eine VM installiert, gestartet und über die Tastatur angemeldet. „Nach Updates suchen“ zeigt dir, ob genau die anstehenden Fassungen geprüft sind (grün), ob Arch seit der Probe nachgelegt hat (gelb) oder ob die Probe gescheitert ist (rot).",
+      "Die Ampel ist eine Auskunft und sperrt nichts. Geprüft wird eine frische Installation in einer VM, nicht dein Rechner – Grün ist eine gute Nachricht, keine Garantie.",
+      "System › Updates zeigt jetzt, was nach einem Update noch offen ist: ob ein Neustart empfohlen ist (auch ohne neuen Kernel, etwa nach systemd oder Plasma) und welche Dienste noch in der alten Fassung laufen – die lassen sich dort neu starten.",
+      "Abgelegte Einstellungsdateien (.pacnew, .pacsave) stehen auf derselben Seite: mit Erklärung, mit dem Unterschied Zeile für Zeile und mit „Verwerfen“ oder „Übernehmen“. Dateien mit Einstellungen deines Systems (Benutzer, Start, Paketquellen) lassen sich nur verwerfen, nicht überschreiben."
+    ]
+  },
+  {
     "version": "0.39.0",
     "datum": "2026-12-18",
     "titel": "Neuer Anmeldebildschirm: Plasma Login Manager",

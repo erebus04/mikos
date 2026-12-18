@@ -89,6 +89,41 @@ SysSection {
         text: page.showAllPending ? "Weniger zeigen" : "Alle " + page.pending.length + " zeigen"
         onClicked: page.showAllPending = !page.showAllPending
     }
+    // --- Update-Ampel: Was sagt die Probe zu genau diesen Fassungen? (Text aus dem Netz, nur angezeigt) ---
+    SysLine {
+        visible: (page.ampel.level ?? "").length > 0 && page.backend.checked && !page.backend.checking
+        textFormat: Text.PlainText
+        font.weight: Font.DemiBold
+        color: page.ampel.level === "gruen" ? Kirigami.Theme.positiveTextColor
+             : page.ampel.level === "gelb" ? Kirigami.Theme.neutralTextColor
+             : page.ampel.level === "rot" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+        text: "Update-Ampel: " + (page.ampel.summary ?? "")
+    }
+    Repeater {
+        model: (page.ampel.level ?? "").length > 0 && page.backend.checked && !page.backend.checking ? (page.ampel.details ?? []) : []
+
+        delegate: SysLine {
+            required property string modelData
+
+            textFormat: Text.PlainText
+            leftPadding: Kirigami.Units.largeSpacing
+            text: "•  " + modelData
+        }
+    }
+    SysLine {
+        visible: (page.ampel.level ?? "").length > 0 && page.backend.checked && !page.backend.checking
+        color: Kirigami.Theme.disabledTextColor
+        text: "Probe " + page.dayTime(page.ampel.when ?? 0)
+              + (page.ampel.level === "rot" && (page.ampel.goodWhen ?? 0) > 0 ? ", zuletzt bestanden " + page.dayTime(page.ampel.goodWhen) : "")
+              + ": MikOS wird mehrmals am Tag mit dem aktuellen Stand von Arch Linux in eine VM installiert, gestartet und über die Tastatur angemeldet. "
+              + "Geprüft wird eine frische Installation, nicht dieser Rechner – die Ampel ist eine Auskunft und sperrt nichts."
+    }
+    SysLine {
+        visible: (page.ampel.note ?? "").length > 0 && page.backend.checked && !page.backend.checking
+        textFormat: Text.PlainText
+        color: Kirigami.Theme.disabledTextColor
+        text: page.ampel.note ?? ""
+    }
     // --- Was ist neu: was das Update an MikOS bringt, und was Arch Linux vorher meldet ---
     // Die Texte kommen aus dem Netz und werden nur angezeigt (reiner Text).
     Repeater {
@@ -168,17 +203,122 @@ SysSection {
         visible: page.pending.length > 0 && page.can.change
         enabled: page.changeable
         icon.name: "system-software-update"
-        text: "Jetzt aktualisieren"
+        text: page.ampel.level === "rot" ? "Trotzdem aktualisieren" : "Jetzt aktualisieren"
         onClicked: page.ask("aktualisieren", page.pending.map(p => p.item))
     }
     SysLine {
         color: Kirigami.Theme.disabledTextColor
         text: "Die Suche lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System"
               + (page.can.flatpak ? "; bei Flatpak fragt sie nur nach, was es Neues gibt. " : ". ")
-              + "Stehen Pakete an, fragt sie außerdem bei archlinux.org nach Meldungen und, für Pakete von MikOS, im Repo von MikOS, was sie bringen. "
+              + "Stehen Pakete an, fragt sie außerdem bei archlinux.org nach Meldungen, im Repo von MikOS nach der Update-Ampel und, für Pakete von MikOS, was sie bringen. "
               + "„Jetzt aktualisieren“ tut dasselbe wie „sudo pacman -Syu“ – mit Snapshot davor"
               + (page.can.flatpak ? " –, danach kommen die Flatpak-Apps dran. Stehen nur Updates für Flatpak-Apps aus, "
                                     + "die allein für dich installiert sind, geht es ohne Passwort." : ".")
+    }
+
+    // --- Nach dem Update: Neustart, Dienste in alter Fassung, abgelegte Einstellungsdateien (seit 0.40) ---
+    Kirigami.Separator {
+        Layout.fillWidth: true
+        visible: afterUpdate.visible
+    }
+    SysLine {
+        id: afterUpdate
+
+        readonly property bool restart: page.kernels.reboot || page.followup.restart.length > 0
+
+        visible: restart || page.followup.services.length > 0 || page.followup.leftovers.length > 0
+        font.weight: Font.DemiBold
+        text: "Nach dem Update"
+    }
+    SysLine {
+        visible: afterUpdate.restart
+        color: Kirigami.Theme.neutralTextColor
+        text: (page.kernels.reboot ? "Neustart nötig: Der Kernel wurde aktualisiert"
+                                     + (page.followup.restart.length > 0 ? ", außerdem " + page.followup.restart.join(", ") + "." : ".")
+                                   : "Neustart empfohlen – seit dem Start aktualisiert: " + page.followup.restart.join(", ") + ".")
+              + " Bis dahin läuft noch die Fassung von vor dem Update."
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: page.followup.services.length > 0
+        spacing: Kirigami.Units.smallSpacing
+
+        SysLine {
+            text: (page.followup.services.length === 1 ? "1 Dienst läuft" : page.followup.services.length + " Dienste laufen")
+                  + " noch in der Fassung von vor dem Update: " + page.followup.services.map(s => s.unit.replace(/\.service$/, "")).join(", ")
+                  + (afterUpdate.restart ? ". Der Neustart des Rechners erledigt das mit." : ".")
+        }
+        PillButton {
+            visible: page.can.change
+            enabled: page.changeable
+            icon.name: "view-refresh"
+            text: page.followup.services.length === 1 ? "Dienst neu starten …" : "Dienste neu starten …"
+            onClicked: page.ask("dienste-neustarten", page.followup.services.map(s => s.unit))
+        }
+    }
+    SysLine {
+        visible: page.followup.leftovers.length > 0
+        text: (page.followup.leftovers.length === 1 ? "pacman hat 1 Einstellungsdatei abgelegt" : "pacman hat " + page.followup.leftovers.length + " Einstellungsdateien abgelegt")
+              + " – deine Dateien gelten weiter:"
+    }
+    Repeater {
+        model: page.followup.leftovers
+
+        delegate: RowLayout {
+            id: leftRow
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                SysLine {
+                    textFormat: Text.PlainText
+                    elide: Text.ElideMiddle
+                    wrapMode: Text.NoWrap
+                    text: leftRow.modelData.path + (leftRow.modelData.when > 0 ? "  ·  " + page.ago(leftRow.modelData.when) : "")
+                }
+                SysLine {
+                    color: Kirigami.Theme.disabledTextColor
+                    text: leftRow.modelData.hint
+                }
+            }
+            PillButton {
+                flat: true
+                icon.name: "vcs-diff"
+                text: leftRow.modelData.kind === "pacsave" ? "Ansehen" : "Unterschied"
+                Accessible.name: (leftRow.modelData.kind === "pacsave" ? "Ansehen: " : "Unterschied zeigen: ") + leftRow.modelData.path
+                onClicked: page.showDiff(leftRow.modelData)
+            }
+            PillButton {
+                visible: page.can.change && leftRow.modelData.adoptable
+                enabled: page.changeable
+                flat: true
+                icon.name: "dialog-ok-apply"
+                text: "Übernehmen …"
+                Accessible.name: "Neue Vorlage übernehmen: " + leftRow.modelData.path
+                onClicked: page.ask("vorlage-uebernehmen", [leftRow.modelData.path])
+            }
+            PillButton {
+                visible: page.can.change
+                enabled: page.changeable
+                flat: true
+                icon.name: "edit-delete"
+                text: leftRow.modelData.kind === "pacsave" ? "Entfernen …" : "Verwerfen …"
+                Accessible.name: (leftRow.modelData.kind === "pacsave" ? "Entfernen: " : "Neue Vorlage verwerfen: ") + leftRow.modelData.path
+                onClicked: page.ask("vorlage-verwerfen", [leftRow.modelData.path])
+            }
+        }
+    }
+    SysLine {
+        visible: page.followup.leftovers.length > 0
+        color: Kirigami.Theme.disabledTextColor
+        text: "Eine „.pacnew“ ist die neue Vorlage eines Pakets neben einer Datei, die auf diesem Rechner angepasst wurde; eine „.pacsave“ bleibt von einem entfernten Paket. "
+              + "Nichts davon ist dringend. Zusammenführen geht nur von Hand (im Terminal: sudo pacdiff)."
     }
 
     // --- Verlauf: die letzten Paketvorgänge aus dem Protokoll von pacman, mit dem Snapshot davor ---

@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 pub mod accent;
+pub mod ampel;
 pub mod bundle;
 pub mod appearance;
 pub mod appimage;
@@ -19,6 +20,7 @@ pub mod desk;
 pub mod env;
 pub mod firewall;
 pub mod firmware;
+pub mod followup;
 pub mod hardware;
 pub mod ini;
 pub mod installer;

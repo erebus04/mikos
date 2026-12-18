@@ -147,12 +147,18 @@ fn curl_args(url: &str, max_bytes: &str) -> Vec<String> {
         .collect()
 }
 
-fn fetch(runner: &mut dyn Runner, url: &str, max_bytes: &str, what: &str) -> Result<String, String> {
+/// Lädt einen Text über https (höchstens `max_bytes`). Der Fehler ist der Grund in wenigen Worten – den
+/// Satz darum schreibt, wer fragt (auch [`crate::ampel`]).
+pub(crate) fn fetch_text(runner: &mut dyn Runner, url: &str, max_bytes: &str) -> Result<String, String> {
     let out = runner.run("curl", &curl_args(url, max_bytes)).map_err(|e| format!("curl fehlt: {e}"))?;
     if out.code != 0 {
-        return Err(format!("{what} ließen sich nicht laden ({}).", tidy(out.text.lines().last().unwrap_or("kein Netz?"), 120)));
+        return Err(tidy(out.text.lines().last().unwrap_or("kein Netz?"), 120));
     }
     Ok(out.text)
+}
+
+fn fetch(runner: &mut dyn Runner, url: &str, max_bytes: &str, what: &str) -> Result<String, String> {
+    fetch_text(runner, url, max_bytes).map_err(|e| if e.starts_with("curl fehlt") { e } else { format!("{what} ließen sich nicht laden ({e}).") })
 }
 
 /// Holt die Neuigkeiten aus dem Repo.

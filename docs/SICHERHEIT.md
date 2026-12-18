@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 18.12.2026, Fassung 0.39.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 18.12.2026, Fassung 0.40.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `system/anmeldung-hintergrund` (Paket `mikos-settings`) und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -133,6 +133,48 @@ Pakete installiert, entfernt und aktualisiert nur `system-aendern` – mit `pacm
 eigene Flatpak-Apps. Jeder wird für sich bewertet. Scheitert ein Flatpak-Teil, nachdem die Systempakete
 eingespielt sind, endet das Werkzeug mit 0 (der erste Teil lässt sich nicht zurücknehmen) und meldet es
 mit einer Zeile „Teilweise: …“; die Seite zeigt das Update dann als Warnung, nicht als geklappt.
+
+### Update-Ampel (0.40)
+
+- **Was sie ist.** Der Ablauf „Update-Ampel“ im Repo `mikos-repo` installiert MikOS mehrmals am Tag mit dem
+  aktuellen Stand von Arch Linux in eine VM, startet sie und meldet sich über die Tastatur an – aber nur, wenn
+  sich seit der letzten Probe Pakete geändert haben. Das Ergebnis liegt als `stand.json` im Zweig `ampel`:
+  bestanden oder gescheitert, wann, und mit welchen Fassungen der Pakete.
+- **Abruf.** Nur bei „Nach Updates suchen“ und nur, wenn Systempakete anstehen: ein Abruf über https von
+  `raw.githubusercontent.com/erebus04/mikos-repo/ampel/stand.json`, mit denselben Grenzen wie die anderen Abrufe
+  (nur https, drei Weiterleitungen, 15 Sekunden, höchstens 768 KiB). Übertragen wird dabei nichts über den Rechner.
+- **Nur Text.** Gelesen werden Format, Zeit, Ergebnis, Meldung und die Paketliste. Paketnamen und Fassungen müssen
+  dem üblichen Muster folgen, sonst fallen sie weg; Meldungen werden von Steuerzeichen befreit und gekürzt und als
+  reiner Text gezeigt. Ein unlesbarer oder fremder Stand ergibt einen Hinweis, keine Farbe.
+- **Sie sperrt nichts.** Die Ampel vergleicht die anstehenden Fassungen mit den geprüften und färbt eine Zeile.
+  „Aktualisieren“ bleibt bedienbar (bei Rot heißt der Knopf „Trotzdem aktualisieren“); ausgelöst wird durch sie
+  nichts. Wer den Stand fälschen könnte (Schreibrecht im Repo), könnte ein Update schönreden oder schlechtreden –
+  mehr nicht. Die Pakete selbst kommen weiter aus den Paketquellen.
+- **Grenzen.** Geprüft wird eine frische Installation in einer VM, nicht dieser Rechner und nicht das Update eines
+  gewachsenen Systems. Im Ablauf hat nur der letzte Job Schreibrecht; er führt nichts aus dem Ergebnis der Probe
+  aus, sondern prüft und kürzt es (`scripts/ampel.py`, mit nachgestellten Fällen in `scripts/test-ampel.sh`).
+
+### Nacharbeiten nach dem Update (0.40)
+
+- **Lesen ohne Sonderrechte.** Abgelegte Einstellungsdateien sucht die Seite unter `/etc` (bis sechs Ordner tief,
+  höchstens 60, keine symbolischen Verweise); Ordner, die nur root lesen darf, bleiben außen vor. „Seit dem Start
+  aktualisiert“ kommt aus dem Ende des Protokolls von pacman, die Dienste eines Pakets aus seiner Dateiliste, ihr
+  Startzeitpunkt aus `systemctl show`.
+- **Vergleich.** Der Unterschied zweier Dateien wird im Programm selbst berechnet und als reiner Text gezeigt
+  (höchstens 256 KiB je Datei, 1500 Zeilen, Steuerzeichen entfernt). Dateien, die nur root lesen darf, zeigt er
+  nicht – dafür fragt die Seite nicht nach dem Passwort.
+- **Verwerfen und Übernehmen** (`vorlage-verwerfen`, `vorlage-uebernehmen`): Das Werkzeug nimmt nur Pfade unter
+  `/etc` an, die auf `.pacnew` oder `.pacsave` enden, aus Buchstaben, Ziffern und `. _ + @ -` bestehen und deren
+  Ordner kein symbolischer Verweis ist; die Datei muss eine gewöhnliche Datei von root sein. Vor jedem Schritt
+  bleibt eine Kopie unter `/var/lib/mikos-cockpit/abgelegt` (nur für root lesbar, ein halbes Jahr). Ein Snapshot
+  entsteht nicht: Es ändert sich kein Paket, und die Kopie ist der Rückweg.
+- **Geschützte Dateien.** Für Dateien mit Einstellungen dieses Systems – Benutzer und Gruppen, `sudoers`, PAM,
+  `fstab`, `crypttab`, mkinitcpio, Limine, snapper, `pacman.conf` und `pacman.d`, Sprache, Namensauflösung,
+  Anmeldebildschirm, SSH – bietet die Seite „Übernehmen“ nicht an, und das Werkzeug lehnt es ab. Die Liste steht
+  im Kern und im Werkzeug; ein Test vergleicht beide.
+- **Dienste neu starten** (`dienste-neustarten`): nur Dienste, die ein Paket unter `/usr/lib/systemd/system`
+  mitbringt und die gerade laufen; nie Vorlagen (`@`), nie der Anmeldebildschirm, D-Bus, polkit, NetworkManager
+  oder Dienste von systemd – dafür empfiehlt die Seite den Neustart des Rechners.
 
 ### Reiter Software (0.22)
 
@@ -592,6 +634,12 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**18.12.2026 (0.40.0) – Update-Ampel und Nacharbeiten.** Ein neuer Abruf aus dem Netz (der Stand der Update-Ampel,
+nur Text, nur bei der Update-Suche) und drei neue Befehle des Werkzeugs: `vorlage-verwerfen`,
+`vorlage-uebernehmen`, `dienste-neustarten`. Alle drei nehmen nur eng geprüfte Angaben an und sind in der Prüfung
+der Paketquelle echt ausgeführt (auch mit Pfaden über symbolische Verweise, mit geschützten Dateien und fremden
+Diensten). Siehe die Abschnitte „Update-Ampel“ und „Nacharbeiten nach dem Update“.
 
 **18.12.2026 (0.39.0) – Anmeldebildschirm: Plasma Login Manager statt SDDM.** Anlass: Arch brachte am 17.12.
 `xorg-server 26.1.0-1` ohne passenden Eingabetreiber; der Anmeldebildschirm (SDDM unter X11) nahm weder Maus noch

@@ -370,6 +370,8 @@ pub struct State {
     pub updates: Updates,
     /// Firewall: eingeschaltet? (nur lesend, seit 0.35)
     pub firewall: crate::firewall::Firewall,
+    /// Nacharbeiten nach einem Update: abgelegte Einstellungsdateien, Neustart, Dienste in alter Fassung (seit 0.40)
+    pub followup: crate::followup::Followup,
     /// Was sich nicht lesen ließ
     pub notes: Vec<String>,
     /// Was die Seite ändern kann
@@ -519,7 +521,8 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     let sources = read_sources(&conf);
     let power = crate::power::read(places, &installed);
     let firewall = crate::firewall::read(places, &installed);
-    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, firewall, notes, can, installed };
+    let followup = crate::followup::read(runner, places, &installed, crate::firmware::booted_at(places));
+    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, firewall, followup, notes, can, installed };
     offers(&mut state);
     state
 }
@@ -1549,6 +1552,18 @@ impl State {
             }
         ));
         out.push(self.firewall.text());
+        let f = &self.followup;
+        let mut open = Vec::new();
+        if !f.restart.is_empty() {
+            open.push(format!("Neustart empfohlen ({})", f.restart.join(", ")));
+        }
+        if !f.services.is_empty() {
+            open.push(format!("Dienste in alter Fassung: {}", f.services.iter().map(|s| s.unit.as_str()).collect::<Vec<_>>().join(", ")));
+        }
+        if !f.leftovers.is_empty() {
+            open.push(format!("abgelegte Einstellungsdateien: {}", f.leftovers.iter().map(|l| l.path.as_str()).collect::<Vec<_>>().join(", ")));
+        }
+        out.push(format!("Nach dem Update: {}", if open.is_empty() { "nichts offen".to_string() } else { open.join("; ") }));
         for n in &self.notes {
             out.push(format!("Hinweis:         {n}"));
         }

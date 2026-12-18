@@ -46,6 +46,20 @@ Kirigami.ScrollablePage {
     readonly property var newsUpcoming: news.upcoming ?? []
     readonly property var newsArch: news.arch ?? []
     readonly property var newsHistory: news.history ?? []
+    // Nacharbeiten nach einem Update: abgelegte Einstellungsdateien, Neustart, Dienste in alter Fassung
+    readonly property var followup: info.followup ?? ({ leftovers: [], restart: [], services: [] })
+    // der Vergleich, den der Dialog gerade zeigt
+    property string diffTitle: ""
+    property string diffText: ""
+
+    function showDiff(left) {
+        diffTitle = left.kind === "pacsave" ? left.path : left.base + "  ↔  " + left.path.split("/").pop()
+        diffText = backend.leftoverDiff(left.path)
+        diffDialog.open()
+    }
+
+    // Update-Ampel zur letzten Suche (mikos_cockpit_core::ampel::Verdict); level leer: nichts zu zeigen
+    readonly property var ampel: JSON.parse(backend.ampelJson.length > 0 ? backend.ampelJson : "{}")
     property bool showAllHistory: false
     // Vom Verlauf zu einem Snapshot: Die Liste der Snapshots hebt ihn hervor (gewählt wird dabei nichts).
     property int markedSnap: 0
@@ -157,6 +171,37 @@ Kirigami.ScrollablePage {
     function selectSnap(number, on) {
         const rest = selectedSnaps.filter(n => n !== number)
         selectedSnaps = on ? rest.concat([number]) : rest
+    }
+
+    // Datum und Uhrzeit eines Zeitpunkts (Sekunden seit 1970): „18.12. um 17:41 Uhr“, mit „heute“ und „gestern“.
+    function dayTime(seconds) {
+        if (!(seconds > 0)) {
+            return ""
+        }
+        const d = new Date(seconds * 1000)
+        const now = new Date()
+        const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000)
+        const day = days === 0 ? "heute" : days === 1 ? "gestern" : "am " + d.toLocaleDateString(Qt.locale("de_DE"), "dd.MM.")
+        return day + " um " + d.toLocaleTimeString(Qt.locale("de_DE"), "HH:mm") + " Uhr"
+    }
+
+    // Selbsttest: die Nacharbeiten in einer Zeile – Liste, Vergleich und Rückfragen
+    function selfTestFollowup() {
+        const title = (kind, items) => {
+            const plan = JSON.parse(backend.planFor(kind, JSON.stringify(items)))
+            return plan.ok ? plan.title : "abgelehnt"
+        }
+        const left = followup.leftovers
+        return left.length + " abgelegt (" + left.map(l => l.path.split("/").pop() + (l.adoptable ? "" : l.protected ? " geschützt" : " ohne Ziel")).join(", ") + ")"
+             + "; Neustart: " + followup.restart.join(", ") + "; Dienste: " + followup.services.map(s => s.unit).join(", ")
+             + (left.length > 0 ? "; Vergleich: " + backend.leftoverDiff(left[0].path).split("\n").join(" / ")
+                                  + "; " + left.map(l => title("vorlage-uebernehmen", [l.path]) + " – " + title("vorlage-verwerfen", [l.path])).join(", ") : "")
+             + (followup.services.length > 0 ? "; " + title("dienste-neustarten", followup.services.map(s => s.unit)) : "")
+    }
+
+    // Selbsttest: die Update-Ampel in einer Zeile
+    function selfTestAmpel() {
+        return (ampel.level ?? "") + "; " + (ampel.summary ?? "") + " | " + (ampel.details ?? []).join(" | ") + (ampel.note ? "; Hinweis: " + ampel.note : "")
     }
 
     // Für den Selbsttest: der Reiter Snapshots in einer Zeile – Liste und Rückfragen.
@@ -479,7 +524,37 @@ Kirigami.ScrollablePage {
         }
     }
 
-    // Erst zeigen, dann tun: was der Eingriff im Einzelnen macht, und was man vorher wissen sollte.
+    // Der Unterschied zwischen einer Einstellungsdatei und ihrer abgelegten Fassung (reiner Text aus Dateien unter /etc)
+    Kirigami.Dialog {
+        id: diffDialog
+
+        title: page.diffTitle
+        preferredWidth: Math.min(page.width - Kirigami.Units.gridUnit * 4, Kirigami.Units.gridUnit * 52)
+        maximumHeight: page.height - Kirigami.Units.gridUnit * 4
+        padding: Kirigami.Units.largeSpacing
+        standardButtons: Kirigami.Dialog.Close
+
+        // Der Dialog blättert selbst; lange Zeilen brechen um, damit nichts seitlich abgeschnitten wird.
+        ColumnLayout {
+            spacing: Kirigami.Units.largeSpacing
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Kirigami.Theme.disabledTextColor
+                text: "Zeilen mit „-“ stehen nur in deiner Datei, Zeilen mit „+“ nur in der abgelegten. Gezeigt werden die geänderten Stellen mit zwei Zeilen davor und danach."
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                font.family: "monospace"
+                text: page.diffText
+                Accessible.name: "Unterschied der beiden Dateien"
+            }
+        }
+    }
+
     // Firmware: eigene Rückfrage – kein Snapshot (Firmware liegt nicht im Dateisystem), die Rechte prüft fwupd selbst
     Kirigami.PromptDialog {
         id: firmwareDialog
@@ -508,6 +583,7 @@ Kirigami.ScrollablePage {
         ]
     }
 
+    // Erst zeigen, dann tun: was der Eingriff im Einzelnen macht, und was man vorher wissen sollte.
     Kirigami.PromptDialog {
         id: confirmDialog
 
