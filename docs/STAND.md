@@ -336,6 +336,9 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   Bleibt: Die Paketliste `mikos.db` fehlt beim Ersetzen für einen Augenblick (GitHub kann eine Datei eines Release
   nicht überschreiben, nur löschen und neu ablegen) – das fängt der zweite Versuch ab.
 
+- **Ideensammlung vom 18.12.** (Mike bat darum, während er das ISO testet): zehn Vorschläge in
+  [IDEEN-2026-12-18.md](berichte/IDEEN-2026-12-18.md). Nichts davon gebaut oder entschieden – Mike wählt aus.
+
 ## Warteliste (bewusst zurückgestellt)
 
 - **Pakete signieren** (Mike, 15.12.: Warteliste). Bis dahin: unsigniert, Übertragung über https.
