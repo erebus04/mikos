@@ -156,8 +156,10 @@ erscheint direkt. Wie die Icons entstehen: [docs/SYMBOLE.md](docs/SYMBOLE.md).
 
 **Anmeldebildschirm.** SDDM mit dem eigenen Theme „mikos“ (`branding/sddm/mikos`): Sperrbild mit
 Uhr, Anmeldung mit Benutzerbild, Auswahl von Sitzung und Tastaturbelegung, Bildschirmtastatur,
-Ein/Aus. Der Anmeldebildschirm selbst läuft unter X11 (Vorgabe von SDDM, dafür ist der X-Server
-installiert); die Sitzung danach läuft unter Wayland.
+Ein/Aus. Er läuft unter Wayland wie die Sitzung danach, mit KWin als Fensterverwalter (seit dem
+18.12.2026; vorher X11). Der X-Server bleibt installiert, weil `sddm` das Paket verlangt, wird aber
+nicht gestartet. Zurück auf X11: eine Datei `/etc/sddm.conf.d/zzz-x11.conf` mit den Zeilen `[General]`
+und `DisplayServer=x11`.
 
 </details>
 

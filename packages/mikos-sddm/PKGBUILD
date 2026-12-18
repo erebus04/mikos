@@ -11,8 +11,9 @@ pkgdesc="MikOS: Anmeldebildschirm (SDDM-Theme mikos)"
 arch=('any')
 url="https://github.com/erebus04/mikos"
 license=('GPL-3.0-or-later')
-# layer-shell-qt: Greeter unter Wayland; qt6-virtualkeyboard: Bildschirmtastatur; inter-font: Schrift
-depends=('sddm' 'qt6-declarative' 'qt6-svg' 'qt6-virtualkeyboard' 'layer-shell-qt' 'inter-font' 'mikos-symbole'
+# kwin, layer-shell-qt: Anmeldebildschirm unter Wayland (KWin ist sein Fensterverwalter);
+# qt6-virtualkeyboard: Bildschirmtastatur; inter-font: Schrift
+depends=('sddm' 'kwin' 'qt6-declarative' 'qt6-svg' 'qt6-virtualkeyboard' 'layer-shell-qt' 'inter-font' 'mikos-symbole'
          'polkit' 'util-linux')
 makedepends=('git')
 options=('!strip' '!debug')
@@ -72,15 +73,31 @@ package() {
 
   # "zz-", damit die Datei nach kde_settings.conf gelesen wird und deren Theme-Wahl überstimmt.
   # Die Bildschirmtastatur bindet das Theme selbst ein (Qt Virtual Keyboard als Eingabemethode).
+  #
+  # Seit dem 18.12.2026 läuft der Anmeldebildschirm unter Wayland (DisplayServer=wayland), mit KWin als
+  # Fensterverwalter – wie die Sitzung danach. Vorher galt die Vorgabe von SDDM, X11. Anlass: Arch brachte am
+  # 17.12.2026 xorg-server 26.1.0-1 ohne passenden Eingabetreiber; der Anmeldebildschirm nahm bei Mike weder Maus
+  # noch Tastatur an. --locale1: KWin nimmt die Tastaturbelegung des Systems (localectl; der Installer stellt
+  # Deutsch ein). --no-lockscreen, --no-global-shortcuts: Am Anmeldebildschirm gibt es nichts zu sperren und
+  # keine Kurzbefehle der Arbeitsfläche. Der X-Server bleibt installiert (sddm verlangt das Paket), wird aber
+  # nicht mehr gestartet.
+  # Zurück auf X11, falls nötig: eine Datei /etc/sddm.conf.d/zzz-x11.conf mit „[General]“ und „DisplayServer=x11“.
   install -Dm644 /dev/stdin "$pkgdir/etc/sddm.conf.d/zz-mikos.conf" <<CONF
 [General]
+DisplayServer=wayland
 InputMethod=qtvirtualkeyboard
 GreeterEnvironment=QT_IM_MODULE=qtvirtualkeyboard,QT_WAYLAND_SHELL_INTEGRATION=layer-shell
+
+[Wayland]
+CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
 
 [Theme]
 Current=mikos
 CursorTheme=MikOS-Schnee
 CONF
+  grep -qx 'DisplayServer=wayland' "$pkgdir/etc/sddm.conf.d/zz-mikos.conf" \
+    && grep -qx 'CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1' "$pkgdir/etc/sddm.conf.d/zz-mikos.conf" \
+    || { echo "mikos-sddm: Die Einstellung stellt den Anmeldebildschirm nicht auf Wayland." >&2; return 1; }
   find "$pkgdir" -type d -exec chmod 755 {} + ; find "$pkgdir" -type f -exec chmod 644 {} +
 
   # Hintergrund ändern: Helfer und Polkit-Regel (nach dem Setzen der Rechte oben, der Helfer ist ausführbar)

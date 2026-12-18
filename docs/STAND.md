@@ -195,8 +195,13 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   Tastatur unter X11; mit `DisplayServer=wayland` und KWin als Fensterverwalter des Anmeldebildschirms ebenfalls,
   das Bild ist dasselbe. Die Maus prüft die Probe nicht. Neu in „Installation prüfen“: Die Probe meldet sich
   wirklich über die Tastatur an (vorher nur ein Bild) und hat die Auswahl `anmeldung` (wayland, x11).
-  **Offen, Entscheidung bei Mike:** den Anmeldebildschirm in `mikos-sddm` auf Wayland stellen. Nicht prüfbar aus
-  der Probe: die Größe auf Mikes großem Monitor (unter X11 von ihm abgenommen).
+  **Entscheidung von Mike (18.12.): Anmeldebildschirm auf Wayland** – umgesetzt in `mikos-sddm`
+  (`/etc/sddm.conf.d/zz-mikos.conf`: `DisplayServer=wayland`, `CompositorCommand=kwin_wayland --drm
+  --no-lockscreen --no-global-shortcuts --locale1`; `kwin` ist jetzt Abhängigkeit). Der X-Server bleibt
+  installiert (von `sddm` verlangt), wird aber nicht gestartet. Zurück auf X11: `/etc/sddm.conf.d/zzz-x11.conf`
+  mit `[General]` und `DisplayServer=x11`. Nicht prüfbar aus der Probe und am Rechner anzusehen: die Größe auf
+  Mikes großem Monitor (unter X11 von ihm abgenommen), mehrere Bildschirme, Bildschirmtastatur, Mauszeiger-Theme.
+  Das Live-System des ISO bleibt, wie es ist (eigene Paketliste mit `xorg-server`, automatische Anmeldung).
 - **Wunsch von Mike (17.12., abends), nur geprüft, nicht gebaut: Flatpak-Dateien wie AppImages einrichten** – über
   dieselbe Eingabe; trägt ein Projekt beides, soll man wählen können. Befund aus zwei Proben (Läufe 50147551394 und
   50148415547, Flatpak 1.18.6, Datei von RustDesk):
