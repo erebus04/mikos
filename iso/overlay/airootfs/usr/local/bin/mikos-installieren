@@ -10,7 +10,7 @@
 #     Limine, Kernel und Initramfs) bleibt unverschlüsselt – sonst könnte der Rechner nicht starten.
 #   * Kernel linux (Standard) und linux-lts (Reserve), KDE Plasma, die MikOS-Pakete
 #   * Deutsch: Sprache, Tastatur, Zeitzone Europe/Berlin; ein Benutzer mit sudo (Gruppe wheel)
-#   * danach mikos-apply (Hardware, Design, Bootmenü, SDDM …) über /usr/lib/mikos/installer-setup
+#   * danach mikos-apply (Hardware, Design, Bootmenü, Anmeldebildschirm …) über /usr/lib/mikos/installer-setup
 #
 #   mikos-installieren                  fragt nach Platte, Rechnername, Benutzer und Passwort
 #   mikos-installieren --antworten DATEI  ohne Rückfragen (Test): ZIEL, RECHNER, BENUTZER, NAME,
@@ -56,7 +56,7 @@ DESKTOP_PACKAGES=(
   linux linux-lts mkinitcpio
   base-devel git man-db fish
   tesseract-data-deu tesseract-data-eng
-  sddm konsole dolphin kate ark spectacle gwenview okular kcalc filelight partitionmanager
+  konsole dolphin kate ark spectacle gwenview okular kcalc filelight partitionmanager
   kwalletmanager ffmpegthumbs kdegraphics-thumbnailers xdg-user-dirs
   pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber
   noto-fonts noto-fonts-emoji
@@ -317,6 +317,8 @@ grep -qiE '^de_DE\.utf-?8$' <<< "$sprachen" \
 echo "LANG=de_DE.UTF-8" > "$TARGET/etc/locale.conf"
 # XKBLAYOUT: für das Startbild (Plymouth) – dort wird bei verschlüsselter Platte das Kennwort getippt
 printf 'KEYMAP=de-latin1-nodeadkeys\nXKBLAYOUT=de\nXKBVARIANT=nodeadkeys\n' > "$TARGET/etc/vconsole.conf"
+# Tastaturbelegung des Systems (das, was „localectl“ zeigt). Die Datei heißt nach X11, wird aber auch ohne
+# X-Server gebraucht: Der Anmeldebildschirm (KWin mit --locale1) fragt die Belegung beim System ab.
 install -d "$TARGET/etc/X11/xorg.conf.d"
 cat > "$TARGET/etc/X11/xorg.conf.d/00-keyboard.conf" <<'EOF'
 Section "InputClass"
@@ -410,7 +412,7 @@ for unit in NetworkManager.service systemd-timesyncd.service fstrim.timer; do
 done
 
 step "MikOS einrichten (mikos-apply)"
-# Hardware, Design, Bootmenü (Eintrag MikOS, Snapshots), Plymouth, SDDM, Drucken; Flatpak-Apps
+# Hardware, Design, Bootmenü (Eintrag MikOS, Snapshots), Plymouth, Anmeldebildschirm, Drucken; Flatpak-Apps
 # holt der erste Start nach (mikos-firstboot). Das Protokoll liegt in /var/log/mikos-install.log.
 in_target /usr/lib/mikos/installer-setup "$user" || note "Hinweis: installer-setup meldete einen Fehler"
 grep -E 'WARNUNG|==>' "$TARGET/var/log/mikos-install.log" 2> /dev/null | sed 's/^/    /' || true
@@ -442,7 +444,7 @@ if ((encrypt)); then
 fi
 [[ -f $TARGET/boot/EFI/BOOT/BOOTX64.EFI ]] || die "Limine liegt nicht auf dem Standardpfad der EFI-Partition."
 note "Bootmenü: $(grep -cE 'kernel-id=' "$conf_file") Einträge unter MikOS"
-in_target systemctl is-enabled sddm.service > /dev/null 2>&1 && note "Anmeldebildschirm: SDDM" || note "Hinweis: SDDM ist nicht eingeschaltet"
+in_target systemctl is-enabled plasmalogin.service > /dev/null 2>&1 && note "Anmeldebildschirm: Plasma Login Manager" || note "Hinweis: Der Anmeldebildschirm (plasmalogin.service) ist nicht eingeschaltet"
 grep -q '^NAME="MikOS"' "$TARGET/etc/os-release" && note "Systemkennung: MikOS" || note "Hinweis: Systemkennung ist nicht MikOS"
 
 cp "$LOG" "$TARGET/var/log/mikos-installieren.log" 2> /dev/null || true

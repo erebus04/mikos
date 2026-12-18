@@ -125,7 +125,7 @@ jobs:
           # warum, steht im Skript.
           cd /mikos
           python3 .github/pruefung/qml-pruefen.py --selbsttest
-          python3 .github/pruefung/qml-pruefen.py apps/mikos-cockpit/app/qml/*.qml branding/sddm/mikos/*.qml
+          python3 .github/pruefung/qml-pruefen.py apps/mikos-cockpit/app/qml/*.qml
       - name: Paketbau anstoßen
         if: github.event_name == 'push'
         shell: bash

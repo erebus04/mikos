@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.39.0",
+    "datum": "2026-12-18",
+    "titel": "Neuer Anmeldebildschirm: Plasma Login Manager",
+    "punkte": [
+      "MikOS meldet jetzt über den Plasma Login Manager von KDE an. Er läuft unter Wayland wie der Desktop; ein X-Server wird dafür nicht mehr gebraucht.",
+      "Wallpaper › „Für die Anmeldung übernehmen“ setzt das Bild auf dem neuen Weg. Der eigene Größenregler ist entfallen.",
+      "Größe, Bildschirme und Tastatur der Anmeldung stellst du in den Systemeinstellungen unter „Anmeldebildschirm“ ein – der Knopf „Anmeldebildschirm einstellen“ führt dorthin."
+    ]
+  },
+  {
     "version": "0.38.4",
     "datum": "2026-12-17",
     "titel": "Die Firmware-Kachel merkt sich die letzte Suche",

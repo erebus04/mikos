@@ -17,8 +17,8 @@ wartet auf die Bestätigung.*
 | Btrfs | Subvolumes `@`, `@home`, `@root`, `@srv`, `@cache`, `@tmp`, `@log` wie bei CachyOS; Snapper für `@` |
 | Bootmanager | Limine mit `limine-mkinitcpio-hook` und `limine-snapper-sync`: Eintrag „MikOS“ mit den Kerneln und den letzten 5 Snapshots |
 | Kernel | `linux` (Standard) und `linux-lts` (Reserve); Liquorix später über MikOS Cockpit |
-| Desktop | KDE Plasma (die Pakete von `plasma-meta` ohne Discover und ohne den Begrüßungsassistenten) mit Konsole, Dolphin, Kate, Ark, Spectacle, Gwenview, Okular u. a.; SDDM mit dem Anmeldebildschirm von MikOS |
-| MikOS | `mikos-desktop`, `mikos-boot` (Design, Helium, FreeCAD, Flatpak, Drucken, MikOS Cockpit; OnlyOffice und Orca Slicer von Flathub beim ersten Start), danach `mikos-apply --sddm` |
+| Desktop | KDE Plasma (die Pakete von `plasma-meta` ohne Discover und ohne den Begrüßungsassistenten) mit Konsole, Dolphin, Kate, Ark, Spectacle, Gwenview, Okular u. a.; Anmeldung über den Plasma Login Manager (Wayland, ohne X-Server) |
+| MikOS | `mikos-desktop`, `mikos-boot` (Design, Helium, FreeCAD, Flatpak, Drucken, MikOS Cockpit; OnlyOffice und Orca Slicer von Flathub beim ersten Start), danach `mikos-apply --anmeldung` |
 | Hardware | `mikos-apply` richtet nach den Hardware-Regeln ein, was fehlt (Grafik, Ton, Bluetooth, Fingerabdruck …) |
 | Sprache | Deutsch, Tastatur deutsch (ohne Tottasten), Zeitzone Europe/Berlin |
 | Benutzer | einer, mit sudo (Gruppe wheel), Shell fish; root ist gesperrt |
@@ -115,7 +115,7 @@ im BIOS), sieht der Kernel sie trotzdem (Modul `vmd`).
 | `overlay/airootfs/etc/` | Begrüßung (`motd`), Rechnername, deutsche Tastatur im Live-System |
 | `overlay/airootfs/root/.mikos-frage.sh` | Frage nach der Installation auf der ersten Konsole |
 | `overlay/boot/splash-640x480.png` | Startbild des Bootmenüs (BIOS/syslinux) |
-| `../system/installer-setup` | im Zielsystem: `mikos-apply --sddm`, erster Start, erstes Anmelden |
+| `../system/installer-setup` | im Zielsystem: `mikos-apply --anmeldung`, erster Start, erstes Anmelden |
 | `../system/firstboot`, `mikos-firstboot.service` | Einrichtung beim ersten Start |
 
 ## Wie der Installer vorgeht
@@ -127,8 +127,8 @@ im BIOS), sieht der Kernel sie trotzdem (Modul `vmd`).
    `limine-mkinitcpio-hook` und `limine-install --fallback` (Limine in die EFI-Partition samt
    UEFI-Eintrag und Standardpfad); zuletzt Kernel, Plasma und MikOS – deren Hooks legen Initramfs
    und Einträge im Bootmenü an.
-4. Benutzer, Dienste, `installer-setup` (darin `mikos-apply --sddm`: Hardware, Design, Plymouth,
-   SDDM, Drucken, Snapshots im Bootmenü).
+4. Benutzer, Dienste, `installer-setup` (darin `mikos-apply --anmeldung`: Hardware, Design, Plymouth,
+   Anmeldebildschirm, Drucken, Snapshots im Bootmenü).
 5. Prüft am Ende, dass `limine.conf` den Eintrag „MikOS“ mit `linux` und `linux-lts` hat und Limine
    auf dem Standardpfad liegt.
 

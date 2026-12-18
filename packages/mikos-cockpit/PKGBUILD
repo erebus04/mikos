@@ -233,17 +233,17 @@ STUB
   install -Dm644 /dev/stdin "$data/mikos-cockpit/themes/fehlt.json" <<'JSON'
 {"format":1,"name":"Fehlt","components":{"icons":"MikOS-Fehlt","color-scheme":"Probe"}}
 JSON
-  # Anmeldebildschirm: Vorgaben, die auf ein Werkzeug „von mikos-sddm“ zeigen (eine Attrappe,
-  # aufgerufen über die Attrappe für pkexec), und ein Theme-Ordner mit dem MikOS-Preset
-  local probe_defaults="$srcdir/defaults-probe.conf" sddm_theme="$srcdir/sddm-theme"
-  install -d "$sddm_theme/configs"
-  printf '[LoginScreen]\nbackground = "mikos.png"\n' > "$sddm_theme/configs/mikos.conf"
-  printf '#!/bin/sh\nexit 0\n' > "$srcdir/stubs/sddm-hintergrund"
-  chmod 755 "$srcdir/stubs/sddm-hintergrund"
-  sed -e "s|^SDDM_THEME_DIR=.*|SDDM_THEME_DIR=\"$sddm_theme\"|" \
-      -e "s|^SDDM_BACKGROUND_TOOL=.*|SDDM_BACKGROUND_TOOL=\"$srcdir/stubs/sddm-hintergrund\"|" \
+  # Anmeldebildschirm (Plasma Login Manager): Vorgaben, die auf ein Werkzeug „von mikos-settings“ zeigen (eine
+  # Attrappe, aufgerufen über die Attrappe für pkexec), und eine Einstellungsdatei ohne eigenes Bild
+  local probe_defaults="$srcdir/defaults-probe.conf" login_conf="$srcdir/plasmalogin.conf"
+  printf '[Greeter]\nShowClock=true\n' > "$login_conf"
+  printf '#!/bin/sh\nexit 0\n' > "$srcdir/stubs/anmeldung-hintergrund"
+  chmod 755 "$srcdir/stubs/anmeldung-hintergrund"
+  sed -e "s|^LOGIN_CONFIG=.*|LOGIN_CONFIG=\"$login_conf\"|" \
+      -e "s|^LOGIN_BACKGROUND_TOOL=.*|LOGIN_BACKGROUND_TOOL=\"$srcdir/stubs/anmeldung-hintergrund\"|" \
       "$_root/branding/defaults.conf" > "$probe_defaults"
-  grep -qxF "SDDM_BACKGROUND_TOOL=\"$srcdir/stubs/sddm-hintergrund\"" "$probe_defaults" \
+  grep -qxF "LOGIN_BACKGROUND_TOOL=\"$srcdir/stubs/anmeldung-hintergrund\"" "$probe_defaults" \
+    && grep -qxF "LOGIN_CONFIG=\"$login_conf\"" "$probe_defaults" \
     || { echo "mikos-cockpit: Die Vorgaben für den Selbsttest ließen sich nicht anlegen." >&2; return 1; }
   # System-Seite: die Werkzeuge (system-aendern, snapshots-lesen) als Attrappen; aufgerufen werden
   # sie über die Attrappe für pkexec, die nur mitschreibt
@@ -528,8 +528,8 @@ ATTRAPPE
   # Anmeldebildschirm: der Zuschnitt über das Werkzeug übernommen, dann zurückgesetzt
   grep -qF 'Selbsttest Anmeldebildschirm: Der Anmeldebildschirm zeigt jetzt „Mein Testbild.png“' "$out" \
     && grep -qF 'Selbsttest Anmeldebildschirm zurück: Der Anmeldebildschirm zeigt wieder das Wallpaper von MikOS.' "$out" \
-    && grep -qxF "pkexec $srcdir/stubs/sddm-hintergrund setzen $set_file" "$calls" \
-    && grep -qxF "pkexec $srcdir/stubs/sddm-hintergrund zuruecksetzen" "$calls" \
+    && grep -qxF "pkexec $srcdir/stubs/anmeldung-hintergrund setzen $set_file" "$calls" \
+    && grep -qxF "pkexec $srcdir/stubs/anmeldung-hintergrund zuruecksetzen" "$calls" \
     || { cat "$out" "$calls"; echo "mikos-cockpit: Der Anmeldebildschirm im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Das Layout: angewendet (Skript „Fokus“ mit dem Startsymbol aus den MikOS-Vorgaben an Plasma
   # übergeben), dann zurückgenommen (Arbeitsfläche angehalten, Sicherung zurückgespielt, gestartet).

@@ -8,8 +8,10 @@ arch=('any')
 # Alles GPL-3.0-or-later; die Wallpaper CC-BY-SA-4.0 (docs/LIZENZEN.md)
 license=('GPL-3.0-or-later' 'CC-BY-SA-4.0')
 options=('!debug')
-depends=('plymouth' 'breeze' 'breeze-icons' 'plasma-workspace' 'zram-generator' 'hicolor-icon-theme')
-makedepends=('git' 'python')
+# kconfig, polkit, util-linux: für das Werkzeug anmeldung-hintergrund (kwriteconfig6, pkexec, setpriv)
+depends=('plymouth' 'breeze' 'breeze-icons' 'plasma-workspace' 'zram-generator' 'hicolor-icon-theme' 'kconfig' 'polkit' 'util-linux')
+# kconfig: Der Bau probiert das Werkzeug mit dem echten kwriteconfig6 aus (check)
+makedepends=('git' 'python' 'kconfig')
 install=mikos-settings.install
 _root="$startdir/../.."
 
@@ -18,6 +20,44 @@ pkgver() {
   # zählte jeder Commit des Repos, und jedes Update lud das Paket unverändert neu). Die „2.“ davor macht die
   # neue Zählung für pacman neuer als die alte („r257“).
   printf '2.r%s' "$(git -C "$_root" rev-list --count HEAD -- packages/mikos-settings bin system branding iso/README.md docs/LIZENZEN.md LICENSE LICENSES ':!branding/symbole' ':!branding/sddm')"
+}
+
+check() {
+  # Das Werkzeug für den Hintergrund des Anmeldebildschirms: mit umgebogenen Pfaden und ohne die Prüfung auf
+  # Verwalterrechte durchgespielt, mit dem echten kwriteconfig6. Was sonst in der Einstellungsdatei steht, bleibt.
+  local t="$srcdir/anmeldung-probe"
+  rm -rf "$t"; install -d "$t/bilder"
+  sed -e "s|^readonly CONF=.*|readonly CONF=$t/plasmalogin.conf|" -e "s|^readonly DIR=.*|readonly DIR=$t/var|" \
+      -e 's|^\[\[ \$EUID -eq 0 \]\].*||' -e 's/-o root -g root //' "$_root/system/anmeldung-hintergrund" > "$t/werkzeug"
+  ! grep -q 'EUID -eq 0' "$t/werkzeug" && grep -qxF "readonly CONF=$t/plasmalogin.conf" "$t/werkzeug" && grep -qxF "readonly DIR=$t/var" "$t/werkzeug" \
+    || { echo "mikos-settings: Das Werkzeug ließ sich für die Probe nicht umbiegen." >&2; return 1; }
+  cp "$_root/branding/wallpaper/MikOS-Nordlicht/contents/images/3440x1440.png" "$t/bilder/mein bild.png"
+  echo "kein Bild" > "$t/bilder/falsch.png"
+  printf '[Autologin]\nUser=mike\nSession=plasma\n' > "$t/plasmalogin.conf"; chmod 600 "$t/plasmalogin.conf"
+  bash "$t/werkzeug" setzen "$t/bilder/mein bild.png" > /dev/null \
+    && grep -qxF '[Greeter][Wallpaper][org.kde.image][General]' "$t/plasmalogin.conf" \
+    && grep -qxF "Image=file://$t/var/hintergrund.png" "$t/plasmalogin.conf" \
+    && grep -qxF 'WallpaperPluginId=org.kde.image' "$t/plasmalogin.conf" \
+    && grep -qxF 'User=mike' "$t/plasmalogin.conf" && grep -qxF 'Session=plasma' "$t/plasmalogin.conf" \
+    && [[ $(stat -c %a "$t/plasmalogin.conf") == 644 ]] \
+    && cmp -s "$t/var/hintergrund.png" "$t/bilder/mein bild.png" \
+    || { cat "$t/plasmalogin.conf" >&2; echo "mikos-settings: anmeldung-hintergrund setzt den Hintergrund nicht wie erwartet." >&2; return 1; }
+  ! bash "$t/werkzeug" setzen "$t/bilder/falsch.png" 2> /dev/null \
+    && ! bash "$t/werkzeug" setzen "$t/gibt-es-nicht.png" 2> /dev/null && ! bash "$t/werkzeug" 2> /dev/null \
+    && cmp -s "$t/var/hintergrund.png" "$t/bilder/mein bild.png" \
+    || { echo "mikos-settings: anmeldung-hintergrund nimmt, was es ablehnen soll." >&2; return 1; }
+  bash "$t/werkzeug" zuruecksetzen && ! grep -q '^Image=' "$t/plasmalogin.conf" && grep -qxF 'User=mike' "$t/plasmalogin.conf" \
+    && [[ -z $(ls "$t/var") ]] \
+    || { cat "$t/plasmalogin.conf" >&2; echo "mikos-settings: anmeldung-hintergrund setzt nicht zurück." >&2; return 1; }
+  # ohne Einstellungsdatei: setzen legt sie an (lesbar für alle), zurücksetzen kommt ohne sie aus
+  rm -f "$t/plasmalogin.conf"
+  bash "$t/werkzeug" zuruecksetzen && bash "$t/werkzeug" setzen "$t/bilder/mein bild.png" > /dev/null \
+    && [[ $(stat -c %a "$t/plasmalogin.conf") == 644 ]] && grep -qxF "Image=file://$t/var/hintergrund.png" "$t/plasmalogin.conf" \
+    || { echo "mikos-settings: anmeldung-hintergrund legt die Einstellungsdatei nicht richtig an." >&2; return 1; }
+  # die Polkit-Regel gilt genau für dieses Werkzeug
+  grep -qF '<annotate key="org.freedesktop.policykit.exec.path">/usr/lib/mikos/anmeldung-hintergrund</annotate>' "$_root/system/org.mikos.anmeldung-hintergrund.policy" \
+    && [[ $(. "$_root/branding/defaults.conf"; echo "$LOGIN_BACKGROUND_TOOL") == /usr/lib/mikos/anmeldung-hintergrund ]] \
+    || { echo "mikos-settings: Polkit-Regel, Vorgaben und Werkzeug nennen nicht denselben Pfad." >&2; return 1; }
 }
 
 package() {
@@ -63,6 +103,10 @@ package() {
   # Für Installationen vom MikOS-ISO: Einrichtung im Installer, beim ersten Start und beim ersten
   # Anmelden. Auf einem bestehenden System bleibt das alles inaktiv (der Dienst ist nicht aktiviert).
   install -Dm755 -t "$pkgdir/usr/lib/mikos" "$_root/system/installer-setup" "$_root/system/firstboot" "$_root/system/branding" "$_root/system/menue-ausblenden"
+  # Hintergrund des Anmeldebildschirms ändern (Plasma Login Manager): Werkzeug und Polkit-Regel (seit dem
+  # 18.12.2026 hier; davor sddm-hintergrund im Paket mikos-sddm)
+  install -Dm755 "$_root/system/anmeldung-hintergrund" "$pkgdir/usr/lib/mikos/anmeldung-hintergrund"
+  install -Dm644 "$_root/system/org.mikos.anmeldung-hintergrund.policy" "$pkgdir/usr/share/polkit-1/actions/org.mikos.anmeldung-hintergrund.policy"
   # Auslagerung in zram (unter CachyOS aus cachyos-settings)
   install -Dm644 "$_root/system/zram-generator.conf" "$pkgdir/usr/lib/systemd/zram-generator.conf"
   install -Dm644 "$_root/system/99-mikos-zram.conf" "$pkgdir/usr/lib/sysctl.d/99-mikos-zram.conf"

@@ -87,7 +87,7 @@ printf '\n# MikOS\n[[ -f ~/.mikos-frage.sh ]] && source ~/.mikos-frage.sh\n' >> 
 note "Live-System: Begrüßung, deutsche Tastatur, Rechnername mikos-live, Frage nach der Installation"
 
 # --- Grafische Oberfläche -----------------------------------------------------------------------
-# Plasma, Anmeldung ohne Passwort als liveuser (SDDM), Netz über NetworkManager (WLAN über das
+# Plasma, Anmeldung ohne Passwort als liveuser (Plasma Login Manager), Netz über NetworkManager (WLAN über das
 # Symbol in der Leiste) statt systemd-networkd und iwd wie im Arch-ISO.
 etc="$out/airootfs/etc"; units="$etc/systemd/system"
 # Benutzer liveuser (Gruppen: overlay/airootfs/etc/group und gshadow)
@@ -103,7 +103,7 @@ for l in multi-user.target.wants/iwd.service multi-user.target.wants/systemd-net
 done
 ln -s /usr/lib/systemd/system/NetworkManager.service "$units/multi-user.target.wants/NetworkManager.service"
 ln -s /usr/lib/systemd/system/NetworkManager-dispatcher.service "$units/dbus-org.freedesktop.nm-dispatcher.service"
-ln -s /usr/lib/systemd/system/sddm.service "$units/display-manager.service"
+ln -s /usr/lib/systemd/system/plasmalogin.service "$units/display-manager.service"
 # Uhrzeit des Live-Systems: deutsche Zeit statt UTC
 [[ -L $etc/localtime ]] || die "etc/localtime fehlt im releng-Profil."
 ln -sfn /usr/share/zoneinfo/Europe/Berlin "$etc/localtime"
@@ -121,7 +121,7 @@ install -Dm644 "$mikos/system/first-login.desktop" "$out/airootfs/home/liveuser/
 grep -qx 'Exec=mikos-look --first-login' "$out/airootfs/home/liveuser/.config/autostart/mikos-first-login.desktop" \
   || die "system/first-login.desktop ruft mikos-look nicht wie erwartet auf."
 for f in home/liveuser/.config/powerdevilrc home/liveuser/Desktop/mikos-installieren.desktop home/liveuser/.config/autostart/mikos-willkommen.desktop \
-         etc/sddm.conf.d/10-mikos-live.conf etc/sudoers.d/liveuser etc/group etc/gshadow etc/locale.gen \
+         etc/plasmalogin.conf etc/sudoers.d/liveuser etc/group etc/gshadow etc/locale.gen \
          etc/pacman.d/hooks/40-mikos-locale-gen.hook usr/local/bin/mikos-live-willkommen; do
   [[ -f $out/airootfs/$f ]] || die "Im Profil fehlt $f."
 done

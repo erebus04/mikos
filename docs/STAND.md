@@ -9,7 +9,7 @@ Zuletzt nachgeführt: 17.12.2026
 
 Mikes eigene Distribution auf Basis von **reinem Arch Linux**: KDE Plasma, Limine als Bootmanager,
 Btrfs mit Snapper (Snapshots im Bootmenü), eigenes Theme (eigene Farbschemas, Plasma-Stil, Icons und Mauszeiger; Breeze als Anwendungsstil; Eisblau `#6CB4EE`,
-Gipfel-Logo), SDDM mit eigenem Theme „mikos“, Kernel `linux` und `linux-lts`. Dazu die App **MikOS Cockpit**
+Gipfel-Logo), Anmeldung über den Plasma Login Manager von KDE (Wayland, kein X-Server im System; bis 18.12.2026 SDDM mit eigenem Theme), Kernel `linux` und `linux-lts`. Dazu die App **MikOS Cockpit**
 (Befehl `mikos-cockpit`) für Aussehen, Software, System, Drucker und Vela. Keine Pakete aus dem AUR:
 Was Arch nicht hat (Helium, die Limine-Werkzeuge), baut `mikos-repo` aus eigenen Bauanleitungen;
 OnlyOffice und Orca Slicer kommen als Flatpak.
@@ -70,7 +70,7 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.38.4)
+## MikOS Cockpit – was es kann (0.39.0)
 
 | Reiter | Inhalt |
 |---|---|
@@ -87,6 +87,8 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 **Ohne Colloid-kde und Kvantum** (seit 15.12.): Farbschemas `MikOSDark`/`MikOSLight` (mikos-settings; Quelle `branding/color-schemes/erzeugen.py`), Plasma-Stil `MikOS` (Paket `mikos-stil`: die deckenden Flächen aus dem Breeze-Stil von libplasma, beim Bau kopiert; folgt dem Farbschema, deshalb derselbe Stil für hell und dunkel), Anwendungsstil und Fensterdekoration Breeze. Die Vorgaben nennen kein Kvantum-Theme mehr; MikOS Cockpit behandelt Kvantum als freiwilligen Bestandteil (eigene Themes mit Kvantum gehen weiter). Auch GTK-Programme nutzen seit dem 15.12. Breeze (`breeze-gtk`): kde-gtk-config schreibt die Farben des Farbschemas nach `~/.config/gtk-3.0` und `gtk-4.0` (`colors.css`), deshalb ist das GTK-Theme hell wie dunkel `Breeze`. `mikos-look` und Cockpit kopieren nichts mehr nach `~/.config/gtk-4.0`; das Paket `mikos-theme-gtk` ist entfernt. Gesehen in der Probe mit Anmeldung: Plasma legt in beiden Ordnern `colors.css`, `gtk.css` (eine Zeile `@import 'colors.css';`), `settings.ini`, `window_decorations.css` und `assets` an; nach dem Wechsel auf Hell stehen dort `#f8fafc` und `#3f6fb5`. Von Colloid ist nichts mehr übrig.
 
 **Seit der Gesamtprüfung (0.33/0.34, 16.12.):** ohne Kvantum (acht Einstellungen statt neun); Begriffe nach der Wortliste in [VORGABEN.md](VORGABEN.md) (Update, Icon, Theme, Wallpaper); „Mein Desktop“ nennt Werte wie die Systemeinstellungen (Kennung in der Kurzinfo); deutsche Kurztexte für die Empfehlungen; häufige Meldungen fremder Werkzeuge werden erklärt (`system::explain`); Wallpaper › Anmeldebildschirm mit Regler für die Größe (50–200 %, `sddm-hintergrund groesse`); gelesene App-Daten liegen in `~/.cache/mikos-cockpit/software`; `mikos-cockpit --zeiten` misst das Einlesen je Seite, der Paketbau bricht über 400 ms ab.
+
+**0.39.0 (18.12.) – Anmeldebildschirm: Plasma Login Manager:** Wallpaper › „Für die Anmeldung übernehmen“ ruft jetzt das Werkzeug `anmeldung-hintergrund` von `mikos-settings` (schreibt das Bild in `/etc/plasmalogin.conf`); der Stand kommt aus dieser Datei (`core/src/login.rs`). Der Größenregler ist weg – dafür der Knopf „Anmeldebildschirm einstellen“, der das Modul der Systemeinstellungen öffnet (`kcmshell6 kcm_plasmalogin`). Vorgaben `LOGIN_*` statt `SDDM_*`.
 
 **0.38.4 (17.12.) – die Firmware-Kachel merkt sich die letzte Suche:** Mike: Nach einem Update zeigt die Kachel „Firmware“ alles richtig, nach einem Neustart wieder „Nicht geprüft“. Ursache: Das Ergebnis der Firmware-Suche stand nur im Fenster. Jetzt wird jede gelungene Suche gemerkt (`~/.local/share/mikos-cockpit/firmware-stand.json`, `firmware::save`) und beim Einlesen gezeigt, solange im Fenster nicht selbst gesucht wurde – auf der Startseite „Aktuell – geprüft heute um 20:55 Uhr“, unter System › Updates „… Zuletzt gesucht heute um 20:55 Uhr.“ Das Ergebnis gilt eine Woche; standen Updates aus, nur bis zum nächsten Neustart (`btime` aus `/proc/stat`), weil viele erst dabei geschrieben werden. Geprüft: Tests im Kern und der Bau; **nicht** an einem Rechner mit fwupd-Geräten gesehen (die Probe-VM hat keine) – steht in der Checkliste.
 
@@ -227,8 +229,26 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   vier Stufen abgelegt: [ANMELDUNG-2026-12-18.md](berichte/ANMELDUNG-2026-12-18.md). Kurz: Textkonsole und
   zurück klappt beim Plasma Login Manager (Lauf 50246526583); der Zielzustand ohne SDDM und ohne X-Server mit
   eigenem Hintergrund und automatischer Anmeldung läuft (Lauf 50250086536). Einstellungen in
-  `/etc/plasmalogin.conf`. **Gebaut ist nichts; als Nächstes Stufe 0 (Mike probiert am eigenen Rechner), dann
-  entscheidet er über Stufe 1.**
+  `/etc/plasmalogin.conf`.
+  **Mike (18.12., 09:00): „Bitte fang an mit dem Umbau. Stufe 0 passt soweit. Auf bestehende Installationen
+  brauchen wir keine Rücksicht zu nehmen. Du kannst alles umbauen und aufräumen.“ – umgesetzt am 18.12.:**
+  - `bin/mikos-apply --anmeldung` (statt `--sddm`) schaltet `plasmalogin.service` ein; `system/firstboot` und
+    `system/installer-setup` rufen es so auf. Der Installer installiert `sddm` nicht mehr.
+  - Neues Werkzeug `system/anmeldung-hintergrund` mit Polkit-Regel `org.mikos.anmeldung-hintergrund`, im Paket
+    `mikos-settings`; Vorgaben `LOGIN_MANAGER`, `LOGIN_CONFIG`, `LOGIN_BACKGROUND_*`.
+  - MikOS Cockpit 0.39.0 (siehe oben).
+  - Entfernt: Paket `mikos-sddm` (Theme, `sddm-hintergrund`, Polkit-Regel), `branding/sddm`; `mikos-desktop`
+    verlangt es nicht mehr. In der Paketquelle bleibt die alte Datei noch einen Tag liegen (Frist für Abgelöstes),
+    in der Paketdatenbank steht sie nicht mehr.
+  - Live-System (wirksam mit dem nächsten ISO, **nicht gebaut und damit ungeprüft**): `plasma-login-manager` statt
+    `sddm` und `xorg-server`, automatische Anmeldung über `etc/plasmalogin.conf`, `display-manager.service` →
+    `plasmalogin.service`; `iso-probe.sh` angepasst.
+  - Proben: `test-repo.sh` verlangt, dass `mikos-desktop` weder `sddm` noch `xorg-server` nachzieht, und lässt das
+    Werkzeug laufen; „Installation prüfen“ fährt den Plasma Login Manager als Normalfall (Auswahl `anmeldung`:
+    `hintergrund`).
+  - Kein Übergang für bestehende Installationen (so entschieden): Wer von einem älteren Stand kommt, schaltet mit
+    `sudo mikos-apply --anmeldung` um; `sddm`, `mikos-sddm` und `xorg-server` bleiben dort als verwaiste Pakete
+    liegen, bis sie entfernt werden.
 - **Wunsch von Mike (17.12., abends), nur geprüft, nicht gebaut: Flatpak-Dateien wie AppImages einrichten** – über
   dieselbe Eingabe; trägt ein Projekt beides, soll man wählen können. Befund aus zwei Proben (Läufe 50147551394 und
   50148415547, Flatpak 1.18.6, Datei von RustDesk):
@@ -277,7 +297,7 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **Davor: ISO vom 15.12., 19:39** (ersetzt) (`mikos-2026.12.15-x86_64.iso`, Lauf 49608777671, SHA-256 `01e53b11…ddef61`): Cockpit 0.32.1, eigene Symbole, Mauszeiger, Farbschemas und Plasma-Stil, Breeze für Qt und GTK, ohne Colloid und Kvantum. Probe im ISO-Bau vollständig: Live-System, Installation (ohne Verschlüsselung), erster Start bis zum Anmeldebildschirm (Foto angesehen), Bootmenü mit beiden Kerneln und Snapshot, Bestand vollständig (888 Pakete).
 - **Probe-ISO vom 16.12. (nicht veröffentlicht, Lauf 49856624167):** Stand 0c75f3f gebaut und geprüft – beide Start-Proben und alle 26 Prüfungen der ISO-Prüfung bestanden. Zwei Fehler im Stand für das nächste ISO wurden dabei gefunden und behoben (Hintergrundbild doppelt im Profil; `zram0` in der Plattenliste des Installers).
 - **Im ISO vom 17.12. erstmals enthalten (war dafür vorbereitet):** kein Signalton im Bootmenü des ISO (UEFI und BIOS); Live-System wie das installierte – Symbole, Mauszeiger, Farbschemas, Plasma-Stil, Breeze-GTK, MikOS Cockpit und die Einrichtung beim ersten Anmelden (Profil-Probe 49634765414: +27 Pakete, rund 40 MiB); eigener Anmeldebildschirm. Ohne den Begrüßungsassistenten von KDE (`plasma-welcome` seit 16.12. nicht mehr in `mikos-desktop`; auf bestehenden Installationen bleibt er als verwaistes Paket liegen und lässt sich in MikOS Cockpit › System aufräumen).
-- **Mauszeiger am Anmeldebildschirm:** in der Probe (QEMU, X11) zeigt SDDM den schwarzen Standardzeiger von X – das war auch mit Colloid schon so; in der Sitzung danach gilt MikOS-Schnee. Am echten Rechner ansehen.
+- **Mauszeiger am Anmeldebildschirm:** unter SDDM zeigte die Probe den schwarzen Standardzeiger von X. Mit dem Plasma Login Manager (seit 18.12.) zeigt sie einen weißen Zeiger wie in der Sitzung; ob es MikOS-Schnee ist, am echten Rechner ansehen.
 - **Umbenannt (0.33, 16.12.):** Ordner `apps/mikos-cockpit`, Rust-Teile `mikos-cockpit`/`mikos-cockpit-core`, `MIKOS_COCKPIT_*`, QML-Modul `io.github.erebus04.mikoscockpit`, `/var/lib/mikos-cockpit`. Der alte Name „Desktop Studio“ kommt nur noch dort vor, wo Altes übernommen wird (Einstellungsordner, Paket ersetzt `mikos-desktop-studio`) und im Archiv.
 - **Symbole, Mauszeiger, Design am Rechner ansehen:** in der Probe mit Anmeldung gesehen (QEMU); offen sind echte Hardware, SVG-Zeiger, Energieprofil am Akku, GTK-Programme (SYMBOLE.md, „Offen“). Die Probe lässt sich jederzeit wiederholen: `installer.yml` mit `desktop`.
 - **Schlüsselbund im Abbild der Probe – geklärt (17.12.):** Das „No public key“ beim Nachinstallieren der GTK-Beispielprogramme lag an der Probe, nicht an MikOS: Seit sie vollständig installiert (ohne `NoExtract`), tritt es nicht mehr auf (Lauf 50010151749: „GTK-Beispielprogramme installiert“). Ein frisch mit `pacstrap -K` angelegtes System hat denselben Schlüsselbund wie Arch selbst (Probe 50006665450: 183 Haupt- und 228 Unterschlüssel).

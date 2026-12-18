@@ -68,6 +68,6 @@ else
     MikOS-Pakete aktualisiert. Damit die Änderungen greifen:
       mikos-look            Design für den eigenen Benutzer anwenden
       sudo mikos-apply      Systemeinstellungen anwenden (Plymouth, Snapshots, Flatpak-Apps)
-      sudo mikos-apply --sddm   zusätzlich den Anmeldebildschirm auf SDDM umstellen
+      sudo mikos-apply --anmeldung   zusätzlich den Anmeldebildschirm einschalten (Plasma Login Manager)
 EOF
 fi

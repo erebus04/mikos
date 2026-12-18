@@ -1,0 +1,89 @@
+#!/bin/bash
+# Hintergrund des Anmeldebildschirms (Plasma Login Manager) setzen oder auf die Vorgabe zurücksetzen.
+# Gehört zum Paket mikos-settings; MikOS Cockpit ruft es über pkexec auf (Regel
+# org.mikos.anmeldung-hintergrund, Anmeldung als Verwalter).
+#
+#   anmeldung-hintergrund setzen BILD        Bild (PNG, JPEG, WebP, höchstens 50 MB) übernehmen
+#   anmeldung-hintergrund zuruecksetzen      wieder der Hintergrund, den Plasma von sich aus zeigt (das Wallpaper von MikOS)
+#
+# Das Bild wird nach /var/lib/mikos/anmeldung kopiert – der Anmeldebildschirm läuft als eigener Benutzer
+# (plasmalogin) und kann Bilder im Benutzerordner nicht lesen. Geprüft wird die Kopie: Größe und Format (an den
+# ersten Bytes: PNG, JPEG, WebP); was nicht passt, wird verworfen.
+# Eingetragen wird es in /etc/plasmalogin.conf, an der Stelle, an die es auch das Modul „Anmeldebildschirm“ der
+# Systemeinstellungen schreibt: [Greeter][Wallpaper][org.kde.image][General] Image=file://… (Plasma Login Manager
+# 6.8.4, nachgelesen am 18.12.2026). Geschrieben wird mit kwriteconfig6 – alles andere in der Datei (automatische
+# Anmeldung, vorgewählte Sitzung) bleibt stehen. Dazu WallpaperPluginId=org.kde.image: Ist im Modul eine andere Art
+# von Hintergrund gewählt, bliebe das Bild sonst unsichtbar.
+# Bis zum 18.12.2026 war der Anmeldebildschirm SDDM mit eigenem Theme; das Werkzeug hieß sddm-hintergrund und
+# gehörte zum Paket mikos-sddm.
+set -euo pipefail
+export LC_ALL=C
+export PATH=/usr/bin
+
+readonly CONF=/etc/plasmalogin.conf
+readonly DIR=/var/lib/mikos/anmeldung
+readonly MAX_BYTES=$((50 * 1024 * 1024))
+readonly GRUPPE=(--group Greeter --group Wallpaper --group org.kde.image --group General)
+
+fail() { echo "anmeldung-hintergrund: $*" >&2; exit 1; }
+
+# Liest höchstens MAX_BYTES + 1 Bytes – mit den Rechten dessen, der das Werkzeug über pkexec
+# aufgerufen hat (pkexec setzt PKEXEC_UID). So übernimmt es nur Bilder, die dieser selbst lesen
+# darf, und nicht etwa eine Datei, die nur root lesen kann.
+read_as_caller() {
+  local limit=$((MAX_BYTES + 1))
+  if [[ -n ${PKEXEC_UID:-} ]]; then
+    [[ $PKEXEC_UID =~ ^[0-9]+$ ]] || fail "Unbekannter Aufrufer."
+    setpriv --reuid="$PKEXEC_UID" --regid="$(id -g -- "$PKEXEC_UID")" --init-groups -- head -c "$limit" -- "$1"
+  else
+    head -c "$limit" -- "$1"
+  fi
+}
+# Die Einstellungsdatei muss der Anmeldebildschirm lesen können; kwriteconfig6 legt neue Dateien nur für den
+# Besitzer lesbar an.
+lesbar() { if [[ -f $CONF ]]; then chmod 644 -- "$CONF"; fi; }
+
+[[ $EUID -eq 0 ]] || fail "braucht Verwalterrechte (Aufruf über pkexec)"
+command -v kwriteconfig6 > /dev/null || fail "kwriteconfig6 fehlt (Paket kconfig)"
+
+case "${1:-}" in
+  setzen)
+    [[ $# -eq 2 ]] || fail "Aufruf: anmeldung-hintergrund setzen BILD"
+    [[ -f $2 ]] || fail "Das Bild gibt es nicht oder es ist keine Datei: $2"
+    install -d -m755 -o root -g root "$DIR"
+    tmp=$(mktemp "$DIR/.neu.XXXXXX")
+    trap 'rm -f -- "$tmp"' EXIT
+    # Erst kopieren (höchstens ein Byte mehr als erlaubt), dann die Kopie prüfen: So prüft das
+    # Werkzeug genau das, was es übernimmt – auch wenn die Datei inzwischen eine andere ist.
+    read_as_caller "$2" > "$tmp" || fail "Das Bild ließ sich nicht lesen: $2"
+    size=$(stat -c %s -- "$tmp")
+    (( size > 0 && size <= MAX_BYTES )) || fail "Das Bild ist leer oder größer als 50 MB."
+    # Format an den ersten Bytes erkennen (ohne Hilfsprogramm, das die Datei auslegen müsste)
+    sig=$(head -c 12 -- "$tmp" | od -An -tx1 | tr -d ' \n')
+    case "$sig" in
+      89504e470d0a1a0a*) ext=png ;;
+      ffd8ff*) ext=jpg ;;
+      52494646????????57454250) ext=webp ;;
+      *) fail "Nur Bilder im Format PNG, JPEG oder WebP." ;;
+    esac
+    chmod 644 -- "$tmp"
+    rm -f -- "$DIR"/hintergrund.*
+    mv -- "$tmp" "$DIR/hintergrund.$ext"
+    kwriteconfig6 --file "$CONF" "${GRUPPE[@]}" --key Image "file://$DIR/hintergrund.$ext" \
+      && kwriteconfig6 --file "$CONF" --group Greeter --key WallpaperPluginId org.kde.image \
+      || fail "Die Einstellung ließ sich nicht in $CONF eintragen."
+    lesbar
+    echo "$DIR/hintergrund.$ext"
+    ;;
+  zuruecksetzen)
+    [[ $# -eq 1 ]] || fail "Aufruf: anmeldung-hintergrund zuruecksetzen"
+    if [[ -f $CONF ]]; then
+      kwriteconfig6 --file "$CONF" "${GRUPPE[@]}" --key Image --delete || fail "Die Einstellung ließ sich nicht aus $CONF entfernen."
+      lesbar
+    fi
+    rm -f -- "$DIR"/hintergrund.*
+    ;;
+  *)
+    fail "Aufruf: anmeldung-hintergrund setzen BILD | zuruecksetzen"
+    ;;
+esac

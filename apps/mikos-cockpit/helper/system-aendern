@@ -332,7 +332,7 @@ multilib_entfernen() {
 # von Flathub (für alle Benutzer). Angenommen werden nur „paket:NAME“ und „flatpak:KENNUNG“; jeder
 # Name wird geprüft – ein Paket muss in einer eingebundenen Quelle stehen, Flathub muss als Quelle
 # des Systems eingerichtet sein. Das AUR ist nicht dabei.
-readonly SOFTWARE_GESCHUETZT='^(mikos-.*|linux|linux-lts|linux-lqx|linux-firmware.*|base|base-devel|pacman|systemd.*|glibc|sudo|polkit|bash|coreutils|filesystem|mkinitcpio|limine.*|snapper|snap-pac|btrfs-progs|networkmanager|sddm|plasma-desktop|plasma-workspace|kwin|flatpak|pipewire.*|wireplumber|mesa|archlinux-keyring)$'
+readonly SOFTWARE_GESCHUETZT='^(mikos-.*|linux|linux-lts|linux-lqx|linux-firmware.*|base|base-devel|pacman|systemd.*|glibc|sudo|polkit|bash|coreutils|filesystem|mkinitcpio|limine.*|snapper|snap-pac|btrfs-progs|networkmanager|plasma-login-manager|plasma-desktop|plasma-workspace|kwin|flatpak|pipewire.*|wireplumber|mesa|archlinux-keyring)$'
 
 software_teilen() {  # <Einträge …> → füllt SW_PAKETE und SW_FLATPAKS
   SW_PAKETE=() SW_FLATPAKS=()

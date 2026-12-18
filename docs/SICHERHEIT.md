@@ -1,9 +1,9 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 17.12.2026, Fassung 0.38.4. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 18.12.2026, Fassung 0.39.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
-Anmeldebildschirm in `packages/mikos-sddm` und der Installer unter `iso/`). Bei jeder neuen Stelle
+Anmeldebildschirm in `system/anmeldung-hintergrund` (Paket `mikos-settings`) und der Installer unter `iso/`). Bei jeder neuen Stelle
 mit Systemrechten, fremden Dateien oder Zugriff aufs Netz wird sie fortgeschrieben; in Klammern
 steht, seit welcher Fassung etwas gilt.
 
@@ -22,7 +22,7 @@ Inhalt: [Aufbau](#aufbau) · [Annahmen](#annahmen) · [Rechte](#rechte-systemän
 | **Kern** `mikos-cockpit-core` (Rust) | die ganze Logik: Zustand lesen, Eingaben prüfen, Befehle zusammenstellen, Dateien schreiben. Ohne Qt, ohne `unsafe`; rund 180 Tests laufen bei jeder Änderung (Ablauf „Prüfen“) und beim Paketbau | Benutzer |
 | **Oberfläche** `mikos-cockpit` (Rust mit cxx-qt, QML/Kirigami) | zeigt an und reicht Eingaben an den Kern. Entscheidet nichts über Rechte | Benutzer |
 | **Werkzeuge** unter `/usr/lib/mikos-cockpit`: `system-aendern`, `snapshots-lesen`, `bootmenue-lesen`, dazu die Datei `hardware-regeln` | die einzigen Programme von MikOS Cockpit, die als root laufen – gestartet über `pkexec`. Sie prüfen jede Angabe selbst noch einmal | root (Polkit) |
-| **`sddm-hintergrund`** (`/usr/lib/mikos`, Paket `mikos-sddm`) | setzt das Bild des Anmeldebildschirms | root (Polkit) |
+| **`anmeldung-hintergrund`** (`/usr/lib/mikos`, Paket `mikos-settings`; bis 18.12.2026 `sddm-hintergrund` im Paket `mikos-sddm`) | setzt das Bild des Anmeldebildschirms (Plasma Login Manager) | root (Polkit) |
 | **Update-Hinweis** `mikos-cockpit --hinweis` | Icon in der Taskleiste, sucht nach Updates | Benutzer |
 
 Die Grundsätze für jeden Eingriff ins System – sie gelten für alles Weitere:
@@ -64,19 +64,19 @@ laufen nicht über `pkexec` – siehe [Firmware](#firmware).
 | System: Snapshots lesen (0.13) | `pkexec /usr/lib/mikos-cockpit/snapshots-lesen` | nimmt keine Argumente, führt nur `snapper --jsonout -c root list` aus. Polkit-Regel `org.mikos.cockpit.snapshots`: ohne Passwort, aber nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`, sonst `no`) – die Liste nennt Zeitpunkte und Paketbefehle, nichts Vertrauliches |
 | System: Bootmenü lesen (0.17) | `pkexec /usr/lib/mikos-cockpit/bootmenue-lesen` | nur, wenn der Benutzer limine.conf nicht selbst lesen darf (EFI-Partition meist nur für root). Nimmt keine Argumente; gibt nur die Einstellungen oben (`timeout`, `default_entry`, `remember_last_entry`), die Namen der Einträge der ersten beiden Ebenen und die Kennungen der Kernel aus – keine Kernel-Parameter, keine Pfade. Polkit-Regel `org.mikos.cockpit.bootmenue`: ohne Passwort, nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`) |
 | System: ändern (0.13) | `pkexec /usr/lib/mikos-cockpit/system-aendern BEFEHL …` | Polkit-Regel `org.mikos.cockpit.system` (`auth_admin_keep`). Das Werkzeug prüft selbst, nicht nur die App: verwaiste Pakete nur, wenn `pacman -Qdtq` sie nennt; Kernel nur `standard`/`lts`/`lqx` (fest auf linux, linux-lts bzw. linux-lqx abgebildet – Arch, 0.18; Liquorix siehe unten), nie der laufende, nie der letzte, nichts nach einem Kernel-Update ohne Neustart; Hardware (0.18, statt der festen Liste der Grafikpakete) nur Regeln aus `hardware-regeln` neben dem Werkzeug – die Datei muss dem ausführenden Benutzer (root) gehören und darf für andere nicht schreibbar sein; Paketnamen und Dienste daraus werden noch einmal geprüft; feste Aktionen nur `nvidia-kms`, `broadcom-wl` und `fprint-sudo` (pam_fprintd als `sufficient` vor den übrigen auth-Zeilen von /etc/pam.d/sudo, Kopie davor unter /var/lib/mikos-cockpit; erst nach dem Installieren von fprintd); Druckpakete nur aus einer festen Liste (0.15); Drucker einrichten nur mit `dnssd://…._ipp(s)._tcp.local/?uuid=<UUID>` (wie die Suche im Netz sie liefert) und `lpadmin -m everywhere` (ohne Treiber), Druckernamen nur aus Buchstaben, Ziffern, `-` und `_`, nicht mit `-` am Anfang, kein Überschreiben eines vorhandenen Druckers; Vela nur das feste Paket `mikos-vela`, ohne Argumente, Entfernen nicht, solange `vela-compositor` läuft (0.16); Aktualisieren nur `pacman -Syu` und `flatpak --system update`, ohne Argumente (0.17); Bootmenü nur für die drei bekannten Kernel, nur mit den Limine-Werkzeugen, nicht bei eingetragener Prüfsumme der limine.conf (0.17); Paketnamen nach dem Muster von pacman, nichts, was mit `-` beginnt. Vor Paketvorgängen ein Snapshot (snap-pac, sonst selbst; ohne Snapshot bricht es ab). `PATH=/usr/bin`, `LC_ALL=C`, `set -euo pipefail`. Energie (0.27): `energie` nur `tlp` oder `standard` (feste Pakete tlp, tlp-pd, power-profiles-daemon); `ladegrenze` nur Zahlen (Stopp 50–99, Start darunter) oder `aus`, nur wenn der Kernel am Akku eine Grenze anbietet, geschrieben wird allein `/etc/tlp.d/50-mikos-cockpit.conf` (eine fremde Datei dieses Namens bleibt unangetastet); `vollladen` ohne Argumente. Pakete ohne `-y` (keine halbe Aktualisierung) |
-| Anmeldebildschirm | `pkexec /usr/lib/mikos/sddm-hintergrund setzen BILD` bzw. `zuruecksetzen` | Pfad des Werkzeugs aus den Vorgaben von MikOS; die App nimmt es nur, wenn es ein absoluter Pfad zu einer Datei ist, die nur ihr Besitzer ändern darf. Die Polkit-Regel `org.mikos.sddm-hintergrund` gilt nur für genau dieses Programm (`auth_admin_keep`) |
+| Anmeldebildschirm | `pkexec /usr/lib/mikos/anmeldung-hintergrund setzen BILD` bzw. `zuruecksetzen` | Pfad des Werkzeugs aus den Vorgaben von MikOS; die App nimmt es nur, wenn es ein absoluter Pfad zu einer Datei ist, die nur ihr Besitzer ändern darf. Die Polkit-Regel `org.mikos.anmeldung-hintergrund` gilt nur für genau dieses Programm (`auth_admin_keep`) |
 
 `pacman` wird nie über die Shell aufgerufen; alle Befehle laufen mit getrennten Argumenten
 (`std::process::Command`), ohne Eingabe (stdin geschlossen).
 
-**Die Polkit-Regeln** (`org.mikos.cockpit.policy`, `org.mikos.sddm-hintergrund`):
+**Die Polkit-Regeln** (`org.mikos.cockpit.policy`, `org.mikos.anmeldung-hintergrund`):
 
 | Regel | Gilt für | Abfrage |
 |---|---|---|
 | `org.mikos.cockpit.system` | `system-aendern` | Passwort eines Verwalters, gilt einige Minuten weiter (`auth_admin_keep`) |
 | `org.mikos.cockpit.snapshots` | `snapshots-lesen` | keine – nur für den angemeldeten Benutzer an diesem Rechner (`allow_active yes`, sonst `no`) |
 | `org.mikos.cockpit.bootmenue` | `bootmenue-lesen` | keine – wie oben |
-| `org.mikos.sddm-hintergrund` | `sddm-hintergrund` | Passwort eines Verwalters (`auth_admin_keep`) |
+| `org.mikos.anmeldung-hintergrund` | `anmeldung-hintergrund` | Passwort eines Verwalters (`auth_admin_keep`) |
 
 Jede Regel nennt genau ein Programm mit festem Pfad. Die Befehle von `system-aendern` sind eine
 feste Liste (Stand 0.35.1): `verwaiste`, `zwischenspeicher`, `aufraeumen-timer`,
@@ -88,19 +88,24 @@ feste Liste (Stand 0.35.1): `verwaiste`, `zwischenspeicher`, `aufraeumen-timer`,
 `snapshots-aufraeumen`. Alles andere lehnt das Werkzeug ab; zu jedem Befehl prüft es Zahl und Form
 der Argumente.
 
-### Das Werkzeug `sddm-hintergrund` (läuft als root)
+### Das Werkzeug `anmeldung-hintergrund` (läuft als root)
 
 - Liest das Bild **mit den Rechten des Aufrufers** (`PKEXEC_UID`, über `setpriv`): Eine Datei,
   die nur root lesen darf, kann so nicht als Hintergrund – und damit lesbar für alle – unter
-  `/var/lib/mikos-sddm` landen. Die SDDM-Probe prüft das.
+  `/var/lib/mikos/anmeldung` landen.
 - Kopiert erst (höchstens 50 MB) und prüft dann **die Kopie**: Größe und Format an den ersten
   Bytes (PNG, JPEG, WebP). So gibt es keinen Moment, in dem die Datei nach der Prüfung noch
   ausgetauscht werden könnte. Kein Hilfsprogramm legt den Inhalt aus.
-- Schreibt nur zwei feste Orte: `/var/lib/mikos-sddm/hintergrund.<endung>` und
-  `configs/mikos.conf.user` im Theme-Ordner (beides gehört keinem Paket; die Dateien von
-  `mikos-sddm` bleiben unverändert, `pacman -Qkk mikos-sddm` meldet nichts). Arbeitet mit
-  `set -euo pipefail`, festen Pfaden und einer Zwischendatei, die bei jedem Abbruch entfernt wird.
-- Beim Entfernen des Pakets räumt `mikos-sddm.install` beides wieder weg.
+- Schreibt nur zwei feste Orte: `/var/lib/mikos/anmeldung/hintergrund.<endung>` und in
+  `/etc/plasmalogin.conf` den Schlüssel `Image` unter `[Greeter][Wallpaper][org.kde.image][General]`
+  (dazu `WallpaperPluginId=org.kde.image` unter `[Greeter]`). Geschrieben wird mit `kwriteconfig6` von KDE –
+  was sonst in der Datei steht (automatische Anmeldung, vorgewählte Sitzung), bleibt. Der Pfad, der eingetragen
+  wird, ist fest; aus dem Namen des gewählten Bildes kommt nichts in die Datei. Danach ist die Datei für alle
+  lesbar (`644`) – der Anmeldebildschirm läuft als Benutzer `plasmalogin`. Ein Kennwort steht in ihr nicht.
+- Arbeitet mit `set -euo pipefail`, festem `PATH=/usr/bin`, festen Pfaden und einer Zwischendatei, die bei jedem
+  Abbruch entfernt wird. Keine MikOS-Datei eines Pakets wird verändert.
+- Der Paketbau von `mikos-settings` und die Prüfung der Paketquelle lassen es laufen: Bild übernehmen, andere
+  Einträge der Datei bleiben, Unsinn wird abgewiesen, zurücksetzen räumt auf.
 
 ## Paketverwaltung
 
@@ -469,7 +474,7 @@ eigene Themes, Profile und Layouts unter `~/.local/share/mikos-cockpit`, AppImag
 installieren, markierte Abschnitte in `/etc/pacman.conf`, `/etc/tlp.d/50-mikos-cockpit.conf`, die
 Zeile `hosts:` in `/etc/nsswitch.conf`, zwei Einstellungen in `limine.conf` und eine Zeile in
 `/etc/default/limine`, `/etc/pam.d/sudo` (Fingerabdruck), Kopien und Merker unter
-`/var/lib/mikos-cockpit`; `sddm-hintergrund` unter `/var/lib/mikos-sddm` und im Theme-Ordner.
+`/var/lib/mikos-cockpit`; `anmeldung-hintergrund` unter `/var/lib/mikos/anmeldung` und in `/etc/plasmalogin.conf`.
 
 **Schalter für Tests.**
 
@@ -587,6 +592,19 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**18.12.2026 (0.39.0) – Anmeldebildschirm: Plasma Login Manager statt SDDM.** Anlass: Arch brachte am 17.12.
+`xorg-server 26.1.0-1` ohne passenden Eingabetreiber; der Anmeldebildschirm (SDDM unter X11) nahm weder Maus noch
+Tastatur an. Der Plasma Login Manager läuft unter Wayland; SDDM und der X-Server sind nicht mehr im System. Für die
+Sicherheit heißt das: Das eigene Anmelde-Theme (rund 800 Zeilen QML, die als Benutzer `sddm` liefen) entfällt – die
+Oberfläche der Anmeldung kommt jetzt von KDE und wird mit Plasma gepflegt. Das Werkzeug mit Verwalterrechten bleibt
+eines, mit denselben Prüfungen (Lesen mit den Rechten des Aufrufers, Prüfen der Kopie, feste Orte), heißt
+`anmeldung-hintergrund`, gehört zu `mikos-settings` und kann weniger: Die Größe stellt es nicht mehr ein. Neu ist,
+dass es eine Einstellungsdatei unter `/etc` ändert, die auch anderes enthält (automatische Anmeldung) – deshalb
+schreibt es mit `kwriteconfig6` genau einen Schlüssel und lässt den Rest stehen; der Paketbau und die Prüfung der
+Paketquelle spielen das mit dem echten Programm durch. Die Oberfläche öffnet für alles Weitere das Modul
+„Anmeldebildschirm“ der Systemeinstellungen (`kcmshell6 kcm_plasmalogin`, als Benutzer; dessen eigener Helfer
+fragt selbst nach dem Passwort). Bericht: [ANMELDUNG-2026-12-18.md](berichte/ANMELDUNG-2026-12-18.md).
 
 **17.12.2026 (0.38.0) – Seite „Installieren“.** Nur im Live-System des ISO (`/run/archiso` vorhanden, der Installer
 liegt unter `/usr/local/bin/mikos-installieren`, gehört root und ist nur für seinen Besitzer schreibbar); auf einem

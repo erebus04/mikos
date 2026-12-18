@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
-<!-- Gehört zu mikos-sddm: MikOS Cockpit darf damit den Hintergrund des Anmeldebildschirms ändern. -->
+<!-- Gehört zu mikos-settings: MikOS Cockpit darf damit den Hintergrund des Anmeldebildschirms ändern. -->
 <policyconfig>
   <vendor>MikOS</vendor>
   <vendor_url>https://github.com/erebus04/mikos</vendor_url>
-  <action id="org.mikos.sddm-hintergrund">
+  <action id="org.mikos.anmeldung-hintergrund">
     <description>Change the background of the login screen</description>
     <description xml:lang="de">Hintergrund des Anmeldebildschirms ändern</description>
     <message>Authentication is required to change the background of the login screen.</message>
@@ -16,6 +16,6 @@
       <allow_inactive>auth_admin</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/mikos/sddm-hintergrund</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/mikos/anmeldung-hintergrund</annotate>
   </action>
 </policyconfig>

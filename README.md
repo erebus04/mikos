@@ -49,7 +49,7 @@
 
 <table>
 <tr>
-<td width="50%"><img src="docs/bilder/sperrbild.png" alt="Sperrbild des Anmeldebildschirms mit Uhr"><br><sub><b>Anmeldebildschirm</b> – eigenes Theme, erst das Sperrbild …</sub></td>
+<td width="50%"><img src="docs/bilder/sperrbild.png" alt="Anmeldebildschirm mit Uhr"><br><sub><b>Anmeldebildschirm</b> – Plasma Login Manager in den Farben von MikOS, erst die Uhr …</sub></td>
 <td width="50%"><img src="docs/bilder/anmeldung.png" alt="Anmeldung"><br><sub>… dann die Anmeldung</sub></td>
 </tr>
 <tr>
@@ -91,7 +91,7 @@ es eine [Checkliste zum Abhaken](https://github.com/erebus04/mikos/issues/new?te
 | Bereich | MikOS |
 |---|---|
 | Basis | Arch Linux, rollend; Kernel `linux`, dazu `linux-lts` als Reserve |
-| Desktop | KDE Plasma (Wayland), Anmeldung über SDDM |
+| Desktop | KDE Plasma (Wayland), Anmeldung über den Plasma Login Manager – ohne X-Server |
 | Start | Limine als Bootmanager, Startbild mit dem Gipfel-Logo |
 | Dateisystem | Btrfs mit Subvolumes, auf Wunsch verschlüsselt (LUKS2); Snapper, `snap-pac`, Snapshots im Bootmenü |
 | Software | Helium (Browser) und FreeCAD als Pakete; OnlyOffice und Orca Slicer von Flathub beim ersten Start; alles Weitere über MikOS Cockpit › Software |
@@ -154,12 +154,13 @@ Hell, den Plasma-Stil MikOS (Leiste und Startmenü deckend in der Fensterfarbe),
 unten mit dem Logo als Startknopf. Ein Startbild nach der Anmeldung gibt es nicht; der Desktop
 erscheint direkt. Wie die Icons entstehen: [docs/SYMBOLE.md](docs/SYMBOLE.md).
 
-**Anmeldebildschirm.** SDDM mit dem eigenen Theme „mikos“ (`branding/sddm/mikos`): Sperrbild mit
-Uhr, Anmeldung mit Benutzerbild, Auswahl von Sitzung und Tastaturbelegung, Bildschirmtastatur,
-Ein/Aus. Er läuft unter Wayland wie die Sitzung danach, mit KWin als Fensterverwalter (seit dem
-18.12.2026; vorher X11). Der X-Server bleibt installiert, weil `sddm` das Paket verlangt, wird aber
-nicht gestartet. Zurück auf X11: eine Datei `/etc/sddm.conf.d/zzz-x11.conf` mit den Zeilen `[General]`
-und `DisplayServer=x11`.
+**Anmeldebildschirm.** Der Plasma Login Manager von KDE (seit dem 18.12.2026; davor SDDM mit eigenem
+Theme): Uhr, Anmeldung mit Benutzerbild, Auswahl von Sitzung und Tastaturbelegung, Bildschirmtastatur,
+Standby, Neu starten, Herunterfahren. Er läuft unter Wayland wie der Desktop und zeigt Farben und
+Wallpaper von MikOS; einen X-Server gibt es im System nicht mehr (für Programme, die nur X11 können,
+bleibt XWayland). Den Hintergrund setzt MikOS Cockpit unter Wallpaper; Größe, Bildschirme und Tastatur
+stellt das Modul „Anmeldebildschirm“ der Systemeinstellungen ein. Warum der Wechsel:
+[docs/berichte/ANMELDUNG-2026-12-18.md](docs/berichte/ANMELDUNG-2026-12-18.md).
 
 </details>
 
@@ -185,8 +186,8 @@ und nur geprüft: Installation, Start, auch aus einem Snapshot und mit verschlü
 | Ordner | Inhalt |
 |---|---|
 | [`apps/mikos-cockpit/`](apps/mikos-cockpit/README.md) | die App **MikOS Cockpit** (Rust, Kirigami) |
-| `packages/` | die Bauanleitungen der acht MikOS-Pakete: `mikos-settings` (Vorgaben, Werkzeuge, Startbild, Global Theme), `mikos-desktop` und `mikos-boot` (Meta-Pakete), `mikos-cockpit`, `mikos-stil`, `mikos-symbole`, `mikos-sddm`, `mikos-vela` |
-| `branding/` | Logo, Farbschemas, Plasma-Stil, Icons und Mauszeiger (mit ihren Erzeugern), Wallpaper, Startbild, Anmeldebildschirm, `defaults.conf` |
+| `packages/` | die Bauanleitungen der sieben MikOS-Pakete: `mikos-settings` (Vorgaben, Werkzeuge, Startbild, Global Theme), `mikos-desktop` und `mikos-boot` (Meta-Pakete), `mikos-cockpit`, `mikos-stil`, `mikos-symbole`, `mikos-vela` |
+| `branding/` | Logo, Farbschemas, Plasma-Stil, Icons und Mauszeiger (mit ihren Erzeugern), Wallpaper, Startbild, `defaults.conf` |
 | `bin/` | die Werkzeuge `mikos-apply`, `mikos-look`, `mikos-info`, `mikos-update` |
 | `system/` | Bausteine für die Installation: Einrichtung im Installer, beim ersten Start, beim ersten Anmelden |
 | [`iso/`](iso/README.md) | Profil und Bauskript des ISO, der Installer `mikos-installieren` |

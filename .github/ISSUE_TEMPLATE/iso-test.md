@@ -31,7 +31,7 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] Ohne **JA** bricht es ab, ohne etwas zu ändern
 - [ ] Läuft ohne weitere Fragen durch bis „Fertig“ (Dauer notieren: ___ Minuten)
 - [ ] Der Bildschirm wird währenddessen nicht gesperrt
-- [ ] Unter „Prüfen“: „Bootmenü: … Einträge unter MikOS“, „Anmeldebildschirm: SDDM“, „Systemkennung: MikOS“
+- [ ] Unter „Prüfen“: „Bootmenü: … Einträge unter MikOS“, „Anmeldebildschirm: Plasma Login Manager“, „Systemkennung: MikOS“
 - [ ] Frage „Jetzt neu starten?“ – Neustart geht
 
 ### D. Erster Start
@@ -94,7 +94,9 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] (ab 0.38.3) nach der Installation, sobald das Update-Icon in der Taskleiste einmal gesucht hat (einige Minuten nach der Anmeldung): Die Kachel „Updates“ der Startseite zeigt „Aktuell“ oder „N bereit“ mit „vom Update-Hinweis geprüft …“, nicht „Unbekannt“; ebenso der Knopf oben rechts
 - [ ] (ab mikos-settings r76) Startmenü: „Vulkan Cube“ und „Vulkan Cube PP“ erscheinen nicht mehr (auch nicht unter „Entwicklung“ oder „Grafik“); über die Suche und in der Konsole (`vkcube`) starten sie weiterhin
 - [ ] (ab 0.38.4) System › Updates › „Nach Updates suchen“, danach neu starten und MikOS Cockpit öffnen: Die Kachel „Firmware“ der Startseite zeigt „Aktuell“ mit „geprüft heute um … Uhr“, nicht „Nicht geprüft“; unter System › Updates steht bei Firmware „Zuletzt gesucht …“
-- [ ] (ab mikos-sddm vom 18.12.) Anmeldebildschirm unter Wayland: Maus und Tastatur gehen; Größe auf dem großen Monitor wie zuvor; bei mehreren Bildschirmen auf allen das Bild; Bildschirmtastatur (Knopf unten) schreibt ins Kennwortfeld; Tastaturbelegung Deutsch (z/y, Umlaute); Strg+Alt+F3 führt auf die Textkonsole (bekannter Mangel: nach Strg+Alt+F1 zurück bleibt der Bildschirm schwarz – dann auf der Textkonsole `sudo systemctl restart sddm`; bitte notieren, ob es am Rechner auch so ist); `journalctl -b -u sddm` nennt `kwin_wayland`, nicht `/usr/bin/X`
+- [ ] (ab 18.12., Plasma Login Manager statt SDDM) Anmeldebildschirm: Uhr, nach einer Taste die Anmeldung; Maus und Tastatur gehen; Tastaturbelegung Deutsch (z/y, Umlaute); Größe auf dem großen Monitor passt – sonst Systemeinstellungen › Anmeldebildschirm › „Plasma-Einstellungen anwenden“; bei mehreren Bildschirmen auf allen das Bild; „Bildschirmtastatur anzeigen“ (unten links) schreibt ins Kennwortfeld; Fingerabdruck, falls eingerichtet; Strg+Alt+F3 führt auf die Textkonsole, Strg+Alt+F1 zurück zum Anmeldebildschirm
+- [ ] (ab 18.12.) `systemctl is-enabled plasmalogin` meldet `enabled`; `pacman -Q sddm xorg-server` meldet beide als nicht gefunden
+- [ ] (ab 0.39.0) MikOS Cockpit › Aussehen › Wallpaper: ein Bild wählen, „Für die Anmeldung übernehmen“ (fragt nach dem Passwort), abmelden – der Anmeldebildschirm zeigt das Bild; „Vorgabe“ stellt das Wallpaper von MikOS wieder her; „Anmeldebildschirm einstellen“ öffnet das Modul der Systemeinstellungen
 - [ ] (ab dem nächsten ISO, MikOS Cockpit 0.38) Live-System: Nach dem Start öffnet sich MikOS Cockpit auf dem Reiter „Installieren“. Die Platten stehen in der Liste (nicht der USB-Stick, von dem gestartet wurde); bei nur einer passenden ist sie gewählt
 - [ ] (ab 0.38) Installieren: Fehlt eine Angabe, sagt die Seite welche. „MikOS installieren“ geht erst, wenn „Alles auf … darf gelöscht werden“ angekreuzt ist
 - [ ] (ab 0.38) Während der Installation: Die Schritte haken sich ab, die Uhr läuft, „Ausgabe zeigen“ zeigt die Zeilen des Installers. Am Ende „Neu starten“; der Rechner startet in das installierte MikOS

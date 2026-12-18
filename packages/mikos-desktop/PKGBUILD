@@ -26,8 +26,10 @@ depends=(
   'plasma-login-manager' 'plasma-nm' 'plasma-pa' 'plasma-systemmonitor' 'plasma-thunderbolt' 'plasma-vault'
   'plasma-workspace' 'polkit-kde-agent' 'powerdevil' 'spectacle' 'systemsettings' 'union'
   'xdg-desktop-portal-kde'
-  # Design
-  'mikos-stil' 'mikos-symbole' 'mikos-sddm'
+  # Design. Der Anmeldebildschirm ist der Plasma Login Manager (oben, plasma-login-manager) – seit dem
+  # 18.12.2026; davor SDDM mit dem eigenen Theme aus dem Paket mikos-sddm. Eingeschaltet wird er von
+  # mikos-apply --anmeldung; Farben und Wallpaper nimmt er aus den Vorgaben von Plasma (mikos-settings).
+  'mikos-stil' 'mikos-symbole'
   # Terminal: fish als Shell (setzt der Installer), Begrüßung mit fastfetch (mikos-settings)
   'fish' 'fastfetch'
   # Texterkennung in Spectacle (dem Bildschirmfoto-Programm): Spectacle verlangt tesseract, und tesseract

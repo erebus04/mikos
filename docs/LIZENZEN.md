@@ -68,7 +68,6 @@ Verteilt werden sie über [erebus04/mikos-repo](https://github.com/erebus04/miko
 | `mikos-cockpit` (die App MikOS Cockpit) | dieses Repo, `apps/mikos-cockpit` | GPL-3.0-or-later. Eingebaut sind 63 Rust-Bausteine von [crates.io](https://crates.io) unter MIT, Apache-2.0, Zlib und Unicode-3.0 (wo ein Baustein mehrere Lizenzen zur Wahl stellt – meist „MIT OR Apache-2.0“, dreimal „Unlicense OR MIT“ – gilt hier MIT; darunter [cxx-qt](https://github.com/KDAB/cxx-qt) und [cxx](https://github.com/dtolnay/cxx)); ihre Lizenztexte liegen im Paket unter `/usr/share/licenses/mikos-cockpit`. Qt und KDE Frameworks (LGPL) werden zur Laufzeit vom System geladen und sind nicht Teil des Pakets. |
 | `mikos-symbole` | Eigene Zeichnungen (`branding/symbole/`, `branding/zeiger/`), abgeleitet aus dem Gipfel-Logo; die Namenslisten nennen nur die Symbolnamen von breeze-icons, keine Zeichnungen daraus. Die Buchstaben „2“ und „He“ im Helium-Symbol sind Umrisse aus der Schrift [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1). Das Helium-Symbol ist ein eigener Entwurf und nicht das Logo des Helium-Projekts. | GPL-3.0-or-later |
 | `mikos-stil` | Plasma-Stil „MikOS“. Die Grafiken sind unveränderte Kopien der deckenden Flächen aus dem Plasma-Stil Breeze ([libplasma](https://invent.kde.org/plasma/libplasma), KDE Visual Design Group), beim Paketbau aus dem installierten libplasma übernommen; `HERKUNFT.md` im Paket nennt die Fassung. | LGPL-2.0-or-later (Grafiken), GPL-3.0-or-later (Rest) |
-| `mikos-sddm` | Eigenes SDDM-Theme „mikos“ (`branding/sddm/mikos`, seit 15.12.2026; vorher der Fork von SilentSDDM). Der Hintergrund ist das Gipfel-Motiv von MikOS. Die Schrift Inter und die Bildschirmtastatur (Qt Virtual Keyboard) kommen als Arch-Pakete dazu und sind nicht Teil des Pakets. | GPL-3.0-or-later |
 | `mikos-vela` | Fork `vela`, Stand `main` (plus Branches unter `_merge`, derzeit keine) | GPL-3.0-or-later; übernommene Wayland-Protokolle und ein Teil aus wlroots unter MIT |
 | `helium-browser-bin`, `limine-mkinitcpio-hook`, `limine-snapper-sync` | eigene Bauanleitungen in `mikos-repo/pakete/` (Herkunft dort in `pakete/README.md`), die direkt beim Hersteller laden: Helium als fertiges, signiertes Programm von den Releases von [imputnet/helium-linux](https://github.com/imputnet/helium-linux) (Quelltext: [imputnet/helium](https://github.com/imputnet/helium)); die Limine-Werkzeuge aus dem Quelltext von Zesko – [limine-entry-tool](https://gitlab.com/Zesko/limine-entry-tool) und [limine-snapper-sync](https://gitlab.com/Zesko/limine-snapper-sync) –, übersetzt mit GraalVM | GPL-3.0-only und BSD-3-Clause (Helium), GPL-3.0-only (Limine-Werkzeuge). Die Texte dieser gängigen Lizenzen bringt Arch im Paket `licenses` mit. |
 
@@ -88,14 +87,14 @@ den Paketquellen von Arch Linux (`core`, `extra`). Die Lizenzen sind die Angaben
 
 | Wofür | Pakete | Lizenz laut Arch |
 |---|---|---|
-| Oberfläche von MikOS Cockpit, SDDM-Theme, Vela | `qt6-base`, `qt6-declarative`, `qt6-svg`, `qt6-wayland`, `qt6-virtualkeyboard` | GPL-3.0-only, LGPL-3.0-only (Qt, mit der Qt-GPL-Ausnahme) – genutzt unter LGPL/GPL, zur Laufzeit geladen |
+| Oberfläche von MikOS Cockpit, Vela | `qt6-base`, `qt6-declarative`, `qt6-svg`, `qt6-wayland`, `qt6-virtualkeyboard` | GPL-3.0-only, LGPL-3.0-only (Qt, mit der Qt-GPL-Ausnahme) – genutzt unter LGPL/GPL, zur Laufzeit geladen |
 | | `kirigami`, `qqc2-desktop-style`, `kimageformats` | LGPL-2.0-only, LGPL-3.0-only |
 | | `libjxl` | BSD-3-Clause |
 | Plasma und Aussehen | `plasma-workspace`, `plasma-desktop`, `kwin`, `libplasma`, `breeze`, `breeze-gtk` | LGPL-2.0-or-later |
 | | `breeze-icons` | LGPL-3.0-or-later, LGPL-2.1-only |
 | | `hicolor-icon-theme` | GPL-2.0-or-later |
 | | `plymouth` | GPL-2.0-or-later |
-| Anmeldung | `sddm` | GPL-2.0-or-later |
+| Anmeldung | `plasma-login-manager` (aus SDDM hervorgegangen; seit 18.12.2026 statt `sddm` mit eigenem Theme) | GPL-2.0-or-later |
 | | `layer-shell-qt` | GPL-2.0-or-later, LGPL-2.0-or-later |
 | | `inter-font` (Schrift Inter) | OFL-1.1 |
 | Pakete und Aktualisieren | `pacman`, `pacman-contrib` | GPL-2.0-or-later |

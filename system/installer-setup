@@ -12,8 +12,8 @@ echo "== MikOS-Einrichtung, $(date '+%d.%m.%Y %H:%M') =="
 # Der Bootmanager ist jetzt eingerichtet: Die Systemkennung darf umgestellt werden.
 rm -f /var/lib/mikos/installing
 
-echo "-- Systemeinstellungen (mikos-apply --sddm)"
-/usr/bin/mikos-apply --sddm
+echo "-- Systemeinstellungen (mikos-apply --anmeldung)"
+/usr/bin/mikos-apply --anmeldung
 echo "   Rückgabewert: $?"
 
 if pacman -Qq cachyos-kde-settings >/dev/null 2>&1; then

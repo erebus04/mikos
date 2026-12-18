@@ -18,6 +18,8 @@ Kirigami.ScrollablePage {
     readonly property var entries: JSON.parse(backend.entriesJson.length > 0 ? backend.entriesJson : "[]")
     // Anmeldebildschirm: { available, custom, image }
     readonly property var login: JSON.parse(backend.loginJson.length > 0 ? backend.loginJson : "{}")
+    // Meldung, wenn sich das Modul „Anmeldebildschirm“ der Systemeinstellungen nicht öffnen ließ
+    property string loginSettingsError: ""
 
     // Die angeschlossenen Bildschirme: Größe in echten Pixeln (für den Zuschnitt), Lage in
     // logischen Pixeln (damit Plasma weiß, welcher gemeint ist); der breiteste zuerst
@@ -300,7 +302,7 @@ Kirigami.ScrollablePage {
                     }
                 }
 
-                // Anmeldebildschirm: nur über das Werkzeug von mikos-sddm, mit Passwort
+                // Anmeldebildschirm (Plasma Login Manager): nur über das Werkzeug von mikos-settings, mit Passwort
                 RowLayout {
                     Layout.fillWidth: true
                     visible: page.backend.mikos
@@ -330,53 +332,25 @@ Kirigami.ScrollablePage {
                     }
                 }
 
-                // Größe des Anmeldebildschirms: MikOS berechnet sie aus der Pixeldichte; hier lässt sie sich nachstellen
+                // Größe, Bildschirme, Tastatur und automatische Anmeldung stellt das Modul der Systemeinstellungen ein
+                // (seit dem 18.12.2026 ist der Anmeldebildschirm der Plasma Login Manager; der eigene Größenregler entfiel)
                 RowLayout {
                     Layout.fillWidth: true
-                    visible: page.backend.mikos && page.login.available === true
+                    visible: page.backend.mikos
                     spacing: Kirigami.Units.smallSpacing
 
                     QQC2.Label {
-                        color: Kirigami.Theme.disabledTextColor
-                        text: "Größe der Anmeldung:"
-                    }
-                    QQC2.Slider {
-                        id: loginScale
-
-                        // der gespeicherte Stand; nach dem Einlesen wieder auf ihn stellen
-                        readonly property int saved: page.login.scale ?? 100
-
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 12
-                        from: 50
-                        to: 200
-                        stepSize: 5
-                        snapMode: QQC2.Slider.SnapAlways
-                        enabled: !page.backend.busy
-                        onSavedChanged: value = saved
-                        Component.onCompleted: value = saved
-                        QQC2.ToolTip.text: "100 % ist die Größe, die MikOS für den Bildschirm berechnet. Ändern fragt nach dem Passwort; zu sehen nach dem nächsten Abmelden."
-                        QQC2.ToolTip.visible: hovered && !pressed
-                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                    }
-                    QQC2.Label {
-                        Layout.minimumWidth: Kirigami.Units.gridUnit * 3
-                        text: Math.round(loginScale.value) + " %"
-                    }
-                    PillButton {
-                        text: "Übernehmen"
-                        icon.name: "dialog-ok-apply"
-                        enabled: !page.backend.busy && Math.round(loginScale.value) !== loginScale.saved
-                        onClicked: page.backend.setLoginScale(Math.round(loginScale.value))
-                    }
-                    PillButton {
-                        visible: loginScale.saved !== 100
-                        text: "Berechnete Größe"
-                        icon.name: "edit-undo"
-                        enabled: !page.backend.busy
-                        onClicked: page.backend.setLoginScale(100)
-                    }
-                    Item {
                         Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: page.loginSettingsError.length > 0 ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
+                        text: page.loginSettingsError.length > 0 ? page.loginSettingsError
+                              : "Größe, Bildschirme und Tastatur der Anmeldung: in den Systemeinstellungen unter „Anmeldebildschirm“ – „Plasma-Einstellungen anwenden“ überträgt sie vom Desktop."
+                    }
+                    PillButton {
+                        text: "Anmeldebildschirm einstellen"
+                        icon.name: "preferences-system-login"
+                        onClicked: page.loginSettingsError = page.backend.openLoginSettings() ? ""
+                                   : "Die Einstellungen ließen sich nicht öffnen (kcmshell6 oder systemsettings fehlt)."
                     }
                 }
             }

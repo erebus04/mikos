@@ -16,13 +16,13 @@ if command -v nm-online >/dev/null 2>&1; then
   nm-online -q -t 120 || echo "Noch keine Netzwerkverbindung – Flatpak-Apps folgen bei einem späteren Start."
 fi
 
-/usr/bin/mikos-apply --sddm
+/usr/bin/mikos-apply --anmeldung
 rc=$?
 
 if (( rc == 0 )); then
   echo "Ersteinrichtung abgeschlossen."
 elif (( tries >= 5 )); then
-  echo "Ersteinrichtung nach $tries Versuchen mit Hinweisen beendet. Von Hand: sudo mikos-apply --sddm"
+  echo "Ersteinrichtung nach $tries Versuchen mit Hinweisen beendet. Von Hand: sudo mikos-apply --anmeldung"
 else
   echo "Ersteinrichtung noch nicht vollständig (Code $rc) – neuer Versuch beim nächsten Start."
   exit 0

@@ -5,8 +5,9 @@ plasma-desktop
 plasma-nm
 kscreen
 breeze
-sddm
-xorg-server
+# Anmeldebildschirm: Plasma Login Manager (läuft unter Wayland; seit dem 18.12.2026 – davor sddm und xorg-server).
+# Im Live-System meldet er liveuser von selbst an (overlay: etc/plasmalogin.conf).
+plasma-login-manager
 konsole
 dolphin
 kate

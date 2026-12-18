@@ -3,7 +3,7 @@
 //!
 //! Auf einem MikOS-System (docs/VORGABEN.md): Das Wallpaper aus der Vorgaben-Datei steht an erster
 //! Stelle und ist die Vorauswahl. Gesetzt wird nur über die üblichen Plasma-Wege, als Wahl des
-//! Benutzers; der Anmeldebildschirm gehört `mikos-sddm` und wird nicht angefasst.
+//! Benutzers; den Anmeldebildschirm ändert nur das Werkzeug von `mikos-settings` (siehe `login`).
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -1053,7 +1053,7 @@ mod tests {
         assert!(r.calls[2].join(" ").contains("--key PreviewImage file:///home/anna/"));
         assert_eq!(r.calls[3].join(" "), "kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.image");
         // kein sudo, nichts am Anmeldebildschirm
-        assert!(!r.calls.iter().flatten().any(|a| a.contains("sudo") || a.contains("sddm")));
+        assert!(!r.calls.iter().flatten().any(|a| a.contains("sudo") || a.contains("pkexec") || a.contains("plasmalogin")));
         assert_eq!(summarize("small", &steps), (true, "„small“ ist gesetzt als Desktop-Hintergrund und Sperrbildschirm.".to_string()));
     }
 

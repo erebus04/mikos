@@ -41,9 +41,9 @@ ersten `=`.
 | `LIGHT_ACCENT_COLOR` | Akzentfarbe der hellen Darstellung (das dunklere MikOS-Blau; Eisblau wäre auf hellem Grund zu blass) |
 | `WALLPAPER_NAME`, `WALLPAPER_PATH` | Anzeigename und Ordner des Standard-Wallpapers |
 | `LAYOUT_COMMAND` | Befehl, der das Standardlayout herstellt |
-| `SDDM_THEME`, `SDDM_PRESET`, `SDDM_THEME_DIR` | Anmeldebildschirm: Theme, Preset, Ordner |
-| `SDDM_BACKGROUND_CHANGE` | Ob der Anmelde-Hintergrund von außen änderbar ist: `no` oder `tool` (nur über das Werkzeug von `mikos-sddm`) |
-| `SDDM_BACKGROUND_TOOL`, `SDDM_BACKGROUND_DIR` | Das Werkzeug dafür (Aufruf über `pkexec`) und der Ordner, in dem es das gewählte Bild ablegt |
+| `LOGIN_MANAGER`, `LOGIN_CONFIG` | Anmeldebildschirm: der Dienst (`plasmalogin`, der Plasma Login Manager von KDE) und seine Einstellungsdatei (`/etc/plasmalogin.conf`) – seit 18.12.2026; davor `SDDM_THEME`, `SDDM_PRESET`, `SDDM_THEME_DIR` |
+| `LOGIN_BACKGROUND_CHANGE` | Ob der Anmelde-Hintergrund von außen änderbar ist: `no` oder `tool` (nur über das Werkzeug von `mikos-settings`) |
+| `LOGIN_BACKGROUND_TOOL`, `LOGIN_BACKGROUND_DIR` | Das Werkzeug dafür (Aufruf über `pkexec`) und der Ordner, in dem es das gewählte Bild ablegt |
 | `PACKAGE_REPO_NAME`, `PACKAGE_REPO_URL` | Öffentliche Paketquelle der MikOS-Pakete |
 | `APPLY_COMMAND`, `INFO_COMMAND` | Design wiederherstellen, Stand anzeigen |
 
@@ -54,7 +54,7 @@ Gilt für MikOS Cockpit und jedes andere Werkzeug, das am Aussehen dreht.
 1. **Erkennen:** Ein MikOS-System ist eines, auf dem `/usr/share/mikos/defaults.conf`
    lesbar ist.
 2. **Nichts überschreiben, was einem Paket gehört.** Keine Dateien unter `/usr/share`
-   und `/etc/sddm.conf.d` anlegen oder ersetzen, keine eigenen Theme-Kopien in
+   anlegen oder ersetzen, keine eigenen Theme-Kopien in
    `~/.local/share`, `~/.themes` oder `~/.config/Kvantum` unter den Namen aus der
    Vorgaben-Datei. Solche Kopien überdecken die Pakete; `mikos-look` legt sie beiseite.
 3. **Benutzerwahl ist erlaubt.** Wallpaper, Leisten und ein anderes Farbschema darf der
@@ -62,27 +62,32 @@ Gilt für MikOS Cockpit und jedes andere Werkzeug, das am Aussehen dreht.
    zurück. `mikos-update` ruft `mikos-look` nicht auf.
 4. **Zurück zur Vorgabe** geht über `APPLY_COMMAND` (Design) und `LAYOUT_COMMAND`
    (Leisten), nicht über eigene Kopien der MikOS-Dateien.
-5. **Anmeldebildschirm:** gehört `mikos-sddm`. Die Einstellung steht in
-   `/etc/sddm.conf.d/zz-mikos.conf`. Eine später gelesene Datei – etwa
-   `zz-silent-theme.conf` aus `colloid-nord-setup.sh` – würde sie überstimmen;
-   `mikos-update` legt diese Datei deshalb nach `/var/lib/mikos/backup-…` beiseite.
-   Den Hintergrund ändert nur das Werkzeug von `mikos-sddm` (`SDDM_BACKGROUND_TOOL`, seit
-   10.12.2026, `SDDM_BACKGROUND_CHANGE="tool"`): Es kopiert das Bild nach
-   `/var/lib/mikos-sddm` (SDDM kann Bilder im Benutzerordner nicht lesen) und trägt es in
-   `configs/mikos.conf.user` im Theme-Ordner ein. SDDM liest zur Konfiguration eines Themes eine
-   gleichnamige Datei mit `.user` und lässt sie vorgehen – so macht es auch die
-   Einstellungsseite von KDE. Die Dateien des Pakets bleiben unverändert; „zurücksetzen“ löscht
-   beides wieder. Aufgerufen wird es über `pkexec` (Polkit-Regel `org.mikos.sddm-hintergrund`,
-   Anmeldung als Verwalter).
+5. **Anmeldebildschirm:** der Plasma Login Manager von KDE (`plasma-login-manager`, Dienst
+   `plasmalogin.service`; seit 18.12.2026 – davor SDDM mit dem eigenen Theme aus `mikos-sddm`). Er läuft
+   unter Wayland und nimmt Farben, Icons und Wallpaper aus den Vorgaben von Plasma, zeigt also ohne
+   weiteres Zutun das Aussehen von MikOS; eine eigene Oberfläche lässt er nicht zu. Seine Einstellungen
+   stehen in `/etc/plasmalogin.conf` (`LOGIN_CONFIG`) – die Datei gehört dem Benutzer und dem Modul
+   „Anmeldebildschirm“ der Systemeinstellungen, kein MikOS-Paket liefert sie mit.
+   Den Hintergrund ändert von MikOS aus nur das Werkzeug von `mikos-settings` (`LOGIN_BACKGROUND_TOOL`,
+   `LOGIN_BACKGROUND_CHANGE="tool"`): Es kopiert das Bild nach `/var/lib/mikos/anmeldung` (der
+   Anmeldebildschirm läuft als eigener Benutzer und kann Bilder im Benutzerordner nicht lesen) und trägt es
+   mit `kwriteconfig6` in die Einstellungsdatei ein – an der Stelle, an die auch das Modul der
+   Systemeinstellungen schreibt (`[Greeter][Wallpaper][org.kde.image][General]` `Image`). Alles andere in der
+   Datei bleibt stehen; „zurücksetzen“ nimmt Eintrag und Bild wieder weg. Aufgerufen wird es über `pkexec`
+   (Polkit-Regel `org.mikos.anmeldung-hintergrund`, Anmeldung als Verwalter).
+   Größe, Anordnung der Bildschirme, Mauszeiger und Tastaturbelegung des Anmeldebildschirms überträgt das Modul
+   der Systemeinstellungen aus dem Benutzerkonto („Plasma-Einstellungen anwenden“); MikOS Cockpit verweist
+   dorthin und hat keinen eigenen Größenregler mehr.
 
 ## Gegenproben
 
 ```bash
 mikos-look            # meldet keine beiseitegelegten Dateien
-pacman -Qkk mikos-settings mikos-sddm mikos-stil mikos-symbole mikos-desktop
+pacman -Qkk mikos-settings mikos-stil mikos-symbole mikos-desktop
                       # keine veränderten Paketdateien
 mikos-update          # Benutzerwahl (z. B. eigenes Wallpaper) bleibt erhalten
-ls /etc/sddm.conf.d/  # keine zz-silent-theme.conf
+systemctl is-enabled plasmalogin   # enabled – der Anmeldebildschirm ist der Plasma Login Manager
+pacman -Q sddm xorg-server         # beide „wurde nicht gefunden“
 ```
 
 ## Wortliste für Texte

@@ -1,8 +1,11 @@
-//! Hintergrund des Anmeldebildschirms. Der Anmeldebildschirm gehört dem Paket `mikos-sddm`;
-//! ändern lässt sich sein Hintergrund nur über dessen Werkzeug (`SDDM_BACKGROUND_TOOL`, Aufruf
-//! über `pkexec`, siehe docs/VORGABEN.md). Das Werkzeug legt das Bild unter
-//! `SDDM_BACKGROUND_DIR` ab und trägt es in `<SDDM_THEME_DIR>/configs/<SDDM_PRESET>.conf.user`
-//! ein; gelesen wird hier nur.
+//! Hintergrund des Anmeldebildschirms. Der Anmeldebildschirm ist der Plasma Login Manager von KDE
+//! (seit dem 18.12.2026; davor SDDM mit eigenem Theme). Seine Einstellungen stehen in `LOGIN_CONFIG`
+//! (`/etc/plasmalogin.conf`); ändern lässt sich der Hintergrund hier nur über das Werkzeug von
+//! `mikos-settings` (`LOGIN_BACKGROUND_TOOL`, Aufruf über `pkexec`, siehe docs/VORGABEN.md). Das Werkzeug
+//! legt das Bild unter `LOGIN_BACKGROUND_DIR` ab und trägt es in die Einstellungsdatei ein – an der Stelle, an
+//! die auch das Modul „Anmeldebildschirm“ der Systemeinstellungen schreibt; gelesen wird hier nur.
+//! Größe, Bildschirme, Mauszeiger und Tastaturbelegung des Anmeldebildschirms stellt jenes Modul ein
+//! („Plasma-Einstellungen anwenden“) – einen eigenen Größenregler gibt es seit dem Wechsel nicht mehr.
 
 use std::path::{Path, PathBuf};
 
@@ -19,49 +22,39 @@ pub struct State {
     pub available: bool,
     /// Ist ein eigenes Bild eingestellt?
     pub custom: bool,
-    /// das Bild, das der Anmeldebildschirm zeigt (Pfad), leer wenn es sich nicht ermitteln lässt
+    /// das eingestellte Bild (Pfad); leer, wenn der Anmeldebildschirm das Wallpaper aus den Vorgaben zeigt
     pub image: String,
-    /// Größe der Anzeige in Prozent der von MikOS berechneten (100 = Vorgabe; 50 bis 200)
-    pub scale: u32,
 }
 
-/// Grenzen der einstellbaren Größe in Prozent – dieselben wie im Werkzeug von mikos-sddm.
-pub const SCALE_RANGE: std::ops::RangeInclusive<u32> = 50..=200;
+/// Gruppe und Schlüssel des Bildes in der Einstellungsdatei: `[Greeter][Wallpaper][org.kde.image][General]`
+/// (Plasma Login Manager 6.8.4; KDE schachtelt Gruppen so, der Leser nennt sie `"A][B"`).
+const IMAGE_GROUP: &str = "Greeter][Wallpaper][org.kde.image][General";
+const IMAGE_KEY: &str = "Image";
+
+/// Das Modul der Systemeinstellungen für den Anmeldebildschirm (für `kcmshell6` und `systemsettings`).
+pub const SETTINGS_MODULE: &str = "kcm_plasmalogin";
 
 /// Das Werkzeug, wenn die Vorgaben es erlauben und es sicher aussieht: eine Datei mit absolutem
 /// Pfad, die nur ihr Besitzer ändern darf (es läuft mit Verwalterrechten).
 fn tool(defaults: Option<&Defaults>) -> Option<PathBuf> {
     let d = defaults?;
-    (d.get("SDDM_BACKGROUND_CHANGE") == Some("tool")).then(|| d.get("SDDM_BACKGROUND_TOOL").map(PathBuf::from))?
+    (d.get("LOGIN_BACKGROUND_CHANGE") == Some("tool")).then(|| d.get("LOGIN_BACKGROUND_TOOL").map(PathBuf::from))?
         .filter(|p| crate::run::trusted_tool(p))
 }
 
-/// Wert eines Schlüssels aus einer Datei im Format der SDDM-Themes (`key = "Wert"`).
-fn value(path: &Path, group: &str, key: &str) -> Option<String> {
-    let v = Ini::load(path)?.get(group, key)?.trim().trim_matches('"').trim().to_string();
-    (!v.is_empty()).then_some(v)
+/// Das Bild aus der Einstellungsdatei: der Pfad ohne `file://`; nichts, wenn keines eingetragen ist.
+fn image(conf: &Path) -> Option<String> {
+    let ini = Ini::load(conf)?;
+    let value = ini.get(IMAGE_GROUP, IMAGE_KEY)?.trim();
+    let path = value.strip_prefix("file://").unwrap_or(value).trim();
+    (!path.is_empty()).then(|| path.to_string())
 }
 
 /// Was der Anmeldebildschirm gerade zeigt.
 pub fn state(defaults: Option<&Defaults>) -> State {
     let Some(d) = defaults else { return State::default() };
-    let (Some(dir), Some(preset)) = (d.get("SDDM_THEME_DIR"), d.get("SDDM_PRESET")) else { return State::default() };
-    let dir = Path::new(dir);
-    let conf = dir.join("configs").join(format!("{preset}.conf"));
-    let user = value(&dir.join("configs").join(format!("{preset}.conf.user")), "LoginScreen", "background");
-    let (custom, image) = match user {
-        Some(own) => (true, own),
-        None => (false, value(&conf, "LoginScreen", "background").unwrap_or_default()),
-    };
-    // Namen ohne Pfad liegen im Ordner backgrounds des Themes
-    let image = if image.is_empty() || image.starts_with('/') { image } else { dir.join("backgrounds").join(image).to_string_lossy().into_owned() };
-    // Größe: „scale“ unter [Layout] der .user-Datei (0.5 bis 2); alles andere gilt als Vorgabe
-    let scale = value(&dir.join("configs").join(format!("{preset}.conf.user")), "Layout", "scale")
-        .and_then(|v| v.parse::<f64>().ok())
-        .map(|v| (v * 100.0).round() as u32)
-        .filter(|p| SCALE_RANGE.contains(p))
-        .unwrap_or(100);
-    State { available: tool(defaults).is_some(), custom, image, scale }
+    let image = d.get("LOGIN_CONFIG").and_then(|conf| image(Path::new(conf))).unwrap_or_default();
+    State { available: tool(defaults).is_some(), custom: !image.is_empty(), image }
 }
 
 /// Als JSON für die Oberfläche.
@@ -72,7 +65,7 @@ pub fn state_json(defaults: Option<&Defaults>) -> String {
 /// Das Werkzeug über `pkexec` aufrufen; Erfolg und ein Text für die Oberfläche.
 fn run_tool(runner: &mut dyn Runner, defaults: Option<&Defaults>, args: &[&str], done: String) -> (bool, String) {
     let Some(tool) = tool(defaults) else {
-        return (false, "Das Wallpaper des Anmeldebildschirms kann hier nur das Werkzeug von mikos-sddm ändern – es ist nicht installiert.".to_string());
+        return (false, "Das Wallpaper des Anmeldebildschirms kann hier nur das Werkzeug von mikos-settings ändern – es ist nicht installiert.".to_string());
     };
     let mut call = vec![tool.to_string_lossy().into_owned()];
     call.extend(args.iter().map(|a| (*a).to_string()));
@@ -82,7 +75,7 @@ fn run_tool(runner: &mut dyn Runner, defaults: Option<&Defaults>, args: &[&str],
         Ok(out) if out.code == 126 => (false, "Abgebrochen – der Anmeldebildschirm ist unverändert.".to_string()),
         Ok(out) if out.code == 127 => (false, "Die Anmeldung als Verwalter hat nicht geklappt – der Anmeldebildschirm ist unverändert.".to_string()),
         Ok(out) => {
-            let why = out.text.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("").trim_start_matches("sddm-hintergrund: ").to_string();
+            let why = out.text.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("").trim_start_matches("anmeldung-hintergrund: ").to_string();
             (false, format!("Der Anmeldebildschirm ist unverändert: {}", if why.is_empty() { format!("Fehler (Code {})", out.code) } else { why }))
         }
     }
@@ -102,19 +95,6 @@ pub fn reset(runner: &mut dyn Runner, defaults: Option<&Defaults>) -> (bool, Str
     run_tool(runner, defaults, &["zuruecksetzen"], "Der Anmeldebildschirm zeigt wieder das Wallpaper von MikOS.".to_string())
 }
 
-/// Stellt die Größe der Anzeige ein, in Prozent der von MikOS berechneten (fragt nach dem Passwort).
-/// 100 hebt eine eigene Größe auf.
-pub fn set_scale(runner: &mut dyn Runner, defaults: Option<&Defaults>, percent: u32) -> (bool, String) {
-    if !SCALE_RANGE.contains(&percent) {
-        return (false, format!("Die Größe muss zwischen {} und {} % liegen.", SCALE_RANGE.start(), SCALE_RANGE.end()));
-    }
-    if percent == 100 {
-        return run_tool(runner, defaults, &["groesse", "standard"], "Der Anmeldebildschirm hat wieder die Größe, die MikOS für den Bildschirm berechnet.".to_string());
-    }
-    let value = format!("{}.{:02}", percent / 100, percent % 100);
-    run_tool(runner, defaults, &["groesse", &value], format!("Der Anmeldebildschirm wird jetzt in {percent} % der berechneten Größe gezeigt – zu sehen nach dem nächsten Abmelden."))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,18 +105,16 @@ mod tests {
     fn stand_setzen_zuruecksetzen() {
         let root = std::env::temp_dir().join(format!("mikos-cockpit-login-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        let theme = root.join("sddm/mikos");
-        fs::create_dir_all(theme.join("configs")).unwrap();
-        fs::write(theme.join("configs/mikos.conf"), "[LoginScreen]\nbackground = \"mikos.png\"\n").unwrap();
-        let tool_path = root.join("sddm-hintergrund");
-        let text = |change: &str| format!("SDDM_THEME_DIR=\"{}\"\nSDDM_PRESET=\"mikos\"\nSDDM_BACKGROUND_CHANGE=\"{change}\"\n\
-                                           SDDM_BACKGROUND_TOOL=\"{}\"\n", theme.display(), tool_path.display());
-        // ohne Werkzeug: nicht verfügbar, aber der Stand ist lesbar
+        fs::create_dir_all(&root).unwrap();
+        let conf = root.join("plasmalogin.conf");
+        let tool_path = root.join("anmeldung-hintergrund");
+        let text = |change: &str| format!("LOGIN_CONFIG=\"{}\"\nLOGIN_BACKGROUND_CHANGE=\"{change}\"\nLOGIN_BACKGROUND_TOOL=\"{}\"\n",
+                                          conf.display(), tool_path.display());
+        // ohne Werkzeug und ohne Einstellungsdatei: nicht verfügbar, nichts Eigenes
         let d = Defaults::parse(&text("tool"));
-        let s = state(Some(&d));
-        assert!(!s.available && !s.custom);
-        assert_eq!(s.image, theme.join("backgrounds/mikos.png").to_string_lossy());
-        assert!(!apply(&mut RecordingRunner::default(), Some(&d), &theme.join("configs/mikos.conf"), "x").0);
+        assert_eq!(state(Some(&d)), State::default());
+        assert_eq!(state(None), State::default());
+        assert!(!apply(&mut RecordingRunner::default(), Some(&d), &conf, "x").0);
         fs::write(&tool_path, "#!/bin/sh\n").unwrap();
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&tool_path, fs::Permissions::from_mode(0o777)).unwrap();
@@ -144,11 +122,24 @@ mod tests {
         fs::set_permissions(&tool_path, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(state(Some(&d)).available);
         assert!(!state(Some(&Defaults::parse(&text("no")))).available, "nur wenn die Vorgaben es erlauben");
-        // ein eigenes Bild ist eingetragen
-        fs::write(theme.join("configs/mikos.conf.user"), "; x\n[LoginScreen]\nbackground = \"/var/lib/mikos-sddm/hintergrund.png\"\n").unwrap();
+        // die Einstellungsdatei ohne Bild: automatische Anmeldung und anderes zählen nicht als eigenes Bild
+        fs::write(&conf, "[Autologin]\nUser=mike\nSession=plasma\n\n[Greeter]\nShowClock=true\nWallpaperPluginId=org.kde.image\n").unwrap();
+        let s = state(Some(&d));
+        assert!(s.available && !s.custom && s.image.is_empty());
+        // ein eigenes Bild ist eingetragen – so, wie es das Werkzeug und die Systemeinstellungen schreiben
+        fs::write(&conf, "[Autologin]\nUser=mike\n\n[Greeter]\nWallpaperPluginId=org.kde.image\n\n\
+                          [Greeter][Wallpaper][org.kde.image][General]\nImage=file:///var/lib/mikos/anmeldung/hintergrund.png\n").unwrap();
         let s = state(Some(&d));
         assert!(s.custom);
-        assert_eq!(s.image, "/var/lib/mikos-sddm/hintergrund.png");
+        assert_eq!(s.image, "/var/lib/mikos/anmeldung/hintergrund.png");
+        // ein Pfad ohne „file://“ und ein leerer Eintrag
+        fs::write(&conf, "[Greeter][Wallpaper][org.kde.image][General]\nImage=/usr/share/wallpapers/x.png\n").unwrap();
+        assert_eq!(state(Some(&d)).image, "/usr/share/wallpapers/x.png");
+        fs::write(&conf, "[Greeter][Wallpaper][org.kde.image][General]\nImage=\n").unwrap();
+        assert!(!state(Some(&d)).custom);
+        // dasselbe in einer anderen Gruppe ist nicht das Bild des Anmeldebildschirms
+        fs::write(&conf, "[Greeter][Wallpaper][org.kde.slideshow][General]\nImage=file:///x.png\n").unwrap();
+        assert!(!state(Some(&d)).custom);
 
         let bild = root.join("Mein Bild.png");
         fs::write(&bild, "png").unwrap();
@@ -157,28 +148,9 @@ mod tests {
         assert!(ok && text.contains("„Mein Bild.png“"), "{text}");
         let (ok, _) = reset(&mut r, Some(&d));
         assert!(ok);
-        // Größe: 125 % und zurück zur Vorgabe; außerhalb der Grenzen wird das Werkzeug nicht aufgerufen
-        let (ok, text) = set_scale(&mut r, Some(&d), 125);
-        assert!(ok && text.contains("125 %"), "{text}");
-        assert!(set_scale(&mut r, Some(&d), 100).0 && set_scale(&mut r, Some(&d), 50).0 && set_scale(&mut r, Some(&d), 200).0);
-        assert!(!set_scale(&mut r, Some(&d), 49).0 && !set_scale(&mut r, Some(&d), 201).0);
         let call = |args: &[&str]| std::iter::once("pkexec".to_string()).chain(std::iter::once(tool_path.to_string_lossy().into_owned())).chain(args.iter().map(|a| a.to_string())).collect::<Vec<_>>();
-        assert_eq!(r.calls, [
-            call(&["setzen", &bild.to_string_lossy()]),
-            call(&["zuruecksetzen"]),
-            call(&["groesse", "1.25"]),
-            call(&["groesse", "standard"]),
-            call(&["groesse", "0.50"]),
-            call(&["groesse", "2.00"]),
-        ]);
-        // gelesen wird die Größe aus der .user-Datei; Unsinn gilt als Vorgabe
-        assert_eq!(state(Some(&d)).scale, 100);
-        fs::write(theme.join("configs/mikos.conf.user"), "[Layout]\nscale = 1.25\n").unwrap();
-        let s = state(Some(&d));
-        assert_eq!((s.scale, s.custom), (125, false), "nur die Größe ist eigen, das Bild nicht");
-        fs::write(theme.join("configs/mikos.conf.user"), "[Layout]\nscale = 7\n").unwrap();
-        assert_eq!(state(Some(&d)).scale, 100);
-        let mut r = RecordingRunner { failing: vec![("pkexec".into(), "sddm-hintergrund: Nur Bilder im Format PNG, JPEG oder WebP.".into())], ..Default::default() };
+        assert_eq!(r.calls, [call(&["setzen", &bild.to_string_lossy()]), call(&["zuruecksetzen"])]);
+        let mut r = RecordingRunner { failing: vec![("pkexec".into(), "anmeldung-hintergrund: Nur Bilder im Format PNG, JPEG oder WebP.".into())], ..Default::default() };
         let (ok, text) = apply(&mut r, Some(&d), &bild, "x");
         assert!(!ok && text.ends_with("Nur Bilder im Format PNG, JPEG oder WebP."), "{text}");
         let _ = fs::remove_dir_all(root);
@@ -187,7 +159,10 @@ mod tests {
     #[test]
     fn die_vorgaben_aus_dem_repo_erlauben_das_werkzeug() {
         let d = Defaults::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../branding/defaults.conf")).unwrap();
-        assert_eq!(d.get("SDDM_BACKGROUND_CHANGE"), Some("tool"));
-        assert_eq!(d.get("SDDM_BACKGROUND_TOOL"), Some("/usr/lib/mikos/sddm-hintergrund"));
+        assert_eq!(d.get("LOGIN_BACKGROUND_CHANGE"), Some("tool"));
+        assert_eq!(d.get("LOGIN_BACKGROUND_TOOL"), Some("/usr/lib/mikos/anmeldung-hintergrund"));
+        assert_eq!(d.get("LOGIN_CONFIG"), Some("/etc/plasmalogin.conf"));
+        // die alten Schlüssel für SDDM sind weg
+        assert_eq!(d.get("SDDM_BACKGROUND_TOOL"), None);
     }
 }

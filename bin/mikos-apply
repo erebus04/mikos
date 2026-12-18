@@ -3,16 +3,16 @@
 #   sudo mikos-apply          Hardware (Firmware, Treiberpakete), Plymouth, früher Grafikstart, Snapshots
 #                             im Bootmenü, Theme-Standard, Info-Center, Systemkennung MikOS samt Eintrag
 #                             im Bootmenü, Drucken, Discover entfernen, Flatpak-Apps
-#   sudo mikos-apply --sddm   zusätzlich: Anmeldebildschirm auf SDDM (Theme mikos) umstellen
+#   sudo mikos-apply --anmeldung   zusätzlich: den Anmeldebildschirm einschalten (Plasma Login Manager)
 # Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
 set -uo pipefail
 [[ $EUID -eq 0 ]] || { echo "Bitte mit sudo starten."; exit 1; }
 
 SNAPSHOTS_IM_BOOTMENUE=5
-DO_SDDM=0
+DO_ANMELDUNG=0
 for arg in "$@"; do
   case "$arg" in
-    --sddm) DO_SDDM=1 ;;
+    --anmeldung) DO_ANMELDUNG=1 ;;
     -h|--help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $arg (siehe --help)"; exit 1 ;;
   esac
@@ -264,38 +264,23 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-step "Anmeldebildschirm (SDDM mit dem Theme von MikOS)"
-if ((DO_SDDM)); then
-  if [[ -d /usr/share/sddm/themes/mikos ]] && have sddm; then
-    fc-cache -f >/dev/null 2>&1 || true
-    if [[ -f /etc/sddm.conf ]] && grep -q '^Current=' /etc/sddm.conf; then
-      warn "/etc/sddm.conf setzt ebenfalls 'Current=' und hat Vorrang – dort entfernen oder auf 'mikos' setzen"
+step "Anmeldebildschirm (Plasma Login Manager)"
+# Seit dem 18.12.2026 der Plasma Login Manager von KDE: läuft unter Wayland, braucht keinen X-Server und zeigt
+# Farben und Wallpaper von MikOS aus den Vorgaben von Plasma. Davor SDDM mit eigenem Theme („--sddm“).
+if ((DO_ANMELDUNG)); then
+  if [[ -f /usr/lib/systemd/system/plasmalogin.service ]]; then
+    if [[ -f /usr/lib/systemd/system/sddm.service ]] && systemctl is-enabled --quiet sddm.service 2>/dev/null; then
+      systemctl disable sddm.service >/dev/null 2>&1 || true
+      ok "sddm ausgeschaltet (Paket bleibt installiert)"
     fi
-    # Ohne X-Server muss der Anmeldebildschirm selbst unter Wayland laufen.
-    if ! have Xorg && ! grep -rqs '^DisplayServer=wayland' /etc/sddm.conf /etc/sddm.conf.d /usr/lib/sddm/sddm.conf.d; then
-      cat > /etc/sddm.conf.d/zzz-mikos-wayland.conf <<'CONF'
-# Erzeugt von mikos-apply: kein X-Server installiert, Anmeldebildschirm läuft unter Wayland
-[General]
-DisplayServer=wayland
-
-[Wayland]
-CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
-CONF
-      ok "kein X-Server gefunden – SDDM auf Wayland gestellt (zzz-mikos-wayland.conf)"
-    fi
-    if grep -q plasmalogin < <(systemctl list-unit-files plasmalogin.service 2>/dev/null); then
-      systemctl disable plasmalogin.service >/dev/null 2>&1 || true
-      ok "plasmalogin deaktiviert (Paket bleibt installiert)"
-    fi
-    systemctl enable --force sddm.service >/dev/null 2>&1 \
-      && ok "sddm aktiviert (greift nach dem Neustart)" \
-      || warn "sddm.service ließ sich nicht aktivieren"
-    ok "Rückweg: sudo systemctl disable sddm && sudo systemctl enable plasmalogin"
+    systemctl enable --force plasmalogin.service >/dev/null 2>&1 \
+      && ok "Plasma Login Manager eingeschaltet (greift nach dem Neustart)" \
+      || warn "plasmalogin.service ließ sich nicht einschalten"
   else
-    warn "mikos-sddm ist nicht installiert – Umstellung übersprungen"
+    warn "plasma-login-manager ist nicht installiert – Anmeldebildschirm nicht eingeschaltet"
   fi
 else
-  ok "nicht angefordert – umstellen mit: sudo mikos-apply --sddm"
+  ok "nicht angefordert – einschalten mit: sudo mikos-apply --anmeldung"
 fi
 
 # ---------------------------------------------------------------------------

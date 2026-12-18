@@ -87,7 +87,7 @@ pub mod qobject {
             screen_y: i32,
         );
 
-        /// Das Bild als Hintergrund des Anmeldebildschirms setzen (über das Werkzeug von mikos-sddm,
+        /// Das Bild als Hintergrund des Anmeldebildschirms setzen (über das Werkzeug von mikos-settings,
         /// fragt nach dem Passwort). Bilder werden wie beim Setzen zugeschnitten.
         #[qinvokable]
         #[cxx_name = "applyLogin"]
@@ -106,11 +106,11 @@ pub mod qobject {
         #[cxx_name = "resetLogin"]
         fn reset_login(self: Pin<&mut Self>);
 
-        /// Größe des Anmeldebildschirms einstellen, in Prozent der von MikOS berechneten (50 bis 200;
-        /// 100 = Vorgabe). Fragt nach dem Passwort.
+        /// Das Modul „Anmeldebildschirm“ der Systemeinstellungen öffnen (kcmshell6, sonst Systemeinstellungen) –
+        /// dort stehen Größe, Bildschirme, Tastatur und die automatische Anmeldung. `false`: ging nicht.
         #[qinvokable]
-        #[cxx_name = "setLoginScale"]
-        fn set_login_scale(self: Pin<&mut Self>, percent: i32);
+        #[cxx_name = "openLoginSettings"]
+        fn open_login_settings(self: &Self) -> bool;
 
         /// Zahl der Bilder in einem Ordner (für den Dialog der Diashow).
         #[qinvokable]
@@ -400,12 +400,18 @@ impl qobject::Wallpapers {
         });
     }
 
-    /// Größe des Anmeldebildschirms einstellen (im Hintergrund).
-    pub fn set_login_scale(self: Pin<&mut Self>, percent: i32) {
-        self.work(move || {
-            let env = Env::from_system();
-            login::set_scale(&mut SystemRunner, Defaults::load(&env.defaults_file).as_ref(), u32::try_from(percent).unwrap_or(0))
-        });
+    /// Das Modul „Anmeldebildschirm“ öffnen: als eigenes Fenster (kcmshell6), sonst in den Systemeinstellungen.
+    pub fn open_login_settings(&self) -> bool {
+        for program in ["kcmshell6", "systemsettings"] {
+            if let Ok(mut child) = std::process::Command::new(program).arg(login::SETTINGS_MODULE).stdin(std::process::Stdio::null()).spawn() {
+                // auf das Ende warten, damit kein Zombie zurückbleibt – ohne das Fenster aufzuhalten
+                std::thread::spawn(move || {
+                    let _ = child.wait();
+                });
+                return true;
+            }
+        }
+        false
     }
 
     /// Hintergrund des Anmeldebildschirms zurücksetzen (im Hintergrund).
