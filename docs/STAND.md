@@ -258,7 +258,12 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
     `/etc/plasmalogin.conf`, die Seite Wallpaper zeigt „Anmeldebildschirm: eigenes Bild“ mit den Knöpfen „Für die
     Anmeldung übernehmen“, „Vorgabe“ und „Anmeldebildschirm einstellen“, und nach dem Abmelden zeigt der
     Anmeldebildschirm das Bild, das das Werkzeug eingetragen hat.
-  - **Nicht geprüft:** das Live-System (erst mit dem nächsten ISO); die Knöpfe der Seite Wallpaper wirklich
+  - **ISO vom 18.12. (von Mike gebaut, Lauf 50282118078):** `mikos-2026.12.18-x86_64.iso`, 1827 MiB, mit
+    MikOS Cockpit 0.39.0 und `mikos-settings 2.r77`. Alle 28 Prüfungen bestanden – damit ist auch das Live-System
+    geprüft: Anmeldedienst Plasma Login Manager, Anmeldung ohne Passwort als liveuser, Installation über die Seite
+    „Installieren“, erster Start, Bestand (876 Pakete, ohne SDDM und X-Server). Mike testet es am Rechner
+    („funktioniert bis jetzt alles sehr gut“, 18.12., 16:35).
+  - **Nicht geprüft:** die Knöpfe der Seite Wallpaper wirklich
     gedrückt (Passwortabfrage, Öffnen der Systemeinstellungen – im Paketbau nur mit Attrappen); echte Hardware:
     Größe auf dem großen Monitor, mehrere Bildschirme, Fingerabdruck, Bildschirmtastatur.
   - **Nebenbei:** Die Start-Probe des Paketbaus fuhr beide Installationen im selben Container; die zweite
