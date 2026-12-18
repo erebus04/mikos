@@ -156,7 +156,8 @@ erscheint direkt. Wie die Icons entstehen: [docs/SYMBOLE.md](docs/SYMBOLE.md).
 
 **Anmeldebildschirm.** SDDM mit dem eigenen Theme „mikos“ (`branding/sddm/mikos`): Sperrbild mit
 Uhr, Anmeldung mit Benutzerbild, Auswahl von Sitzung und Tastaturbelegung, Bildschirmtastatur,
-Ein/Aus. Ohne installierten X-Server läuft SDDM unter Wayland.
+Ein/Aus. Der Anmeldebildschirm selbst läuft unter X11 (Vorgabe von SDDM, dafür ist der X-Server
+installiert); die Sitzung danach läuft unter Wayland.
 
 </details>
 

@@ -184,6 +184,19 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
   Übersetzung mit einer späteren Fassung der KDE Frameworks über `pacman -Syu` kommt (nicht nachgeprüft, ob sie bei
   KDE schon vorliegt); nichts geändert – ein eigener Katalog würde die Übersetzung von KIO
   einfrieren. (3) Kachel „Updates“ zeigte „Unbekannt“ – behoben mit 0.38.3 (siehe oben).
+- **X-Server bei Arch, 17./18.12. – Anmeldung ohne Maus und Tastatur (von Mike gemeldet):** Arch brachte
+  `xorg-server 26.1.0-1` (vorher 21.1.26) zunächst ohne passenden Eingabetreiber: `xf86-input-libinput 1.5.0-1` ist
+  für die Schnittstelle 24 gebaut, der neue Server verlangt 26 und lädt den Treiber nicht – im Arch-Forum mit genau
+  dieser Meldung beschrieben. In der Nacht zum 18.12. nachgebaut (Treiber `1.5.0-3` um 01:15 UTC, Server `26.1.0-4`
+  um 01:19 UTC). **Wozu MikOS den X-Server hat:** Die Sitzung läuft unter Wayland, aber der Anmeldebildschirm nicht –
+  SDDM startet ihn in der Vorgabe unter X11 (`DisplayServer=x11`), und `sddm` verlangt `xorg-server` als Paket.
+  Dazu kommt `xorg-xwayland` (eigenes Paket, für Programme, die nur X11 können). Geprüft am 18.12. mit frischen
+  Installationen (Läufe 50232482294 und 50230899432): mit dem heutigen Stand gelingt die Anmeldung über die
+  Tastatur unter X11; mit `DisplayServer=wayland` und KWin als Fensterverwalter des Anmeldebildschirms ebenfalls,
+  das Bild ist dasselbe. Die Maus prüft die Probe nicht. Neu in „Installation prüfen“: Die Probe meldet sich
+  wirklich über die Tastatur an (vorher nur ein Bild) und hat die Auswahl `anmeldung` (wayland, x11).
+  **Offen, Entscheidung bei Mike:** den Anmeldebildschirm in `mikos-sddm` auf Wayland stellen. Nicht prüfbar aus
+  der Probe: die Größe auf Mikes großem Monitor (unter X11 von ihm abgenommen).
 - **Wunsch von Mike (17.12., abends), nur geprüft, nicht gebaut: Flatpak-Dateien wie AppImages einrichten** – über
   dieselbe Eingabe; trägt ein Projekt beides, soll man wählen können. Befund aus zwei Proben (Läufe 50147551394 und
   50148415547, Flatpak 1.18.6, Datei von RustDesk):
