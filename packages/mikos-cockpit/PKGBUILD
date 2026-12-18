@@ -705,7 +705,8 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
     && [[ -z $(compgen -G "$srcdir/run/mikos-cockpit-installieren-*" || true) ]] \
     || { grep 'Selbsttest Installieren' "$out"; grep '^sudo ' "$calls"; cat "$sysdemo/antworten-gesehen.txt" 2> /dev/null; ls "$srcdir/run";
          echo "mikos-cockpit: Die Seite „Installieren“ im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
-  [[ $(wc -l < "$calls") == 65 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 65)." >&2; return 1; }
+  # (66 seit 0.40: dazu kam der Abruf der Update-Ampel)
+  [[ $(wc -l < "$calls") == 66 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 66)." >&2; return 1; }
 }
 
 package() {
