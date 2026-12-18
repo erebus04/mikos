@@ -78,7 +78,10 @@ if have limine-snapper-sync; then
     [[ -f "$conf" ]] || continue
     if grep -qE '^[#[:space:]]*MAX_SNAPSHOT_ENTRIES=' "$conf"; then target="$conf"; break; fi
   done
-  if [[ -n "$target" ]]; then
+  if [[ -n "$target" ]] && grep -qxF '# MikOS Cockpit: MAX_SNAPSHOT_ENTRIES von Hand gewählt' "$target"; then
+    # In MikOS Cockpit (System › Kernel & Start) gewählt: Die Wahl bleibt, auch bei späteren Läufen.
+    ok "in MikOS Cockpit gewählt: $(sed -nE 's/^MAX_SNAPSHOT_ENTRIES=//p' "$target" | tail -n 1) – bleibt ($target)"
+  elif [[ -n "$target" ]]; then
     sed -i -E "s/^[#[:space:]]*MAX_SNAPSHOT_ENTRIES=.*/MAX_SNAPSHOT_ENTRIES=$SNAPSHOTS_IM_BOOTMENUE/" "$target"
     ok "gesetzt in $target"
   else

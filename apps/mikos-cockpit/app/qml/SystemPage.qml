@@ -19,7 +19,8 @@ Kirigami.ScrollablePage {
     readonly property var kernels: info.kernels ?? ({ running: "", installed: [], reboot: false, lts: false, offer: [],
                                                      liquorixSource: false, liquorixOurs: false, liquorixLeftover: false })
     readonly property var boot: info.boot ?? ({ state: "", conf: "", os: "", kernels: [], timeout: "", rememberLast: false,
-                                               defaultKernel: "", settable: false, note: "", bootOrder: "" })
+                                               defaultKernel: "", settable: false, note: "", bootOrder: "", adjustable: false,
+                                               snapshotEntries: 0, firmwareSetup: false, timeouts: [] })
     // Kernel, die sich als Standard festlegen lassen (im Bootmenü, von der Seite bekannt)
     readonly property var bootChoices: kernels.installed.filter(k => k.inBootMenu && k.kind.length > 0)
                                                         .map(k => ({ text: k.name + (k.bootDefault ? " (jetzt Standard)" : ""),

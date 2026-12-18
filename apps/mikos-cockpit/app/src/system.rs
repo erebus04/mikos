@@ -259,6 +259,8 @@ impl qobject::SystemInfo {
         let update = kind.to_string() == "aktualisieren";
         // nur eigene Flatpak-Apps: kein Werkzeug, keine Passwortabfrage (der Plan hat dann keinen Befehl)
         let user_only = update && plan.args.is_empty();
+        // Neustart in die Firmware-Einstellungen: ebenfalls ohne Werkzeug – systemd fragt selbst nach dem Passwort
+        let firmware_restart = kind.to_string() == "firmware-neustart";
         self.as_mut().set_result_text(QString::default());
         self.as_mut().rust_mut().log_lines.clear();
         self.as_mut().set_log_text(QString::default());
@@ -271,7 +273,9 @@ impl qobject::SystemInfo {
                 let line = line.to_string();
                 let _ = lines_thread.queue(move |mut this| this.as_mut().append_log(line));
             };
-            let result = if user_only {
+            let result = if firmware_restart {
+                system::firmware_restart(&mut SystemRunner, &mut on_line)
+            } else if user_only {
                 system::update_user_only(system::update_user_flatpaks(&mut SystemRunner, &mut on_line))
             } else {
                 let mut result = system::apply_outcome(&mut SystemRunner, &tools, &plan, &mut on_line);

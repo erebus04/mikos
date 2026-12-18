@@ -135,6 +135,100 @@ SysSection {
         color: Kirigami.Theme.neutralTextColor
         text: page.boot.note
     }
+    // Start-Einstellungen (seit 0.41): Wartezeit des Bootmenüs, Snapshots im Bootmenü, Neustart in die Firmware
+    RowLayout {
+        Layout.fillWidth: true
+        visible: page.boot.state === "ok" && page.boot.adjustable && page.can.change && page.boot.timeouts.length > 0
+        spacing: Kirigami.Units.smallSpacing
+
+        QQC2.Label {
+            text: "Wartezeit im Bootmenü:"
+        }
+        QQC2.ComboBox {
+            id: timeoutBox
+
+            readonly property int current: page.boot.timeouts.indexOf(parseInt(page.boot.timeout))
+
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 10
+            model: page.boot.timeouts.map(t => t === 1 ? "1 Sekunde" : t + " Sekunden")
+            currentIndex: current
+            displayText: currentIndex < 0 ? (page.boot.timeout.length > 0 ? page.boot.timeout + " Sekunden" : "nicht gesetzt") : currentText
+            Accessible.name: "Wartezeit im Bootmenü"
+
+            // nach jedem Einlesen wieder den tatsächlichen Stand zeigen
+            Connections {
+                target: page.backend
+
+                function onStateJsonChanged() {
+                    timeoutBox.currentIndex = Qt.binding(() => timeoutBox.current)
+                }
+            }
+        }
+        PillButton {
+            enabled: page.changeable && timeoutBox.currentIndex >= 0 && timeoutBox.currentIndex !== timeoutBox.current
+            icon.name: "dialog-ok-apply"
+            text: "Setzen"
+            QQC2.ToolTip.text: "So lange zeigt Limine bei jedem Start das Bootmenü, bevor der Standard-Eintrag startet"
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            onClicked: page.ask("bootmenue-wartezeit", [String(page.boot.timeouts[timeoutBox.currentIndex])])
+        }
+        Item {
+            Layout.fillWidth: true
+        }
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: page.boot.snapshotEntries > 0 && page.can.change
+        spacing: Kirigami.Units.smallSpacing
+
+        QQC2.Label {
+            text: "Snapshots im Bootmenü, höchstens:"
+        }
+        QQC2.SpinBox {
+            id: snapEntriesBox
+
+            from: 3
+            to: 10
+            value: page.boot.snapshotEntries
+            Accessible.name: "Höchstzahl der Snapshots im Bootmenü"
+
+            Connections {
+                target: page.backend
+
+                function onStateJsonChanged() {
+                    snapEntriesBox.value = page.boot.snapshotEntries
+                }
+            }
+        }
+        PillButton {
+            enabled: page.changeable && snapEntriesBox.value !== page.boot.snapshotEntries
+            icon.name: "dialog-ok-apply"
+            text: "Setzen"
+            QQC2.ToolTip.text: "Wie viele der jüngsten Snapshots sich beim Start wählen lassen – nicht, wie viele es gibt"
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            onClicked: page.ask("bootmenue-snapshots", [String(snapEntriesBox.value)])
+        }
+        Item {
+            Layout.fillWidth: true
+        }
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: page.boot.firmwareSetup && page.can.change
+        spacing: Kirigami.Units.smallSpacing
+
+        SysLine {
+            text: "Einstellungen der Firmware (BIOS/UEFI): Der Rechner startet neu und öffnet sie einmalig – ohne die richtige Taste beim Einschalten treffen zu müssen."
+        }
+        PillButton {
+            enabled: page.changeable
+            icon.name: "system-reboot"
+            text: "Neu starten ins UEFI …"
+            onClicked: page.ask("firmware-neustart", [])
+        }
+    }
     SysLine {
         visible: page.kernels.installed.length > 0 && !page.kernels.lts
         color: Kirigami.Theme.neutralTextColor

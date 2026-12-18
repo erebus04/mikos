@@ -108,6 +108,26 @@ pub fn parse_boot(text: &str, target: Option<&str>) -> Boot {
     }
 }
 
+/// MAX_SNAPSHOT_ENTRIES aus /etc/limine-snapper-sync.conf (sonst /etc/default/limine); 0: nicht gesetzt oder
+/// limine-snapper-sync fehlt. Hinter der Zahl darf ein Kommentar stehen.
+pub(super) fn snapshot_entries(places: &Places) -> u32 {
+    if !places.at("/usr/bin/limine-snapper-sync").is_file() {
+        return 0;
+    }
+    ["/etc/limine-snapper-sync.conf", "/etc/default/limine"]
+        .iter()
+        .filter_map(|f| std::fs::read_to_string(places.at(f)).ok())
+        .filter_map(|text| limine_setting(&text, "MAX_SNAPSHOT_ENTRIES"))
+        .find_map(|v| v.split(|c: char| !c.is_ascii_digit()).next().and_then(|d| d.parse().ok()))
+        .unwrap_or(0)
+}
+
+/// Kann die Firmware „beim nächsten Start in die Einstellungen“? Die UEFI-Variable OsIndicationsSupported
+/// (vier Bytes Merkmale, dann der Wert) nennt es im untersten Bit.
+pub(super) fn firmware_setup(places: &Places) -> bool {
+    std::fs::read(places.at("/sys/firmware/efi/efivars/OsIndicationsSupported-8be4df61-93ca-11d2-aa0d-00e098032b8c")).is_ok_and(|bytes| bytes.len() >= 5 && bytes[4] & 1 == 1)
+}
+
 /// Liest das Bootmenü: limine.conf direkt, wenn der Benutzer sie lesen darf, sonst über das
 /// Werkzeug `bootmenue-lesen` (pkexec, ohne Passwort).
 pub(super) fn read_boot(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> Boot {
@@ -152,6 +172,10 @@ pub(super) fn read_boot(runner: &mut dyn Runner, places: &Places, tools: &Tools)
     let mut boot = parse_boot(&text, setting("TARGET_OS_NAME").as_deref());
     boot.conf = conf;
     boot.boot_order = setting("BOOT_ORDER").unwrap_or_default();
+    boot.adjustable = !boot.conf.is_empty() && setting("ENABLE_ENROLL_LIMINE_CONFIG").as_deref() != Some("yes");
+    boot.snapshot_entries = snapshot_entries(places);
+    boot.firmware_setup = firmware_setup(places);
+    boot.timeouts = BOOT_TIMEOUTS.to_vec();
     // Ändern geht nur mit den Limine-Werkzeugen und ihren Einstellungen
     if boot.settable {
         let blocker = if !places.at("/usr/bin/limine-mkinitcpio").is_file() {

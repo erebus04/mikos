@@ -35,6 +35,11 @@
 #   system-aendern snapshots-loeschen NUMMER…     ausgewählte Snapshots löschen (nie den, aus dem das
 #                                                 System gerade läuft)
 #   system-aendern snapshots-aufraeumen           die Aufräum-Läufe von snapper jetzt ausführen
+#   system-aendern bootmenue-wartezeit SEKUNDEN   Wartezeit des Bootmenüs (timeout in limine.conf): 1, 2, 3, 5, 8, 10, 15 oder 30
+#   system-aendern bootmenue-snapshots ANZAHL     so viele Snapshots höchstens im Bootmenü (3 bis 10; MAX_SNAPSHOT_ENTRIES
+#                                                 von limine-snapper-sync), danach das Bootmenü abgleichen
+#   system-aendern ruhezustand an|aus             Ruhezustand einrichten: Auslagerungsdatei in der Größe des Arbeitsspeichers
+#                                                 in einem eigenen Btrfs-Subvolume (@swap, unter /swap) – oder wieder entfernen
 #   system-aendern vorlage-verwerfen PFAD         abgelegte Einstellungsdatei unter /etc (.pacnew, .pacsave) entfernen;
 #                                                 eine Kopie bleibt unter /var/lib/mikos-cockpit/abgelegt
 #   system-aendern vorlage-uebernehmen PFAD       neue Vorlage (.pacnew) an die Stelle der Datei setzen; die bisherige
@@ -591,6 +596,52 @@ standard_kernel() {
   if [[ -n $old_remember ]]; then set_global "$conf" remember_last_entry "$old_remember"; fi
   limine-update || echo "Hinweis: limine-update meldete einen Fehler – bitte „sudo limine-update“ im Terminal ausführen und die Meldung prüfen."
   fail "Der Standard-Kernel ließ sich nicht festlegen; die Einstellungen sind wie vorher (Reihenfolge jetzt: $(menu_kernels "$conf" | paste -sd' '))."
+}
+
+# Start-Einstellungen (seit 0.41). Die Wartezeit steht oben in limine.conf; die Limine-Werkzeuge lassen die
+# Einstellungen dort stehen, wenn sie die Einträge neu schreiben. Mindestens eine Sekunde: Mit 0 erschiene das
+# Menü nicht mehr, und die Snapshots wären beim Start nicht zu erreichen.
+bootmenue_wartezeit() {
+  local n=$1 conf alt
+  case $n in 1|2|3|5|8|10|15|30) ;; *) fail "Diese Wartezeit biete ich nicht an: $n (1, 2, 3, 5, 8, 10, 15 oder 30 Sekunden)" ;; esac
+  limine_enrolled && fail "Die Prüfsumme der limine.conf ist im Startprogramm eingetragen (ENABLE_ENROLL_LIMINE_CONFIG=yes) – das Bootmenü ändere ich dann nicht."
+  conf=$(limine_conf) || fail "Keine limine.conf gefunden – ist Limine der Bootmanager?"
+  alt=$(sed -nE 's/^timeout:[[:space:]]*//p' "$conf" | tail -n 1)
+  install -d -m 755 "$STATE_DIR"
+  cp "$conf" "$STATE_DIR/limine.conf.vorher"
+  echo "Sicherung: $STATE_DIR/limine.conf.vorher"
+  set_global "$conf" timeout "$n"
+  sync -f "$conf"
+  if [[ $(grep -c '^timeout:' "$conf") != 1 ]] || ! grep -qx "timeout: $n" "$conf"; then
+    cp "$STATE_DIR/limine.conf.vorher" "$conf"
+    fail "Die Wartezeit ließ sich nicht eintragen; limine.conf ist wie vorher."
+  fi
+  echo "Wartezeit im Bootmenü: ${alt:-nicht gesetzt} -> $n Sekunden"
+}
+
+# Wie viele der jüngsten Snapshots limine-snapper-sync ins Bootmenü einträgt. Eine Zeile darüber merkt, dass die
+# Zahl von Hand gewählt ist – mikos-apply lässt sie dann stehen (sonst setzt es die Vorgabe von MikOS).
+readonly SNAPSHOT_MERKER='# MikOS Cockpit: MAX_SNAPSHOT_ENTRIES von Hand gewählt'
+bootmenue_snapshots() {
+  local n=$1 f target=""
+  [[ $n =~ ^([3-9]|10)$ ]] || fail "Diese Zahl biete ich nicht an: $n (3 bis 10)"
+  command -v limine-snapper-sync > /dev/null || fail "limine-snapper-sync fehlt – ohne es gibt es keine Snapshots im Bootmenü."
+  for f in /etc/limine-snapper-sync.conf "$LIMINE_DEFAULT"; do
+    if [[ -f $f ]] && grep -qE '^[#[:space:]]*MAX_SNAPSHOT_ENTRIES=' "$f"; then target=$f; break; fi
+  done
+  [[ -n $target ]] || fail "Die Einstellung MAX_SNAPSHOT_ENTRIES steht in keiner Datei von limine-snapper-sync – ich ändere nichts."
+  install -d -m 755 "$STATE_DIR"
+  cp "$target" "$STATE_DIR/$(basename "$target").vorher"
+  echo "Sicherung: $STATE_DIR/$(basename "$target").vorher"
+  sed -i "/^${SNAPSHOT_MERKER}\$/d" "$target"
+  sed -i -E "0,/^[#[:space:]]*MAX_SNAPSHOT_ENTRIES=.*/s//${SNAPSHOT_MERKER}\nMAX_SNAPSHOT_ENTRIES=$n/" "$target"
+  [[ $(grep -c '^MAX_SNAPSHOT_ENTRIES=' "$target") == 1 ]] && grep -qx "MAX_SNAPSHOT_ENTRIES=$n" "$target" || {
+    cp "$STATE_DIR/$(basename "$target").vorher" "$target"
+    fail "Die Zahl ließ sich nicht eintragen; $target ist wie vorher."
+  }
+  echo "Snapshots im Bootmenü: höchstens $n ($target)"
+  echo "==> limine-snapper-sync"
+  limine-snapper-sync || echo "Hinweis: limine-snapper-sync meldete einen Fehler – das Bootmenü gleicht sich beim nächsten Snapshot ab."
 }
 
 bootmenue_eintragen() {
@@ -1175,6 +1226,119 @@ pacman_syu() {
 }
 # <<< pacman-syu
 
+# --- Ruhezustand (seit 0.41) ------------------------------------------------------------------------
+# Der Ruhezustand schreibt den Arbeitsspeicher auf die Platte und schaltet aus. MikOS lagert sonst nur in den
+# Arbeitsspeicher aus (zram) – dorthin lässt sich nichts schreiben, was das Ausschalten überlebt. Eingerichtet wird
+# deshalb eine Auslagerungsdatei in der Größe des Arbeitsspeichers:
+#   - in einem eigenen Subvolume @swap (unter /swap): Ein Subvolume mit einer aktiven Auslagerungsdatei lässt sich
+#     nicht als Snapshot festhalten – in @ stünde sie den Snapshots des Systems im Weg;
+#   - mit niedriger Priorität: Im Betrieb wird weiter zuerst in den Arbeitsspeicher ausgelagert (zram).
+# Am Start ändert das Werkzeug nichts (keine Kernel-Parameter, kein Bootmenü): Wo das Abbild liegt, merkt sich systemd
+# beim Einschlafen in einer UEFI-Variable, und die Initramfs mit systemd liest sie beim nächsten Start. Geht dabei etwas
+# schief, startet das System gewöhnlich – verloren ist dann nur die offene Sitzung. Voraussetzungen deshalb: Start über
+# UEFI, Initramfs mit systemd, Btrfs, und kein Kernel-Riegel („lockdown“, bei Secure Boot), der den Ruhezustand sperrt.
+readonly SWAP_DIR=/swap
+readonly SWAP_FILE=/swap/swapfile
+readonly SWAP_BEGIN='# >>> MikOS Cockpit: Ruhezustand (Auslagerungsdatei) – entfernen über MikOS Cockpit (System › Hardware)'
+readonly SWAP_END='# <<< MikOS Cockpit: Ruhezustand'
+
+ruhezustand_moeglich() {  # bricht mit dem Grund ab, wenn der Ruhezustand hier nicht geht
+  [[ $(findmnt -no FSTYPE /) == btrfs ]] || fail "Das System liegt nicht auf Btrfs – dafür ist das Einrichten nicht vorgesehen."
+  [[ -d /sys/firmware/efi/efivars ]] || fail "Der Rechner ist nicht über UEFI gestartet – ohne die UEFI-Variable findet der Start das Abbild nicht."
+  grep -qw disk /sys/power/state 2> /dev/null || fail "Der Kernel bietet den Ruhezustand hier nicht an (/sys/power/state nennt „disk“ nicht)."
+  if [[ -r /sys/kernel/security/lockdown ]] && ! grep -q '\[none\]' /sys/kernel/security/lockdown; then
+    fail "Der Kernel ist verriegelt (lockdown, üblich bei Secure Boot) – damit ist der Ruhezustand gesperrt."
+  fi
+  # die Initramfs muss mit systemd gebaut sein (Vorgabe von Arch und MikOS)
+  local hooks
+  hooks=$(bash -c 'set +u; . /etc/mkinitcpio.conf; for f in /etc/mkinitcpio.conf.d/*.conf; do [[ -f $f ]] && . "$f"; done; echo " ${HOOKS[*]} "' 2> /dev/null) || hooks=""
+  [[ $hooks == *" systemd "* ]] || fail "Die Initramfs ist nicht mit systemd gebaut (HOOKS ohne „systemd“) – dann findet der Start das Abbild nicht."
+}
+
+# Die Zeilen des Werkzeugs aus /etc/fstab nehmen (zwischen den Markierungen); der Rest bleibt, wie er ist.
+fstab_ohne_ruhezustand() {  # schreibt nach <Zieldatei>
+  awk -v a="$SWAP_BEGIN" -v e="$SWAP_END" '$0 == a { skip = 1; next } $0 == e { skip = 0; next } !skip { print }' /etc/fstab > "$1"
+}
+
+ruhezustand() {
+  local dev uuid top ram_kb gib frei
+  case ${1:-} in
+    an)
+      ruhezustand_moeglich
+      ! grep -qxF "$SWAP_BEGIN" /etc/fstab || fail "Der Ruhezustand ist schon eingerichtet."
+      [[ ! -e $SWAP_FILE ]] || fail "$SWAP_FILE gibt es schon – das hat nicht dieses Werkzeug angelegt; ich ändere nichts."
+      if grep -qE "^[^#[:space:]]+[[:space:]]+${SWAP_DIR}[[:space:]]" /etc/fstab; then
+        fail "$SWAP_DIR steht schon in /etc/fstab – das hat nicht dieses Werkzeug eingetragen; ich ändere nichts."
+      fi
+      dev=$(findmnt -no SOURCE / | sed 's/\[.*//'); uuid=$(findmnt -no UUID /)
+      [[ -b $dev && $uuid =~ ^[0-9a-f-]{36}$ ]] || fail "Gerät und Kennung des Dateisystems ließen sich nicht bestimmen."
+      ram_kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
+      [[ $ram_kb =~ ^[0-9]+$ && $ram_kb -gt 0 ]] || fail "Die Größe des Arbeitsspeichers ließ sich nicht lesen."
+      gib=$(( (ram_kb + 1048575) / 1048576 ))
+      # Platz: die Datei und zehn GiB Luft für Updates und Snapshots
+      frei=$(( $(df -B1 --output=avail / | tail -n 1) / 1073741824 ))
+      (( frei >= gib + 10 )) || fail "Für die Auslagerungsdatei (${gib} GiB) reicht der Platz nicht: frei sind ${frei} GiB, gebraucht werden ${gib} GiB und 10 GiB Luft."
+      snapshot_before "dem Einrichten des Ruhezustands" selbst
+      install -d -m 755 "$STATE_DIR"
+      cp /etc/fstab "$STATE_DIR/fstab.vorher"
+      echo "Sicherung: $STATE_DIR/fstab.vorher"
+      # das Subvolume @swap auf der obersten Ebene, neben @ und @home
+      top=$(mktemp -d)
+      mount -o subvolid=5 "$dev" "$top"
+      if [[ -e $top/@swap ]]; then
+        if [[ -n $(ls -A "$top/@swap") ]]; then umount "$top"; rmdir "$top"; fail "Das Subvolume @swap gibt es schon, und es ist nicht leer – ich ändere nichts."; fi
+      else
+        btrfs subvolume create "$top/@swap" > /dev/null || { umount "$top"; rmdir "$top"; fail "Das Subvolume @swap ließ sich nicht anlegen."; }
+      fi
+      umount "$top"; rmdir "$top"
+      echo "Subvolume: @swap"
+      install -d -m 700 "$SWAP_DIR"
+      printf '%s\nUUID=%s %s btrfs subvol=/@swap,noatime 0 0\n%s none swap defaults,pri=1 0 0\n%s\n' \
+        "$SWAP_BEGIN" "$uuid" "$SWAP_DIR" "$SWAP_FILE" "$SWAP_END" >> /etc/fstab
+      systemctl daemon-reload
+      if ! mount "$SWAP_DIR"; then ruhezustand_zurueck; fail "$SWAP_DIR ließ sich nicht einhängen; es ist wieder wie vorher."; fi
+      echo "==> Auslagerungsdatei anlegen (${gib} GiB)"
+      if ! btrfs filesystem mkswapfile --size "${gib}g" --uuid clear "$SWAP_FILE" || ! swapon "$SWAP_FILE"; then
+        ruhezustand_zurueck
+        fail "Die Auslagerungsdatei ließ sich nicht anlegen oder einschalten; es ist wieder wie vorher."
+      fi
+      echo "Auslagerungsdatei: $SWAP_FILE, ${gib} GiB (zuerst wird weiter in den Arbeitsspeicher ausgelagert)"
+      echo "Ruhezustand: eingerichtet. Im Menü zum Ausschalten steht jetzt „Ruhezustand“."
+      ;;
+    aus)
+      grep -qxF "$SWAP_BEGIN" /etc/fstab || fail "Der Ruhezustand ist nicht über MikOS Cockpit eingerichtet – es gibt nichts zu entfernen."
+      install -d -m 755 "$STATE_DIR"
+      cp /etc/fstab "$STATE_DIR/fstab.vorher"
+      ruhezustand_zurueck
+      [[ ! -e $SWAP_FILE ]] || fail "Die Auslagerungsdatei ließ sich nicht entfernen – wird sie gerade gebraucht (Arbeitsspeicher voll)?"
+      echo "Ruhezustand: entfernt (Auslagerungsdatei und Subvolume @swap sind weg)."
+      ;;
+    *) fail "ruhezustand an|aus" ;;
+  esac
+}
+
+# Alles, was „ruhezustand an“ angelegt hat, wieder wegnehmen – auch nach einem halben Lauf.
+ruhezustand_zurueck() {
+  local dev top tmp
+  if grep -qsE "^${SWAP_FILE}[[:space:]]" /proc/swaps; then swapoff "$SWAP_FILE" || return 0; fi
+  tmp=$(mktemp /etc/fstab.XXXXXX)
+  fstab_ohne_ruhezustand "$tmp"
+  chmod 644 "$tmp"
+  mv -f "$tmp" /etc/fstab
+  systemctl daemon-reload
+  rm -f -- "$SWAP_FILE"
+  if mountpoint -q "$SWAP_DIR"; then umount "$SWAP_DIR" || true; fi
+  dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
+  top=$(mktemp -d)
+  if mount -o subvolid=5 "$dev" "$top"; then
+    # nur ein leeres Subvolume löschen – nichts, was jemand anderes dort abgelegt hat
+    if [[ -d $top/@swap && -z $(ls -A "$top/@swap") ]]; then btrfs subvolume delete "$top/@swap" > /dev/null || true; fi
+    umount "$top"
+  fi
+  rmdir "$top" 2> /dev/null || true
+  if ! mountpoint -q "$SWAP_DIR"; then rmdir "$SWAP_DIR" 2> /dev/null || true; fi
+}
+
 # --- Nacharbeiten nach einem Update (seit 0.40) ---------------------------------------------------
 # Abgelegte Einstellungsdateien: pacman legt eine neue Vorlage neben eine Datei, die hier angepasst wurde
 # (.pacnew), und hebt geänderte Dateien entfernter Pakete auf (.pacsave). Angenommen werden nur solche
@@ -1318,6 +1482,9 @@ case $command in
   snapshots-aufraeumen) (( $# == 0 )) || fail "snapshots-aufraeumen nimmt keine Argumente."; snapshots_aufraeumen ;;
   standard-kernel) (( $# == 1 )) || fail "standard-kernel standard|lts|lqx"; standard_kernel "$1" ;;
   bootmenue-eintragen) (( $# == 1 )) || fail "bootmenue-eintragen standard|lts|lqx"; bootmenue_eintragen "$1" ;;
+  bootmenue-wartezeit) (( $# == 1 )) || fail "bootmenue-wartezeit SEKUNDEN"; bootmenue_wartezeit "$1" ;;
+  bootmenue-snapshots) (( $# == 1 )) || fail "bootmenue-snapshots ANZAHL"; bootmenue_snapshots "$1" ;;
+  ruhezustand) (( $# == 1 )) || fail "ruhezustand an|aus"; ruhezustand "$1" ;;
   vorlage-verwerfen) (( $# == 1 )) || fail "vorlage-verwerfen PFAD"; vorlage_verwerfen "$1" ;;
   vorlage-uebernehmen) (( $# == 1 )) || fail "vorlage-uebernehmen PFAD"; vorlage_uebernehmen "$1" ;;
   dienste-neustarten) dienste_neustarten "$@" ;;

@@ -314,7 +314,22 @@ pub struct Boot {
     pub boot_order: String,
     /// Nummern der Snapshots, die sich im Bootmenü starten lassen (Einträge unter „Snapshots“)
     pub snapshots: Vec<u64>,
+    /// Lassen sich die Einstellungen oben in limine.conf ändern (Wartezeit)? Nicht, wenn ihre Prüfsumme im
+    /// Startprogramm eingetragen ist oder die Datei nicht gefunden wurde. (seit 0.41)
+    pub adjustable: bool,
+    /// So viele Snapshots trägt limine-snapper-sync höchstens ins Bootmenü ein (0: unbekannt oder kein limine-snapper-sync)
+    pub snapshot_entries: u32,
+    /// Die Firmware kann „beim nächsten Start in die Einstellungen (UEFI)“ (OsIndicationsSupported)
+    pub firmware_setup: bool,
+    /// die Wartezeiten, die die Seite anbietet ([`BOOT_TIMEOUTS`])
+    pub timeouts: Vec<u32>,
 }
+
+/// Wartezeiten des Bootmenüs, die die Seite anbietet (Sekunden). Mindestens eine Sekunde: Mit 0 erschiene das
+/// Menü gar nicht mehr, und die Snapshots wären beim Start nicht zu erreichen.
+pub const BOOT_TIMEOUTS: [u32; 8] = [1, 2, 3, 5, 8, 10, 15, 30];
+/// So viele Snapshots im Bootmenü lässt die Seite zu.
+pub const SNAPSHOT_ENTRIES: std::ops::RangeInclusive<u32> = 3..=10;
 
 /// Eine zusätzliche Paketquelle, die sich über die Seite einbinden lässt (feste Liste, seit 0.19).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -372,6 +387,8 @@ pub struct State {
     pub firewall: crate::firewall::Firewall,
     /// Nacharbeiten nach einem Update: abgelegte Einstellungsdateien, Neustart, Dienste in alter Fassung (seit 0.40)
     pub followup: crate::followup::Followup,
+    /// Ruhezustand: eingerichtet, einrichtbar oder nicht möglich (seit 0.41)
+    pub hibernate: crate::hibernate::Hibernate,
     /// Was sich nicht lesen ließ
     pub notes: Vec<String>,
     /// Was die Seite ändern kann
@@ -522,7 +539,8 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     let power = crate::power::read(places, &installed);
     let firewall = crate::firewall::read(places, &installed);
     let followup = crate::followup::read(runner, places, &installed, crate::firmware::booted_at(places));
-    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, firewall, followup, notes, can, installed };
+    let hibernate = crate::hibernate::state(places);
+    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, firewall, followup, hibernate, notes, can, installed };
     offers(&mut state);
     state
 }
@@ -2008,6 +2026,76 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
         assert_eq!(read_with(&mut runner).boot.state, "kein");
         assert!(runner.calls.iter().all(|c| c[0] != "pkexec" || !c[1].ends_with("bootmenue-lesen")));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn start_einstellungen_wartezeit_snapshots_und_firmware() {
+        let (root, _, tools) = sample("starteinstellungen", "");
+        write(&root, "boot/limine.conf", LIMINE);
+        write(&root, "etc/default/limine", "ESP_PATH=\"/boot\"\nTARGET_OS_NAME=\"MikOS\"\n");
+        write(&root, "usr/bin/limine-mkinitcpio", "");
+        let places = Places::under(&root);
+        let mut runner = Scripted::default().answer("pacman -Q", 0, "linux 6.18.1-2\nlinux-lts 6.12.60-1\n");
+        // ohne limine-snapper-sync und ohne UEFI-Variable: Nur die Wartezeit lässt sich setzen
+        let state = read(&mut runner, &places, &tools);
+        let b = &state.boot;
+        assert_eq!((b.timeout.as_str(), b.adjustable, b.snapshot_entries, b.firmware_setup), ("5", true, 0, false));
+        assert_eq!(b.timeouts, BOOT_TIMEOUTS);
+        let p = plan(&state, "bootmenue-wartezeit", &["10".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("Wartezeit im Bootmenü auf 10 Sekunden setzen?", &["bootmenue-wartezeit".to_string(), "10".to_string()][..]));
+        assert_eq!(p.lines, ["jetzt: 5 Sekunden", "/boot/limine.conf: timeout: 10"]);
+        assert!(p.note.contains("EFI-Partition"));
+        assert_eq!(plan(&state, "bootmenue-wartezeit", &["1".into()]).unwrap().title, "Wartezeit im Bootmenü auf 1 Sekunde setzen?");
+        assert_eq!(plan(&state, "bootmenue-wartezeit", &["5".into()]).unwrap_err(), "Die Wartezeit steht schon auf 5 Sekunden.");
+        for bad in ["0", "4", "31", "-1", "zehn", "", "10; reboot"] {
+            assert_eq!(plan(&state, "bootmenue-wartezeit", &[bad.into()]).unwrap_err(), "Diese Wartezeit bietet die Seite nicht an.", "{bad}");
+        }
+        assert!(plan(&state, "bootmenue-snapshots", &["7".into()]).unwrap_err().contains("limine-snapper-sync"));
+        assert!(plan(&state, "firmware-neustart", &[]).unwrap_err().contains("bietet den Neustart in ihre Einstellungen nicht an"));
+        // mit limine-snapper-sync (die Zahl steht in seiner Datei) und einer Firmware, die es kann
+        write(&root, "usr/bin/limine-snapper-sync", "");
+        write(&root, "etc/limine-snapper-sync.conf", "LIMIT_USAGE_PERCENT=85\n# MikOS Cockpit: MAX_SNAPSHOT_ENTRIES von Hand gewählt\nMAX_SNAPSHOT_ENTRIES=5\n");
+        let var = root.join("sys/firmware/efi/efivars/OsIndicationsSupported-8be4df61-93ca-11d2-aa0d-00e098032b8c");
+        fs::create_dir_all(var.parent().unwrap()).unwrap();
+        fs::write(&var, [6u8, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]).unwrap();
+        let state = read(&mut runner, &places, &tools);
+        assert_eq!((state.boot.snapshot_entries, state.boot.firmware_setup), (5, true));
+        let p = plan(&state, "bootmenue-snapshots", &["8".into()]).unwrap();
+        assert_eq!((p.title.as_str(), p.args.as_slice()), ("Höchstens 8 Snapshots im Bootmenü?", &["bootmenue-snapshots".to_string(), "8".to_string()][..]));
+        assert!(p.lines[0] == "jetzt: höchstens 5" && p.note.contains("mehr Platz auf der EFI-Partition"));
+        assert!(!plan(&state, "bootmenue-snapshots", &["3".into()]).unwrap().note.contains("mehr Platz"));
+        assert_eq!(plan(&state, "bootmenue-snapshots", &["5".into()]).unwrap_err(), "Im Bootmenü stehen schon höchstens 5 Snapshots.");
+        for bad in ["2", "11", "0", "", "acht"] {
+            assert_eq!(plan(&state, "bootmenue-snapshots", &[bad.into()]).unwrap_err(), "Diese Zahl bietet die Seite nicht an.", "{bad}");
+        }
+        let p = plan(&state, "firmware-neustart", &[]).unwrap();
+        assert!(p.args.is_empty() && p.title.contains("Firmware-Einstellungen (UEFI)") && p.note.contains("Offene Dokumente vorher speichern"));
+        // die Firmware kann es nicht (unterstes Bit nicht gesetzt)
+        fs::write(&var, [6u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).unwrap();
+        assert!(!read(&mut runner, &places, &tools).boot.firmware_setup);
+        // Prüfsumme der limine.conf eingetragen: Die Wartezeit bleibt, wie sie ist
+        write(&root, "etc/default/limine", "ESP_PATH=\"/boot\"\nENABLE_ENROLL_LIMINE_CONFIG=yes\n");
+        let state = read(&mut runner, &places, &tools);
+        assert!(!state.boot.adjustable);
+        assert!(plan(&state, "bootmenue-wartezeit", &["10".into()]).unwrap_err().contains("Prüfsumme"));
+        // dieselben Werte nimmt das Werkzeug an
+        let tool = include_str!("../../../helper/system-aendern");
+        assert!(tool.contains(&format!("case $n in {}) ;;", BOOT_TIMEOUTS.map(|t| t.to_string()).join("|"))), "Wartezeiten im Werkzeug");
+        assert!(tool.contains("[[ $n =~ ^([3-9]|10)$ ]]") && *SNAPSHOT_ENTRIES.start() == 3 && *SNAPSHOT_ENTRIES.end() == 10);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn neustart_in_die_firmware_ohne_werkzeug() {
+        let mut lines = Vec::new();
+        let mut runner = Scripted::default().answer("systemctl reboot --firmware-setup", 0, "");
+        assert_eq!(firmware_restart(&mut runner, &mut |l: &str| lines.push(l.to_string())), Outcome::Done("Der Neustart ist angefordert.".into()));
+        assert_eq!(runner.calls, [["systemctl", "reboot", "--firmware-setup"].map(String::from).to_vec()]);
+        let mut runner = Scripted::default().answer("systemctl reboot --firmware-setup", 1, "Failed to set reboot-to-firmware flag: Access denied\n");
+        assert_eq!(
+            firmware_restart(&mut runner, &mut |_: &str| {}),
+            Outcome::Failed("Der Neustart in die Firmware-Einstellungen ließ sich nicht anfordern: Failed to set reboot-to-firmware flag: Access denied".into())
+        );
     }
 
     #[test]

@@ -22,6 +22,8 @@ pub mod firewall;
 pub mod firmware;
 pub mod followup;
 pub mod hardware;
+pub mod health;
+pub mod hibernate;
 pub mod ini;
 pub mod installer;
 pub mod layout;

@@ -702,6 +702,113 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                 }
             }
         }
+        "bootmenue-wartezeit" => {
+            let seconds: u32 = one().parse().ok().filter(|n| BOOT_TIMEOUTS.contains(n)).ok_or("Diese Wartezeit bietet die Seite nicht an.")?;
+            let boot = &state.boot;
+            if boot.state != "ok" {
+                return Err("Das Bootmenü (limine.conf) ließ sich nicht lesen – ohne den jetzigen Stand ändere ich nichts.".into());
+            }
+            if !boot.adjustable {
+                return Err("Die Prüfsumme der limine.conf ist im Startprogramm eingetragen (ENABLE_ENROLL_LIMINE_CONFIG=yes) – das Bootmenü ändert die Seite dann nicht.".into());
+            }
+            if boot.timeout == seconds.to_string() {
+                return Err(format!("Die Wartezeit steht schon auf {seconds} Sekunden."));
+            }
+            Ok(Plan {
+                title: format!("Wartezeit im Bootmenü auf {} setzen?", if seconds == 1 { "1 Sekunde".to_string() } else { format!("{seconds} Sekunden") }),
+                lines: vec![
+                    format!("jetzt: {}", if boot.timeout.is_empty() { "nicht gesetzt (Vorgabe von Limine)".to_string() } else { format!("{} Sekunden", boot.timeout) }),
+                    format!("{}: timeout: {seconds}", boot.conf),
+                ],
+                note: "So lange zeigt Limine bei jedem Start das Bootmenü, bevor der Standard-Eintrag startet; eine Taste hält es an. \
+                       Eine Kopie der limine.conf bleibt unter /var/lib/mikos-cockpit. Einen Snapshot gibt es dafür nicht – die Datei liegt auf der \
+                       EFI-Partition, die kein Snapshot erfasst."
+                    .into(),
+                confirm: "Setzen".into(),
+                done: format!("Die Wartezeit im Bootmenü steht auf {seconds} Sekunden."),
+                args: vec!["bootmenue-wartezeit".into(), seconds.to_string()],
+            })
+        }
+        "bootmenue-snapshots" => {
+            let count: u32 = one().parse().ok().filter(|n| SNAPSHOT_ENTRIES.contains(n)).ok_or("Diese Zahl bietet die Seite nicht an.")?;
+            let boot = &state.boot;
+            if boot.snapshot_entries == 0 {
+                return Err("limine-snapper-sync oder seine Einstellung MAX_SNAPSHOT_ENTRIES fehlt – ohne den jetzigen Stand ändere ich nichts.".into());
+            }
+            if boot.snapshot_entries == count {
+                return Err(format!("Im Bootmenü stehen schon höchstens {count} Snapshots."));
+            }
+            Ok(Plan {
+                title: format!("Höchstens {count} Snapshots im Bootmenü?"),
+                lines: vec![format!("jetzt: höchstens {}", boot.snapshot_entries), format!("/etc/limine-snapper-sync.conf: MAX_SNAPSHOT_ENTRIES={count}"), "danach gleicht limine-snapper-sync das Bootmenü ab".into()],
+                note: format!(
+                    "Das ändert nur, wie viele der jüngsten Snapshots sich beim Start wählen lassen – nicht, wie viele es gibt (das regelt snapper). {}\
+                     Die bisherige Datei bleibt als Kopie unter /var/lib/mikos-cockpit; ein Snapshot entsteht dafür nicht.",
+                    if count > boot.snapshot_entries { "Mehr Einträge brauchen mehr Platz auf der EFI-Partition, wenn Snapshots einen älteren Kernel haben. " } else { "" }
+                ),
+                confirm: "Setzen".into(),
+                done: format!("Im Bootmenü stehen jetzt höchstens {count} Snapshots."),
+                args: vec!["bootmenue-snapshots".into(), count.to_string()],
+            })
+        }
+        "firmware-neustart" => {
+            if !state.boot.firmware_setup {
+                return Err("Die Firmware dieses Rechners bietet den Neustart in ihre Einstellungen nicht an (oder der Rechner ist nicht über UEFI gestartet).".into());
+            }
+            Ok(Plan {
+                title: "Jetzt neu starten und die Firmware-Einstellungen (UEFI) öffnen?".into(),
+                lines: vec!["Der Rechner startet sofort neu.".into(), "Statt des Bootmenüs öffnen sich einmalig die Einstellungen der Firmware (BIOS/UEFI).".into()],
+                note: "Offene Dokumente vorher speichern – Programme werden beim Neustart beendet. Das System fragt nach dem Passwort eines Verwalters. \
+                       Beim Verlassen der Firmware-Einstellungen startet MikOS wie gewohnt."
+                    .into(),
+                confirm: "Neu starten".into(),
+                done: "Der Neustart ist angefordert.".into(),
+                // kein Werkzeug: Das erledigt systemd selbst (siehe `firmware_restart`)
+                args: Vec::new(),
+            })
+        }
+        "ruhezustand" => {
+            let h = &state.hibernate;
+            match (one(), h.state.as_str()) {
+                ("an", "aus") => Ok(Plan {
+                    title: "Ruhezustand einrichten?".into(),
+                    lines: vec![
+                        format!("Auslagerungsdatei {} anlegen: {} GiB, so groß wie der Arbeitsspeicher", crate::hibernate::SWAP_FILE, h.ram_gib),
+                        "in einem eigenen Subvolume @swap – die Snapshots des Systems bleiben davon unberührt".into(),
+                        "zwei Zeilen in /etc/fstab, damit sie bei jedem Start bereitsteht".into(),
+                    ],
+                    note: format!(
+                        "Danach steht im Menü zum Ausschalten „Ruhezustand“: Der Rechner schreibt die laufende Sitzung auf die Platte und schaltet ganz aus; \
+                         beim Einschalten ist alles wieder da. Am Start ändert sich nichts – wo das Abbild liegt, merkt sich systemd in der Firmware. \
+                         Bitte einmal ausprobieren, solange nichts Ungesichertes offen ist: Wacht der Rechner nicht auf, startet er gewöhnlich, und nur \
+                         die offene Sitzung ist verloren. Gebraucht werden {} GiB und {} GiB Luft. {SNAPSHOT_NOTE}",
+                        h.ram_gib,
+                        crate::hibernate::RESERVE_GIB
+                    ),
+                    confirm: "Einrichten".into(),
+                    done: "Der Ruhezustand ist eingerichtet – im Menü zum Ausschalten steht jetzt „Ruhezustand“.".into(),
+                    args: vec!["ruhezustand".into(), "an".into()],
+                }),
+                ("aus", "an") => Ok(Plan {
+                    title: "Ruhezustand wieder entfernen?".into(),
+                    lines: vec![
+                        format!("Auslagerungsdatei {} löschen{}", crate::hibernate::SWAP_FILE, if h.swap_bytes > 0 { format!(" ({} werden frei)", human(h.swap_bytes)) } else { String::new() }),
+                        "Subvolume @swap und die Zeilen in /etc/fstab entfernen".into(),
+                    ],
+                    note: "Danach lagert MikOS wieder nur in den Arbeitsspeicher aus, und „Ruhezustand“ verschwindet aus dem Menü. Standby bleibt, wie es ist. \
+                           Eine Kopie der bisherigen /etc/fstab bleibt unter /var/lib/mikos-cockpit."
+                        .into(),
+                    confirm: "Entfernen".into(),
+                    done: "Der Ruhezustand ist entfernt.".into(),
+                    args: vec!["ruhezustand".into(), "aus".into()],
+                }),
+                ("an", "an") => Err("Der Ruhezustand ist schon eingerichtet.".into()),
+                ("aus", "aus") => Err("Der Ruhezustand ist nicht eingerichtet.".into()),
+                ("an" | "aus", "fremd" | "nein") => Err(h.note.clone()),
+                ("an" | "aus", _) => Err("Der Stand des Ruhezustands ließ sich nicht lesen.".into()),
+                _ => Err("an oder aus?".into()),
+            }
+        }
         "vorlage-verwerfen" | "vorlage-uebernehmen" => {
             let path = one();
             let left = state.followup.leftovers.iter().find(|l| l.path == path).ok_or("Diese Datei steht nicht in der Liste der abgelegten Einstellungsdateien.")?;
@@ -898,6 +1005,18 @@ pub fn update_user_only(user: Option<Result<String, String>>) -> Outcome {
         Some(Ok(_)) => Outcome::Done("Die eigenen Flatpak-Apps sind aktualisiert.".into()),
         Some(Err(why)) => Outcome::Failed(why),
         None => Outcome::Done("Es gab nichts zu aktualisieren.".into()),
+    }
+}
+
+/// Neu starten und einmalig die Einstellungen der Firmware öffnen (`systemctl reboot --firmware-setup`). Kein
+/// Werkzeug und kein pkexec: systemd fragt über Polkit selbst nach dem Passwort eines Verwalters. Gelingt es,
+/// endet die Sitzung – die Meldung sieht dann niemand mehr.
+pub fn firmware_restart(runner: &mut dyn Runner, on_line: &mut dyn FnMut(&str)) -> Outcome {
+    let args = ["reboot", "--firmware-setup"].map(String::from);
+    match runner.run_lines("systemctl", &args, on_line) {
+        Ok(out) if out.code == 0 => Outcome::Done("Der Neustart ist angefordert.".into()),
+        Ok(out) => Outcome::Failed(format!("Der Neustart in die Firmware-Einstellungen ließ sich nicht anfordern: {}", first_line(&out.text))),
+        Err(e) => Outcome::Failed(format!("systemctl ließ sich nicht starten: {e}")),
     }
 }
 
