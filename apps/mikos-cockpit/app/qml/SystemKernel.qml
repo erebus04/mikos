@@ -1,5 +1,5 @@
-// System-Seite, Teil „Kernel und Bootmenü“. Ausgelagert aus SystemPage.qml (dort stehen Stand, Rückfrage
-// und Selbsttest); `page` ist die Seite.
+// System-Seite, Teil „Kernel & Start“ (seit 0.42 in zwei Abschnitten): die Kernel, und wie das Bootmenü startet.
+// Ausgelagert aus SystemPage.qml (dort stehen Stand, Rückfrage und Selbsttest); `page` ist die Seite.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -7,297 +7,308 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-SysSection {
+ColumnLayout {
+    id: part
+
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
     required property var page
 
+    Layout.fillWidth: true
+    Layout.alignment: Qt.AlignTop
     visible: page.part === "kernel"
-    heading: "Kernel"
-    iconName: "preferences-system-linux"
-    iconFallback: "preferences-system"
+    spacing: Kirigami.Units.largeSpacing
 
-    SysLine {
-        text: "Läuft: " + (page.kernels.running.length > 0 ? page.kernels.running : "unbekannt")
-    }
-    Repeater {
-        model: page.kernels.installed
+    // --- Kernel --------------------------------------------------------------------------------
+    SysSection {
+        heading: "Kernel"
+        iconName: "run-build"
+        iconFallback: "system-run"
 
-        delegate: SysItemRow {
-            id: kernelRow
+        Repeater {
+            model: page.kernels.installed
 
-            required property var modelData
+            delegate: RowLayout {
+                id: kernelRow
 
-            QQC2.Label {
-                // so breit wie der Text, in einer schmalen Karte gekürzt. Aufgerundet: Die Textbreite ist selten
-                // eine ganze Zahl, die Anordnung vergibt ganze Pixel – ohne das Aufrunden fehlte dem Text ein
-                // Bruchteil, und er wurde trotz freiem Platz gekürzt („6.18.68…“, gesehen am 17.12.2026).
+                required property var modelData
+
                 Layout.fillWidth: true
-                Layout.maximumWidth: Math.ceil(implicitWidth)
-                elide: Text.ElideRight
-                text: kernelRow.modelData.name + "  "
-                      + (kernelRow.modelData.version.length > 0 ? kernelRow.modelData.version : kernelRow.modelData.release)
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.Label {
+                    // so breit wie der Text, in einer schmalen Karte gekürzt. Aufgerundet: Die Textbreite ist selten
+                    // eine ganze Zahl, die Anordnung vergibt ganze Pixel – ohne das Aufrunden fehlte dem Text ein
+                    // Bruchteil, und er wurde trotz freiem Platz gekürzt („6.18.68…“, gesehen am 17.12.2026).
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                    elide: Text.ElideRight
+                    text: kernelRow.modelData.name + "  "
+                          + (kernelRow.modelData.version.length > 0 ? kernelRow.modelData.version : kernelRow.modelData.release)
+                }
+                // die Merkmale gleich hinter dem Namen, nicht am rechten Rand einer breiten Karte
+                SysChip {
+                    visible: kernelRow.modelData.running
+                    text: "läuft"
+                }
+                SysChip {
+                    visible: kernelRow.modelData.lts
+                    tone: Kirigami.Theme.linkColor
+                    text: "LTS"
+                }
+                SysChip {
+                    visible: kernelRow.modelData.bootDefault
+                    tone: Kirigami.Theme.linkColor
+                    text: "Standard"
+                }
+                SysChip {
+                    visible: page.boot.state === "ok" && !kernelRow.modelData.inBootMenu
+                    tone: Kirigami.Theme.negativeTextColor
+                    text: "fehlt im Bootmenü"
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                PillButton {
+                    visible: page.boot.state === "ok" && !kernelRow.modelData.inBootMenu && kernelRow.modelData.kind.length > 0
+                             && page.can.change
+                    enabled: page.changeable
+                    flat: true
+                    icon.name: "list-add"
+                    text: "Ins Bootmenü"
+                    onClicked: page.ask("bootmenue-eintragen", [kernelRow.modelData.kind])
+                }
+                PillButton {
+                    visible: kernelRow.modelData.removable && page.can.change
+                    enabled: page.changeable
+                    flat: true
+                    icon.name: "edit-delete-remove"
+                    text: "Entfernen"
+                    onClicked: page.ask("kernel-entfernen", [kernelRow.modelData.kind])
+                }
             }
-            // die Merkmale gleich hinter dem Namen, nicht am rechten Rand einer breiten Karte
-            SysChip {
-                visible: kernelRow.modelData.running
-                text: "läuft"
+        }
+        SysLine {
+            visible: page.kernels.installed.length === 0
+            color: Kirigami.Theme.disabledTextColor
+            text: "Keine Kernel-Pakete gefunden (unter /usr/lib/modules steht keiner)."
+        }
+        SysLine {
+            visible: page.kernels.installed.length > 0 && !page.kernels.lts
+            color: Kirigami.Theme.neutralTextColor
+            text: "Kein Reserve-Kernel installiert. Ein zweiter Kernel mit Langzeitpflege (linux-lts) "
+                  + "steht im Bootmenü zur Wahl, falls nach einem Update der neue Kernel nicht startet."
+        }
+        SysLine {
+            visible: page.kernels.installed.some(k => k.removable)
+            color: Kirigami.Theme.disabledTextColor
+            text: "Der laufende Kernel und der letzte bleiben immer."
+        }
+        // Weitere Kernel: je eine Zeile mit Bezeichnung, einem Satz dazu und dem Knopf
+        Repeater {
+            model: page.can.change ? page.kernels.offer : []
+
+            delegate: SysItemRow {
+                id: offerRow
+
+                required property var modelData
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        font.weight: Font.DemiBold
+                        text: "Weiterer Kernel: " + offerRow.modelData.label + "  ·  " + offerRow.modelData.package
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: offerRow.modelData.hint + " Steht danach im Bootmenü zur Wahl."
+                    }
+                }
+                PillButton {
+                    Layout.alignment: Qt.AlignVCenter
+                    enabled: page.changeable
+                    icon.name: "list-add"
+                    text: "Installieren"
+                    onClicked: page.ask("kernel-installieren", [offerRow.modelData.kind])
+                }
             }
-            SysChip {
-                visible: kernelRow.modelData.lts
-                tone: Kirigami.Theme.linkColor
-                text: "LTS"
+        }
+        // eine Paketquelle von Liquorix, die niemand mehr braucht
+        RowLayout {
+            Layout.fillWidth: true
+            visible: page.can.change && page.kernels.liquorixLeftover
+
+            SysLine {
+                color: Kirigami.Theme.neutralTextColor
+                text: "Die Paketquelle von Liquorix ist noch eingetragen, aber kein Liquorix-Kernel installiert."
             }
-            SysChip {
-                visible: kernelRow.modelData.bootDefault
-                tone: Kirigami.Theme.linkColor
-                text: "Standard"
+            PillButton {
+                enabled: page.changeable
+                icon.name: "edit-delete-remove"
+                text: "Austragen"
+                onClicked: page.ask("liquorix-entfernen", [])
             }
-            SysChip {
-                visible: page.boot.state === "ok" && !kernelRow.modelData.inBootMenu
-                tone: Kirigami.Theme.negativeTextColor
-                text: "fehlt im Bootmenü"
+        }
+    }
+
+    // --- Start: Bootmenü und Firmware ------------------------------------------------------------
+    SysSection {
+        heading: "Start"
+        iconName: "system-reboot"
+
+        SysLine {
+            visible: page.boot.state === "ok"
+            text: "Ohne Wahl startet "
+                  + (page.boot.rememberLast ? "der zuletzt gewählte Eintrag"
+                     : (page.boot.defaultKernel.length > 0 ? page.boot.defaultKernel : "kein Kernel dieses Systems"))
+                  + (page.boot.timeout.length > 0 && page.boot.timeout !== "0" ? " – nach " + page.boot.timeout + " Sekunden" : "") + "."
+        }
+        SysLine {
+            visible: page.boot.state !== "" && page.boot.state !== "kein" && page.boot.note.length > 0
+            color: Kirigami.Theme.neutralTextColor
+            text: page.boot.note
+        }
+        // die Einstellungen in einem Raster: links die Bezeichnung, daneben Feld und Knopf – in einer Flucht
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 4
+            columnSpacing: Kirigami.Units.smallSpacing
+            rowSpacing: Kirigami.Units.smallSpacing
+
+            // Standard-Kernel
+            QQC2.Label {
+                visible: defaultBox.visible
+                text: "Standard-Kernel:"
+            }
+            QQC2.ComboBox {
+                id: defaultBox
+
+                Layout.fillWidth: true
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 16
+                visible: page.boot.state === "ok" && page.boot.settable && page.can.change && page.bootChoices.length > 0
+                model: page.bootChoices
+                textRole: "text"
+                currentIndex: page.bootChoiceIndex
+                displayText: currentIndex < 0 ? "zuletzt gewählter Eintrag" : currentText
+                Accessible.name: "Standard-Kernel"
+
+                // nach jedem Einlesen wieder den tatsächlichen Stand zeigen
+                Connections {
+                    target: page.backend
+
+                    function onStateJsonChanged() {
+                        defaultBox.currentIndex = Qt.binding(() => page.bootChoiceIndex)
+                    }
+                }
+            }
+            PillButton {
+                visible: defaultBox.visible
+                enabled: page.changeable && defaultBox.currentIndex >= 0 && !page.bootChoices[defaultBox.currentIndex].current
+                icon.name: "dialog-ok-apply"
+                text: "Übernehmen"
+                tip: "Diesen Kernel startet Limine, wenn im Bootmenü niemand etwas wählt"
+                onClicked: page.ask("standard-kernel", [page.bootChoices[defaultBox.currentIndex].kind])
             }
             Item {
+                visible: defaultBox.visible
                 Layout.fillWidth: true
             }
-            PillButton {
-                visible: page.boot.state === "ok" && !kernelRow.modelData.inBootMenu && kernelRow.modelData.kind.length > 0
-                         && page.can.change
-                enabled: page.changeable
-                flat: true
-                icon.name: "list-add"
-                text: "Ins Bootmenü"
-                onClicked: page.ask("bootmenue-eintragen", [kernelRow.modelData.kind])
+
+            // Wartezeit (seit 0.41)
+            QQC2.Label {
+                visible: timeoutBox.visible
+                text: "Wartezeit im Bootmenü:"
             }
-            PillButton {
-                visible: kernelRow.modelData.removable && page.can.change
-                enabled: page.changeable
-                flat: true
-                icon.name: "edit-delete-remove"
-                text: "Entfernen"
-                onClicked: page.ask("kernel-entfernen", [kernelRow.modelData.kind])
-            }
-        }
-    }
-    SysLine {
-        visible: page.kernels.installed.length === 0
-        color: Kirigami.Theme.disabledTextColor
-        text: "Keine Kernel-Pakete gefunden (unter /usr/lib/modules steht keiner)."
-    }
-    // Bootmenü (Limine): was ohne Wahl startet; den Standard-Kernel festlegen
-    SysLine {
-        visible: page.boot.state === "ok"
-        text: "Bootmenü: Ohne Wahl startet "
-              + (page.boot.rememberLast ? "der zuletzt gewählte Eintrag"
-                 : (page.boot.defaultKernel.length > 0 ? page.boot.defaultKernel : "kein Kernel dieses Systems"))
-              + (page.boot.timeout.length > 0 && page.boot.timeout !== "0" ? " – nach " + page.boot.timeout + " Sekunden" : "") + "."
-    }
-    RowLayout {
-        Layout.fillWidth: true
-        visible: page.boot.state === "ok" && page.boot.settable && page.can.change && page.bootChoices.length > 0
-        spacing: Kirigami.Units.smallSpacing
+            QQC2.ComboBox {
+                id: timeoutBox
 
-        QQC2.Label {
-            text: "Standard-Kernel:"
-        }
-        QQC2.ComboBox {
-            id: defaultBox
+                readonly property int current: page.boot.timeouts.indexOf(parseInt(page.boot.timeout))
 
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 16
-            model: page.bootChoices
-            textRole: "text"
-            currentIndex: page.bootChoiceIndex
-            displayText: currentIndex < 0 ? "zuletzt gewählter Eintrag" : currentText
-
-            // nach jedem Einlesen wieder den tatsächlichen Stand zeigen
-            Connections {
-                target: page.backend
-
-                function onStateJsonChanged() {
-                    defaultBox.currentIndex = Qt.binding(() => page.bootChoiceIndex)
-                }
-            }
-        }
-        PillButton {
-            enabled: page.changeable && defaultBox.currentIndex >= 0
-                     && !page.bootChoices[defaultBox.currentIndex].current
-            icon.name: "dialog-ok-apply"
-            text: "Festlegen"
-            QQC2.ToolTip.text: "Diesen Kernel startet Limine, wenn im Bootmenü niemand etwas wählt"
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            onClicked: page.ask("standard-kernel", [page.bootChoices[defaultBox.currentIndex].kind])
-        }
-    }
-    SysLine {
-        visible: page.boot.state !== "" && page.boot.state !== "kein" && page.boot.note.length > 0
-        color: Kirigami.Theme.neutralTextColor
-        text: page.boot.note
-    }
-    // Start-Einstellungen (seit 0.41): Wartezeit des Bootmenüs, Snapshots im Bootmenü, Neustart in die Firmware
-    RowLayout {
-        Layout.fillWidth: true
-        visible: page.boot.state === "ok" && page.boot.adjustable && page.can.change && page.boot.timeouts.length > 0
-        spacing: Kirigami.Units.smallSpacing
-
-        QQC2.Label {
-            text: "Wartezeit im Bootmenü:"
-        }
-        QQC2.ComboBox {
-            id: timeoutBox
-
-            readonly property int current: page.boot.timeouts.indexOf(parseInt(page.boot.timeout))
-
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 10
-            model: page.boot.timeouts.map(t => t === 1 ? "1 Sekunde" : t + " Sekunden")
-            currentIndex: current
-            displayText: currentIndex < 0 ? (page.boot.timeout.length > 0 ? page.boot.timeout + " Sekunden" : "nicht gesetzt") : currentText
-            Accessible.name: "Wartezeit im Bootmenü"
-
-            // nach jedem Einlesen wieder den tatsächlichen Stand zeigen
-            Connections {
-                target: page.backend
-
-                function onStateJsonChanged() {
-                    timeoutBox.currentIndex = Qt.binding(() => timeoutBox.current)
-                }
-            }
-        }
-        PillButton {
-            enabled: page.changeable && timeoutBox.currentIndex >= 0 && timeoutBox.currentIndex !== timeoutBox.current
-            icon.name: "dialog-ok-apply"
-            text: "Setzen"
-            QQC2.ToolTip.text: "So lange zeigt Limine bei jedem Start das Bootmenü, bevor der Standard-Eintrag startet"
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            onClicked: page.ask("bootmenue-wartezeit", [String(page.boot.timeouts[timeoutBox.currentIndex])])
-        }
-        Item {
-            Layout.fillWidth: true
-        }
-    }
-    RowLayout {
-        Layout.fillWidth: true
-        visible: page.boot.snapshotEntries > 0 && page.can.change
-        spacing: Kirigami.Units.smallSpacing
-
-        QQC2.Label {
-            text: "Snapshots im Bootmenü, höchstens:"
-        }
-        QQC2.SpinBox {
-            id: snapEntriesBox
-
-            from: 3
-            to: 10
-            value: page.boot.snapshotEntries
-            Accessible.name: "Höchstzahl der Snapshots im Bootmenü"
-
-            Connections {
-                target: page.backend
-
-                function onStateJsonChanged() {
-                    snapEntriesBox.value = page.boot.snapshotEntries
-                }
-            }
-        }
-        PillButton {
-            enabled: page.changeable && snapEntriesBox.value !== page.boot.snapshotEntries
-            icon.name: "dialog-ok-apply"
-            text: "Setzen"
-            QQC2.ToolTip.text: "Wie viele der jüngsten Snapshots sich beim Start wählen lassen – nicht, wie viele es gibt"
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-            onClicked: page.ask("bootmenue-snapshots", [String(snapEntriesBox.value)])
-        }
-        Item {
-            Layout.fillWidth: true
-        }
-    }
-    RowLayout {
-        Layout.fillWidth: true
-        visible: page.boot.firmwareSetup && page.can.change
-        spacing: Kirigami.Units.smallSpacing
-
-        SysLine {
-            text: "Einstellungen der Firmware (BIOS/UEFI): Der Rechner startet neu und öffnet sie einmalig – ohne die richtige Taste beim Einschalten treffen zu müssen."
-        }
-        PillButton {
-            enabled: page.changeable
-            icon.name: "system-reboot"
-            text: "Neu starten ins UEFI …"
-            onClicked: page.ask("firmware-neustart", [])
-        }
-    }
-    SysLine {
-        visible: page.kernels.installed.length > 0 && !page.kernels.lts
-        color: Kirigami.Theme.neutralTextColor
-        text: "Kein Reserve-Kernel installiert. Ein zweiter Kernel mit Langzeitpflege (linux-lts) "
-              + "steht im Bootmenü zur Wahl, falls nach einem Update der neue Kernel nicht startet."
-    }
-    // Weitere Kernel: je eine Zeile mit Bezeichnung, einem Satz dazu und dem Knopf
-    Kirigami.Separator {
-        Layout.fillWidth: true
-        visible: page.can.change && page.kernels.offer.length > 0
-    }
-    SysLine {
-        visible: page.can.change && page.kernels.offer.length > 0
-        color: Kirigami.Theme.disabledTextColor
-        text: "Weitere Kernel (stehen danach im Bootmenü zur Wahl):"
-    }
-    Repeater {
-        model: page.can.change ? page.kernels.offer : []
-
-        delegate: SysItemRow {
-            id: offerRow
-
-            required property var modelData
-
-            ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 0
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 16
+                visible: page.boot.state === "ok" && page.boot.adjustable && page.can.change && page.boot.timeouts.length > 0
+                model: page.boot.timeouts.map(t => t === 1 ? "1 Sekunde" : t + " Sekunden")
+                currentIndex: current
+                displayText: currentIndex < 0 ? (page.boot.timeout.length > 0 ? page.boot.timeout + " Sekunden" : "nicht gesetzt") : currentText
+                Accessible.name: "Wartezeit im Bootmenü"
 
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    font.weight: Font.DemiBold
-                    text: offerRow.modelData.label + "  ·  " + offerRow.modelData.package
-                }
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    color: Kirigami.Theme.disabledTextColor
-                    text: offerRow.modelData.hint
+                Connections {
+                    target: page.backend
+
+                    function onStateJsonChanged() {
+                        timeoutBox.currentIndex = Qt.binding(() => timeoutBox.current)
+                    }
                 }
             }
             PillButton {
-                Layout.alignment: Qt.AlignVCenter
-                enabled: page.changeable
-                icon.name: "list-add"
-                text: "Installieren"
-                onClicked: page.ask("kernel-installieren", [offerRow.modelData.kind])
+                visible: timeoutBox.visible
+                enabled: page.changeable && timeoutBox.currentIndex >= 0 && timeoutBox.currentIndex !== timeoutBox.current
+                icon.name: "dialog-ok-apply"
+                text: "Übernehmen"
+                tip: "So lange zeigt Limine bei jedem Start das Bootmenü, bevor der Standard-Eintrag startet"
+                onClicked: page.ask("bootmenue-wartezeit", [String(page.boot.timeouts[timeoutBox.currentIndex])])
+            }
+            Item {
+                visible: timeoutBox.visible
+                Layout.fillWidth: true
+            }
+
+            // Snapshots im Bootmenü (seit 0.41)
+            QQC2.Label {
+                visible: snapEntriesBox.visible
+                text: "Snapshots im Bootmenü, höchstens:"
+            }
+            QQC2.SpinBox {
+                id: snapEntriesBox
+
+                visible: page.boot.snapshotEntries > 0 && page.can.change
+                from: 3
+                to: 10
+                value: page.boot.snapshotEntries
+                Accessible.name: "Höchstzahl der Snapshots im Bootmenü"
+
+                Connections {
+                    target: page.backend
+
+                    function onStateJsonChanged() {
+                        snapEntriesBox.value = page.boot.snapshotEntries
+                    }
+                }
+            }
+            PillButton {
+                visible: snapEntriesBox.visible
+                enabled: page.changeable && snapEntriesBox.value !== page.boot.snapshotEntries
+                icon.name: "dialog-ok-apply"
+                text: "Übernehmen"
+                tip: "Wie viele der jüngsten Snapshots sich beim Start wählen lassen – nicht, wie viele es gibt"
+                onClicked: page.ask("bootmenue-snapshots", [String(snapEntriesBox.value)])
+            }
+            Item {
+                visible: snapEntriesBox.visible
+                Layout.fillWidth: true
             }
         }
-    }
-    // eine Paketquelle von Liquorix, die niemand mehr braucht
-    RowLayout {
-        Layout.fillWidth: true
-        visible: page.can.change && page.kernels.liquorixLeftover
+        // Neustart in die Firmware-Einstellungen (seit 0.41)
+        RowLayout {
+            Layout.fillWidth: true
+            visible: page.boot.firmwareSetup && page.can.change
+            spacing: Kirigami.Units.smallSpacing
 
-        SysLine {
-            color: Kirigami.Theme.neutralTextColor
-            text: "Die Paketquelle von Liquorix ist noch eingetragen, aber kein Liquorix-Kernel installiert."
+            SysLine {
+                text: "Einstellungen der Firmware (BIOS/UEFI): Der Rechner startet neu und öffnet sie einmalig – ohne die richtige Taste "
+                      + "beim Einschalten treffen zu müssen."
+            }
+            PillButton {
+                enabled: page.changeable
+                icon.name: "system-reboot"
+                text: "Neu starten ins UEFI"
+                onClicked: page.ask("firmware-neustart", [])
+            }
         }
-        PillButton {
-            enabled: page.changeable
-            icon.name: "edit-delete-remove"
-            text: "Austragen"
-            onClicked: page.ask("liquorix-entfernen", [])
-        }
-    }
-    SysLine {
-        visible: page.kernels.installed.some(k => k.removable)
-        color: Kirigami.Theme.disabledTextColor
-        text: "Der laufende Kernel und der letzte bleiben immer."
     }
 }

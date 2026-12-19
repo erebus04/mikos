@@ -23,7 +23,6 @@ Kirigami.ScrollablePage {
     readonly property var kernels: loaded ? sys.kernels : ({ running: "", installed: [], reboot: false })
     readonly property var hardwareItems: loaded ? sys.hardware.items : []
     readonly property var hardwareMissing: loaded ? sys.hardwareMissing : []
-    readonly property var notes: loaded ? (sys.info.notes ?? []) : []
     readonly property var cleanup: loaded ? sys.cleanup : ({ orphans: [], snapshots: null })
     readonly property var updates: loaded ? sys.updates : ({ lastUpgrade: 0, lastUpgradeText: "" })
     readonly property bool checked: sys !== null && sys.backend.checked
@@ -34,9 +33,12 @@ Kirigami.ScrollablePage {
     readonly property string noticedTime: noticed ? new Date(noticed.when * 1000).toLocaleTimeString(Qt.locale("de_DE"), "HH:mm") : ""
     // Zustand (Platten, Dateisystem, Platz, Dienste) und Sicherung – kommen kurz nach dem Stand; null: noch nicht gelesen
     readonly property var health: sys !== null && sys.backend.healthJson.length > 0 ? sys.health : null
-    // seit dem Start aktualisiert und erst nach einem Neustart neu (ohne den Kernel, der hat seinen eigenen Hinweis)
-    readonly property var restartFor: loaded ? (sys.followup?.restart ?? []) : []
-    readonly property int issues: notes.length + hardwareMissing.length + (kernels.reboot || restartFor.length > 0 ? 1 : 0)
+    // Hinweise, an einer Stelle gezählt (mikos_cockpit_core::issues, seit 0.42): dieselbe Liste wie oben im Fenster
+    readonly property var systemIssues: loaded ? sys.issues.filter(i => i.area === "system") : []
+    // die Stufe einer Kachel: 0 gut, 1 Hinweis, 2 neutral, 3 schlecht
+    function levelOf(list) {
+        return list.some(i => i.level === "bad") ? 3 : list.length > 0 ? 1 : 0
+    }
     readonly property var firewall: loaded ? sys.firewall : ({ state: "", name: "", detail: "" })
     readonly property bool firmwareAvailable: loaded && sys.can.firmware === true
     readonly property bool firmwareChecked: sys !== null && sys.backend.firmwareChecked
@@ -50,13 +52,8 @@ Kirigami.ScrollablePage {
     property string settingsError: ""
     readonly property var extraSources: loaded ? sys.sources.offers.filter(o => o.enabled) : []
     readonly property string userName: studio.userName()
-    // eingerichtete Drucker (Namen); neu gelesen bei jedem Wiederkommen auf die Seite
-    property int printerTick: 0
-    readonly property var printers: {
-        printerTick
-        const text = studio.printerNames()
-        return text.length > 0 ? text.split("\n") : []
-    }
+    // eingerichtete Drucker (Namen); im Hintergrund gelesen, neu bei jedem Wiederkommen auf die Seite
+    readonly property var printers: sys !== null && sys.backend.printersText.length > 0 ? sys.backend.printersText.split("\n") : []
 
     // Der Benutzer möchte zu einem Reiter: ("system", "hardware"), ("aussehen", "theme") …
     signal goRequested(string main, string sub)
@@ -71,23 +68,32 @@ Kirigami.ScrollablePage {
 
     function refreshFromSystem() {
         studio.refresh()
-        printerTick++
+        if (sys !== null) {
+            sys.backend.loadPrinters()
+        }
+    }
+
+    // „Neu einlesen“ (Knopf neben der Begrüßung, F5): auch den Stand des Systems
+    function refreshNow() {
+        refreshFromSystem()
+        if (sys !== null && !sys.backend.busy) {
+            sys.backend.load()
+        }
+    }
+
+    Component.onCompleted: {
+        if (sys !== null) {
+            sys.backend.loadPrinters()
+        }
+    }
+    onSysChanged: {
+        if (sys !== null) {
+            sys.backend.loadPrinters()
+        }
     }
 
     title: "Start"
 
-    actions: [
-        Kirigami.Action {
-            text: "Neu einlesen"
-            icon.name: "view-refresh"
-            enabled: page.sys !== null && !page.sys.backend.busy
-            onTriggered: {
-                page.studio.refresh()
-                page.printerTick++
-                page.sys.backend.load()
-            }
-        }
-    ]
 
     // Eine Kachel: Bezeichnung, große Aussage, Zustand mit Punkt. Führt zu einer Seite.
     component Tile: Card {
@@ -96,13 +102,14 @@ Kirigami.ScrollablePage {
         property string label
         property string value
         property string detail
-        // 0 gut, 1 Hinweis, 2 neutral
+        // 0 gut, 1 Hinweis, 2 neutral, 3 schlecht
         property int level: 0
         property string main
         property string sub
         property string iconName
         readonly property color tone: level === 0 ? Kirigami.Theme.positiveTextColor
-                                    : level === 1 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
+                                    : level === 1 ? Kirigami.Theme.neutralTextColor
+                                    : level === 3 ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
 
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -237,24 +244,39 @@ Kirigami.ScrollablePage {
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
 
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true
-            spacing: 0
+            spacing: Kirigami.Units.largeSpacing
 
-            Kirigami.Heading {
+            ColumnLayout {
                 Layout.fillWidth: true
-                level: 1
-                wrapMode: Text.WordWrap
-                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2.2
-                font.weight: Font.Bold
-                text: page.greeting()
+                spacing: 0
+
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    level: 1
+                    wrapMode: Text.WordWrap
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2.2
+                    font.weight: Font.Bold
+                    text: page.greeting()
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: Kirigami.Theme.disabledTextColor
+                    text: [page.studio.systemName, page.kernels.running.length > 0 ? "Kernel " + page.kernels.running : "",
+                           "MikOS Cockpit " + page.studio.appVersion].filter(t => t.length > 0).join(" · ")
+                }
             }
-            QQC2.Label {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: Kirigami.Theme.disabledTextColor
-                text: [page.studio.systemName, page.kernels.running.length > 0 ? "Kernel " + page.kernels.running : "",
-                       "MikOS Cockpit " + page.studio.appVersion].filter(t => t.length > 0).join(" · ")
+            // neben der Begrüßung statt in einer eigenen Zeile darüber (seit 0.42)
+            PillButton {
+                Layout.alignment: Qt.AlignVCenter
+                flat: true
+                icon.name: "view-refresh"
+                text: "Neu einlesen"
+                tip: "Den Stand des Systems und des Desktops neu lesen (F5)"
+                enabled: page.sys !== null && !page.sys.backend.busy
+                onClicked: page.refreshNow()
             }
         }
 
@@ -293,25 +315,55 @@ Kirigami.ScrollablePage {
                 }
             ]
         }
-        // Was ist neu (seit 0.36): nach einem Update, bis „Gelesen“ gedrückt ist. Der Text steckt im Programm.
+        // Was ist neu (seit 0.36): nach einem Update, bis „Gelesen“ gedrückt ist – seit 0.42 eine Zeile, der Text im
+        // Dialog. Auf einer frischen Installation (noch kein vollständiges Update im Protokoll von pacman) nichts: Dort
+        // hat niemand etwas aktualisiert.
         Kirigami.InlineMessage {
-            readonly property var fresh: page.loaded ? page.sys.newsFresh : []
+            id: newsLine
+
+            readonly property var fresh: page.loaded && page.updates.lastUpgrade > 0 ? page.sys.newsFresh : []
 
             Layout.fillWidth: true
             visible: fresh.length > 0
             type: Kirigami.MessageType.Positive
             icon.name: "mikos-cockpit"
-            text: fresh.map(e => "Neu in MikOS Cockpit " + e.version + " – " + e.title + "\n" + e.points.map(p => "•  " + p).join("\n")).join("\n\n")
+            text: fresh.length === 1 ? "Neu in MikOS Cockpit " + fresh[0].version + " – " + fresh[0].title
+                : "Neu in MikOS Cockpit " + fresh.map(e => e.version).join(", ")
             actions: [
                 Kirigami.Action {
-                    text: "Verlauf"
-                    icon.name: "view-history"
-                    onTriggered: page.goRequested("system", "updates")
+                    text: "Ansehen"
+                    icon.name: "view-list-text"
+                    onTriggered: newsDialog.open()
                 },
                 Kirigami.Action {
                     text: "Gelesen"
                     icon.name: "dialog-ok"
                     onTriggered: page.sys.backend.markNewsSeen()
+                }
+            ]
+        }
+        Kirigami.PromptDialog {
+            id: newsDialog
+
+            title: "Neu in MikOS Cockpit"
+            subtitle: newsLine.fresh.map(e => e.version + " – " + e.title + "\n" + e.points.map(p => "•  " + p).join("\n")).join("\n\n")
+            standardButtons: Kirigami.Dialog.NoButton
+            customFooterActions: [
+                Kirigami.Action {
+                    text: "Verlauf"
+                    icon.name: "view-history"
+                    onTriggered: {
+                        newsDialog.close()
+                        page.goRequested("system", "updates")
+                    }
+                },
+                Kirigami.Action {
+                    text: "Gelesen"
+                    icon.name: "dialog-ok"
+                    onTriggered: {
+                        newsDialog.close()
+                        page.sys.backend.markNewsSeen()
+                    }
                 }
             ]
         }
@@ -338,7 +390,7 @@ Kirigami.ScrollablePage {
             }
         }
 
-        // --- Zustand in sechs Kacheln -----------------------------------------------------------
+        // --- Zustand in acht Kacheln -----------------------------------------------------------
         GridLayout {
             Layout.fillWidth: true
             // acht Kacheln: vier nebeneinander, wo der Platz reicht – sonst zwei
@@ -348,29 +400,32 @@ Kirigami.ScrollablePage {
             uniformCellWidths: true
 
             Tile {
-                label: "System"
+                label: "Kernel & Hardware"
                 iconName: "computer-symbolic"
-                value: !page.loaded ? "Wird gelesen …" : page.issues === 0 ? "In Ordnung" : page.issues === 1 ? "1 Hinweis" : page.issues + " Hinweise"
+                value: !page.loaded ? "Wird gelesen …" : page.systemIssues.length === 0 ? "In Ordnung"
+                     : page.systemIssues.length === 1 ? "1 Hinweis" : page.systemIssues.length + " Hinweise"
                 detail: !page.loaded ? "Kernel, Hardware, Bootmenü"
-                      : page.kernels.reboot ? "Neustart nötig: Der Kernel wurde aktualisiert"
-                      : page.restartFor.length > 0 ? "Neustart empfohlen: " + page.restartFor.join(", ") + " aktualisiert"
-                      : page.hardwareMissing.length > 0 ? "Bei der Hardware fehlt noch etwas"
-                      : page.notes.length > 0 ? page.notes[0]
+                      : page.systemIssues.length > 0 ? page.systemIssues[0].text
                       : page.kernels.installed.length + " Kernel · " + page.hardwareItems.length
                         + (page.hardwareItems.length === 1 ? " Gerätegruppe" : " Gerätegruppen") + " eingerichtet"
-                level: !page.loaded ? 2 : page.issues === 0 ? 0 : 1
+                level: !page.loaded ? 2 : page.levelOf(page.systemIssues)
                 main: "system"
-                sub: page.kernels.reboot ? "kernel" : page.restartFor.length > 0 ? "updates" : page.hardwareMissing.length > 0 ? "hardware" : "kernel"
+                sub: page.systemIssues.length > 0 ? page.systemIssues[0].sub : "kernel"
             }
             Tile {
+                // Platten, die Auskunft gegeben haben; ohne Selbstauskunft (in einer VM) zählt eine Platte nicht als geprüft
+                readonly property int checkedDisks: page.health === null ? 0 : page.health.disks.filter(d => d.level === "ok").length
+
                 label: "Zustand"
                 iconName: "emblem-ok-symbolic"
                 value: page.health === null ? "…" : page.health.summary
                 detail: page.health === null ? "Platten, Dateisystem, Platz, Dienste"
-                      : page.health.findings.length > 0 ? page.health.findings[0]
-                      : page.health.disks.length === 1 ? "1 Platte, Dateisystem und Dienste ohne Befund"
-                      : page.health.disks.length + " Platten, Dateisystem und Dienste ohne Befund"
-                level: page.health === null ? 2 : page.health.level === "ok" ? 0 : 1
+                      : page.health.findings.length > 0 ? page.health.findings[0].text
+                      : page.health.notes.length > 0 ? page.health.notes[0]
+                      : checkedDisks === 0 ? "Dateisystem und Dienste ohne Befund"
+                      : (checkedDisks === 1 ? "1 Platte" : checkedDisks + " Platten") + ", Dateisystem und Dienste ohne Befund"
+                level: page.health === null ? 2 : page.health.level === "ok" ? 0 : page.health.level === "warn" ? 1
+                     : page.health.level === "bad" ? 3 : 2
                 main: "system"
                 sub: "zustand"
             }
@@ -413,7 +468,7 @@ Kirigami.ScrollablePage {
                       : snaps && snaps.state === "missing" ? "snapper ist nicht installiert" : "Stand ließ sich nicht lesen"
                 level: !page.loaded ? 2 : snaps && snaps.state === "ok" && snaps.count > 0 ? 0 : 1
                 main: "system"
-                sub: "cleanup"
+                sub: "snapshots"
             }
             Tile {
                 label: "Aufräumen"
@@ -427,13 +482,18 @@ Kirigami.ScrollablePage {
                 sub: "cleanup"
             }
             Tile {
+                readonly property var backup: page.health === null ? null : page.health.backup
+
                 label: "Sicherung"
                 iconName: "document-save-symbolic"
-                value: page.health === null ? "…" : !page.health.backup.available ? "Nicht verfügbar"
-                     : page.health.backup.level === "ok" ? "Aktuell" : page.health.backup.level === "warn" ? "Überfällig" : "Nicht eingerichtet"
-                detail: page.health === null ? "eigene Daten auf einen anderen Datenträger"
-                      : !page.health.backup.available ? "Kup ist nicht installiert" : page.health.backup.summary
-                level: page.health === null ? 2 : page.health.backup.level === "ok" ? 0 : page.health.backup.level === "warn" ? 1 : 2
+                value: backup === null ? "…" : !backup.available ? "Nicht verfügbar"
+                     : backup.level === "ok" ? "Aktuell" : backup.level === "warn" ? (backup.last > 0 ? "Überfällig" : "Noch nie gesichert")
+                     : "Nicht eingerichtet"
+                detail: backup === null ? "eigene Daten auf einen anderen Datenträger"
+                      : !backup.available ? "Kup ist nicht installiert"
+                      : backup.level === "none" ? "Snapshots schützen nicht vor einem Schaden an der Platte"
+                      : backup.summary
+                level: backup === null ? 2 : backup.level === "ok" ? 0 : backup.level === "warn" ? 1 : 2
                 main: "system"
                 sub: "zustand"
             }

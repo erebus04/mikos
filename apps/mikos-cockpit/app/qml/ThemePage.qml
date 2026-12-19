@@ -188,9 +188,7 @@ Kirigami.ScrollablePage {
                         checkable: true
                         checked: page.appearance.current === "dark"
                         enabled: !page.backend.busy
-                        QQC2.ToolTip.text: "Die dunkle Darstellung von MikOS, so wie es ausgeliefert wird"
-                        QQC2.ToolTip.visible: hovered
-                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        tip: "Die dunkle Darstellung von MikOS, so wie es ausgeliefert wird"
                         // gedrückt bleibt, was gilt – bis der neue Stand eingelesen ist
                         onClicked: {
                             checked = Qt.binding(() => page.appearance.current === "dark")
@@ -205,9 +203,7 @@ Kirigami.ScrollablePage {
                         checkable: true
                         checked: page.appearance.current === "light"
                         enabled: !page.backend.busy
-                        QQC2.ToolTip.text: "Helle Farben für Plasma, KDE-, Qt- und GTK-Programme; Wallpaper, Leisten und Fensterrahmen bleiben"
-                        QQC2.ToolTip.visible: hovered
-                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        tip: "Helle Farben für Plasma, KDE-, Qt- und GTK-Programme; Wallpaper, Leisten und Fensterrahmen bleiben"
                         onClicked: {
                             checked = Qt.binding(() => page.appearance.current === "light")
                             if (page.appearance.current !== "light") {
@@ -436,7 +432,7 @@ Kirigami.ScrollablePage {
                               : "Fehlende Bestandteile lassen sich nachinstallieren."
                     }
                     PillButton {
-                        text: "Installieren …"
+                        text: "Installieren"
                         icon.name: "download"
                         enabled: !page.backend.busy
                         onClicked: page.askInstall(page.selected.id)

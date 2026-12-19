@@ -14,6 +14,32 @@ Kirigami.ApplicationWindow {
 
     // Die Verbindung zur Programmlogik in Rust (app/src/backend.rs)
     readonly property Studio studio: Studio {}
+    // nur ein Fenster: hört auf weitere Starts (app/src/instance.rs)
+    readonly property Instance instance: Instance {
+        onRequestsChanged: {
+            if (root.visibility === Window.Minimized) {
+                root.showNormal()
+            }
+            root.raise()
+            root.requestActivate()
+            if (request.length > 0) {
+                root.openArgument(request)
+            }
+        }
+    }
+
+    // Eine Seite aus einem Aufruf öffnen („system/updates“). Vom Update-Hinweis gerufen: gleich nachsehen, was ansteht.
+    function openArgument(text) {
+        const want = text.split("/")
+        if (!mainTabs.some(t => t.id === want[0])) {
+            return
+        }
+        const subs = subTabs[want[0]] ?? []
+        show(want[0], want.length > 1 && subs.some(t => t.id === want[1]) ? want[1] : "")
+        if (want[0] === "system" && want[1] === "updates" && sys && !sys.backend.checking) {
+            sys.backend.checkUpdates()
+        }
+    }
 
     title: "MikOS Cockpit"
     width: studio.selfTest && studio.selfTestWidth > 0 ? studio.selfTestWidth : Kirigami.Units.gridUnit * 56
@@ -43,16 +69,10 @@ Kirigami.ApplicationWindow {
         const args = Qt.application.arguments
         const at = args.indexOf("--seite")
         if (at >= 0 && at + 1 < args.length) {
-            const want = String(args[at + 1]).split("/")
-            if (mainTabs.some(t => t.id === want[0])) {
-                const subs = subTabs[want[0]] ?? []
-                show(want[0], want.length > 1 && subs.some(t => t.id === want[1]) ? want[1] : "")
-                // vom Update-Hinweis gerufen: gleich nachsehen, was ansteht
-                if (want[0] === "system" && want[1] === "updates" && sys) {
-                    sys.backend.checkUpdates()
-                }
-            }
+            openArgument(String(args[at + 1]))
         }
+        // weitere Starts geben ihre Seite an dieses Fenster weiter (nur ein Fenster je Sitzung, seit 0.42)
+        instance.listen()
         if (studio.savedWidth > 0 && studio.savedHeight > 0) {
             width = Math.max(minimumWidth, Math.min(studio.savedWidth, Screen.desktopAvailableWidth))
             height = Math.max(minimumHeight, Math.min(studio.savedHeight, Screen.desktopAvailableHeight))
@@ -186,8 +206,10 @@ Kirigami.ApplicationWindow {
 
         // Zustand des Systems in einem Wort – aus der Systemseite
         readonly property bool sysLoaded: root.sys !== null && root.sys.loaded
-        readonly property int sysIssues: !sysLoaded ? 0
-            : (root.sys.info.notes ?? []).length + root.sys.hardwareMissing.length + (root.sys.kernels.reboot ? 1 : 0)
+        // Hinweise aus Stand und Zustand – dieselbe Liste wie auf der Startseite (mikos_cockpit_core::issues, seit 0.42)
+        readonly property var issues: sysLoaded ? root.sys.issues : []
+        readonly property int sysIssues: issues.length
+        readonly property bool sysBad: issues.some(i => i.level === "bad")
         // Updates des Systems (-1: noch nicht geprüft) und der AppImages
         // ohne eigene Suche: der Stand des Update-Hinweises in der Taskleiste, wenn er noch gilt
         readonly property var noticed: root.sys !== null && root.sys.loaded && !root.sys.backend.checked ? root.sys.noticed : null
@@ -249,22 +271,16 @@ Kirigami.ApplicationWindow {
                     running: root.sys !== null && root.sys.backend.busy
                     visible: running
                 }
-                RowLayout {
+                // der Zustand in einem Wort; führt zum ersten Hinweis (seit 0.42), sonst zur Startseite
+                PillButton {
                     visible: head.sysLoaded && root.width >= Kirigami.Units.gridUnit * 48
-                    spacing: Kirigami.Units.smallSpacing
-
-                    Kirigami.Icon {
-                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                        Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                        source: head.sysIssues === 0 ? "emblem-ok-symbolic" : "emblem-important-symbolic"
-                        color: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
-                        isMask: true
-                    }
-                    QQC2.Label {
-                        text: head.sysIssues === 0 ? "In Ordnung" : head.sysIssues === 1 ? "1 Hinweis" : head.sysIssues + " Hinweise"
-                        color: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
-                        font.weight: Font.DemiBold
-                    }
+                    flat: true
+                    icon.name: head.sysIssues === 0 ? "emblem-ok-symbolic" : "emblem-important-symbolic"
+                    tint: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor
+                        : head.sysBad ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.neutralTextColor
+                    text: head.sysIssues === 0 ? "In Ordnung" : head.sysIssues === 1 ? "1 Hinweis" : head.sysIssues + " Hinweise"
+                    tip: head.issues.slice(0, 5).map(i => "• " + i.text).join("\n") + (head.issues.length > 5 ? "\n…" : "")
+                    onClicked: head.sysIssues > 0 ? root.show(head.issues[0].main, head.issues[0].sub) : root.show("start", "")
                 }
                 PillButton {
                     highlighted: head.pendingCount > 0

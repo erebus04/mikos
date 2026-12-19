@@ -9,6 +9,8 @@ fn main() {
         QmlModule::new("io.github.erebus04.mikoscockpit").qml_files([
             "qml/Main.qml",
             "qml/Card.qml",
+            "qml/SectionHeading.qml",
+            "qml/SysMore.qml",
             "qml/PillButton.qml",
             "qml/StartPage.qml",
             "qml/SoftwarePage.qml",
@@ -46,7 +48,7 @@ fn main() {
             "qml/InstallPage.qml",
         ]),
     )
-    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/software.rs", "src/appimages.rs", "src/hinweis.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs", "src/installer.rs"])
+    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/software.rs", "src/appimages.rs", "src/hinweis.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs", "src/installer.rs", "src/instance.rs"])
     // Bildverarbeitung mit Qt (lesen, zuschneiden, speichern)
     .include_dir("cpp")
     .cpp_files(["cpp/imaging.cpp", "cpp/imaging.h"])

@@ -33,6 +33,10 @@ pub mod qobject {
         #[qproperty(QString, noticed_json, cxx_name = "noticedJson")]
         #[qproperty(QString, ampel_json, cxx_name = "ampelJson")]
         #[qproperty(QString, health_json, cxx_name = "healthJson")]
+        #[qproperty(QString, issues_json, cxx_name = "issuesJson")]
+        #[qproperty(QString, unit_log_text, cxx_name = "unitLogText")]
+        #[qproperty(QString, unit_log_unit, cxx_name = "unitLogUnit")]
+        #[qproperty(QString, printers_text, cxx_name = "printersText")]
         type SystemInfo = super::SystemInfoRust;
 
         /// Den Stand einlesen (im Hintergrund).
@@ -69,11 +73,23 @@ pub mod qobject {
         #[cxx_name = "markNewsSeen"]
         fn mark_news_seen(self: Pin<&mut Self>);
 
-        /// Die letzten Zeilen aus dem Journal zu einem gescheiterten Dienst (reiner Text) – nur für Dienste aus dem
-        /// gelesenen Zustand.
+        /// Die letzten Zeilen aus dem Journal zu einem gescheiterten Dienst lesen (im Hintergrund; reiner Text) – nur
+        /// für Dienste aus dem gelesenen Zustand. Das Ergebnis kommt in `unitLogText`, `unitLogUnit` nennt den Dienst.
         #[qinvokable]
-        #[cxx_name = "unitLog"]
-        fn unit_log(self: &Self, unit: &QString) -> QString;
+        #[cxx_name = "loadUnitLog"]
+        fn load_unit_log(self: Pin<&mut Self>, unit: &QString);
+
+        /// Die eingerichteten Drucker lesen (im Hintergrund; `lpstat -v`) – für die Startseite. Ergebnis in
+        /// `printersText`, je Zeile ein Name.
+        #[qinvokable]
+        #[cxx_name = "loadPrinters"]
+        fn load_printers(self: Pin<&mut Self>);
+
+        /// Ein leerer Stand als JSON, in der Form, die das Einlesen liefert: `state` (System) oder `health` (Zustand).
+        /// Die Seite rechnet damit, bis der erste Stand da ist.
+        #[qinvokable]
+        #[cxx_name = "emptyJson"]
+        fn empty_json(self: &Self, which: &QString) -> QString;
 
         /// Ein Modul der Systemeinstellungen öffnen: `sicherung` (Kup) oder `energie` (Energieverwaltung). Andere
         /// Namen nimmt die Funktion nicht an. `false`: nicht gestartet.
@@ -156,8 +172,15 @@ pub struct SystemInfoRust {
     noticed_json: QString,
     /// der Zustand als JSON (`mikos_cockpit_core::health::Health`); leer bis zum ersten Einlesen
     health_json: QString,
-    /// die gescheiterten Dienste aus dem zuletzt gelesenen Zustand (Name, Dienst des Benutzers?) – für `unit_log`
-    failed_units: Vec<(String, bool)>,
+    /// der zuletzt gelesene Zustand – für die Hinweise und `load_unit_log`
+    health: Option<mikos_cockpit_core::health::Health>,
+    /// die Hinweise als JSON (`mikos_cockpit_core::issues::Issue`), aus Stand und Zustand
+    issues_json: QString,
+    /// das Protokoll eines Dienstes (`load_unit_log`) und welcher Dienst es ist
+    unit_log_text: QString,
+    unit_log_unit: QString,
+    /// die eingerichteten Drucker, je Zeile ein Name
+    printers_text: QString,
     /// die Update-Ampel zur letzten Suche als JSON (`mikos_cockpit_core::ampel::Verdict`); leer: nicht gefragt
     ampel_json: QString,
     /// „Was ist neu“ als JSON (`mikos_cockpit_core::news::View`)
@@ -175,7 +198,85 @@ fn tools() -> Tools {
     Tools::find(Defaults::load(&Env::from_system().defaults_file).as_ref())
 }
 
+/// Den Zustand lesen (Platten, Dateisystem, Platz, Dienste, Sicherung) – im Hintergrund aufzurufen.
+fn read_health() -> mikos_cockpit_core::health::Health {
+    let places = Places::system();
+    let env = Env::from_system();
+    mikos_cockpit_core::health::read(&mut SystemRunner, &places, &system::esp_path(&places), &env.config_home, now())
+}
+
+/// Sammelt die Ausgabe eines Eingriffs und gibt sie gebündelt an die Oberfläche – höchstens zehnmal je Sekunde,
+/// statt mit jeder Zeile den ganzen Text neu zu setzen. `flush` gibt den Rest am Ende.
+struct LogSink {
+    qt_thread: cxx_qt::CxxQtThread<qobject::SystemInfo>,
+    pending: Vec<String>,
+    sent: std::time::Instant,
+}
+
+impl LogSink {
+    fn new(qt_thread: cxx_qt::CxxQtThread<qobject::SystemInfo>) -> Self {
+        Self { qt_thread, pending: Vec::new(), sent: std::time::Instant::now() }
+    }
+
+    fn push(&mut self, line: &str) {
+        self.pending.push(line.to_string());
+        if self.sent.elapsed() >= std::time::Duration::from_millis(100) {
+            self.flush();
+        }
+    }
+
+    fn flush(&mut self) {
+        if self.pending.is_empty() {
+            return;
+        }
+        let lines = std::mem::take(&mut self.pending);
+        self.sent = std::time::Instant::now();
+        let _ = self.qt_thread.queue(move |mut this| this.as_mut().append_log(lines));
+    }
+}
+
 impl qobject::SystemInfo {
+    /// Den Zustand übernehmen; die Eigenschaft ändert sich nur, wenn sich der Inhalt ändert.
+    fn apply_health(mut self: Pin<&mut Self>, health: mikos_cockpit_core::health::Health) {
+        let json = health.to_json();
+        self.as_mut().rust_mut().health = Some(health);
+        if self.health_json().to_string() != json {
+            self.as_mut().set_health_json(QString::from(&json));
+        }
+        self.as_mut().refresh_issues();
+    }
+
+    /// Die Hinweise aus Stand und Zustand neu zusammenstellen.
+    fn refresh_issues(mut self: Pin<&mut Self>) {
+        let Some(state) = self.rust().last.as_ref() else { return };
+        let json = mikos_cockpit_core::issues::to_json(&mikos_cockpit_core::issues::collect(state, self.rust().health.as_ref()));
+        if self.issues_json().to_string() != json {
+            self.as_mut().set_issues_json(QString::from(&json));
+        }
+    }
+
+    /// Die eingerichteten Drucker lesen (siehe die Erklärung oben).
+    pub fn load_printers(self: Pin<&mut Self>) {
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let names = mikos_cockpit_core::printers::queue_names(&mut SystemRunner).join("\n");
+            let _ = qt_thread.queue(move |mut this| {
+                if this.printers_text().to_string() != names {
+                    this.as_mut().set_printers_text(QString::from(&names));
+                }
+            });
+        });
+    }
+
+    /// Ein leerer Stand als JSON (siehe die Erklärung oben).
+    pub fn empty_json(&self, which: &QString) -> QString {
+        QString::from(&match which.to_string().as_str() {
+            "state" => system::State::default().to_json(),
+            "health" => mikos_cockpit_core::health::Health::default().to_json(),
+            _ => "{}".to_string(),
+        })
+    }
+
     /// Den Stand einlesen.
     pub fn load(mut self: Pin<&mut Self>) {
         if *self.busy() {
@@ -217,6 +318,7 @@ impl qobject::SystemInfo {
                 if this.state_json().to_string() != json {
                     this.as_mut().set_state_json(QString::from(&json));
                 }
+                this.as_mut().refresh_issues();
                 trace("System: Seite aufgebaut");
             });
             if queued.is_err() {
@@ -224,16 +326,10 @@ impl qobject::SystemInfo {
             }
             // Danach der Zustand (Platten, Dateisystem, Platz, Dienste, Sicherung): eigene Abfragen, die die Seite
             // nicht aufhalten sollen – der Stand oben ist schon zu sehen.
-            let places = Places::system();
-            let env = Env::from_system();
-            let health = mikos_cockpit_core::health::read(&mut SystemRunner, &places, &system::esp_path(&places), &env.config_home, now());
+            let health = read_health();
             trace("System: Zustand gelesen");
             let _ = qt_thread.queue(move |mut this| {
-                let json = health.to_json();
-                this.as_mut().rust_mut().failed_units = health.failed.iter().map(|f| (f.unit.clone(), f.user)).collect();
-                if this.health_json().to_string() != json {
-                    this.as_mut().set_health_json(QString::from(&json));
-                }
+                this.as_mut().apply_health(health);
                 this.as_mut().set_busy(false);
             });
         });
@@ -297,12 +393,9 @@ impl qobject::SystemInfo {
         self.as_mut().set_working(true);
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
-            // jede Zeile gleich an die Oberfläche
-            let lines_thread = qt_thread.clone();
-            let mut on_line = move |line: &str| {
-                let line = line.to_string();
-                let _ = lines_thread.queue(move |mut this| this.as_mut().append_log(line));
-            };
+            // die Zeilen gebündelt an die Oberfläche
+            let mut sink = LogSink::new(qt_thread.clone());
+            let mut on_line = |line: &str| sink.push(line);
             let result = if firmware_restart {
                 system::firmware_restart(&mut SystemRunner, &mut on_line)
             } else if user_only {
@@ -318,8 +411,11 @@ impl qobject::SystemInfo {
                 }
                 result
             };
-            // danach den neuen Stand lesen, damit die Seite ihn gleich zeigt
+            sink.flush();
+            // danach den neuen Stand lesen, damit die Seite ihn gleich zeigt – auch den Zustand: Ein Eingriff kann ihn
+            // ändern (Prüflauf eingeplant, Dienst neu gestartet, Platz frei geworden)
             let state = system::read(&mut SystemRunner, &Places::system(), &tools);
+            let health = read_health();
             let _ = qt_thread.queue(move |mut this| {
                 let (ok, partial, text) = match result {
                     system::Outcome::Done(text) => (true, false, text),
@@ -329,6 +425,7 @@ impl qobject::SystemInfo {
                 let json = state.to_json();
                 this.as_mut().rust_mut().last = Some(state);
                 this.as_mut().set_state_json(QString::from(&json));
+                this.as_mut().apply_health(health);
                 if update && ok {
                     // Die Liste ist damit überholt. Bei „teilweise“ sind die Systempakete eingespielt und
                     // ein Flatpak-Teil ist gescheitert: Die nächste Suche zeigt ihn wieder, und
@@ -346,10 +443,10 @@ impl qobject::SystemInfo {
         });
     }
 
-    /// Eine Zeile an die Ausgabe des laufenden Eingriffs hängen (höchstens die letzten 400).
-    fn append_log(mut self: Pin<&mut Self>, line: String) {
+    /// Zeilen an die Ausgabe des laufenden Eingriffs hängen (höchstens die letzten 400).
+    fn append_log(mut self: Pin<&mut Self>, new: Vec<String>) {
         let lines = &mut self.as_mut().rust_mut().log_lines;
-        lines.push(line);
+        lines.extend(new);
         if lines.len() > 400 {
             let extra = lines.len() - 400;
             lines.drain(..extra);
@@ -369,25 +466,44 @@ impl qobject::SystemInfo {
         QString::from(&text)
     }
 
-    /// Die letzten Zeilen aus dem Journal zu einem gescheiterten Dienst. Ohne Verwalterrechte (Mitglieder der
-    /// Gruppe wheel dürfen das Journal lesen); der Name muss aus dem gelesenen Zustand stammen.
-    pub fn unit_log(&self, unit: &QString) -> QString {
+    /// Die letzten Zeilen aus dem Journal zu einem gescheiterten Dienst, im Hintergrund. Ohne Verwalterrechte (Mitglieder
+    /// der Gruppe wheel dürfen das Journal lesen); der Name muss aus dem gelesenen Zustand stammen.
+    pub fn load_unit_log(mut self: Pin<&mut Self>, unit: &QString) {
         let unit = unit.to_string();
-        let Some((_, user)) = self.rust().failed_units.iter().find(|(name, _)| *name == unit) else {
-            return QString::from("Dieser Dienst steht nicht mehr in der Liste – bitte neu einlesen.");
+        let user = self.rust().health.as_ref().and_then(|h| h.failed.iter().find(|f| f.unit == unit)).map(|f| f.user);
+        self.as_mut().set_unit_log_unit(QString::from(&unit));
+        // erst leeren: So meldet sich auch ein Ergebnis, das dem vorigen gleicht
+        self.as_mut().set_unit_log_text(QString::default());
+        let Some(user) = user else {
+            self.as_mut().set_unit_log_text(QString::from("Dieser Dienst steht nicht mehr in der Liste – bitte neu einlesen."));
+            return;
         };
-        let mut args: Vec<String> = Vec::new();
-        if *user {
-            args.push("--user".into());
-        }
-        args.extend(["--unit", unit.as_str(), "--boot", "--lines", "40", "--no-pager", "--output", "short"].iter().map(|s| (*s).to_string()));
-        use mikos_cockpit_core::run::Runner;
-        let text = match SystemRunner.run("journalctl", &args) {
-            Ok(out) if !out.text.trim().is_empty() => out.text.lines().map(|l| l.chars().filter(|c| !c.is_control() || *c == '\t').take(300).collect::<String>()).collect::<Vec<_>>().join("\n"),
-            Ok(_) => "Das Journal nennt zu diesem Dienst seit dem Start nichts.".to_string(),
-            Err(e) => format!("Das Journal ließ sich nicht lesen: {e}"),
-        };
-        QString::from(&text)
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let mut args: Vec<String> = Vec::new();
+            if user {
+                args.push("--user".into());
+            }
+            args.extend(["--unit", unit.as_str(), "--boot", "--lines", "40", "--no-pager", "--output", "short"].iter().map(|s| (*s).to_string()));
+            use mikos_cockpit_core::run::Runner;
+            let text = match SystemRunner.run("journalctl", &args) {
+                Ok(out) if out.code == 124 => out.text,
+                Ok(out) if !out.text.trim().is_empty() => out
+                    .text
+                    .lines()
+                    .map(|l| l.chars().filter(|c| !c.is_control() || *c == '\t').take(300).collect::<String>())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                Ok(_) => "Das Journal nennt zu diesem Dienst seit dem Start nichts.".to_string(),
+                Err(e) => format!("Das Journal ließ sich nicht lesen: {e}"),
+            };
+            let _ = qt_thread.queue(move |mut this| {
+                // nur, wenn inzwischen nicht nach einem anderen Dienst gefragt wurde
+                if this.unit_log_unit().to_string() == unit {
+                    this.as_mut().set_unit_log_text(QString::from(&text));
+                }
+            });
+        });
     }
 
     /// Ein Modul der Systemeinstellungen öffnen (feste Auswahl).
@@ -488,12 +604,10 @@ impl qobject::SystemInfo {
         self.as_mut().set_working(true);
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
-            let lines_thread = qt_thread.clone();
-            let mut on_line = move |line: &str| {
-                let line = line.to_string();
-                let _ = lines_thread.queue(move |mut this| this.as_mut().append_log(line));
-            };
+            let mut sink = LogSink::new(qt_thread.clone());
+            let mut on_line = |line: &str| sink.push(line);
             let result = mikos_cockpit_core::firmware::update(&mut SystemRunner, &Places::system(), &mut on_line);
+            sink.flush();
             // danach neu fragen, was noch aussteht (ohne die Liste der Hersteller neu zu laden, wäre es dasselbe –
             // die Abfrage ist schnell und zeigt, was erst nach dem Neustart erledigt ist)
             let after = mikos_cockpit_core::firmware::check(&mut SystemRunner, &Places::system());

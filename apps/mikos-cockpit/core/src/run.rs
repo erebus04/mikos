@@ -37,12 +37,59 @@ pub fn trace(message: &str) {
     }
 }
 
+/// Rückgabewert einer Abfrage, die nach ihrer Frist abgebrochen wurde (wie bei `timeout`).
+pub const TIMED_OUT: i32 = 124;
+
+/// Die Frist für eine Abfrage über [`Runner::run`] (seit 0.42). Antwortet ein Programm nicht – ein Dienst hängt, das
+/// Netz ist halb da –, bliebe die Seite sonst für immer bei „Wird gelesen …“ stehen. Fristen gibt es nur für
+/// Programme, die hier ausschließlich lesen; alles, was ändert oder nach einem Passwort fragen kann (`pkexec`), und
+/// alles über [`Runner::run_lines`] (Eingriffe mit laufender Ausgabe) hat keine.
+pub fn limit_for(program: &str) -> Option<std::time::Duration> {
+    let seconds = match program {
+        // fragen im Netz nach
+        "checkupdates" | "fwupdmgr" | "flatpak" => 120,
+        // lesen am Rechner (env: mit fester Sprache vor lpstat, lpoptions, lp und pacman)
+        "udisksctl" | "busctl" | "lpstat" | "lpoptions" | "systemctl" | "journalctl" | "df" | "snapper" | "pacman" | "env" => 30,
+        _ => return None,
+    };
+    Some(std::time::Duration::from_secs(seconds))
+}
+
+/// Wartet höchstens `limit` auf das Ende eines Programms. `None`: Es läuft noch.
+fn wait_until(child: &mut std::process::Child, limit: std::time::Duration) -> std::io::Result<Option<std::process::ExitStatus>> {
+    let until = std::time::Instant::now() + limit;
+    // erst in kurzen Abständen nachsehen (die meisten Abfragen enden nach Millisekunden), dann seltener
+    let mut pause = std::time::Duration::from_millis(1);
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
+        }
+        let left = until.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            return Ok(None);
+        }
+        std::thread::sleep(pause.min(left));
+        pause = (pause * 2).min(std::time::Duration::from_millis(50));
+    }
+}
+
 /// Führt die Befehle wirklich aus, ohne Eingabe (stdin geschlossen).
 #[derive(Debug, Default)]
 pub struct SystemRunner;
 
 impl Runner for SystemRunner {
     fn run(&mut self, program: &str, args: &[String]) -> Result<Output, String> {
+        run_with_limit(program, args, limit_for(program))
+    }
+
+    fn run_lines(&mut self, program: &str, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<Output, String> {
+        run_lines(program, args, on_line)
+    }
+}
+
+/// Wie [`Runner::run`] für [`SystemRunner`], mit einer Frist nach Wahl (`None`: keine).
+pub fn run_with_limit(program: &str, args: &[String], limit: Option<std::time::Duration>) -> Result<Output, String> {
+    {
         use std::io::Read;
         use std::sync::{Arc, Mutex};
         let started = std::time::Instant::now();
@@ -83,7 +130,21 @@ impl Runner for SystemRunner {
         }
         let (out, out_done) = collect(child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
         let (err, err_done) = collect(child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>));
-        let status = child.wait().map_err(|e| format!("„{program}“: {e}"))?;
+        let status = match limit {
+            None => child.wait().map_err(|e| format!("„{program}“: {e}"))?,
+            Some(limit) => match wait_until(&mut child, limit).map_err(|e| format!("„{program}“: {e}"))? {
+                Some(status) => status,
+                None => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    trace(&format!("Abbruch: {program} nach {} ms ohne Antwort", started.elapsed().as_millis()));
+                    return Ok(Output {
+                        code: TIMED_OUT,
+                        text: format!("„{program}“ hat nach {} Sekunden nicht geantwortet und wurde abgebrochen.", limit.as_secs().max(1)),
+                    });
+                }
+            },
+        };
         // was noch unterwegs ist: zusammen höchstens zwei Sekunden
         let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
         let left = || until.saturating_duration_since(std::time::Instant::now());
@@ -100,8 +161,10 @@ impl Runner for SystemRunner {
         ));
         Ok(Output { code, text: strip_ansi(text.trim_end()) })
     }
+}
 
-    fn run_lines(&mut self, program: &str, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<Output, String> {
+fn run_lines(program: &str, args: &[String], on_line: &mut dyn FnMut(&str)) -> Result<Output, String> {
+    {
         use std::io::Read;
         // Standard- und Fehlerausgabe in dieselbe Leitung, damit die Reihenfolge stimmt
         trace(&format!("Start: {program} {}", args.join(" ")));
@@ -265,6 +328,22 @@ mod tests {
         assert_eq!(out.code, 0);
         assert_eq!(out.text, "da");
         assert!(started.elapsed() < std::time::Duration::from_secs(10), "hing {} s", started.elapsed().as_secs());
+    }
+
+    /// Eine Abfrage, die nicht antwortet, wird nach ihrer Frist abgebrochen – mit Rückgabe 124 und einem Satz.
+    #[test]
+    fn abfrage_ohne_antwort_wird_abgebrochen() {
+        let started = std::time::Instant::now();
+        let out = run_with_limit("sleep", &["20".into()], Some(std::time::Duration::from_millis(300))).unwrap();
+        assert_eq!(out.code, TIMED_OUT);
+        assert!(out.text.contains("nicht geantwortet"), "{}", out.text);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5), "dauerte {} ms", started.elapsed().as_millis());
+        // eine schnelle Abfrage mit Frist läuft normal
+        let ok = run_with_limit("sh", &["-c".into(), "echo schnell".into()], Some(std::time::Duration::from_secs(5))).unwrap();
+        assert_eq!((ok.code, ok.text.as_str()), (0, "schnell"));
+        // Fristen nur für lesende Programme
+        assert!(limit_for("udisksctl").is_some() && limit_for("checkupdates").is_some());
+        assert!(limit_for("pkexec").is_none() && limit_for("plasma-apply-colorscheme").is_none());
     }
 
     #[test]

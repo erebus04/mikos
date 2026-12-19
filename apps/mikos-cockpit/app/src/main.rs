@@ -16,6 +16,7 @@ mod backend;
 mod crash;
 mod imaging;
 mod installer;
+mod instance;
 mod layouts;
 mod printers;
 mod profiles;
@@ -456,14 +457,21 @@ fn main() {
         std::env::set_var("QT_ASSUME_STDERR_HAS_CONSOLE", "1");
     }
 
+    // Nur ein Fenster je Sitzung (seit 0.42): Ist schon eines offen, bekommt es die gewünschte Seite, und dieser Start
+    // endet. Nicht für den Update-Hinweis (eigenes Programm in der Taskleiste) und nicht im Selbsttest.
+    if !hinweis && !has("--selftest") {
+        let page = args.iter().position(|a| a == "--seite").and_then(|p| args.get(p + 1)).map(String::as_str).unwrap_or("");
+        if instance::forward_or_claim(page) {
+            println!("MikOS Cockpit ist schon geöffnet – das Fenster kommt nach vorn.");
+            return;
+        }
+    }
+
     crash::install();
 
     // Ordner des Benutzers auf den neuen Namen der App umziehen (einmalig, mit Verweis am alten Ort)
-
     for line in mikos_cockpit_core::env::Env::from_system().migrate_app_dirs() {
-
         mikos_cockpit_core::run::trace(&format!("Umzug: {line}"));
-
     }
     let mut app = QApplication::new();
     if let Some(app) = app.as_mut() {

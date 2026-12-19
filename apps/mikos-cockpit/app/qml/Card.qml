@@ -13,6 +13,12 @@ QQC2.ItemDelegate {
     readonly property color surface: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.055)
 
     padding: Kirigami.Units.largeSpacing * 2
+    // Der Stil von Plasma rückt die Fläche eines ItemDelegate ein; dann stünde die Karte nicht auf einer Kante mit
+    // dem Text der Seite (seit 0.42: Fläche bis an den Rand des Elements)
+    leftInset: 0
+    rightInset: 0
+    topInset: 0
+    bottomInset: 0
     hoverEnabled: showClickFeedback
     focusPolicy: showClickFeedback ? Qt.StrongFocus : Qt.NoFocus
 

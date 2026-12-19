@@ -14,24 +14,22 @@ Kirigami.ScrollablePage {
 
     // Die Verbindung zur Programmlogik (app/src/system.rs)
     readonly property SystemInfo backend: SystemInfo {}
-    readonly property var info: JSON.parse(backend.stateJson.length > 0 ? backend.stateJson : "{}")
+    // bis zum ersten Einlesen ein leerer Stand in derselben Form (aus dem Kern, seit 0.42) – kein Rückfall je Feld
+    readonly property var info: JSON.parse(backend.stateJson.length > 0 ? backend.stateJson : backend.emptyJson("state"))
     readonly property bool loaded: backend.stateJson.length > 0
-    readonly property var kernels: info.kernels ?? ({ running: "", installed: [], reboot: false, lts: false, offer: [],
-                                                     liquorixSource: false, liquorixOurs: false, liquorixLeftover: false })
-    readonly property var boot: info.boot ?? ({ state: "", conf: "", os: "", kernels: [], timeout: "", rememberLast: false,
-                                               defaultKernel: "", settable: false, note: "", bootOrder: "", adjustable: false,
-                                               snapshotEntries: 0, firmwareSetup: false, timeouts: [] })
+    readonly property var kernels: info.kernels
+    readonly property var boot: info.boot
     // Kernel, die sich als Standard festlegen lassen (im Bootmenü, von der Seite bekannt)
     readonly property var bootChoices: kernels.installed.filter(k => k.inBootMenu && k.kind.length > 0)
                                                         .map(k => ({ text: k.name + (k.bootDefault ? " (jetzt Standard)" : ""),
                                                                      kind: k.kind, current: k.bootDefault }))
     readonly property int bootChoiceIndex: bootChoices.findIndex(c => c.current)
-    readonly property var drivers: info.drivers ?? ({ gpus: [], unbound: [], nvidiaMissing: [], nvidiaFix: [] })
-    readonly property var hardware: info.hardware ?? ({ rules: false, items: [], wifi: [], bluetooth: [], firmwareMissing: [], journal: false })
+    readonly property var drivers: info.drivers
+    readonly property var hardware: info.hardware
     readonly property var hardwareMissing: hardware.items.filter(i => !i.ok)
-    readonly property var can: info.can ?? ({ change: false, paccache: false, flatpak: false, firmware: false, scrub: false })
+    readonly property var can: info.can
     // Firewall (nur lesend) und Firmware-Updates (fwupd; gefüllt nach „Nach Updates suchen“)
-    readonly property var firewall: info.firewall ?? ({ state: "", name: "", detail: "" })
+    readonly property var firewall: info.firewall
     readonly property var firmware: JSON.parse(backend.firmwareJson.length > 0 ? backend.firmwareJson : "[]")
     // Knöpfe, die etwas ändern: nur mit Werkzeug, nicht während etwas läuft
     readonly property bool changeable: can.change && !backend.working && !backend.busy
@@ -48,20 +46,19 @@ Kirigami.ScrollablePage {
     readonly property var newsArch: news.arch ?? []
     readonly property var newsHistory: news.history ?? []
     // Zustand (seit 0.41): Platten, Dateisystem, Platz, Dienste, Sicherung – eigene Abfrage, kommt kurz nach dem Stand
-    readonly property var health: JSON.parse(backend.healthJson.length > 0 ? backend.healthJson : "null")
-        ?? ({ disks: [], filesystems: [], scrub: { available: false, timer: false, running: false, last: 0, result: "", detail: "", next: 0 },
-              space: [], failed: [], backup: { available: false, configured: false, plans: 0, last: 0, level: "", summary: "" },
-              level: "", summary: "", findings: [], notes: [] })
+    readonly property var health: JSON.parse(backend.healthJson.length > 0 ? backend.healthJson : backend.emptyJson("health"))
+    // Hinweise aus Stand und Zustand, an einer Stelle gezählt (mikos_cockpit_core::issues, seit 0.42) – für die Anzeige
+    // oben im Fenster und die Kacheln der Startseite
+    readonly property var issues: JSON.parse(backend.issuesJson.length > 0 ? backend.issuesJson : "[]")
     // Ruhezustand: eingerichtet, einrichtbar oder nicht möglich
-    readonly property var hibernate: info.hibernate ?? ({ state: "", note: "", ramGib: 0, swapBytes: 0 })
+    readonly property var hibernate: info.hibernate
     // Nacharbeiten nach einem Update: abgelegte Einstellungsdateien, Neustart, Dienste in alter Fassung
-    readonly property var followup: info.followup ?? ({ leftovers: [], restart: [], services: [] })
-    // der Vergleich, den der Dialog gerade zeigt
-    property string diffTitle: ""
-    property string diffText: ""
-
-    // Erklärung über dem Text des Dialogs (leer: keine)
-    property string diffHint: ""
+    readonly property var followup: info.followup
+    // der Text, den der Dialog gerade zeigt (Unterschied zweier Dateien, Protokoll eines Dienstes, eine Meldung)
+    property string textTitle: ""
+    property string textBody: ""
+    // Erklärung über dem Text (leer: keine)
+    property string textHint: ""
 
     function showDiff(left) {
         showText(left.kind === "pacsave" ? left.path : left.base + "  ↔  " + left.path.split("/").pop(),
@@ -71,10 +68,26 @@ Kirigami.ScrollablePage {
 
     // Einen Text in einem Dialog zeigen (Unterschied zweier Dateien, Protokoll eines Dienstes) – reiner Text.
     function showText(title, hint, text) {
-        diffTitle = title
-        diffHint = hint
-        diffText = text
-        diffDialog.open()
+        textTitle = title
+        textHint = hint
+        textBody = text
+        textDialog.open()
+    }
+
+    // Das Protokoll eines gescheiterten Dienstes: Der Dialog öffnet gleich, der Text kommt aus dem Hintergrund.
+    function showUnitLog(unit) {
+        showText(unit, "Die letzten Zeilen aus dem Journal seit dem Start.", "Wird gelesen …")
+        backend.loadUnitLog(unit)
+    }
+
+    Connections {
+        target: page.backend
+
+        function onUnitLogTextChanged() {
+            if (page.backend.unitLogText.length > 0 && page.textTitle === page.backend.unitLogUnit) {
+                page.textBody = page.backend.unitLogText
+            }
+        }
     }
 
     // Update-Ampel zur letzten Suche (mikos_cockpit_core::ampel::Verdict); level leer: nichts zu zeigen
@@ -89,11 +102,10 @@ Kirigami.ScrollablePage {
         showAllSnaps = true
         openPart("snapshots")
     }
-    readonly property var sources: info.sources ?? ({ active: [], offers: [] })
-    readonly property var power: info.power ?? ({ battery: false, batteries: [], manager: "", version: "", switcherMissing: false, limit: false,
-                                                   savedStart: -1, savedStop: -1, vendor: "", limitNote: "", firmwareSetting: "", firmwareValue: "" })
-    readonly property var cleanup: info.cleanup ?? ({ orphans: [], orphansBytes: 0, cache: null, snapshots: null })
-    readonly property var updates: info.updates ?? ({ lastUpgrade: 0, lastUpgradeText: "", lastUpgradePackages: 0 })
+    readonly property var sources: info.sources
+    readonly property var power: info.power
+    readonly property var cleanup: info.cleanup
+    readonly property var updates: info.updates
     readonly property var pending: JSON.parse(backend.updatesJson.length > 0 ? backend.updatesJson : "[]")
 
     // Welcher Teil zu sehen ist – die Unterreiter des Hauptfensters setzen ihn:
@@ -137,11 +149,10 @@ Kirigami.ScrollablePage {
         selectedOrphans = on ? rest.concat([name]) : rest
     }
 
-    // Erst zeigen, dann tun: den Plan holen und die Rückfrage öffnen.
-    function askFirmware() {
-        firmwareDialog.open()
-    }
+    // Firmware hat eine eigene Rückfrage (SystemUpdates.qml öffnet sie)
+    readonly property alias firmwareDialog: firmwareDialog
 
+    // Erst zeigen, dann tun: den Plan holen und die Rückfrage öffnen.
     function ask(kind, items) {
         const plan = JSON.parse(backend.planFor(kind, JSON.stringify(items)))
         backend.dismissResult()
@@ -226,7 +237,7 @@ Kirigami.ScrollablePage {
         }
         return health.summary + " (" + health.level + "); Platten: " + health.disks.map(d => d.name + " " + d.level).join(", ")
              + "; Dienste: " + health.failed.map(f => f.unit).join(", ") + "; Sicherung: " + health.backup.level
-             + "; Hinweise: " + health.findings.length + (health.findings.length > 0 ? " – " + health.findings[0] : "")
+             + "; Hinweise: " + health.findings.length + (health.findings.length > 0 ? " – " + health.findings[0].text : "")
              + "; Prüflauf: " + (can.scrub ? title("pruefung-timer", ["an"]) + " / " + title("pruefung-starten", []) : "nicht möglich")
              + "; Ruhezustand: " + hibernate.state + " – " + title("ruhezustand", ["an"])
              + "; Start: " + boot.timeout + " s, " + boot.snapshotEntries + " Snapshots, UEFI " + (boot.firmwareSetup ? "ja" : "nein")
@@ -371,25 +382,13 @@ Kirigami.ScrollablePage {
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
 
-        RowLayout {
+        // Ohne das Werkzeug zeigt die Seite nur an. (Dass jeder Knopf erst zeigt, was geschieht, und nach dem Passwort
+        // fragt, sagt die Rückfrage selbst – seit 0.42 steht der Satz nicht mehr über jedem Reiter.)
+        Kirigami.InlineMessage {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-
-            QQC2.Label {
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: Kirigami.Theme.disabledTextColor
-                text: "Der Stand des Systems: Updates, Kernel, Treiber und was sich aufräumen ließe. "
-                      + (page.can.change
-                         ? "Jeder Knopf, der etwas ändert, zeigt vorher, was geschieht, und fragt nach dem Passwort eines Verwalters."
-                         : "Zum Ändern fehlt das Werkzeug von MikOS Cockpit (mikos-cockpit neu installieren) – die Seite zeigt nur an.")
-            }
-            QQC2.BusyIndicator {
-                Layout.preferredWidth: Kirigami.Units.iconSizes.medium
-                Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                running: page.backend.busy
-                visible: running
-            }
+            visible: page.loaded && !page.can.change
+            type: Kirigami.MessageType.Information
+            text: "Zum Ändern fehlt das Werkzeug von MikOS Cockpit (mikos-cockpit neu installieren) – die Seite zeigt nur an."
         }
 
         // was gerade läuft, und wie es ausging
@@ -509,11 +508,6 @@ Kirigami.ScrollablePage {
                 page: grid.owner
             }
 
-            // --- Ruhezustand (seit 0.41, beim Reiter Hardware) -------------------------------------
-            SystemSleep {
-                page: grid.owner
-            }
-
             // --- Updates ---------------------------------------------------------------
             SystemUpdates {
                 page: grid.owner
@@ -531,6 +525,11 @@ Kirigami.ScrollablePage {
 
             // --- Energie und Akku (seit 0.27) ---------------------------------------------------
             SystemPower {
+                page: grid.owner
+            }
+
+            // --- Ruhezustand (seit 0.41, beim Reiter Hardware – nach Treibern und Energie) --------------
+            SystemSleep {
                 page: grid.owner
             }
 
@@ -571,9 +570,9 @@ Kirigami.ScrollablePage {
     // Ein Text zum Lesen: der Unterschied zwischen einer Einstellungsdatei und ihrer abgelegten Fassung, das Protokoll
     // eines Dienstes (reiner Text aus Dateien unter /etc bzw. aus dem Journal)
     Kirigami.Dialog {
-        id: diffDialog
+        id: textDialog
 
-        title: page.diffTitle
+        title: page.textTitle
         preferredWidth: Math.min(page.width - Kirigami.Units.gridUnit * 4, Kirigami.Units.gridUnit * 52)
         maximumHeight: page.height - Kirigami.Units.gridUnit * 4
         padding: Kirigami.Units.largeSpacing
@@ -585,18 +584,18 @@ Kirigami.ScrollablePage {
 
             QQC2.Label {
                 Layout.fillWidth: true
-                visible: page.diffHint.length > 0
+                visible: page.textHint.length > 0
                 wrapMode: Text.WordWrap
                 color: Kirigami.Theme.disabledTextColor
-                text: page.diffHint
+                text: page.textHint
             }
             QQC2.Label {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 wrapMode: Text.WrapAnywhere
                 font.family: "monospace"
-                text: page.diffText
-                Accessible.name: page.diffTitle
+                text: page.textBody
+                Accessible.name: page.textTitle
             }
         }
     }

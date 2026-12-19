@@ -94,7 +94,7 @@ fn state_without_hints(places: &Places) -> Hibernate {
         h.state = "an".into();
         match on_disk.iter().find(|(name, _)| *name == SWAP_FILE) {
             Some((_, size)) => h.swap_bytes = *size,
-            None => h.note = "Die Auslagerungsdatei ist eingetragen, aber gerade nicht aktiv – nach einem Neustart sollte sie es sein. Ist sie es dann nicht (etwa nach dem Zurückgehen auf einen Snapshot): „Entfernen …“ und neu einrichten.".into(),
+            None => h.note = "Die Auslagerungsdatei ist eingetragen, aber gerade nicht aktiv – nach einem Neustart sollte sie es sein. Ist sie es dann nicht (etwa nach dem Zurückgehen auf einen Snapshot): „Entfernen“ und neu einrichten.".into(),
         }
         return h;
     }

@@ -24,12 +24,15 @@ SysSection {
             : page.snaps.state === "denied" ? "Die Liste ist nur mit Verwalterrechten lesbar"
             : page.snaps.state === "" ? "" : "Die Liste ließ sich nicht lesen"
     }
+    SysMore {
+        visible: page.snaps.state === "ok"
+        brief: "Vor und nach jedem Paketvorgang entsteht von selbst ein Snapshot."
+        details: "Er hält den Stand des Systems fest – Programme und Einstellungen des Systems, nicht /home. snapper räumt die ältesten wieder ab."
+    }
     SysLine {
+        visible: page.snaps.state !== "ok"
         color: Kirigami.Theme.disabledTextColor
-        text: page.snaps.state === "ok"
-            ? "Ein Snapshot hält den Stand des Systems fest (Programme und Einstellungen des Systems, nicht /home). "
-              + "Vor und nach jedem Paketvorgang entsteht von selbst einer; snapper räumt die ältesten wieder ab."
-            : page.snaps.state === "error" ? page.snaps.note
+        text: page.snaps.state === "error" ? page.snaps.note
             : page.snaps.state === "denied" ? "Mit dem Werkzeug von MikOS Cockpit (Paket mikos-cockpit) zeigt sie auch diese Seite."
             : ""
     }

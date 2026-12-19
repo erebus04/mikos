@@ -33,7 +33,7 @@ SysSection {
             visible: page.can.change && section.sleep.state === "aus"
             enabled: page.changeable
             icon.name: "list-add"
-            text: "Einrichten …"
+            text: "Einrichten"
             onClicked: page.ask("ruhezustand", ["an"])
         }
         PillButton {
@@ -41,7 +41,7 @@ SysSection {
             enabled: page.changeable
             flat: true
             icon.name: "edit-delete-remove"
-            text: "Entfernen …"
+            text: "Entfernen"
             onClicked: page.ask("ruhezustand", ["aus"])
         }
     }
@@ -50,19 +50,22 @@ SysSection {
         color: section.sleep.state === "nein" ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.neutralTextColor
         text: section.sleep.note
     }
-    SysLine {
+    SysMore {
         visible: section.sleep.state === "aus"
-        text: "Im Ruhezustand schreibt der Rechner die laufende Sitzung auf die Platte und schaltet ganz aus – er braucht dann keinen Strom, und beim "
-              + "Einschalten ist alles wieder da. Dafür legt MikOS Cockpit eine Auslagerungsdatei mit " + section.sleep.ramGib + " GiB an (so groß wie der Arbeitsspeicher)."
+        brief: "Im Ruhezustand schreibt der Rechner die Sitzung auf die Platte und schaltet ganz aus; beim Einschalten ist alles wieder da."
+        details: "Dafür legt MikOS Cockpit eine Auslagerungsdatei mit " + section.sleep.ramGib + " GiB an (so groß wie der Arbeitsspeicher). "
+                 + "Das Aufwachen dauert länger als aus dem Standby (so lange wie ein Start, plus das Einlesen). Mit verschlüsselter Platte "
+                 + "fragt der Start wie immer nach dem Kennwort. Mit Secure Boot sperrt der Kernel den Ruhezustand."
     }
     RowLayout {
         Layout.fillWidth: true
         visible: section.sleep.state === "an" || section.sleep.state === "fremd"
         spacing: Kirigami.Units.smallSpacing
 
-        SysLine {
-            text: "„Ruhezustand“ steht im Menü zum Ausschalten. Ob das Notebook beim Zuklappen oder nach einer Weile im Standby von selbst in den Ruhezustand geht, "
-                  + "stellst du in den Systemeinstellungen unter Energieverwaltung ein („Beim Schlafen: Standby, dann Ruhezustand“)."
+        SysMore {
+            brief: "„Ruhezustand“ steht im Menü zum Ausschalten."
+            details: "Ob das Notebook beim Zuklappen oder nach einer Weile im Standby von selbst in den Ruhezustand geht, stellst du in den "
+                     + "Systemeinstellungen unter Energieverwaltung ein („Beim Schlafen: Standby, dann Ruhezustand“)."
         }
         PillButton {
             icon.name: "preferences-system-power-management"
@@ -73,11 +76,5 @@ SysSection {
                 }
             }
         }
-    }
-    SysLine {
-        visible: section.sleep.state === "an" || section.sleep.state === "aus"
-        color: Kirigami.Theme.disabledTextColor
-        text: "Das Aufwachen dauert länger als aus dem Standby (so lange wie ein Start, plus das Einlesen). Mit verschlüsselter Platte fragt der Start wie immer "
-              + "nach dem Kennwort. Mit Secure Boot sperrt der Kernel den Ruhezustand."
     }
 }

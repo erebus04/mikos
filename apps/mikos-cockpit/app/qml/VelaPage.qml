@@ -368,7 +368,7 @@ Kirigami.ScrollablePage {
                     PillButton {
                         visible: page.installed && page.can.logout
                         icon.name: "system-log-out"
-                        text: "Abmelden …"
+                        text: "Abmelden"
                         onClicked: {
                             if (!page.backend.logout()) {
                                 page.planError = "Der Abmelden-Dialog ließ sich nicht öffnen (dbus-send fehlt)."

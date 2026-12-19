@@ -26,6 +26,7 @@ pub mod health;
 pub mod hibernate;
 pub mod ini;
 pub mod installer;
+pub mod issues;
 pub mod layout;
 pub mod login;
 pub mod news;

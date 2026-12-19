@@ -296,7 +296,7 @@ Kirigami.ScrollablePage {
                                 text: "Hier nicht installiert, wird übersprungen: " + card.modelData.missing.join(", ")
                             }
                             PillButton {
-                                text: "Installieren …"
+                                text: "Installieren"
                                 icon.name: "download"
                                 enabled: !page.backend.busy
                                 onClicked: page.askInstall(card.modelData)

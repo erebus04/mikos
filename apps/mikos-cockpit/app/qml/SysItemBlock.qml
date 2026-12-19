@@ -13,10 +13,9 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 0
 
-    Rectangle {
+    // dieselbe Trennlinie wie überall (seit 0.42)
+    Kirigami.Separator {
         Layout.fillWidth: true
-        implicitHeight: 1
-        color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
     }
     ColumnLayout {
         id: blockBody

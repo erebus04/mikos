@@ -404,9 +404,7 @@ Kirigami.ScrollablePage {
                             text: "Als Theme sichern …"
                             icon.name: "document-save-as"
                             enabled: !page.backend.busy
-                            QQC2.ToolTip.text: "Den jetzigen Stand unter einem Namen festhalten; er steht dann auf der Seite Theme."
-                            QQC2.ToolTip.visible: hovered
-                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                            tip: "Den jetzigen Stand unter einem Namen festhalten; er steht dann auf der Seite Theme."
                             onClicked: {
                                 nameField.text = ""
                                 saveDialog.open()
@@ -414,7 +412,7 @@ Kirigami.ScrollablePage {
                         }
                         PillButton {
                             visible: page.studio.mikos && page.desk.differing + page.desk.unset > 0
-                            text: "Zurück zur MikOS-Vorgabe …"
+                            text: "Zurück zur MikOS-Vorgabe"
                             icon.name: "edit-undo"
                             enabled: !page.backend.busy
                             onClicked: resetDialog.open()

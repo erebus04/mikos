@@ -64,11 +64,6 @@ pub mod qobject {
         #[qinvokable]
         fn crash(self: &Studio) -> QString;
 
-        /// Die eingerichteten Drucker für die Startseite: ihre Namen, je Zeile einer (leer: keiner).
-        #[qinvokable]
-        #[cxx_name = "printerNames"]
-        fn printer_names(self: &Studio) -> QString;
-
         /// Geänderte MikOS-Vorgaben so lassen: merken, ohne etwas umzustellen (siehe `core::changes`).
         #[qinvokable]
         #[cxx_name = "keepChanges"]
@@ -249,11 +244,6 @@ impl qobject::Studio {
     /// Die Meldung eines abgestürzten Hintergrundvorgangs (siehe `crate::crash`), einmal.
     pub fn crash(&self) -> QString {
         QString::from(&crate::crash::take().unwrap_or_default())
-    }
-
-    /// Namen der eingerichteten Drucker (`lpstat -v`), je Zeile einer.
-    pub fn printer_names(&self) -> QString {
-        QString::from(&mikos_cockpit_core::printers::queue_names(&mut mikos_cockpit_core::run::SystemRunner).join("\n"))
     }
 
     /// Voller Name aus /etc/passwd (erstes Feld der Beschreibung), sonst der Anmeldename.

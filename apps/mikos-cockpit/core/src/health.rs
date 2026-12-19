@@ -119,6 +119,25 @@ pub struct Backup {
     pub summary: String,
 }
 
+/// Ein Befund: Stufe (`warn` oder `bad`) und ein Satz.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Finding {
+    pub level: String,
+    pub text: String,
+}
+
+/// Die Stufe je Bereich der Seite (`ok`, `warn`, `bad`; `unknown`: nichts Verwertbares gelesen; leer: gibt es nicht).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Areas {
+    pub disks: String,
+    pub filesystem: String,
+    pub space: String,
+    pub services: String,
+    pub backup: String,
+}
+
 /// Alles zusammen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -129,12 +148,15 @@ pub struct Health {
     pub space: Vec<Space>,
     pub failed: Vec<Failed>,
     pub backup: Backup,
-    /// `ok`, `warn` oder `bad` – das Schlechteste von allem (die Sicherung zählt nicht mit: Sie ist freiwillig)
+    /// `ok`, `warn` oder `bad` – das Schlechteste von allem (die Sicherung zählt nicht mit: Sie ist freiwillig);
+    /// `unknown`, wenn nichts auffällt, sich aber etwas nicht lesen ließ (dann ist „In Ordnung“ nicht belegt)
     pub level: String,
     /// ein Satz für die Kachel der Startseite
     pub summary: String,
-    /// was auffällt, je ein Satz – das Wichtigste zuerst
-    pub findings: Vec<String>,
+    /// was auffällt – das Wichtigste zuerst
+    pub findings: Vec<Finding>,
+    /// die Stufe je Bereich
+    pub areas: Areas,
     /// was sich nicht lesen ließ
     pub notes: Vec<String>,
 }
@@ -504,7 +526,7 @@ fn read_space(runner: &mut dyn Runner, esp: &str) -> Vec<Space> {
                 space.hint = "Der Platz wird knapp. Unter System › Aufräumen und System › Snapshots lässt sich welcher schaffen.".into();
             }
         } else {
-            space.label = "EFI-Partition (Kernel, auch die der Snapshots)".into();
+            space.label = "EFI-Partition mit den Kerneln".into();
             let percent_used = used * 100 / size;
             if percent_used >= 95 {
                 space.level = "bad".into();
@@ -590,7 +612,7 @@ pub fn parse_backup(text: &str, now: u64) -> Backup {
     let mut backup = Backup { available: true, plans, ..Backup::default() };
     if !enabled || plans == 0 {
         backup.level = "none".into();
-        backup.summary = "Nicht eingerichtet – Snapshots schützen das System, aber nicht vor einem Schaden an der Platte.".into();
+        backup.summary = "Nicht eingerichtet.".into();
         return backup;
     }
     backup.configured = true;
@@ -626,19 +648,36 @@ fn read_backup(places: &Places, config: &Path, now: u64) -> Backup {
 
 // ---------------------------------------------------------------------------------------------- Zusammen
 
-fn judge(health: &mut Health) {
+fn rank(level: &str) -> u8 {
+    match level {
+        "bad" => 2,
+        "warn" => 1,
+        _ => 0,
+    }
+}
+
+fn worst_of<'a>(levels: impl IntoIterator<Item = &'a str>) -> String {
+    let mut seen = false;
+    let mut known = false;
     let mut worst = 0u8;
+    for level in levels {
+        seen = true;
+        known |= matches!(level, "ok" | "warn" | "bad");
+        worst = worst.max(rank(level));
+    }
+    match (seen, known, worst) {
+        (false, _, _) => String::new(),
+        (_, false, _) => "unknown".into(),
+        (_, _, w) => ["ok", "warn", "bad"][w as usize].into(),
+    }
+}
+
+fn judge(health: &mut Health) {
     let mut findings: Vec<(u8, String)> = Vec::new();
     let mut note = |level: &str, text: String| {
-        let rank = match level {
-            "bad" => 2,
-            "warn" => 1,
-            _ => 0,
-        };
-        if rank > 0 {
-            findings.push((rank, text));
+        if rank(level) > 0 {
+            findings.push((rank(level), text));
         }
-        worst = worst.max(rank);
     };
     for d in &health.disks {
         note(&d.level, format!("{}: {}", d.name, d.summary));
@@ -660,14 +699,36 @@ fn judge(health: &mut Health) {
         n => note("warn", format!("{n} Dienste sind gescheitert: {}.", health.failed.iter().take(4).map(|f| f.unit.as_str()).collect::<Vec<_>>().join(", "))),
     }
     findings.sort_by_key(|f| std::cmp::Reverse(f.0));
-    health.level = ["ok", "warn", "bad"][worst as usize].to_string();
+    // je Bereich
+    let disks: Vec<&str> = health.disks.iter().map(|d| d.level.as_str()).collect();
+    health.areas.disks = if disks.is_empty() && !health.notes.is_empty() { "unknown".into() } else { worst_of(disks) };
+    let fs_bad = health.filesystems.iter().any(|f| f.errors > 0) || health.scrub.result == "errors";
+    health.areas.filesystem = if fs_bad {
+        "bad".into()
+    } else if health.filesystems.is_empty() && !health.scrub.available {
+        String::new()
+    } else {
+        "ok".into()
+    };
+    health.areas.space = worst_of(health.space.iter().map(|s| s.level.as_str()));
+    health.areas.services = if health.failed.is_empty() { "ok".into() } else { "warn".into() };
+    health.areas.backup = match health.backup.level.as_str() {
+        _ if !health.backup.available => String::new(),
+        "none" => "unknown".into(),
+        level => level.into(),
+    };
+    let worst = findings.first().map_or(0, |f| f.0);
+    // Nichts fällt auf, aber etwas ließ sich nicht lesen: Dann ist „In Ordnung“ nicht belegt.
+    let unread = !health.notes.is_empty();
+    health.level = if worst == 0 && unread { "unknown".into() } else { ["ok", "warn", "bad"][worst as usize].to_string() };
     health.summary = match (worst, findings.len()) {
+        (0, _) if unread => "Nicht alles lesbar".into(),
         (0, _) => "In Ordnung".into(),
         (2, _) => "Handeln nötig".into(),
         (_, 1) => "1 Hinweis".into(),
         (_, n) => format!("{n} Hinweise"),
     };
-    health.findings = findings.into_iter().map(|(_, text)| text).collect();
+    health.findings = findings.into_iter().map(|(rank, text)| Finding { level: if rank == 2 { "bad" } else { "warn" }.into(), text }).collect();
 }
 
 /// Liest alles. `esp`: wo die EFI-Partition eingehängt ist (bei MikOS `/boot`); `config`: der Ordner mit den
@@ -960,13 +1021,17 @@ mod tests {
         let h = read(&mut runner, &places, "/boot", &config, 1_797_613_404);
         assert_eq!((h.level.as_str(), h.summary.as_str()), ("bad", "Handeln nötig"));
         assert_eq!(h.findings.len(), 3);
-        assert_eq!(h.findings[0], "Das Dateisystem „Btrfs 32c9ee1e“ hat Fehler gezählt (beschädigte Daten (Prüfsumme falsch) 2, Lesefehler 1) – Daten sichern und die Platte prüfen.");
-        assert!(h.findings[1].starts_with("EFI-Partition") && h.findings[1].contains("Über 85 % belegt"));
-        assert_eq!(h.findings[2], "Ein Dienst ist gescheitert: cups.service.");
-        // ohne udisks: ein Hinweis, kein Absturz
+        assert_eq!(h.findings[0].text, "Das Dateisystem „Btrfs 32c9ee1e“ hat Fehler gezählt (beschädigte Daten (Prüfsumme falsch) 2, Lesefehler 1) – Daten sichern und die Platte prüfen.");
+        assert!(h.findings[1].text.starts_with("EFI-Partition") && h.findings[1].text.contains("Über 85 % belegt") && h.findings[1].level == "warn");
+        assert_eq!(h.findings[2].text, "Ein Dienst ist gescheitert: cups.service.");
+        assert_eq!((h.findings[0].level.as_str(), h.areas.filesystem.as_str(), h.areas.space.as_str(), h.areas.services.as_str()), ("bad", "bad", "warn", "warn"));
+        // ohne udisks (und ohne die Fehler oben): ein Hinweis, kein Absturz
+        write(&root, &format!("sys/fs/btrfs/{uuid}/devinfo/1/error_stats"), "write_errs 0\nread_errs 0\nflush_errs 0\ncorruption_errs 0\ngeneration_errs 0\n");
         let mut runner = Answers::default();
         let h = read(&mut runner, &places, "/boot", &config, 1_797_613_404);
         assert!(h.disks.is_empty() && h.notes == ["Die Platten ließen sich nicht abfragen (udisks2 antwortet nicht)."]);
+        // dann ist „In Ordnung“ nicht belegt
+        assert_eq!((h.level.as_str(), h.summary.as_str(), h.areas.disks.as_str()), ("unknown", "Nicht alles lesbar", "unknown"));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

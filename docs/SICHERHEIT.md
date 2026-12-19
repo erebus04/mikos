@@ -376,8 +376,8 @@ das wieder weg; ein Subvolume löscht es nur, wenn es leer ist.
   dem Kennwort. Ohne Verschlüsselung liegt es lesbar auf der Platte, wie alle anderen Daten dort auch.
 - **Zurückgehen auf einen Snapshot.** Die Auslagerungsdatei liegt außerhalb der Snapshots, `/etc/fstab` darin. Beides
   kann deshalb auseinanderlaufen, und für beide Richtungen ist vorgesorgt: Nennt `/etc/fstab` die Auslagerung, obwohl
-  Subvolume und Datei fehlen, startet das System trotzdem (die Einträge tragen `nofail`), und „Entfernen …“ räumt
-  auf. Liegt umgekehrt `@swap` mit der Datei noch da, ohne dass `/etc/fstab` davon weiß, übernimmt „Einrichten …“
+  Subvolume und Datei fehlen, startet das System trotzdem (die Einträge tragen `nofail`), und „Entfernen“ räumt
+  auf. Liegt umgekehrt `@swap` mit der Datei noch da, ohne dass `/etc/fstab` davon weiß, übernimmt „Einrichten“
   es – aber nur, wenn dort nichts anderes liegt als eine Datei, die das Kennzeichen einer Auslagerung trägt.
 - **Snapshots und Ruhezustand.** Die Initramfs weckt, bevor sie das System einhängt. Wer nach dem Einschlafen im
   Bootmenü einen Snapshot wählt, dürfte deshalb die schlafende Sitzung zurückbekommen und nicht den Snapshot – das

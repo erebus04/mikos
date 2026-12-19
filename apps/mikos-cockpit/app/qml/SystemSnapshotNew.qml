@@ -40,7 +40,7 @@ SysSection {
         PillButton {
             enabled: page.changeable && page.snaps.booted === 0 && page.snapText.trim().length > 0
             icon.name: "list-add"
-            text: "Anlegen …"
+            text: "Anlegen"
             onClicked: page.ask("snapshot-anlegen", [page.snapText])
         }
     }

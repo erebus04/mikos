@@ -2626,6 +2626,41 @@ comment: machine-id=8dc5990bcfe94cd7bab5f429b72c9dd2\n/+MikOS\n  //linux\n  comm
 
 #[cfg(test)]
 mod snapshot_tests {
+
+    /// Die Seite rechnet bis zum ersten Einlesen mit dem leeren Stand (`SystemInfo.emptyJson`, seit 0.42) – darin
+    /// muss alles stehen, was sie liest.
+    #[test]
+    fn leerer_stand_hat_alle_felder_der_seite() {
+        let v: serde_json::Value = serde_json::from_str(&State::default().to_json()).expect("JSON");
+        let wanted: &[(&str, &[&str])] = &[
+            ("kernels", &["running", "installed", "reboot", "lts", "offer", "liquorixSource", "liquorixOurs", "liquorixLeftover"]),
+            ("boot", &["state", "conf", "os", "kernels", "timeout", "rememberLast", "defaultKernel", "settable", "note", "bootOrder", "adjustable", "snapshotEntries", "firmwareSetup", "timeouts"]),
+            ("drivers", &["gpus", "unbound", "nvidiaMissing", "nvidiaFix"]),
+            ("hardware", &["rules", "items", "wifi", "bluetooth", "firmwareMissing", "journal"]),
+            ("can", &["change", "paccache", "flatpak", "firmware", "scrub"]),
+            ("firewall", &["state", "name", "detail"]),
+            ("hibernate", &["state", "note", "ramGib", "swapBytes"]),
+            ("followup", &["leftovers", "restart", "services"]),
+            ("sources", &["active", "offers"]),
+            ("power", &["battery", "batteries", "manager", "version", "switcherMissing", "limit", "savedStart", "savedStop", "vendor", "limitNote", "firmwareSetting", "firmwareValue"]),
+            ("cleanup", &["orphans", "orphansBytes", "cache", "snapshots"]),
+            ("updates", &["lastUpgrade", "lastUpgradeText", "lastUpgradePackages"]),
+        ];
+        for (part, keys) in wanted {
+            for key in *keys {
+                assert!(v[part].get(key).is_some(), "{part}.{key} fehlt im leeren Stand");
+            }
+        }
+        assert!(v["notes"].is_array());
+        let h: serde_json::Value = serde_json::from_str(&crate::health::Health::default().to_json()).expect("JSON");
+        for key in ["disks", "filesystems", "scrub", "space", "failed", "backup", "level", "summary", "findings", "notes", "areas"] {
+            assert!(h.get(key).is_some(), "health.{key} fehlt");
+        }
+        for key in ["available", "timer", "running", "last", "result", "detail", "next"] {
+            assert!(h["scrub"].get(key).is_some(), "health.scrub.{key} fehlt");
+        }
+    }
+
     use super::*;
     use crate::run::Output;
 

@@ -38,7 +38,7 @@ SysSection {
             ? "Zuletzt vollständig aktualisiert am " + page.updates.lastUpgradeText + " Uhr"
               + (page.updates.lastUpgrade > 0 ? " – " + page.ago(page.updates.lastUpgrade) : "")
               + " (" + (page.updates.lastUpgradePackages === 1 ? "1 Paket" : page.updates.lastUpgradePackages + " Pakete") + ")."
-            : "Im Protokoll von pacman steht kein vollständiges Update."
+            : "Seit der Installation gab es noch kein Update."
     }
     RowLayout {
         Layout.fillWidth: true
@@ -47,9 +47,7 @@ SysSection {
         PillButton {
             text: page.backend.checking ? "Suche läuft …" : "Nach Updates suchen"
             icon.name: "system-software-update"
-            QQC2.ToolTip.text: "Die Paketlisten in einen eigenen Ordner laden und vergleichen – braucht das Netz, ändert nichts am System"
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            tip: "Die Paketlisten in einen eigenen Ordner laden und vergleichen – braucht das Netz, ändert nichts am System"
             enabled: !page.backend.checking
             onClicked: page.backend.checkUpdates()
         }
@@ -110,13 +108,13 @@ SysSection {
             text: "•  " + modelData
         }
     }
-    SysLine {
+    SysMore {
         visible: (page.ampel.level ?? "").length > 0 && page.backend.checked && !page.backend.checking
-        color: Kirigami.Theme.disabledTextColor
-        text: "Probe " + page.dayTime(page.ampel.when ?? 0)
-              + (page.ampel.level === "rot" && (page.ampel.goodWhen ?? 0) > 0 ? ", zuletzt bestanden " + page.dayTime(page.ampel.goodWhen) : "")
-              + ": MikOS wird mehrmals am Tag mit dem aktuellen Stand von Arch Linux in eine VM installiert, gestartet und über die Tastatur angemeldet. "
-              + "Geprüft wird eine frische Installation, nicht dieser Rechner – die Ampel ist eine Auskunft und sperrt nichts."
+        brief: "Probe " + page.dayTime(page.ampel.when ?? 0)
+               + (page.ampel.level === "rot" && (page.ampel.goodWhen ?? 0) > 0 ? ", zuletzt bestanden " + page.dayTime(page.ampel.goodWhen) : "")
+               + " – eine frische Installation in einer VM, nicht dieser Rechner."
+        details: "MikOS wird mehrmals am Tag mit dem aktuellen Stand von Arch Linux in eine VM installiert, gestartet und über die Tastatur "
+                 + "angemeldet. Die Ampel ist eine Auskunft und sperrt nichts."
     }
     SysLine {
         visible: (page.ampel.note ?? "").length > 0 && page.backend.checked && !page.backend.checking
@@ -188,10 +186,10 @@ SysSection {
             }
         }
     }
-    SysLine {
+    SysMore {
         visible: page.newsArch.length > 0
-        color: Kirigami.Theme.disabledTextColor
-        text: "Die Meldungen sind auf Englisch und öffnen sich im Browser (archlinux.org). Die meisten verlangen nichts; steht dort „manual intervention“, erst lesen, dann aktualisieren."
+        brief: "Steht dort „manual intervention“: erst lesen, dann aktualisieren."
+        details: "Die Meldungen sind auf Englisch und öffnen sich im Browser (archlinux.org). Die meisten verlangen nichts."
     }
     SysLine {
         visible: (page.news.note ?? "").length > 0 && page.backend.checked && !page.backend.checking
@@ -206,14 +204,14 @@ SysSection {
         text: page.ampel.level === "rot" ? "Trotzdem aktualisieren" : "Jetzt aktualisieren"
         onClicked: page.ask("aktualisieren", page.pending.map(p => p.item))
     }
-    SysLine {
-        color: Kirigami.Theme.disabledTextColor
-        text: "Die Suche lädt die Paketlisten in einen eigenen Ordner und ändert nichts am System"
-              + (page.can.flatpak ? "; bei Flatpak fragt sie nur nach, was es Neues gibt. " : ". ")
-              + "Stehen Pakete an, fragt sie außerdem bei archlinux.org nach Meldungen, im Repo von MikOS nach der Update-Ampel und, für Pakete von MikOS, was sie bringen. "
-              + "„Jetzt aktualisieren“ tut dasselbe wie „sudo pacman -Syu“ – mit Snapshot davor"
-              + (page.can.flatpak ? " –, danach kommen die Flatpak-Apps dran. Stehen nur Updates für Flatpak-Apps aus, "
-                                    + "die allein für dich installiert sind, geht es ohne Passwort." : ".")
+    SysMore {
+        brief: "Die Suche ändert nichts am System; „Jetzt aktualisieren“ legt vorher einen Snapshot an."
+        details: "Die Suche lädt die Paketlisten in einen eigenen Ordner"
+                 + (page.can.flatpak ? "; bei Flatpak fragt sie nur nach, was es Neues gibt. " : ". ")
+                 + "Stehen Pakete an, fragt sie außerdem bei archlinux.org nach Meldungen, im Repo von MikOS nach der Update-Ampel und, "
+                 + "für Pakete von MikOS, was sie bringen. „Jetzt aktualisieren“ tut dasselbe wie „sudo pacman -Syu“"
+                 + (page.can.flatpak ? ", danach kommen die Flatpak-Apps dran. Stehen nur Updates für Flatpak-Apps aus, "
+                                       + "die allein für dich installiert sind, geht es ohne Passwort." : ".")
     }
 
     // --- Nach dem Update: Neustart, Dienste in alter Fassung, abgelegte Einstellungsdateien (seit 0.40) ---
@@ -252,7 +250,7 @@ SysSection {
             visible: page.can.change
             enabled: page.changeable
             icon.name: "view-refresh"
-            text: page.followup.services.length === 1 ? "Dienst neu starten …" : "Dienste neu starten …"
+            text: page.followup.services.length === 1 ? "Dienst neu starten" : "Dienste neu starten"
             onClicked: page.ask("dienste-neustarten", page.followup.services.map(s => s.unit))
         }
     }
@@ -299,7 +297,7 @@ SysSection {
                 enabled: page.changeable
                 flat: true
                 icon.name: "dialog-ok-apply"
-                text: "Übernehmen …"
+                text: "Übernehmen"
                 Accessible.name: "Neue Vorlage übernehmen: " + leftRow.modelData.path
                 onClicked: page.ask("vorlage-uebernehmen", [leftRow.modelData.path])
             }
@@ -308,17 +306,17 @@ SysSection {
                 enabled: page.changeable
                 flat: true
                 icon.name: "edit-delete"
-                text: leftRow.modelData.kind === "pacsave" ? "Entfernen …" : "Verwerfen …"
+                text: leftRow.modelData.kind === "pacsave" ? "Entfernen" : "Verwerfen"
                 Accessible.name: (leftRow.modelData.kind === "pacsave" ? "Entfernen: " : "Neue Vorlage verwerfen: ") + leftRow.modelData.path
                 onClicked: page.ask("vorlage-verwerfen", [leftRow.modelData.path])
             }
         }
     }
-    SysLine {
+    SysMore {
         visible: page.followup.leftovers.length > 0
-        color: Kirigami.Theme.disabledTextColor
-        text: "Eine „.pacnew“ ist die neue Vorlage eines Pakets neben einer Datei, die auf diesem Rechner angepasst wurde; eine „.pacsave“ bleibt von einem entfernten Paket. "
-              + "Nichts davon ist dringend. Zusammenführen geht nur von Hand (im Terminal: sudo pacdiff)."
+        brief: "Nichts davon ist dringend."
+        details: "Eine „.pacnew“ ist die neue Vorlage eines Pakets neben einer Datei, die auf diesem Rechner angepasst wurde; eine „.pacsave“ "
+                 + "bleibt von einem entfernten Paket. Zusammenführen geht nur von Hand (im Terminal: sudo pacdiff)."
     }
 
     // --- Verlauf: die letzten Paketvorgänge aus dem Protokoll von pacman, mit dem Snapshot davor ---
@@ -367,9 +365,7 @@ SysSection {
                 flat: true
                 icon.name: "go-next"
                 text: "Snapshot " + past.modelData.snapshot
-                QQC2.ToolTip.text: "Der Snapshot unmittelbar vor diesem Vorgang – unter Snapshots lässt sich auf ihn zurückgehen"
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                tip: "Der Snapshot unmittelbar vor diesem Vorgang – unter Snapshots lässt sich auf ihn zurückgehen"
                 onClicked: page.showSnapshot(past.modelData.snapshot)
             }
         }
@@ -425,13 +421,12 @@ SysSection {
         visible: page.can.firmware && page.firmware.length > 0
         enabled: !page.backend.working && !page.backend.busy && !page.backend.checking
         icon.name: "system-software-update"
-        text: "Firmware einspielen …"
-        onClicked: page.askFirmware()
+        text: "Firmware einspielen"
+        onClicked: page.firmwareDialog.open()
     }
-    SysLine {
+    SysMore {
         visible: page.can.firmware
-        color: Kirigami.Theme.disabledTextColor
-        text: "Firmware kommt vom Hersteller über fwupd (Linux Vendor Firmware Service). Nicht jedes Gerät wird versorgt – "
-              + "steht hier nichts, bietet der Hersteller nichts an. Eingespielt wird nur nach Rückfrage."
+        brief: "Firmware kommt vom Hersteller über fwupd; eingespielt wird nur nach Rückfrage."
+        details: "Nicht jedes Gerät wird versorgt – steht hier nichts, bietet der Hersteller nichts an (Linux Vendor Firmware Service)."
     }
 }

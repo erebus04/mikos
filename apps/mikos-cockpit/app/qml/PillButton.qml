@@ -12,7 +12,16 @@ QQC2.Button {
 
     readonly property bool strong: highlighted || checked
     readonly property bool iconOnly: display === QQC2.AbstractButton.IconOnly || text.length === 0
-    readonly property color ink: strong ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+    // Farbe für Text und Icon, wenn der Knopf nicht hervorgehoben ist (transparent: die übliche Textfarbe) – etwa für
+    // die Anzeige des Zustands oben im Fenster
+    property color tint: "transparent"
+    // Hinweis unter dem Mauszeiger (leer: keiner)
+    property string tip
+    readonly property color ink: strong ? Kirigami.Theme.highlightedTextColor : tint.a > 0 ? tint : Kirigami.Theme.textColor
+
+    QQC2.ToolTip.text: tip
+    QQC2.ToolTip.visible: tip.length > 0 && hovered
+    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 
     leftPadding: iconOnly ? Kirigami.Units.smallSpacing * 2 : Kirigami.Units.largeSpacing * 1.6
     rightPadding: leftPadding
