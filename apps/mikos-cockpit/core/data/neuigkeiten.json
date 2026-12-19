@@ -1,7 +1,7 @@
 [
   {
     "version": "0.41.0",
-    "datum": "2026-12-18",
+    "datum": "2026-12-19",
     "titel": "Zustand, Sicherung, Ruhezustand und Start-Einstellungen",
     "punkte": [
       "Neuer Reiter System › Zustand: was die Platten über sich selbst sagen (SMART), die Fehlerzähler des Dateisystems, der Platz auf System und EFI-Partition und gescheiterte Dienste – mit Protokoll. Die Startseite zeigt das Ergebnis in der Kachel „Zustand“.",

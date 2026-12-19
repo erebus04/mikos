@@ -379,6 +379,13 @@ das wieder weg; ein Subvolume löscht es nur, wenn es leer ist.
   ist nicht geprüft. Zum Starten aus einem Snapshot den Rechner vorher gewöhnlich ausschalten, nicht in den
   Ruhezustand schicken.
 
+- **Virtuelle Maschinen.** In einer QEMU-Maschine vom Typ q35 (auch unter virt-manager) läuft nach jedem
+  Einschalten der Wachhund der virtuellen Hauptplatine an (iTCO). Das aufgeweckte System weiß davon nichts, und der
+  Wachhund setzt die Maschine kurz nach dem Aufwachen zurück – in der Probe nach 13 Sekunden, QEMU meldete
+  `WATCHDOG`. Die Seite nennt das in solchen Maschinen; die Probe klemmt den Wachhund für diese Phasen ab
+  (`ICH9-LPC.noreboot=true`). Ob ein echter Rechner mit diesem Wachhund dasselbe zeigt, ist nicht geprüft – üblich
+  ist, dass die Firmware ihn beim Einschalten anhält.
+
 ### Start-Einstellungen
 
 `bootmenue-wartezeit` setzt `timeout:` oben in `limine.conf` (nur 1, 2, 3, 5, 8, 10, 15 oder 30 Sekunden – mit 0
