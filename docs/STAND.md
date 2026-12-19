@@ -70,7 +70,7 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.42.0)
+## MikOS Cockpit – was es kann (0.42.1)
 
 | Reiter | Inhalt |
 |---|---|
@@ -78,6 +78,8 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile |
 | Software | Entdecken (Arch, Flathub), Installiert, AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), Hardware (Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+
+**0.42.1 (19.12.) – Kleinigkeit aus den Bildern der Probe:** Über dem ersten Eintrag einer Karte (System › Hardware, Kernel, Snapshots, Paketquellen, Aufräumen) stand eine Trennlinie direkt unter dem Kartenrand. `SysItemBlock`/`SysItemRow` zeichnen sie jetzt nur zwischen Einträgen (Repeater und Teile ohne Höhe zählen nicht mit). Die übrigen Bilder der Probe 50472456051 (Start, Zustand, Kernel & Start, Updates, Drucker, Theme dunkel und hell, Software) zeigen die Gestaltung wie gedacht.
 
 **0.42.0 (19.12.) – Durchsicht von Code und Gestaltung umgesetzt** ([APP-PRUEFUNG-2026-12-19.md](berichte/APP-PRUEFUNG-2026-12-19.md); Mike: „alle vorgeschlagenen Punkte umsetzen“).
 *Fehler:* Hinweise an einer Stelle (`core/src/issues.rs`, für Kopfzeile, Startseite und Zustand); nach jedem Eingriff wird auch der Zustand neu gelesen; Kacheln und Kopfzeile können rot werden; „Nicht alles lesbar“ statt „In Ordnung“, wenn sich etwas nicht lesen ließ; einfarbiges Icon am Knopf der Sicherung; „In Ordnung“ oben rechts führt zum ersten Hinweis. Dazu: Die Kachel „Snapshots“ führte zum Reiter Aufräumen statt Snapshots.

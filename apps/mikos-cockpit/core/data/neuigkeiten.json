@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.42.1",
+    "datum": "2026-12-19",
+    "titel": "Kleinigkeit",
+    "punkte": [
+      "Über dem ersten Eintrag einer Karte (etwa unter System › Hardware) steht keine Trennlinie mehr."
+    ]
+  },
+  {
     "version": "0.42.0",
     "datum": "2026-12-19",
     "titel": "Aufgeräumt: einheitlicher, ruhiger, verlässlicher",
