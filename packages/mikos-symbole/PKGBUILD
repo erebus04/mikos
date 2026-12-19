@@ -1,4 +1,6 @@
 # MikOS: das eigene Symbol-Thema (MikOS-Dark, MikOS-Light) und die Mauszeiger (MikOS-Schnee, MikOS-Nacht).
+# Dazu (seit 19.12.2026) drei weitere Icon-Themes mit denselben Zeichen, je als -Dark und -Light: MikOS-Nordlicht,
+# MikOS-Alpengluehen und MikOS-Kontur (branding/symbole/stile.py); ihre Linien sind die von MikOS (Verweise).
 # Ordner, Orte und Geräte im "Papierschnitt", Programme als Eis-Kachel, Dateitypen als Blatt, Leiste und
 # Aktionen als Linie – gezeichnet aus dem Gipfel-Logo. Entsteht beim Bau aus branding/symbole/erzeugen.py und
 # branding/zeiger/erzeugen.py; was MikOS nicht selbst zeichnet, erbt das Thema von Breeze.
@@ -6,7 +8,7 @@
 pkgname=mikos-symbole
 pkgver=1
 pkgrel=1
-pkgdesc="MikOS: eigenes Icon-Theme und Mauszeiger"
+pkgdesc="MikOS: eigene Icon-Themes (MikOS, Nordlicht, Alpenglühen, Kontur) und Mauszeiger"
 arch=('any')
 url="https://github.com/erebus04/mikos"
 # eigene Arbeit; die Buchstaben im Helium-Symbol sind Umrisse aus der Schrift Inter (OFL-1.1)
@@ -44,6 +46,19 @@ check() {
       [[ -s $t/$n/$f.svg ]] || { echo "$n: $f fehlt" >&2; return 1; }
     done
   done
+  # die weiteren Themes: vollständig, die Linien als gültiger Verweis auf die von MikOS
+  for n in MikOS-Nordlicht MikOS-Alpengluehen MikOS-Kontur; do
+    for v in Dark Light; do
+      grep -q "^Name=MikOS-" "$t/$n-$v/index.theme" && grep -qx "FollowsColorScheme=true" "$t/$n-$v/index.theme" \
+        || { echo "index.theme von $n-$v fehlt oder ist unvollständig" >&2; return 1; }
+      [[ -L $t/$n-$v/symbolic && -d $t/$n-$v/symbolic/actions ]] || { echo "$n-$v: die Linien fehlen" >&2; return 1; }
+      for f in scalable/places/folder scalable/places/folder-blue scalable/places/user-trash-full scalable/apps/utilities-terminal \
+               scalable/apps/helium-browser scalable/devices/computer scalable/mimetypes/application-pdf scalable/status/dialog-warning \
+               scalable/emblems/emblem-symbolic-link symbolic/actions/edit-copy; do
+        [[ -s $t/$n-$v/$f.svg ]] || { echo "$n-$v: $f fehlt" >&2; return 1; }
+      done
+    done
+  done
   # jede Datei ist lesbares XML, kein Verweis zeigt ins Leere, kein Symbol braucht eine Schrift oder lädt etwas nach;
   # jede Linie trägt das Stylesheet, das Plasma durch sein Farbschema ersetzt. Keines benutzt Beschneidungspfade,
   # Masken oder Filter: Der SVG-Zeichner von Qt beachtet sie nicht – die Gipfel der Programm-Kacheln standen
@@ -51,7 +66,9 @@ check() {
   python - "$t" <<'PY'
 import os, sys, xml.dom.minidom
 n = 0
-for thema in ("MikOS-Dark/scalable", "MikOS-Dark/symbolic", "MikOS-Light/symbolic"):
+alle = {}
+for thema in ("MikOS-Dark/scalable", "MikOS-Dark/symbolic", "MikOS-Light/symbolic", "MikOS-Nordlicht-Dark/scalable",
+              "MikOS-Alpengluehen-Dark/scalable", "MikOS-Kontur-Dark/scalable", "MikOS-Kontur-Light/scalable"):
     for d, _, files in os.walk(os.path.join(sys.argv[1], thema)):
         for f in files:
             p = os.path.join(d, f)
@@ -64,10 +81,21 @@ for thema in ("MikOS-Dark/scalable", "MikOS-Dark/symbolic", "MikOS-Light/symboli
             for bad in ("<text", "href=", "<image", "<script", "font-family", "clip-path", "<clipPath", "<mask", "<filter"):
                 if bad in text:
                     sys.exit(f"{p}: enthält {bad}")
+            # Kontur folgt dem Farbschema auch in den farbigen Symbolen; Embleme und das Logo sind die von MikOS
+            if "/MikOS-Kontur-" in p and "/emblems/" not in p and not f.startswith(("start-here", "distributor-logo")) \
+                    and 'id="current-color-scheme"' not in text:
+                sys.exit(f"{p}: folgt dem Farbschema nicht")
             if "/symbolic/" in p and ('id="current-color-scheme"' not in text or "ColorScheme-" not in text or "#" in text.split("</defs>")[1]):
                 sys.exit(f"{p}: folgt dem Farbschema nicht")
             n += 1
-print(f"mikos-symbole: {n} Symbole geprüft")
+    if thema.endswith("/scalable"):
+        alle[thema] = {os.path.relpath(os.path.join(d, f), os.path.join(sys.argv[1], thema))
+                       for d, _, files in os.walk(os.path.join(sys.argv[1], thema)) for f in files}
+# jedes weitere Theme kennt dieselben Namen wie MikOS
+for thema, namen in alle.items():
+    if namen != alle["MikOS-Dark/scalable"]:
+        sys.exit(f"{thema}: andere Namen als MikOS-Dark, etwa {sorted(namen ^ alle['MikOS-Dark/scalable'])[:5]}")
+print(f"mikos-symbole: {n} Symbole in {len(alle)} Themes geprüft")
 PY
   # Mauszeiger: gültige Xcursor-Dateien mit allen Größen, die Spitze im Bild, kein Verweis ins Leere
   python - "$t" <<'PY'
@@ -107,6 +135,10 @@ PY
 package() {
   install -d "$pkgdir/usr/share/icons"
   cp -a "$srcdir/thema/MikOS-Dark" "$srcdir/thema/MikOS-Light" "$srcdir/thema/MikOS-Schnee" "$srcdir/thema/MikOS-Nacht" "$pkgdir/usr/share/icons/"
+  local n
+  for n in MikOS-Nordlicht MikOS-Alpengluehen MikOS-Kontur; do
+    cp -a "$srcdir/thema/$n-Dark" "$srcdir/thema/$n-Light" "$pkgdir/usr/share/icons/"
+  done
   find "$pkgdir/usr/share/icons" -type d -exec chmod 755 {} + ; find "$pkgdir/usr/share/icons" -type f -exec chmod 644 {} +
   install -Dm644 "$_root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$_root/docs/SYMBOLE.md" "$pkgdir/usr/share/doc/$pkgname/SYMBOLE.md"

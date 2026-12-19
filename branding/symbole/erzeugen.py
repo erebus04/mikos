@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Erzeugt das Symbol-Thema von MikOS.
 
-    erzeugen.py ZIEL        legt ZIEL/MikOS-Dark und ZIEL/MikOS-Light an
+    erzeugen.py ZIEL        legt ZIEL/MikOS-Dark und ZIEL/MikOS-Light an, dazu je Dark/Light
+                            MikOS-Nordlicht, MikOS-Alpengluehen und MikOS-Kontur (stile.py)
     erzeugen.py --liste     nennt die Symbole und ihre Namen, ohne etwas zu schreiben
     erzeugen.py --abdeckung zeigt, wie viele der Namen von Breeze das Thema selbst mitbringt
 
@@ -28,6 +29,7 @@ from zeichen import TEILE, THEMEN, MEHR, DATEIEN, EMBLEME   # noqa: E402
 import namen as N                                           # noqa: E402
 from ergaenzung import ERGAENZUNG                           # noqa: E402
 from ergaenzung2 import ERGAENZUNG2                         # noqa: E402
+from stile import Nordlicht, Alpengluehen, Kontur            # noqa: E402
 
 # Namen, die die Ergänzung vom 16.12.2026 selbst zeichnet: Die älteren Listen (namen.py, ORDNER, PROGRAMME) geben
 # sie ab, damit jedes Thema sein eigenes Zeichen hat und kein Name doppelt vergeben ist.
@@ -294,9 +296,21 @@ def breeze(liste):
         return [z.strip() for z in f if z.strip()]
 
 
-def farbig():
-    """Die farbigen Symbole: {Ordner/Name.svg: SVG} und {Verweis: Ziel im selben Ordner}."""
+def farbig(stil=None):
+    """Die farbigen Symbole: {Ordner/Name.svg: SVG} und {Verweis: Ziel im selben Ordner}.
+
+    stil: None für MikOS selbst, sonst ein Stil aus stile.py (Nordlicht, Alpenglühen, Kontur). Er zeichnet
+    die Hüllen anders; Zeichen, Namen und Verweise sind dieselben, Embleme bleiben die von MikOS."""
     svg, verweise = {}, {}
+    ordner_ = stil.ordner if stil else ordner
+    flaeche_ = stil.flaeche if stil else flaeche
+    eis_ = stil.app if stil else eis
+    geraet_ = stil.geraet if stil else geraet
+    datei_ = stil.datei if stil else datei
+    meldung_ = stil.meldung if stil else meldung
+    helium_ = (lambda: stil.helium(HE, HE_ZWEI)) if stil else helium
+    # folder-blue: ist die Grundfarbe eines Stils nicht blau, bekommt der Name eine blaue Fassung des Stils
+    blau = getattr(stil, "BLAU", None)
 
     def lege(ordnername, namen, inhalt, neu=False):
         if not neu:
@@ -309,44 +323,47 @@ def farbig():
                 verweise[f"{ordnername}/{n}.svg"] = f"{namen[0]}.svg"
 
     for kennung, namen in ORDNER.items():
-        lege("places", namen, ordner(kennung))
-    lege("places", ["folder-open", "folder-drag-accept", "folder-visiting"], ordner(offen=True))
+        if kennung is None and blau:
+            namen = [n for n in namen if n != "folder-blue"]
+            lege("places", ["folder-blue"], ordner_(None, blau))
+        lege("places", namen, ordner_(kennung))
+    lege("places", ["folder-open", "folder-drag-accept", "folder-visiting"], ordner_(offen=True))
     for farbe, name in FARBNAMEN.items():
-        lege("places", [f"folder-{name}"], ordner(None, farbe))
+        lege("places", [f"folder-{name}"], ordner_(None, farbe))
     # eigene Themen: in der Farbe ihrer Gruppe und in jeder anderen Farbe
     bekannt = {k for k in ORDNER if k}
     for kennung, _, gruppe, _ in THEMEN:
-        lege("places", [f"folder-mikos-{kennung}"], ordner(kennung, gruppe))
+        lege("places", [f"folder-mikos-{kennung}"], ordner_(kennung, gruppe))
         for farbe in FARBEN:
             if farbe != gruppe:
-                lege("places", [f"folder-mikos-{kennung}-{farbe}"], ordner(kennung, farbe))
+                lege("places", [f"folder-mikos-{kennung}-{farbe}"], ordner_(kennung, farbe))
     for kennung in ("snapshot", "software", "home", "downloads") + tuple(sorted(bekannt - {k for k, *_ in THEMEN} - {"home", "downloads"})):
         if f"places/folder-mikos-{kennung}.svg" not in svg:
-            lege("places", [f"folder-mikos-{kennung}"], ordner(kennung))
-    lege("places", ["user-trash", "folder-trash"], flaeche("papierkorb"))
-    lege("places", ["user-trash-full"], flaeche("papierkorb-voll"))
-    lege("devices", ["computer"], flaeche("rechner"))
-    lege("devices", ["drive-harddisk", "drive-harddisk-root", "drive-partition", "drive-multidisk", "drive-multipartition", "drive"], flaeche("laufwerk"))
+            lege("places", [f"folder-mikos-{kennung}"], ordner_(kennung))
+    lege("places", ["user-trash", "folder-trash"], flaeche_("papierkorb"))
+    lege("places", ["user-trash-full"], flaeche_("papierkorb-voll"))
+    lege("devices", ["computer"], flaeche_("rechner"))
+    lege("devices", ["drive-harddisk", "drive-harddisk-root", "drive-partition", "drive-multidisk", "drive-multipartition", "drive"], flaeche_("laufwerk"))
     for kennung, namen in N.GERAETE.items():
-        lege("devices", namen, geraet(kennung))
+        lege("devices", namen, geraet_(kennung))
     for kennung, namen in PROGRAMME.items():
-        lege("apps", namen, eis(kennung))
-    lege("apps", ["helium-browser", "helium"], helium())
+        lege("apps", namen, eis_(kennung))
+    lege("apps", ["helium-browser", "helium"], helium_())
     # Ergänzung vom 16.12.2026: Programme, Geräte, Orte; der Startknopf als Logo von MikOS
     for _, kennung, _, stil, _, namen in ERGAENZUNG:
         if stil == "eis":
-            lege("apps", namen, eis("e-" + kennung), neu=True)
+            lege("apps", namen, eis_("e-" + kennung), neu=True)
         elif stil == "geraet":
-            lege("devices", namen, geraet("e-" + kennung), neu=True)
+            lege("devices", namen, geraet_("e-" + kennung), neu=True)
         elif stil == "ordner":
-            lege("places", namen, ordner("e-" + kennung), neu=True)
+            lege("places", namen, ordner_("e-" + kennung), neu=True)
     with open(os.path.join(HIER, "..", "mikos-logo.svg"), encoding="utf-8") as f:
         lege("places", ["start-here-kde", "start-here-kde-plasma", "start-here", "distributor-logo-mikos"], f.read().strip())
     # Dateitypen: erst die festen Namen aller Arten, dann die Muster über die Namen von Breeze
     vergeben = set()
     arten = {name: (farbe, teile) for name, farbe, teile in DATEIEN}
     for art, (namen, _) in N.TYPEN.items():
-        lege("mimetypes", namen, datei(*arten[art]))
+        lege("mimetypes", namen, datei_(*arten[art]))
         vergeben.update(namen)
     for art, (namen, muster) in N.TYPEN.items():
         for n in breeze("mimetypes-64") if muster else []:
@@ -360,7 +377,7 @@ def farbig():
         lege("emblems", [name] + mehr, emblem(farbe, teile))
     for art, namen in (("info", ["dialog-information", "data-information"]), ("frage", ["dialog-question", "data-question"]), ("fehler", ["dialog-error", "data-error"]),
                        ("warnung", ["dialog-warning", "data-warning"]), ("gut", ["dialog-positive", "data-success"]), ("kennwort", ["dialog-password"])):
-        lege("status", namen, meldung(art))
+        lege("status", namen, meldung_(art))
     return svg, verweise
 
 
@@ -490,6 +507,22 @@ def schreiben(wurzel, inhalte, verweise):
         os.symlink(zielname, voll)
 
 
+def verweis(wurzel, name, ziel):
+    """Ein Ordner des Themes als Verweis auf den eines anderen (relativ, bleibt beim Kopieren gültig)."""
+    pfad = os.path.join(wurzel, name)
+    if os.path.lexists(pfad):
+        os.remove(pfad)
+    os.symlink(ziel, pfad)
+
+
+# Weitere Themes: Ordnername (ohne -Dark/-Light), Name in den Einstellungen, Stil, Beschreibung
+WEITERE = [
+ ("MikOS-Nordlicht", "MikOS-Nordlicht", Nordlicht, "dunkle Flächen, leuchtende Kanten"),
+ ("MikOS-Alpengluehen", "MikOS-Alpenglühen", Alpengluehen, "warm, der Grat als Ordnerkante, runde Programme"),
+ ("MikOS-Kontur", "MikOS-Kontur", Kontur, "Linie, folgt Text- und Akzentfarbe"),
+]
+
+
 def main():
     svg, verweise = farbig()
     teile, lverweise = linien()
@@ -511,18 +544,38 @@ def main():
         print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
         return 2
     ziel = sys.argv[1]
+    # MikOS selbst: die farbigen Symbole einmal (das helle Thema verweist darauf), die Linien je Darstellung
     for thema, hell, erbt, wort in (("MikOS-Dark", False, "breeze-dark,hicolor", "dunkel"), ("MikOS-Light", True, "breeze,hicolor", "hell")):
         wurzel = os.path.join(ziel, thema)
         os.makedirs(wurzel, exist_ok=True)
         if hell:   # die farbigen Symbole sind in beiden Themen dieselben
-            if not os.path.lexists(os.path.join(wurzel, "scalable")):
-                os.symlink("../MikOS-Dark/scalable", os.path.join(wurzel, "scalable"))
+            verweis(wurzel, "scalable", "../MikOS-Dark/scalable")
         else:
             schreiben(os.path.join(wurzel, "scalable"), svg, verweise)
         schreiben(os.path.join(wurzel, "symbolic"), {p: linie(t, hell) for p, t in teile.items()}, lverweise)
         with open(os.path.join(wurzel, "index.theme"), "w", encoding="utf-8") as f:
             f.write(index(thema, erbt, f"MikOS: eigene Symbole ({wort}); der Rest von Breeze"))
-    print(f"{len(svg) + len(teile)} Symbole und {len(verweise) + len(lverweise)} Verweise nach {ziel}")
+    # Weitere Themes (19.12.2026): eigene Hüllen und Farben, die Linien sind die von MikOS (Verweis auf deren Ordner).
+    # Kontur folgt dem Farbschema auch in den farbigen Symbolen; seine Ersatzfarben (für Programme, die das
+    # Farbschema nicht kennen) sind hell und dunkel verschieden – deshalb zeichnet es beide Fassungen selbst.
+    zahl = len(svg)
+    for stamm, anzeige, stil, beschreibung in WEITERE:
+        for hell, endung, erbt, wort in ((False, "Dark", "breeze-dark,hicolor", "dunkel"), (True, "Light", "breeze,hicolor", "hell")):
+            thema = f"{stamm}-{endung}"
+            wurzel = os.path.join(ziel, thema)
+            os.makedirs(wurzel, exist_ok=True)
+            if hell and not getattr(stil, "JE_DARSTELLUNG", False):
+                verweis(wurzel, "scalable", f"../{stamm}-Dark/scalable")
+            else:
+                maler = stil(hell=hell) if getattr(stil, "JE_DARSTELLUNG", False) else stil()
+                bilder, links = farbig(maler)
+                pruefen(bilder, links, teile, lverweise)
+                schreiben(os.path.join(wurzel, "scalable"), bilder, links)
+                zahl += len(bilder)
+            verweis(wurzel, "symbolic", f"../MikOS-{endung}/symbolic")
+            with open(os.path.join(wurzel, "index.theme"), "w", encoding="utf-8") as f:
+                f.write(index(f"{anzeige}-{endung}", erbt, f"MikOS {anzeige.removeprefix('MikOS-')}: {beschreibung} ({wort}); der Rest von Breeze"))
+    print(f"{zahl + len(teile)} Symbole in {2 + 2 * len(WEITERE)} Themes nach {ziel}")
     return 0
 
 

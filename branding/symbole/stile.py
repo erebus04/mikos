@@ -163,6 +163,7 @@ class Alpengluehen:
               "lila": ("#55477E", "#D9CBF2", "#A996D9", "#40336A"), "grau": ("#5A5C6B", "#E8E3DC", "#B9B3AA", "#45475A"),
               "himmel": ("#4D5F94", "#C9DDF6", "#93B4E6", "#33467A")}
     VIOLETT = "#5B3F78"
+    BLAU = "himmel"   # folder-blue: Himmel statt Rosé
 
     @staticmethod
     def grat(dy=0):
@@ -236,8 +237,10 @@ class Alpengluehen:
 class Kontur:
     name, titel = "Kontur", "Linie, folgt Text- und Akzentfarbe des Farbschemas"
     # feste Farben der übrigen Ordnergruppen (Nord); "eis" ist die Akzentfarbe des Farbschemas
-    FEST = {"gruen": "#A3BE8C", "gelb": "#EBCB8B", "rot": "#BF616A", "lila": "#B48EAD", "grau": "#8F9BB0"}
+    FEST = {"gruen": "#A3BE8C", "gelb": "#EBCB8B", "rot": "#BF616A", "lila": "#B48EAD", "grau": "#8F9BB0", "himmel": "#5E81AC"}
     STRICH = 3.2
+    BLAU = "himmel"          # folder-blue bleibt blau, auch wenn die Akzentfarbe eine andere ist
+    JE_DARSTELLUNG = True    # die Ersatzfarben sind hell und dunkel verschieden
 
     def __init__(self, hell=False, akzent=None):
         self.hell, self.akzent = hell, akzent
