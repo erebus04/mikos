@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 18.12.2026, Fassung 0.41.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 19.12.2026, Fassung 0.41.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `system/anmeldung-hintergrund` (Paket `mikos-settings`) und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -702,11 +702,12 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
 
-**18.12.2026 (0.41.0) – Zustand, Ruhezustand, Start-Einstellungen.** Die Seite Zustand liest nur (UDisks, sysfs,
+**19.12.2026 (0.41.0) – Zustand, Ruhezustand, Start-Einstellungen.** Die Seite Zustand liest nur (UDisks, sysfs,
 df, systemctl, journalctl, kuprc). Fünf neue Befehle des Werkzeugs: `pruefung-starten`, `pruefung-timer`,
 `ruhezustand`, `bootmenue-wartezeit`, `bootmenue-snapshots` – alle mit festen Wertebereichen. Der Ruhezustand ändert
 nichts am Start (UEFI-Variable von systemd statt Kernel-Parametern) und ist in der Probe „Installation prüfen“ echt
-durchlaufen: einrichten, einschlafen, in derselben Sitzung aufwachen, entfernen. Siehe den Abschnitt „Zustand,
+durchlaufen (verschlüsselt und unverschlüsselt): einrichten, einschlafen, in derselben Sitzung aufwachen, entfernen –
+in QEMU, mit abgeklemmtem Wachhund der virtuellen Hauptplatine; auf einem echten Rechner noch nicht. Siehe den Abschnitt „Zustand,
 Ruhezustand, Start-Einstellungen“.
 
 **18.12.2026 (0.40.0) – Update-Ampel und Nacharbeiten.** Ein neuer Abruf aus dem Netz (der Stand der Update-Ampel,

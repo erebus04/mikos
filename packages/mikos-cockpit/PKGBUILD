@@ -199,7 +199,7 @@ STUB
   chmod 755 "$srcdir/stubs/busctl" "$srcdir/stubs/systemctl" "$srcdir/stubs/checkupdates" "$srcdir/stubs/flatpak" "$srcdir/stubs/curl" "$srcdir/stubs/sudo" "$srcdir/stubs/systemd-inhibit"
   install -dm755 "$srcdir/home/.config"
   # Sicherung (seit 0.41): Kup ist eingerichtet, hat aber noch nie gesichert
-  printf '[Kup settings]\nBackups enabled=true\nNumber of backup plans=1\n\n[Plan/1]\nDescription=Dokumente\n' > "$srcdir/home/.config/kuprc"
+  printf '[Kup settings]\nBackups enabled=true\nNumber of backups=1\n\n[Plan/1]\nDescription=Dokumente\n' > "$srcdir/home/.config/kuprc"
   # Die Leisten-Datei, wie Plasma sie schreibt: das MikOS-Wallpaper als Hintergrund und eine Leiste
   # unten. Daraus zeichnet die Übersicht ihre Vorschau.
   local before="$srcdir/applets.before"
