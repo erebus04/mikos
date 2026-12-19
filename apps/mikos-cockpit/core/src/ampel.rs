@@ -115,18 +115,6 @@ fn valid_version(version: &str) -> bool {
     !version.is_empty() && version.len() <= 96 && version.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b':' | b'_' | b'+' | b'~' | b'-'))
 }
 
-/// Text zum Anzeigen: ohne Steuerzeichen, Leerraum zusammengezogen, höchstens `max` Zeichen.
-fn tidy(text: &str, max: usize) -> String {
-    let cleaned: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-    let joined = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
-    if joined.chars().count() > max {
-        let mut cut: String = joined.chars().take(max.saturating_sub(1)).collect();
-        cut.push('…');
-        cut
-    } else {
-        joined
-    }
-}
 
 /// Liest den Stand. `None`: nicht lesbar, anderes Format oder ohne brauchbaren Inhalt.
 pub fn parse(text: &str) -> Option<Stand> {
@@ -154,8 +142,8 @@ pub fn parse(text: &str) -> Option<Stand> {
     Some(Stand {
         when: raw.zeit,
         passed,
-        step: tidy(&raw.schritt, 120),
-        error: tidy(&raw.fehler, 400),
+        step: crate::news::tidy(&raw.schritt, 120),
+        error: crate::news::tidy(&raw.fehler, 400),
         run: raw.lauf,
         packages,
         good_when: raw.gut.map_or(0, |g| g.zeit),

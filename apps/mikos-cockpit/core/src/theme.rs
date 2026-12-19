@@ -486,38 +486,27 @@ fn args(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| (*s).to_string()).collect()
 }
 
-/// Führt einen Befehl aus; `None` bei Erfolg, sonst der Grund in einem Halbsatz.
-fn run_ok(runner: &mut dyn Runner, program: &str, list: &[&str]) -> Option<String> {
-    match runner.run(program, &args(list)) {
-        Err(e) => Some(e),
-        Ok(out) if out.code != 0 => {
-            let line = out.text.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("");
-            Some(if line.is_empty() { format!("„{program}“ meldet den Rückgabewert {}", out.code) } else { line.to_string() })
-        }
-        Ok(_) => None,
-    }
-}
 
 /// Setzt eine einzelne Einstellung auf dem Weg, den Plasma dafür vorsieht.
 pub(crate) fn apply_component(runner: &mut dyn Runner, env: &Env, id: &str, value: &str) -> Option<String> {
     let kwrite = |runner: &mut dyn Runner, file: &str, group: &str, key: &str, value: &str| {
-        run_ok(runner, "kwriteconfig6", &["--file", file, "--group", group, "--key", key, value])
+        crate::run::run_ok(runner, "kwriteconfig6", &["--file", file, "--group", group, "--key", key, value])
     };
     match id {
         // Nur der Name: Die Bestandteile folgen einzeln. Das Design selbst anzuwenden, würde sie überschreiben.
         "look-and-feel" => kwrite(runner, "kdeglobals", "KDE", "LookAndFeelPackage", value),
-        "color-scheme" => run_ok(runner, "plasma-apply-colorscheme", &[value]),
-        "plasma-theme" => run_ok(runner, "plasma-apply-desktoptheme", &[value]),
-        "cursor" => run_ok(runner, "plasma-apply-cursortheme", &[value]),
+        "color-scheme" => crate::run::run_ok(runner, "plasma-apply-colorscheme", &[value]),
+        "plasma-theme" => crate::run::run_ok(runner, "plasma-apply-desktoptheme", &[value]),
+        "cursor" => crate::run::run_ok(runner, "plasma-apply-cursortheme", &[value]),
         // Plasmas Hilfsprogramm stellt auch laufende Programme um; ohne es bleibt der Eintrag in der Datei.
         "icons" => match &env.change_icons {
-            Some(tool) => run_ok(runner, &tool.to_string_lossy(), &[value]),
+            Some(tool) => crate::run::run_ok(runner, &tool.to_string_lossy(), &[value]),
             None => kwrite(runner, "kdeglobals", "Icons", "Theme", value),
         },
         "widget-style" => kwrite(runner, "kdeglobals", "KDE", "widgetStyle", value),
         "gtk-theme" => {
             // Der Dienst von KDE stellt GTK 3 und 4 gemeinsam um; ohne ihn bleibt die Datei für GTK 3.
-            let via_service = run_ok(runner, "busctl", &["--user", "call", "org.kde.GtkConfig", "/GtkConfig", "org.kde.GtkConfig",
+            let via_service = crate::run::run_ok(runner, "busctl", &["--user", "call", "org.kde.GtkConfig", "/GtkConfig", "org.kde.GtkConfig",
                                                          "setGtkTheme", "s", value]);
             via_service.and_then(|_| kwrite(runner, "gtk-3.0/settings.ini", "Settings", "gtk-theme-name", value))
         }
@@ -576,14 +565,14 @@ pub fn apply(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, id
                 return (false, "In den MikOS-Vorgaben steht kein Befehl für das Theme.".to_string());
             };
             let rest: Vec<&str> = words.collect();
-            match run_ok(runner, program, &rest) {
+            match crate::run::run_ok(runner, program, &rest) {
                 None => (true, format!("Das Theme von MikOS ist wiederhergestellt. {RESTART_HINT}")),
                 Some(why) => (false, format!("Das Theme von MikOS ließ sich nicht wiederherstellen: {why}")),
             }
         }
         "global" => {
             let laf = id.strip_prefix("global:").unwrap_or_default();
-            match run_ok(runner, "plasma-apply-lookandfeel", &["--apply", laf]) {
+            match crate::run::run_ok(runner, "plasma-apply-lookandfeel", &["--apply", laf]) {
                 None => (true, format!("Das Globale Design „{name}“ ist angewendet. {RESTART_HINT}")),
                 Some(why) => (false, format!("Das Globale Design „{name}“ ließ sich nicht anwenden: {why}")),
             }

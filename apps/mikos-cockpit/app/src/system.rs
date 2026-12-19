@@ -508,35 +508,18 @@ impl qobject::SystemInfo {
 
     /// Ein Modul der Systemeinstellungen öffnen (feste Auswahl).
     pub fn open_settings(&self, which: &QString) -> bool {
-        let module = match which.to_string().as_str() {
-            "sicherung" => "kcm_kup",
-            "energie" => "kcm_powerdevilprofilesconfig",
-            _ => return false,
-        };
-        for program in ["kcmshell6", "systemsettings"] {
-            if let Ok(mut child) = std::process::Command::new(program).arg(module).stdin(std::process::Stdio::null()).spawn() {
-                // auf das Ende warten, damit kein Zombie zurückbleibt – ohne das Fenster aufzuhalten
-                std::thread::spawn(move || drop(child.wait()));
-                return true;
-            }
+        match which.to_string().as_str() {
+            "sicherung" => crate::open::settings_module("kcm_kup"),
+            "energie" => crate::open::settings_module("kcm_powerdevilprofilesconfig"),
+            _ => false,
         }
-        false
     }
 
     /// Das Werkzeug zum Zurückgehen öffnen. Es öffnet selbst ein Konsolenfenster, zeigt die
     /// Snapshots, fragt nach und verlangt dort das Passwort – MikOS Cockpit übergibt ihm nichts.
     pub fn open_restore(&self) -> bool {
         const TOOL: &str = "/usr/bin/limine-snapper-restore";
-        if !std::path::Path::new(TOOL).is_file() {
-            return false;
-        }
-        match std::process::Command::new(TOOL).stdin(std::process::Stdio::null()).spawn() {
-            Ok(mut child) => {
-                std::thread::spawn(move || drop(child.wait()));
-                true
-            }
-            Err(_) => false,
-        }
+        std::path::Path::new(TOOL).is_file() && crate::open::detached(TOOL, &[])
     }
 
     /// Der Satz zu einer Liste offener Firmware-Updates.

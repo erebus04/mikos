@@ -60,12 +60,7 @@ pub mod qobject {
         #[qinvokable]
         fn undo(self: Pin<&mut Self>);
 
-        /// Was einem Profil hier fehlt und welche Pakete es mitbringen, als JSON.
-        #[qinvokable]
-        #[cxx_name = "missingJson"]
-        fn missing_json(self: &Profiles, id: &QString) -> QString;
-
-        /// Wie `missingJson`, aber im Hintergrund (die Suche in der Dateiliste der Paketquellen kann
+        /// Was einem Profil hier fehlt und welche Pakete es mitbringen, als JSON – im Hintergrund (die Suche in der Dateiliste der Paketquellen kann
         /// einige Sekunden dauern). Das Ergebnis steht danach in `missingResult`.
         #[qinvokable]
         #[cxx_name = "lookUpMissing"]
@@ -229,14 +224,6 @@ impl qobject::Profiles {
                 }
             });
         });
-    }
-
-    /// Was einem Profil fehlt, als JSON.
-    pub fn missing_json(&self, id: &QString) -> QString {
-        let env = Env::from_system();
-        let missing = profile::components(&env, &id.to_string())
-            .map(|c| packages::missing(&mut SystemRunner, &env, &c)).unwrap_or_default();
-        QString::from(&missing.to_json())
     }
 
     /// Die fehlenden Pakete eines Profils installieren (im Hintergrund).

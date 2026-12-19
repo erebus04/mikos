@@ -161,11 +161,6 @@ pub struct Health {
     pub notes: Vec<String>,
 }
 
-fn tidy(text: &str, max: usize) -> String {
-    let cleaned: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-    let joined = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
-    joined.chars().take(max).collect()
-}
 
 // ---------------------------------------------------------------------------------------------- Platten
 
@@ -272,7 +267,7 @@ fn disk_from(object: &Object, attributes: Option<&str>) -> Option<Disk> {
     if size == 0 || get(drive, "Optical") == "true" {
         return None;
     }
-    let model = tidy(&get(drive, "Model"), 60);
+    let model = crate::news::tidy(&get(drive, "Model"), 60);
     let mut disk = Disk { name: if model.is_empty() { "Laufwerk".into() } else { model }, size, level: "unknown".into(), ..Disk::default() };
     if let Some(nvme) = object.get("org.freedesktop.UDisks2.NVMe.Controller") {
         disk.kind = "nvme".into();
@@ -390,7 +385,7 @@ fn read_filesystems(places: &Places) -> Vec<Filesystem> {
         if uuid.len() != 36 || !uuid.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
             continue;
         }
-        let label = std::fs::read_to_string(entry.path().join("label")).map(|t| tidy(&t, 40)).unwrap_or_default();
+        let label = std::fs::read_to_string(entry.path().join("label")).map(|t| crate::news::tidy(&t, 40)).unwrap_or_default();
         let mut totals: BTreeMap<String, u64> = BTreeMap::new();
         let mut devices = 0;
         if let Ok(devs) = std::fs::read_dir(entry.path().join("devinfo")) {
@@ -461,7 +456,7 @@ pub fn parse_scrub_journal(text: &str) -> (u64, String, String) {
     for line in text.lines().rev() {
         let Some((stamp, rest)) = line.trim().split_once(' ') else { continue };
         let Some(position) = rest.find("Error summary:") else { continue };
-        let summary = tidy(&rest[position + "Error summary:".len()..], 120);
+        let summary = crate::news::tidy(&rest[position + "Error summary:".len()..], 120);
         let when = stamp.split('.').next().and_then(|s| s.parse().ok()).unwrap_or(0);
         let result = if summary == "no errors found" { "ok" } else { "errors" };
         return (when, result.to_string(), summary);
@@ -557,7 +552,7 @@ pub fn parse_failed(text: &str, user: bool) -> Vec<Failed> {
         .into_iter()
         .filter(|u| !u.unit.is_empty() && u.unit.len() <= 160 && u.unit.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'@' | b':' | b'\\')))
         .take(MAX_FAILED)
-        .map(|u| Failed { description: tidy(&u.description, 120), unit: u.unit, user })
+        .map(|u| Failed { description: crate::news::tidy(&u.description, 120), unit: u.unit, user })
         .collect()
 }
 

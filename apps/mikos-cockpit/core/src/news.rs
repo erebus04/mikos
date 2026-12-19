@@ -67,7 +67,7 @@ pub fn compare(a: &str, b: &str) -> Ordering {
 }
 
 /// Text zum Anzeigen: ohne Steuerzeichen, Leerraum zusammengezogen, höchstens `max` Zeichen.
-fn tidy(text: &str, max: usize) -> String {
+pub(crate) fn tidy(text: &str, max: usize) -> String {
     let cleaned: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     let joined = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
     if joined.chars().count() > max {

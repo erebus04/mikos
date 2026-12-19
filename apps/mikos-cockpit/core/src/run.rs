@@ -239,6 +239,21 @@ fn run_lines(program: &str, args: &[String], on_line: &mut dyn FnMut(&str)) -> R
     }
 }
 
+/// Führt einen Befehl aus; `None` bei Erfolg, sonst der Grund in einem Halbsatz: die letzte Zeile der Ausgabe (dort
+/// steht bei den meisten Programmen der Fehler), ohne Ausgabe der Rückgabewert. Für Layout und Theme (seit 0.42 an
+/// einer Stelle).
+pub fn run_ok(runner: &mut dyn Runner, program: &str, list: &[&str]) -> Option<String> {
+    let args: Vec<String> = list.iter().map(|s| (*s).to_string()).collect();
+    match runner.run(program, &args) {
+        Err(e) => Some(e),
+        Ok(out) if out.code != 0 => {
+            let line = out.text.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("");
+            Some(if line.is_empty() { format!("„{program}“ meldet den Rückgabewert {}", out.code) } else { line.to_string() })
+        }
+        Ok(_) => None,
+    }
+}
+
 /// Entfernt Farb-Steuerzeichen (ESC [ … Buchstabe) aus einer Ausgabe.
 pub fn strip_ansi(text: &str) -> String {
     let mut out = String::with_capacity(text.len());

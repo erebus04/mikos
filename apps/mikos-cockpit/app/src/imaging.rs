@@ -1,5 +1,8 @@
 //! Bildverarbeitung über Qt (cpp/imaging.cpp): Größe lesen, zuschneiden, speichern. Qt liest alle
 //! Formate, die auch die Vorschau in der Oberfläche anzeigen kann.
+// Die Aufrufe aus QML und C++ übergeben ihre Angaben einzeln (so ruft die Seite sie); eine Struktur ginge an dieser
+// Schnittstelle nur über JSON. Deshalb hier ohne die Grenze von clippy für die Zahl der Argumente.
+#![allow(clippy::too_many_arguments)]
 
 use std::path::{Path, PathBuf};
 

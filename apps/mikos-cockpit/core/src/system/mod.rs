@@ -490,17 +490,7 @@ pub fn valid_flatpak_id(id: &str) -> bool {
 /// Liest den ganzen Stand.
 pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     let mut notes = Vec::new();
-    let installed = match runner.run("pacman", &["-Q".to_string()]) {
-        Ok(out) if out.code == 0 => parse_installed(&out.text),
-        Ok(out) => {
-            notes.push(format!("Die Paketdatenbank ließ sich nicht lesen: {}", first_line(&out.text)));
-            BTreeMap::new()
-        }
-        Err(e) => {
-            notes.push(format!("Die Paketdatenbank ließ sich nicht lesen: {e}"));
-            BTreeMap::new()
-        }
-    };
+    let installed = read_installed(runner, &mut notes);
     let mut kernels = read_kernels(places, &installed);
     let conf = std::fs::read_to_string(places.at("/etc/pacman.conf")).unwrap_or_default();
     kernels.liquorix_source = conf.lines().any(|l| l.trim() == "[liquorix]");
@@ -602,6 +592,22 @@ fn offers(state: &mut State) {
         .filter(|k| !k.is_empty())
         .map(str::to_string)
         .collect();
+}
+
+/// Die installierten Pakete (`pacman -Q`: Name → Fassung). Ließ sich die Paketdatenbank nicht lesen, steht der Grund in
+/// `notes`, und die Liste ist leer. Für System, Drucker und Vela (seit 0.42 an einer Stelle).
+pub(crate) fn read_installed(runner: &mut dyn Runner, notes: &mut Vec<String>) -> BTreeMap<String, String> {
+    match runner.run("pacman", &["-Q".to_string()]) {
+        Ok(out) if out.code == 0 => parse_installed(&out.text),
+        Ok(out) => {
+            notes.push(format!("Die Paketdatenbank ließ sich nicht lesen: {}", first_line(&out.text)));
+            BTreeMap::new()
+        }
+        Err(e) => {
+            notes.push(format!("Die Paketdatenbank ließ sich nicht lesen: {e}"));
+            BTreeMap::new()
+        }
+    }
 }
 
 /// `pacman -Q`: Paketname → Fassung.

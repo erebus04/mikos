@@ -8,6 +8,7 @@ fn main() {
         // Dieselbe Kennung wie mikos_cockpit_core::APP_ID; QML importiert sie unter diesem Namen.
         QmlModule::new("io.github.erebus04.mikoscockpit").qml_files([
             "qml/Main.qml",
+            "qml/SelfTest.qml",
             "qml/Card.qml",
             "qml/SectionHeading.qml",
             "qml/SysMore.qml",

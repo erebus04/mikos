@@ -603,7 +603,7 @@ pub(crate) fn put_files(runner: &mut dyn Runner, env: &Env, files: &[(&str, Vec<
         }
         Ok(_) => {}
     }
-    if let Some(why) = run_ok(runner, "systemctl", &["--user", "stop", PLASMASHELL_SERVICE]) {
+    if let Some(why) = crate::run::run_ok(runner, "systemctl", &["--user", "stop", PLASMASHELL_SERVICE]) {
         return Err(PutError::Unchanged(format!("Die Arbeitsfläche ließ sich nicht anhalten ({why}). Nichts geändert.")));
     }
     let mut copy_error = None;
@@ -614,7 +614,7 @@ pub(crate) fn put_files(runner: &mut dyn Runner, env: &Env, files: &[(&str, Vec<
         }
     }
     // Die Arbeitsfläche in jedem Fall wieder starten.
-    let start_error = run_ok(runner, "systemctl", &["--user", "start", PLASMASHELL_SERVICE]);
+    let start_error = crate::run::run_ok(runner, "systemctl", &["--user", "start", PLASMASHELL_SERVICE]);
     match copy_error {
         Some(why) => Err(PutError::Failed(format!("Die Dateien der Leisten ließen sich nicht zurückschreiben ({why})."))),
         None => Ok(start_error),
@@ -667,14 +667,6 @@ pub(crate) fn desktops(doc: &IniDoc) -> Vec<Desktop> {
         .collect()
 }
 
-/// Führt einen Befehl aus; `None` bei Erfolg, sonst der Grund.
-fn run_ok(runner: &mut dyn Runner, program: &str, list: &[&str]) -> Option<String> {
-    match runner.run(program, &args(list)) {
-        Err(e) => Some(e),
-        Ok(out) if out.code != 0 => Some(if out.text.trim().is_empty() { format!("Rückgabewert {}", out.code) } else { first_line(&out.text).to_string() }),
-        Ok(_) => None,
-    }
-}
 
 #[cfg(test)]
 mod tests {

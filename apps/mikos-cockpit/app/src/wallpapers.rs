@@ -1,6 +1,9 @@
 //! Wallpaper-Seite: die Verbindung zur Oberfläche. Die Auswahl und das Setzen stehen in
 //! `mikos_cockpit_core::wallpaper`, das Zuschneiden in `imaging`. Zuschneiden und Setzen laufen
 //! in einem eigenen Thread, damit das Fenster dabei bedienbar bleibt.
+// Die Aufrufe aus QML und C++ übergeben ihre Angaben einzeln (so ruft die Seite sie); eine Struktur ginge an dieser
+// Schnittstelle nur über JSON. Deshalb hier ohne die Grenze von clippy für die Zahl der Argumente.
+#![allow(clippy::too_many_arguments)]
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -402,16 +405,7 @@ impl qobject::Wallpapers {
 
     /// Das Modul „Anmeldebildschirm“ öffnen: als eigenes Fenster (kcmshell6), sonst in den Systemeinstellungen.
     pub fn open_login_settings(&self) -> bool {
-        for program in ["kcmshell6", "systemsettings"] {
-            if let Ok(mut child) = std::process::Command::new(program).arg(login::SETTINGS_MODULE).stdin(std::process::Stdio::null()).spawn() {
-                // auf das Ende warten, damit kein Zombie zurückbleibt – ohne das Fenster aufzuhalten
-                std::thread::spawn(move || {
-                    let _ = child.wait();
-                });
-                return true;
-            }
-        }
-        false
+        crate::open::settings_module(login::SETTINGS_MODULE)
     }
 
     /// Hintergrund des Anmeldebildschirms zurücksetzen (im Hintergrund).

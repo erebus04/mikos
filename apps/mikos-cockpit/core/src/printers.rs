@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::run::Runner;
-use crate::system::{first_line, parse_installed, read_trimmed, Package, Places, Plan, Tools, SNAPSHOT_NOTE};
+use crate::system::{first_line, read_trimmed, Package, Places, Plan, Tools, SNAPSHOT_NOTE};
 
 /// Die Grundausstattung zum Drucken (gehört zu mikos-desktop): Paket und wofür es da ist.
 /// Dieselbe Liste steht im Werkzeug (`helper/system-aendern`, PRINT_PACKAGES).
@@ -155,17 +155,7 @@ pub struct State {
 /// Liest den ganzen Stand. Die Suche im Netz dauert ein paar Sekunden.
 pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     let mut notes = Vec::new();
-    let installed = match runner.run("pacman", &["-Q".to_string()]) {
-        Ok(out) if out.code == 0 => parse_installed(&out.text),
-        Ok(out) => {
-            notes.push(format!("Die Paketdatenbank ließ sich nicht lesen: {}", first_line(&out.text)));
-            BTreeMap::new()
-        }
-        Err(e) => {
-            notes.push(format!("Die Paketdatenbank ließ sich nicht lesen: {e}"));
-            BTreeMap::new()
-        }
-    };
+    let installed = crate::system::read_installed(runner, &mut notes);
     let base = read_base(runner, places, &installed, &mut notes);
     let cups = installed.contains_key("cups");
     let mut state = State {
@@ -903,6 +893,7 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::system::parse_installed;
     use crate::run::Output;
     use std::path::PathBuf;
 

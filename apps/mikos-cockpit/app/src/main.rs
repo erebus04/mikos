@@ -17,6 +17,7 @@ mod crash;
 mod imaging;
 mod installer;
 mod instance;
+mod open;
 mod layouts;
 mod printers;
 mod profiles;
@@ -39,8 +40,9 @@ const HELP: &str = "MikOS Cockpit – Aussehen, Software und System von MikOS ve
 Aufruf: mikos-cockpit [Option]
 
   (ohne Option)   Oberfläche öffnen
-  --print         Übersicht als Text ausgeben
-  --report        Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht)
+  --uebersicht    Übersicht als Text ausgeben (früher --print; geht weiter)
+  --bericht       Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht;
+                  früher --report; geht weiter)
   --system        Kernel, Hardware und Treiber, Aufräumen, Stand der Updates ausgeben (nur lesend)
   --zustand       Platten, Dateisystem, Platz, gescheiterte Dienste, Sicherung, Ruhezustand ausgeben (nur lesend)
   --hardware-fehlt
@@ -337,7 +339,7 @@ fn main() {
     if let Some(pos) = args.iter().position(|a| a == "--darstellung") {
         std::process::exit(darstellung(args.get(pos + 1)));
     }
-    if has("--print") {
+    if has("--uebersicht") || has("--print") {
         let env = Env::from_system();
         let overview = Overview::read(&env);
         print!("{}\n{}", overview.to_text(), Desk::read(&env, &overview).to_text());
@@ -443,7 +445,7 @@ fn main() {
         None
     };
 
-    if has("--report") {
+    if has("--bericht") || has("--report") {
         print!("{}", report::diagnosis(&Env::from_system(), &Session::from_system()));
         return;
     }

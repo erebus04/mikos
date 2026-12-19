@@ -361,14 +361,6 @@ fn forge_source(kind: &str, rest: &str, default_host: &str) -> Result<Source, St
     Ok(Source { kind: kind.into(), host, owner: parts.join("/"), repo: repo.into(), ..Source::default() })
 }
 
-/// Wie früher: nur GitHub, als Paar. (Für Aufrufer, die ausdrücklich ein GitHub-Projekt meinen.)
-pub fn parse_project(input: &str) -> Result<(String, String), String> {
-    match parse_source(input)? {
-        s if s.kind.is_empty() => Ok((s.owner, s.repo)),
-        _ => Err("Das ist kein GitHub-Projekt.".into()),
-    }
-}
-
 /// Die eingebettete Update-Angabe eines AppImage deuten. `Ok(None)`: keine Angabe.
 /// `Err`: eine Angabe, die MikOS Cockpit (noch) nicht abfragen kann – der Text sagt, welche.
 pub fn parse_update_info(info: &str) -> Result<Option<Source>, String> {
@@ -992,11 +984,8 @@ pub fn find(paths: &Paths, id: &str) -> Result<Entry, String> {
 fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     let dir = path.parent().ok_or("kein Ordner")?;
     fs::create_dir_all(dir).map_err(|e| format!("{} lässt sich nicht anlegen: {e}", dir.display()))?;
-    let tmp = dir.join(format!(".{}.neu", path.file_name().unwrap_or_default().to_string_lossy()));
-    fs::write(&tmp, text).and_then(|_| fs::rename(&tmp, path)).map_err(|e| {
-        let _ = fs::remove_file(&tmp);
-        format!("{} lässt sich nicht schreiben: {e}", path.display())
-    })
+    // dieselbe Art zu schreiben wie überall (crate::store): Zwischendatei, auf die Platte gebracht, dann umbenannt
+    crate::store::write_atomic(path, text.as_bytes()).map_err(|e| format!("{} lässt sich nicht schreiben: {e}", path.display()))
 }
 
 fn save(paths: &Paths, e: &Entry) -> Result<(), String> {
@@ -2174,10 +2163,8 @@ mod tests {
     #[test]
     fn projekt_und_eingebettete_quelle() {
         for ok in ["https://github.com/localsend/localsend", "github.com/localsend/localsend/releases/tag/v1", "github:localsend/localsend", " localsend/localsend.git ", "https://github.com/localsend/localsend?tab=readme#x"] {
-            assert_eq!(parse_project(ok).unwrap(), ("localsend".to_string(), "localsend".to_string()), "{ok}");
-        }
-        for bad in ["", "localsend", "https://gitlab.com/a/b", "a/b c", "-a/b", "a/..", "a/b;rm", "https://github.com/a"] {
-            assert!(parse_project(bad).is_err(), "{bad}");
+            let source = parse_source(ok).unwrap();
+            assert_eq!((source.kind.as_str(), source.owner.as_str(), source.repo.as_str()), ("github", "localsend", "localsend"), "{ok}");
         }
         for bad in ["", "localsend", "a/b c", "-a/b", "a/..", "a/b;rm", "https://github.com/a", "ftp://x.org/a.AppImage", "http://example.org/a.AppImage"] {
             assert!(parse_source(bad).is_err(), "{bad}");

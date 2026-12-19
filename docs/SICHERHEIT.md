@@ -576,7 +576,7 @@ eigene Themes, Profile und Layouts unter `~/.local/share/mikos-cockpit`, AppImag
   Umgestellt wird nur nach „Übernehmen“, nur für Einstellungen, die noch auf der alten Vorgabe
   stehen, und über dieselben Werkzeuge wie auf der Theme-Seite; die neuen Werte stammen aus der
   Vorgaben-Datei des Pakets `mikos-settings`, nicht aus der gemerkten Datei.
-- Der Bericht für die Fehlersuche (`--report`, „Bericht kopieren“) enthält keine Pfade aus dem
+- Der Bericht für die Fehlersuche (`--bericht`, „Bericht kopieren“) enthält keine Pfade aus dem
   Benutzerordner.
 
 **Als root** schreiben nur die Werkzeuge, und nur an festen Orten: was `pacman` und `flatpak`

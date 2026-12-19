@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::run::Runner;
-use crate::system::{first_line, parse_installed, read_trimmed, Places, Plan, Tools, SNAPSHOT_NOTE};
+use crate::system::{first_line, read_trimmed, Places, Plan, Tools, SNAPSHOT_NOTE};
 
 /// Das Paket in der MikOS-Paketquelle.
 pub const PACKAGE: &str = "mikos-vela";
@@ -114,17 +114,7 @@ pub struct State {
 /// Liest den ganzen Stand. `session` ist XDG_CURRENT_DESKTOP der App.
 pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools, session: &str) -> State {
     let mut notes = Vec::new();
-    let installed = match runner.run("pacman", &["-Q".to_string()]) {
-        Ok(out) if out.code == 0 => parse_installed(&out.text),
-        Ok(out) => {
-            notes.push(format!("Die Paketdatenbank ließ sich nicht lesen: {}", first_line(&out.text)));
-            BTreeMap::new()
-        }
-        Err(e) => {
-            notes.push(format!("Die Paketdatenbank ließ sich nicht lesen: {e}"));
-            BTreeMap::new()
-        }
-    };
+    let installed = crate::system::read_installed(runner, &mut notes);
     let mut state = State {
         installed: installed.get(PACKAGE).cloned().unwrap_or_default(),
         session: session.to_string(),

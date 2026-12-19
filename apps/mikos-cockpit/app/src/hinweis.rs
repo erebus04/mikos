@@ -103,11 +103,8 @@ impl qobject::Hinweis {
 
     pub fn open(&self) {
         // dieselbe Programmdatei, als eigenes Programm – der Hinweis läuft unabhängig davon weiter
+        // ist schon ein Fenster offen, gibt dieser Start die Seite nur weiter (crate::instance)
         let exe = std::env::current_exe().unwrap_or_else(|_| "/usr/bin/mikos-cockpit".into());
-        match std::process::Command::new(exe).args(["--seite", "system/updates"]).spawn() {
-            // auf das Ende warten, sonst bliebe nach dem Schließen ein toter Eintrag in der Prozessliste
-            Ok(mut child) => drop(std::thread::spawn(move || drop(child.wait()))),
-            Err(e) => trace(&format!("Hinweis: MikOS Cockpit ließ sich nicht starten: {e}")),
-        }
+        crate::open::detached(&exe.to_string_lossy(), &["--seite", "system/updates"]);
     }
 }

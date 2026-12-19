@@ -183,16 +183,7 @@ impl qobject::PrinterInfo {
 
     /// Die Druckereinstellungen öffnen: als eigenes Fenster (kcmshell6), sonst in den Systemeinstellungen.
     pub fn open_settings(&self) -> bool {
-        for (program, args) in [("kcmshell6", ["kcm_printer_manager"]), ("systemsettings", ["kcm_printer_manager"])] {
-            if let Ok(mut child) = std::process::Command::new(program).args(args).stdin(std::process::Stdio::null()).spawn() {
-                // auf das Ende warten, damit kein Zombie zurückbleibt – ohne das Fenster aufzuhalten
-                std::thread::spawn(move || {
-                    let _ = child.wait();
-                });
-                return true;
-            }
-        }
-        false
+        crate::open::settings_module("kcm_printer_manager")
     }
 
     /// Die Meldung schließen.

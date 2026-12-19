@@ -266,13 +266,13 @@ JSON
   # Was die Übersicht aus diesen Dateien liest, steht auch in der Textausgabe.
   local printed
   printed=$(HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
-            MIKOS_COCKPIT_DEFAULTS="$_root/branding/defaults.conf" "$app" --print)
+            MIKOS_COCKPIT_DEFAULTS="$_root/branding/defaults.conf" "$app" --uebersicht)
   grep -qxF 'Wallpaper: 3840x2160' <<< "$printed" && grep -qxF 'Layout:    MikOS-Standard (Leiste unten, schwebend)' <<< "$printed" \
     && grep -qxF 'Theme:     Eigene Zusammenstellung' <<< "$printed" \
     || { echo "$printed"; echo "mikos-cockpit: Die Übersicht erkennt Wallpaper, Leisten oder Theme nicht wie erwartet." >&2; return 1; }
   # Der Bericht für die Fehlersuche: Fassung, Sitzung (im Bau keine), die erkannte Leiste – und kein Pfad aus dem Benutzerordner.
   printed=$(HOME="$srcdir/home" XDG_DATA_HOME="$srcdir/home/.local/share" XDG_CONFIG_HOME="$srcdir/home/.config" \
-            XDG_CURRENT_DESKTOP= MIKOS_COCKPIT_DEFAULTS="$_root/branding/defaults.conf" "$app" --report)
+            XDG_CURRENT_DESKTOP= MIKOS_COCKPIT_DEFAULTS="$_root/branding/defaults.conf" "$app" --bericht)
   grep -q '^MikOS Cockpit [0-9]' <<< "$printed" && grep -q 'keine Plasma-Sitzung$' <<< "$printed" \
     && grep -qxF 'Leisten:   bottom · volle Breite · Höhe 44 · schwebend · Ausblenden: none · Inhalt 2/0/2' <<< "$printed" \
     && ! grep -qF "$srcdir" <<< "$printed" \
