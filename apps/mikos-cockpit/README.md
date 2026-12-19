@@ -10,10 +10,10 @@ heißen `mikos-cockpit`. Geschrieben in Rust, die Oberfläche mit Kirigami (QML)
 
 | Reiter | Unterseiten | Inhalt |
 |---|---|---|
-| **Start** | – | Überblick in sechs Kacheln (System, Updates, Firmware, Snapshots, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Liste „Einrichten“ |
+| **Start** | – | Überblick in acht Kacheln (System, Zustand, Updates, Firmware, Snapshots, Sicherung, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Liste „Einrichten“ |
 | **Aussehen** | Mein Desktop, Wallpaper, Layout, Theme, Profile | Vorschau des Desktops und Vergleich mit den MikOS-Vorgaben; Wallpaper je Bildschirm, Sperrbildschirm, Diashow, Hintergrund des Anmeldebildschirms (Plasma Login Manager); Leisten-Layouts; hell/dunkel, Akzentfarbe, eigene Themes; der ganze Desktop als Profil |
 | **Software** | Entdecken, Installiert, AppImages | Apps von Arch Linux, MikOS und Flathub suchen, installieren, entfernen; AppImages aufnehmen, mit Quelle für Updates |
-| **System** | Kernel & Start, Hardware, Updates, Paketquellen, Snapshots, Aufräumen | Kernel und Bootmenü; Treiber, Energie und Akku; Updates für Pakete, Flatpak und Firmware – mit „Was ist neu“ (was ein Update bringt, Meldungen von Arch Linux, Verlauf mit dem Snapshot davor); zusätzliche Paketquellen; Snapshots ansehen, anlegen, zurückgehen; verwaiste Pakete und Zwischenspeicher |
+| **System** | Zustand, Kernel & Start, Hardware, Updates, Paketquellen, Snapshots, Aufräumen | Zustand von Platten, Dateisystem, Platz und Diensten, Stand der Sicherung; Kernel und Bootmenü (Wartezeit, Snapshots im Menü, Neustart ins UEFI); Treiber, Energie und Akku, Ruhezustand; Updates für Pakete, Flatpak und Firmware – mit Update-Ampel (hat der Stand der Paketquellen die Start-Probe bestanden?), „Was ist neu“ (was ein Update bringt, Meldungen von Arch Linux, Verlauf mit dem Snapshot davor) und den Nacharbeiten danach (Neustart, Dienste, abgelegte Einstellungsdateien); zusätzliche Paketquellen; Snapshots ansehen, anlegen, zurückgehen; verwaiste Pakete und Zwischenspeicher |
 | **Drucker** | – | Druckdienst, eingerichtete und gefundene Drucker; Einrichten ohne Treiber, Testseite |
 | **Vela** | – | die zweite Desktop-Umgebung Vela installieren und entfernen, mit Prüfung der Voraussetzungen |
 | **Info** | – | Fassung, Lizenz, Bericht für die Fehlersuche |
