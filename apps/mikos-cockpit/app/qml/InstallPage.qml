@@ -605,7 +605,8 @@ Kirigami.ScrollablePage {
                     }
                 }
 
-                // was MikOS ausmacht
+                // was MikOS ausmacht. Feste Farben mit Absicht: Der Text steht auf dem (dunklen) Wallpaper, nicht auf
+                // der Fläche des Farbschemas – hell auf dunkel bleibt er in jeder Darstellung lesbar.
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignTop

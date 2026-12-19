@@ -253,11 +253,10 @@ Kirigami.ScrollablePage {
             }
         }
 
-        Kirigami.Heading {
-            Layout.fillWidth: true
+        SectionHeading {
             Layout.topMargin: Kirigami.Units.largeSpacing
-            level: 3
             text: "Eigene Layouts"
+            iconName: "document-save"
         }
         QQC2.Label {
             Layout.fillWidth: true

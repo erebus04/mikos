@@ -175,50 +175,45 @@ Kirigami.ScrollablePage {
         }
     }
 
-    // Ein Bereich als Karte: Symbol, Überschrift, darunter der Inhalt
-    component Section: Card {
+    // Ein Bereich: Überschrift mit Icon über der Karte (wie auf allen Seiten), darin der Inhalt
+    component Section: ColumnLayout {
         id: section
 
         property string heading
+        // ein einfarbiges Icon (wie auf allen Seiten, SectionHeading.qml)
         property string iconName
-        // falls das Icon-Theme das Symbol nicht hat
         property string iconFallback: "document-print"
         default property alias content: body.data
 
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.alignment: Qt.AlignTop
-        // feste Wunschbreite: siehe SystemPage (Karte und Flow schaukeln sich sonst auf)
         Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+        spacing: Kirigami.Units.smallSpacing
 
-        contentItem: ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
+        SectionHeading {
+            Layout.preferredWidth: 0
+            text: section.heading
+            iconName: section.iconName
+            iconFallback: section.iconFallback
+        }
+        Card {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 0
 
-            RowLayout {
-                Layout.fillWidth: true
+            contentItem: ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing
 
-                Kirigami.Icon {
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
-                    source: section.iconName
-                    fallback: section.iconFallback
-                }
-                Kirigami.Heading {
+                ColumnLayout {
+                    id: body
+
                     Layout.fillWidth: true
-                    level: 3
-                    text: section.heading
-                    wrapMode: Text.WordWrap
+                    spacing: Kirigami.Units.smallSpacing
                 }
-            }
-            ColumnLayout {
-                id: body
-
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-            }
-            Item {
-                Layout.fillHeight: true
+                Item {
+                    Layout.fillHeight: true
+                }
             }
         }
     }
@@ -515,8 +510,7 @@ Kirigami.ScrollablePage {
             // --- Grundausstattung -----------------------------------------------------------------
             Section {
                 heading: "Drucken"
-                iconName: "preferences-devices-printer"
-                iconFallback: "printer"
+                iconName: "document-print"
 
                 Status {
                     label: "Druckdienst (CUPS)"
@@ -551,6 +545,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 0
                     Layout.topMargin: Kirigami.Units.smallSpacing
+                    visible: page.base.fix && page.can.change
                     spacing: Kirigami.Units.smallSpacing
 
                     PillButton {
@@ -559,13 +554,6 @@ Kirigami.ScrollablePage {
                         icon.name: "run-build-install"
                         text: "Drucken einrichten"
                         onClicked: page.ask("drucken-einrichten", [])
-                    }
-                    PillButton {
-                        visible: page.can.settings
-                        flat: true
-                        icon.name: "configure"
-                        text: "Druckereinstellungen öffnen"
-                        onClicked: page.openSettings()
                     }
                 }
                 Line {

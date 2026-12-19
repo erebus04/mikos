@@ -454,10 +454,9 @@ Kirigami.ScrollablePage {
                 spacing: Kirigami.Units.largeSpacing
                 visible: shown.length > 0 || modelData.empty.length > 0
 
-                Kirigami.Heading {
-                    Layout.fillWidth: true
-                    level: 4
+                SectionHeading {
                     text: group.modelData.title
+                    iconName: "color-management"
                 }
                 QQC2.Label {
                     Layout.fillWidth: true

@@ -356,10 +356,10 @@ Kirigami.ScrollablePage {
             }
         }
 
-        Kirigami.Heading {
-            Layout.fillWidth: true
-            level: 4
+        SectionHeading {
             text: "Auswahl"
+            iconName: "folder-pictures"
+            iconFallback: "image-x-generic"
         }
 
         // Auswahl

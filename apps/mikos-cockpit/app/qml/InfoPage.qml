@@ -26,11 +26,12 @@ Kirigami.AboutPage {
         productName: "mikos-cockpit",
         componentName: "mikos-cockpit",
         programLogo: "preferences-desktop-theme-global",
-        shortDescription: "Aussehen des Plasma-Desktops verwalten: Wallpaper, Layout, Theme.",
+        shortDescription: "Aussehen, Software und System von MikOS verwalten.",
         homepage: "https://github.com/erebus04/mikos",
         bugAddress: "https://github.com/erebus04/mikos/issues",
         version: page.studio.appVersion,
-        otherText: "",
+        otherText: "Tastenkürzel: Strg+1 bis Strg+8 wechseln die Reiter, Strg+Tab und Strg+Umschalt+Tab die Unterreiter. "
+                   + "F5 liest die offene Seite neu ein, Strg+Q beendet.",
         authors: [
             { name: "erebus04 und Mitwirkende", task: "Teil von MikOS", emailAddress: "",
               webAddress: "https://github.com/erebus04", ocsUsername: "" }

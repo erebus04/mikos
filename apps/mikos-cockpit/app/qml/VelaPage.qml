@@ -129,47 +129,44 @@ Kirigami.ScrollablePage {
         }
     }
 
-    // Ein Bereich als Karte: Symbol, Überschrift, darunter der Inhalt
-    component Section: Card {
+    // Ein Bereich: Überschrift mit Icon über der Karte (wie auf allen Seiten), darin der Inhalt
+    component Section: ColumnLayout {
         id: section
 
         property string heading
+        // ein einfarbiges Icon (wie auf allen Seiten, SectionHeading.qml)
         property string iconName
-        property string iconFallback: "preferences-desktop"
+        property string iconFallback: "computer"
         default property alias content: body.data
 
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.alignment: Qt.AlignTop
+        spacing: Kirigami.Units.smallSpacing
 
-        contentItem: ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
+        SectionHeading {
+            Layout.preferredWidth: 0
+            text: section.heading
+            iconName: section.iconName
+            iconFallback: section.iconFallback
+        }
+        Card {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 0
 
-            RowLayout {
-                Layout.fillWidth: true
+            contentItem: ColumnLayout {
                 spacing: Kirigami.Units.smallSpacing
 
-                Kirigami.Icon {
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
-                    source: section.iconName
-                    fallback: section.iconFallback
-                }
-                Kirigami.Heading {
+                ColumnLayout {
+                    id: body
+
                     Layout.fillWidth: true
-                    level: 3
-                    text: section.heading
-                    wrapMode: Text.WordWrap
+                    spacing: Kirigami.Units.smallSpacing
                 }
-            }
-            ColumnLayout {
-                id: body
-
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-            }
-            Item {
-                Layout.fillHeight: true
+                Item {
+                    Layout.fillHeight: true
+                }
             }
         }
     }
@@ -294,8 +291,7 @@ Kirigami.ScrollablePage {
             // --- Vela: installiert oder nicht --------------------------------------------------------
             Section {
                 heading: "Vela"
-                iconName: "vela"
-                iconFallback: "preferences-desktop-display"
+                iconName: "computer"
 
                 RowLayout {
                     Layout.fillWidth: true

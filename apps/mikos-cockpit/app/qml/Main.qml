@@ -28,6 +28,70 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Tastenkürzel (seit 0.42): Strg+1 … Strg+8 die Reiter, Strg+Tab und Strg+Umschalt+Tab die Unterreiter,
+    // F5 neu einlesen, Strg+Q beenden. Im Selbsttest nicht – dort bestimmt der Ablauf, was geschieht.
+    Instantiator {
+        model: 8
+
+        delegate: Shortcut {
+            required property int index
+
+            sequence: "Ctrl+" + (index + 1)
+            enabled: !root.studio.selfTest && index < root.mainTabs.length
+            onActivated: root.show(root.mainTabs[index].id, "")
+        }
+    }
+    Shortcut {
+        sequences: ["Ctrl+Tab", "Ctrl+PgDown"]
+        enabled: !root.studio.selfTest
+        onActivated: root.nextSubTab(1)
+    }
+    Shortcut {
+        sequences: ["Ctrl+Shift+Tab", "Ctrl+Backtab", "Ctrl+PgUp"]
+        enabled: !root.studio.selfTest
+        onActivated: root.nextSubTab(-1)
+    }
+    Shortcut {
+        sequences: ["F5", StandardKey.Refresh]
+        enabled: !root.studio.selfTest
+        onActivated: root.refreshNow()
+    }
+    Shortcut {
+        sequence: StandardKey.Quit
+        enabled: !root.studio.selfTest
+        onActivated: root.close()
+    }
+
+    // den nächsten (oder vorigen) Unterreiter des offenen Reiters zeigen
+    function nextSubTab(step) {
+        const tabs = subTabs[mainTab] ?? []
+        if (tabs.length < 2) {
+            return
+        }
+        const at = Math.max(0, tabs.findIndex(t => t.id === subTab))
+        show(mainTab, tabs[(at + step + tabs.length) % tabs.length].id)
+    }
+
+    // „Neu einlesen“ der offenen Seite – wie ihr Knopf, sonst wie das Wiederkommen ins Fenster, aber ohne Wartezeit
+    function refreshNow() {
+        const page = pageStack.currentItem
+        if (!page) {
+            return
+        }
+        if (typeof page.refreshNow === "function") {
+            page.refreshNow()
+            return
+        }
+        const action = (page.actions ?? []).find(a => a.enabled && (a.icon.name === "view-refresh" || a.text === "Neu einlesen" || a.text === "Neu suchen"))
+        if (action) {
+            action.trigger()
+            return
+        }
+        studio.refresh()
+        readAt.delete(page)
+        refreshPage(page)
+    }
+
     // Eine Seite aus einem Aufruf öffnen („system/updates“). Vom Update-Hinweis gerufen: gleich nachsehen, was ansteht.
     function openArgument(text) {
         const want = text.split("/")

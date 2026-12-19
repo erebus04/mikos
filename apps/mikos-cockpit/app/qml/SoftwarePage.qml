@@ -92,7 +92,8 @@ Kirigami.Page {
              : kind === "chaotic" ? Kirigami.Theme.neutralTextColor
              // Arch: die Schriftfarbe für Hervorgehobenes – lesbar in jedem Farbschema (die Auswahlfarbe ist es
              // als Schrift nicht immer, etwa bei einer dunklen Akzentfarbe)
-             : kind === "flathub" ? "#b48ee0" : Kirigami.Theme.activeTextColor
+             // Flathub: die Farbe besuchter Verweise – im Farbschema ein Violett, folgt hell und dunkel (seit 0.42)
+             : kind === "flathub" ? Kirigami.Theme.visitedLinkColor : Kirigami.Theme.activeTextColor
     }
 
     function queued(item) {
@@ -278,7 +279,8 @@ Kirigami.Page {
         }
     ]
 
-    // Herkunft einer App in einem abgerundeten Feld
+    // Herkunft einer App als Marke – dieselbe Form wie die Marken der System-Seite (SysChip: gefüllt, ohne Rahmen; seit
+    // 0.42), nur in kleiner Schrift für die Tabelle
     component SourceChip: Rectangle {
         id: chip
 
@@ -289,15 +291,14 @@ Kirigami.Page {
         implicitWidth: chipLabel.implicitWidth + Kirigami.Units.largeSpacing
         implicitHeight: chipLabel.implicitHeight + 2
         radius: height / 2
-        color: "transparent"
-        border.width: 1
-        border.color: tone
+        color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, tone, 0.18)
 
         QQC2.Label {
             id: chipLabel
 
             anchors.centerIn: parent
-            font: Kirigami.Theme.smallFont
+            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            font.weight: Font.DemiBold
             color: chip.tone
         }
     }
@@ -1023,10 +1024,11 @@ Kirigami.Page {
                                 + (page.home && !page.home.flathub ? " (Flathub ist als Quelle noch nicht eingerichtet)" : "")
                                 + (page.home && !page.home.chaotic ? "; Chaotic-AUR ist nicht eingebunden (System › Paketquellen)." : ".")
                         }
-                        Kirigami.Heading {
+                        SectionHeading {
                             visible: !page.searching
-                            level: 3
                             text: "Empfohlen von MikOS"
+                            iconName: "rating"
+                            iconFallback: "emblem-favorite"
                         }
                         Card {
                             Layout.fillWidth: true
