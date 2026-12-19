@@ -1288,7 +1288,7 @@ fstab_ohne_ruhezustand() {  # schreibt nach <Zieldatei>
 }
 
 ruhezustand() {
-  local dev uuid top ram_kb gib frei
+  local dev uuid top ram_kb gib frei rest
   case ${1:-} in
     an)
       ruhezustand_moeglich
@@ -1313,14 +1313,24 @@ ruhezustand() {
       top=$(mktemp -d)
       mount -o subvolid=5 "$dev" "$top"
       if [[ -e $top/@swap ]]; then
-        if [[ -n $(ls -A "$top/@swap") ]]; then umount "$top"; rmdir "$top"; fail "Das Subvolume @swap gibt es schon, und es ist nicht leer – ich ändere nichts."; fi
+        # Übrig geblieben – etwa nach dem Zurückgehen auf einen Snapshot von vor dem Einrichten: /etc/fstab weiß nichts
+        # mehr davon, Subvolume und Datei liegen noch da. Liegt dort nur die Auslagerungsdatei, wird sie neu angelegt.
+        rest=$(ls -A "$top/@swap")
+        if [[ $rest == swapfile ]] && ist_auslagerungsdatei "$top/@swap/swapfile" && rm -f -- "$top/@swap/swapfile"; then
+          echo "Übrig: In @swap lag noch die Auslagerungsdatei von einem früheren Einrichten – sie wird neu angelegt."
+        elif [[ -n $rest ]]; then
+          umount "$top"; rmdir "$top"
+          fail "Das Subvolume @swap gibt es schon, und es ist nicht leer – ich ändere nichts."
+        fi
       else
         btrfs subvolume create "$top/@swap" > /dev/null || { umount "$top"; rmdir "$top"; fail "Das Subvolume @swap ließ sich nicht anlegen."; }
       fi
       umount "$top"; rmdir "$top"
       echo "Subvolume: @swap"
       install -d -m 700 "$SWAP_DIR"
-      printf '%s\nUUID=%s %s btrfs subvol=/@swap,noatime 0 0\n%s none swap defaults,pri=1 0 0\n%s\n' \
+      # nofail: Fehlt das Subvolume einmal (zurückgegangen auf einen Snapshot aus der Zeit, als der Ruhezustand
+      # eingerichtet war, nachdem er entfernt wurde), startet das System trotzdem – statt im Notfallmodus zu landen.
+      printf '%s\nUUID=%s %s btrfs subvol=/@swap,noatime,nofail 0 0\n%s none swap defaults,pri=1,nofail 0 0\n%s\n' \
         "$SWAP_BEGIN" "$uuid" "$SWAP_DIR" "$SWAP_FILE" "$SWAP_END" >> /etc/fstab
       systemctl daemon-reload
       if ! mount "$SWAP_DIR"; then ruhezustand_zurueck; fail "$SWAP_DIR ließ sich nicht einhängen; es ist wieder wie vorher."; fi
@@ -1345,6 +1355,9 @@ ruhezustand() {
 }
 
 # Alles, was „ruhezustand an“ angelegt hat, wieder wegnehmen – auch nach einem halben Lauf.
+ist_auslagerungsdatei() {  # trägt die Datei das Kennzeichen einer Linux-Auslagerung (am Ende der ersten Seite)?
+  [[ -f $1 && ! -L $1 ]] && [[ $(dd if="$1" bs=1 skip=$(( $(getconf PAGESIZE) - 10 )) count=10 2> /dev/null | tr -d '\0') == SWAPSPACE2 ]]
+}
 ruhezustand_zurueck() {
   local dev top tmp
   if grep -qsE "^${SWAP_FILE}[[:space:]]" /proc/swaps; then swapoff "$SWAP_FILE" || return 0; fi
@@ -1358,6 +1371,8 @@ ruhezustand_zurueck() {
   dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
   top=$(mktemp -d)
   if mount -o subvolid=5 "$dev" "$top"; then
+    # die Datei auch dann entfernen, wenn /swap nicht eingehängt war (etwa nach dem Zurückgehen auf einen Snapshot)
+    if ist_auslagerungsdatei "$top/@swap/swapfile"; then rm -f -- "$top/@swap/swapfile" || true; fi
     # nur ein leeres Subvolume löschen – nichts, was jemand anderes dort abgelegt hat
     if [[ -d $top/@swap && -z $(ls -A "$top/@swap") ]]; then btrfs subvolume delete "$top/@swap" > /dev/null || true; fi
     umount "$top"
