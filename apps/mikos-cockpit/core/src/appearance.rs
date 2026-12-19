@@ -9,6 +9,10 @@
 //! zur dunklen Darstellung – Icons, Plasma-Stil und GTK bleiben dieselben –, nur das Farbschema ist ein
 //! anderes ([`variants`], [`apply_variant`]).
 //!
+//! Icon-Themes (seit 0.43): Neben MikOS gibt es die Icons Nordlicht, Alpenglühen und Kontur, jede als
+//! `<Name>-Dark` und `<Name>-Light` ([`ICON_STYLES`]). Gilt eines davon, bleibt es beim Wechsel der
+//! Darstellung – in deren Fassung ([`icon_target`]); gewählt wird es mit [`apply_icon_style`].
+//!
 //! Neben den Einstellungen von Plasma gibt es Kopien im Benutzerordner, die `mikos-look` anlegt
 //! und die sonst dunkel blieben:
 //!
@@ -52,6 +56,26 @@ pub struct Variant {
     pub accent: String,
 }
 
+/// Die Icon-Themes von MikOS: Kennung, Ordnername ohne `-Dark`/`-Light`, Name, Beschreibung.
+/// Das erste ist das der Vorgaben.
+pub const ICON_STYLES: [(&str, &str, &str, &str); 4] = [
+    ("mikos", "MikOS", "MikOS", "Papierschnitt und Eis – so wird MikOS ausgeliefert"),
+    ("nordlicht", "MikOS-Nordlicht", "Nordlicht", "Dunkle Flächen mit leuchtenden Kanten"),
+    ("alpengluehen", "MikOS-Alpengluehen", "Alpenglühen", "Warme Farben, der Grat als Ordnerkante, runde Programme"),
+    ("kontur", "MikOS-Kontur", "Kontur", "Linien in Text- und Akzentfarbe des Farbschemas"),
+];
+
+/// Ein Icon-Theme von MikOS zur Auswahl.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct IconStyle {
+    pub id: String,
+    pub name: String,
+    pub text: String,
+    /// Pfad eines Ordner-Icons aus diesem Theme (Vorschau), leer, wenn es keins gibt
+    pub preview: String,
+    pub current: bool,
+}
+
 /// Der Stand für die Oberfläche.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct State {
@@ -63,6 +87,8 @@ pub struct State {
     pub scheme: String,
     /// die dunklen Farbschemas zur Auswahl; leer, wenn es nur das eine gibt
     pub variants: Vec<Variant>,
+    /// die Icon-Themes von MikOS, die für die geltende Darstellung installiert sind; leer, wenn es nur eines gibt
+    pub icons: Vec<IconStyle>,
 }
 
 /// Die dunklen Farbschemas der Vorgaben: zuerst `COLOR_SCHEME`, dann die unter `DARK_COLOR_SCHEMES`.
@@ -106,7 +132,7 @@ pub fn available(defaults: Option<&Defaults>) -> bool {
 /// Welche Darstellung gilt, erkennbar am Farbschema.
 pub fn state(env: &Env, defaults: Option<&Defaults>) -> State {
     let Some(d) = defaults.filter(|d| available(Some(d))) else {
-        return State { available: false, current: "", scheme: String::new(), variants: Vec::new() };
+        return State { available: false, current: "", scheme: String::new(), variants: Vec::new(), icons: Vec::new() };
     };
     let scheme = overview::read_setting(env, "kdeglobals", "General", "ColorScheme").unwrap_or_default();
     let current = if Some(scheme.as_str()) == d.get("LIGHT_COLOR_SCHEME") {
@@ -116,14 +142,96 @@ pub fn state(env: &Env, defaults: Option<&Defaults>) -> State {
     } else {
         ""
     };
-    State { available: true, current, scheme, variants: variants(env, d) }
+    State { available: true, current, scheme, variants: variants(env, d), icons: icon_styles(env, d, current == "light") }
+}
+
+/// Der Name eines Icon-Themes von MikOS in der Fassung für eine Darstellung.
+fn icon_variant(stem: &str, light: bool) -> String {
+    format!("{stem}-{}", if light { "Light" } else { "Dark" })
+}
+
+/// Zu welchem Icon-Theme von MikOS gehört dieser Wert (gleich welche Fassung)?
+fn icon_style_of(value: &str) -> Option<&'static (&'static str, &'static str, &'static str, &'static str)> {
+    ICON_STYLES.iter().find(|(_, stem, _, _)| value == icon_variant(stem, false) || value == icon_variant(stem, true))
+}
+
+/// Die Icons, die zu einer Darstellung gehören: die der Vorgaben – oder, gilt gerade ein anderes Icon-Theme
+/// von MikOS, dessen Fassung für diese Darstellung, sofern sie installiert ist. Nennen die Vorgaben keine
+/// Icons von MikOS, gilt einfach die Vorgabe.
+pub(crate) fn icon_target(env: &Env, defaults: &Defaults, light: bool) -> Option<String> {
+    let expected = overview::expected_value(defaults, "ICON_THEME", light)?;
+    if icon_style_of(expected).is_some() {
+        let current = overview::read_setting(env, "kdeglobals", "Icons", "Theme");
+        if let Some((_, stem, _, _)) = current.as_deref().and_then(icon_style_of) {
+            let wanted = icon_variant(stem, light);
+            if theme::is_installed(env, "icons", &wanted) {
+                return Some(wanted);
+            }
+        }
+    }
+    Some(expected.to_string())
+}
+
+/// Die Icon-Themes von MikOS, die für die Darstellung installiert sind. Leer, wenn die Vorgaben keine Icons
+/// von MikOS nennen oder es nur eines gibt.
+fn icon_styles(env: &Env, defaults: &Defaults, light: bool) -> Vec<IconStyle> {
+    if !overview::expected_value(defaults, "ICON_THEME", light).is_some_and(|v| icon_style_of(v).is_some()) {
+        return Vec::new();
+    }
+    let current = overview::read_setting(env, "kdeglobals", "Icons", "Theme").unwrap_or_default();
+    let list: Vec<IconStyle> = ICON_STYLES.iter()
+        .filter_map(|(id, stem, name, text)| {
+            let theme = icon_variant(stem, light);
+            let index = theme::find_in_data(env, &format!("icons/{theme}/index.theme"))?;
+            let preview = index.parent().map(|dir| dir.join("scalable/places/folder-downloads.svg")).filter(|p| p.is_file());
+            Some(IconStyle { id: (*id).to_string(), name: (*name).to_string(), text: (*text).to_string(),
+                             preview: preview.map(|p| p.display().to_string()).unwrap_or_default(), current: current == theme })
+        })
+        .collect();
+    if list.len() > 1 { list } else { Vec::new() }
+}
+
+/// Stellt ein Icon-Theme von MikOS ein (Kennung aus [`ICON_STYLES`]), in der Fassung für die geltende
+/// Darstellung. Der Stand davor wird festgehalten („Zurücknehmen“ auf der Theme-Seite).
+pub fn apply_icon_style(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, id: &str, now: u64) -> (bool, String) {
+    let Some(d) = defaults.filter(|d| available(Some(d))) else {
+        return (false, "Die Vorgaben nennen keine helle und dunkle Darstellung; nichts geändert.".to_string());
+    };
+    let Some((_, stem, name, _)) = ICON_STYLES.iter().find(|(i, ..)| *i == id) else {
+        return (false, "Diese Icons gehören nicht zu MikOS; nichts geändert.".to_string());
+    };
+    let wanted = icon_variant(stem, overview::is_light(env, Some(d)));
+    if !theme::is_installed(env, "icons", &wanted) {
+        return (false, format!("Die Icons „{name}“ sind auf diesem Rechner nicht installiert. Nichts geändert – bitte zuerst das System aktualisieren (sudo pacman -Syu)."));
+    }
+    if overview::read_setting(env, "kdeglobals", "Icons", "Theme").as_deref() == Some(wanted.as_str()) {
+        return (true, format!("Die Icons „{name}“ sind schon eingestellt."));
+    }
+    let mut target = theme::current_map(env);
+    target.insert("icons".to_string(), wanted.clone());
+    theme::remember_previous(env, &target, now);
+    if let Some(why) = theme::apply_component(runner, env, "icons", &wanted) {
+        return (false, format!("Die Icons „{name}“ ließen sich nicht einstellen: {why}"));
+    }
+    // manche GTK-Programme lesen die Icons aus den GNOME-Einstellungen; ohne gsettings nichts zu tun
+    let _ = runner.run("gsettings", &args(&["set", "org.gnome.desktop.interface", "icon-theme", &wanted]));
+    (true, format!("Die Icons „{name}“ sind eingestellt. {}", theme::RESTART_HINT))
 }
 
 /// Was die Darstellung einstellt: Kennung → Wert.
-pub(crate) fn targets(defaults: &Defaults, light: bool) -> BTreeMap<String, String> {
+pub(crate) fn targets(env: &Env, defaults: &Defaults, light: bool) -> BTreeMap<String, String> {
     PARTS.iter()
-        .filter_map(|(id, key, _)| overview::expected_value(defaults, key, light).map(|v| ((*id).to_string(), v.to_string())))
+        .filter_map(|(id, key, _)| target_value(env, defaults, id, key, light).map(|v| ((*id).to_string(), v)))
         .collect()
+}
+
+/// Der Wert eines Teils für eine Darstellung: die Vorgabe, bei den Icons das geltende Icon-Theme von MikOS.
+fn target_value(env: &Env, defaults: &Defaults, id: &str, key: &str, light: bool) -> Option<String> {
+    if id == "icons" {
+        icon_target(env, defaults, light)
+    } else {
+        overview::expected_value(defaults, key, light).map(str::to_string)
+    }
 }
 
 /// Als JSON für die Oberfläche.
@@ -233,7 +341,7 @@ pub fn apply_variant(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defau
     }
     // den Stand vor allem anderen festhalten: das Ziel ist die dunkle Darstellung mit diesem Farbschema
     let mut target = theme::current_map(env);
-    target.extend(targets(d, false));
+    target.extend(targets(env, d, false));
     target.insert("color-scheme".to_string(), scheme.to_string());
     theme::remember_previous(env, &target, now);
     if before.current != "dark" {
@@ -265,7 +373,7 @@ pub(crate) fn follow(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defau
         return Ok(BTreeMap::new());
     }
     match switch(runner, env, defaults, light, now, false) {
-        (true, _) => Ok(targets(d, light)),
+        (true, _) => Ok(targets(env, d, light)),
         (false, why) => Err(why),
     }
 }
@@ -276,7 +384,7 @@ fn switch(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, light
     };
     let name = if light { "helle" } else { "dunkle" };
     let targets: Vec<(&str, &str, String)> = PARTS.iter()
-        .map(|(id, key, label)| (*id, *label, overview::expected_value(d, key, light).unwrap_or_default().to_string()))
+        .map(|(id, key, label)| (*id, *label, target_value(env, d, id, key, light).unwrap_or_default()))
         .collect();
 
     // Erst prüfen, dann ändern: Fehlt ein Teil, bleibt alles, wie es ist.
@@ -664,6 +772,54 @@ mod tests {
         assert!(!env.home.join(".themes/Breeze").exists(), "keine Kopie in ~/.themes: sie hätte Vorrang vor dem System");
         assert!(calls(&r).contains(&"flatpak override --user --unset-env=GTK_THEME".to_string()));
         assert!(calls(&r).contains(&"gsettings set org.gnome.desktop.interface color-scheme default".to_string()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn icon_themes_bleiben_beim_wechsel_der_darstellung() {
+        let (env, root) = scratch("icons");
+        let text = DEFAULTS.replace("Symbole-Dunkel", "MikOS-Dark").replace("Symbole-Hell", "MikOS-Light");
+        fs::write(&env.defaults_file, &text).unwrap();
+        let d = Defaults::parse(&text);
+        let share = &env.data_dirs[0];
+        // Alpenglühen ist nicht installiert, Kontur nur dunkel
+        for theme in ["MikOS-Dark", "MikOS-Light", "MikOS-Nordlicht-Dark", "MikOS-Nordlicht-Light", "MikOS-Kontur-Dark"] {
+            fs::create_dir_all(share.join(format!("icons/{theme}/scalable/places"))).unwrap();
+            fs::write(share.join(format!("icons/{theme}/index.theme")), "").unwrap();
+        }
+        fs::write(share.join("icons/MikOS-Nordlicht-Dark/scalable/places/folder-downloads.svg"), "<svg/>").unwrap();
+        fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Nacht\n[Icons]\nTheme=MikOS-Dark\n").unwrap();
+
+        let shown = state(&env, Some(&d)).icons;
+        assert_eq!(shown.iter().map(|s| (s.id.as_str(), s.current)).collect::<Vec<_>>(), [("mikos", true), ("nordlicht", false), ("kontur", false)]);
+        assert!(shown[1].preview.ends_with("icons/MikOS-Nordlicht-Dark/scalable/places/folder-downloads.svg") && shown[0].preview.is_empty());
+
+        // wählen: die dunkle Fassung, dazu GNOME; der Stand davor ist festgehalten
+        let mut r = RecordingRunner::default();
+        let (ok, text) = apply_icon_style(&mut r, &env, Some(&d), "nordlicht", 3000);
+        assert!(ok && text.starts_with("Die Icons „Nordlicht“ sind eingestellt."), "{text}");
+        assert_eq!(calls(&r), ["kwriteconfig6 --file kdeglobals --group Icons --key Theme MikOS-Nordlicht-Dark",
+                               "gsettings set org.gnome.desktop.interface icon-theme MikOS-Nordlicht-Dark"]);
+        let previous = theme::saved(&env).into_iter().find(|(slug, _)| slug == "vor-dem-letzten-wechsel").unwrap();
+        assert_eq!(previous.1.components.get("icons").map(String::as_str), Some("MikOS-Dark"));
+        assert!(!apply_icon_style(&mut r, &env, Some(&d), "alpengluehen", 3001).0);
+        assert!(!apply_icon_style(&mut r, &env, Some(&d), "../x", 3001).0);
+
+        // auf hell: Nordlicht bleibt, in der hellen Fassung
+        fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Nacht\n[Icons]\nTheme=MikOS-Nordlicht-Dark\n").unwrap();
+        assert_eq!(apply_icon_style(&mut r, &env, Some(&d), "nordlicht", 3002), (true, "Die Icons „Nordlicht“ sind schon eingestellt.".to_string()));
+        let mut r = RecordingRunner::default();
+        assert!(apply(&mut r, &env, Some(&d), true, 3003).0);
+        assert!(calls(&r).contains(&"kwriteconfig6 --file kdeglobals --group Icons --key Theme MikOS-Nordlicht-Light".to_string()), "{:?}", calls(&r));
+        assert!(calls(&r).contains(&"gsettings set org.gnome.desktop.interface icon-theme MikOS-Nordlicht-Light".to_string()));
+
+        // Kontur gibt es nur dunkel: auf hell gilt die Vorgabe
+        fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Nacht\n[Icons]\nTheme=MikOS-Kontur-Dark\n").unwrap();
+        assert_eq!(icon_target(&env, &d, true).as_deref(), Some("MikOS-Light"));
+        assert_eq!(icon_target(&env, &d, false).as_deref(), Some("MikOS-Kontur-Dark"));
+        // ein fremdes Icon-Theme: beim Wechsel gilt die Vorgabe
+        fs::write(env.config_home.join("kdeglobals"), "[General]\nColorScheme=Nacht\n[Icons]\nTheme=Papirus\n").unwrap();
+        assert_eq!(icon_target(&env, &d, true).as_deref(), Some("MikOS-Light"));
         fs::remove_dir_all(root).unwrap();
     }
 }

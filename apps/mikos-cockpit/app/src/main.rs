@@ -56,10 +56,11 @@ Aufruf: mikos-cockpit [Option]
   --seite SEITE[/TEIL]
                   die Oberfläche gleich bei einer Seite öffnen, etwa system/updates oder
                   software/appimages
-  --darstellung hell|dunkel|farbton=KENNUNG
+  --darstellung hell|dunkel|farbton=KENNUNG|icons=KENNUNG
                   die helle oder dunkle Darstellung von MikOS einstellen – derselbe Schalter wie
                   auf der Seite Aussehen › Theme (Farbschema, Plasma-Stil, Icons, GTK; braucht
-                  eine laufende Plasma-Sitzung, keine Verwalterrechte)
+                  eine laufende Plasma-Sitzung, keine Verwalterrechte); icons= wählt die Icons
+                  (mikos, nordlicht, alpengluehen, kontur)
   --firmware      nach Firmware-Updates suchen (fwupd; braucht das Netz, ändert nichts)
   --hinweis       Update-Hinweis: läuft ohne Fenster und zeigt ein Icon in der Taskleiste, wenn
                   Updates anstehen (startet mit der Anmeldung von selbst)
@@ -287,10 +288,11 @@ fn crop(args: &[String]) -> i32 {
     }
 }
 
-/// `--darstellung hell|dunkel|farbton=KENNUNG`: der Schalter Hell/Dunkel und die Auswahl „Farbton“ der Seite
-/// Aussehen › Theme, ohne Oberfläche. Dieselben Funktionen des Kerns wie die Knöpfe (`appearance::apply`,
-/// `appearance::apply_variant`), also auch dieselben Prüfungen (sind alle Teile installiert? gehört das
-/// Farbschema zu den dunklen von MikOS?) und dieselbe Meldung.
+/// `--darstellung hell|dunkel|farbton=KENNUNG|icons=KENNUNG`: der Schalter Hell/Dunkel und die Auswahl
+/// „Farbton“ und „Icons“ der Seite Aussehen › Theme, ohne Oberfläche. Dieselben Funktionen des Kerns wie die
+/// Knöpfe (`appearance::apply`, `appearance::apply_variant`, `appearance::apply_icon_style`), also auch
+/// dieselben Prüfungen (sind alle Teile installiert? gehört das Farbschema zu den dunklen von MikOS?) und
+/// dieselbe Meldung.
 fn darstellung(wahl: Option<&String>) -> i32 {
     use mikos_cockpit_core::run::SystemRunner;
     use mikos_cockpit_core::{appearance, Defaults};
@@ -298,13 +300,16 @@ fn darstellung(wahl: Option<&String>) -> i32 {
         Hell,
         Dunkel,
         Farbton(&'a str),
+        Icons(&'a str),
     }
     let wahl = match wahl.map(String::as_str) {
         Some("hell") => Wahl::Hell,
         Some("dunkel") => Wahl::Dunkel,
         Some(other) if other.strip_prefix("farbton=").is_some_and(|k| !k.is_empty()) => Wahl::Farbton(&other["farbton=".len()..]),
+        Some(other) if other.strip_prefix("icons=").is_some_and(|k| !k.is_empty()) => Wahl::Icons(&other["icons=".len()..]),
         _ => {
-            eprintln!("Aufruf: mikos-cockpit --darstellung hell|dunkel|farbton=KENNUNG (etwa farbton=MikOSMitternacht)");
+            eprintln!("Aufruf: mikos-cockpit --darstellung hell|dunkel|farbton=KENNUNG|icons=KENNUNG \
+                       (etwa farbton=MikOSMitternacht oder icons=nordlicht; Icons: mikos, nordlicht, alpengluehen, kontur)");
             return 2;
         }
     };
@@ -315,6 +320,7 @@ fn darstellung(wahl: Option<&String>) -> i32 {
         Wahl::Hell => appearance::apply(&mut SystemRunner, &env, defaults.as_ref(), true, now),
         Wahl::Dunkel => appearance::apply(&mut SystemRunner, &env, defaults.as_ref(), false, now),
         Wahl::Farbton(scheme) => appearance::apply_variant(&mut SystemRunner, &env, defaults.as_ref(), scheme, now),
+        Wahl::Icons(id) => appearance::apply_icon_style(&mut SystemRunner, &env, defaults.as_ref(), id, now),
     };
     if ok {
         println!("{text}");

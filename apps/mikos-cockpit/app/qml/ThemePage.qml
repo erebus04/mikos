@@ -3,6 +3,7 @@
 // exportieren, importieren und löschen. Wallpaper und Leisten gehören nicht zum Theme.
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
@@ -271,6 +272,59 @@ Kirigami.ScrollablePage {
                                     radius: width / 2
                                     color: tone.modelData.accent
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // Icons (seit 0.43): die Icon-Themes von MikOS. Gewählt wird die Fassung der geltenden Darstellung;
+                // beim Wechsel Hell/Dunkel bleibt die Wahl. Vorschau: der Ordner „Downloads“ aus dem Theme.
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: Kirigami.Units.largeSpacing
+                    visible: page.appearance.available === true && (page.appearance.icons ?? []).length > 0
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 4
+                        text: "Icons"
+                    }
+                    Repeater {
+                        model: page.appearance.icons ?? []
+
+                        delegate: PillButton {
+                            id: iconStyle
+
+                            required property var modelData
+
+                            text: modelData.name
+                            checkable: true
+                            checked: modelData.current
+                            enabled: !page.backend.busy
+                            leftPadding: (iconPreview.visible ? iconPreview.width + Kirigami.Units.largeSpacing * 1.4 : Kirigami.Units.largeSpacing * 1.6)
+                            rightPadding: Kirigami.Units.largeSpacing * 1.6
+                            tip: modelData.text
+                            onClicked: {
+                                checked = Qt.binding(() => iconStyle.modelData.current)
+                                if (!iconStyle.modelData.current) {
+                                    page.backend.applyIcons(modelData.id)
+                                }
+                            }
+
+                            // farbig, nicht als Maske wie die Icons der Knöpfe
+                            Image {
+                                id: iconPreview
+
+                                x: Kirigami.Units.largeSpacing * 0.8
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Kirigami.Units.iconSizes.small
+                                height: width
+                                visible: iconStyle.modelData.preview !== ""
+                                source: visible ? "file://" + iconStyle.modelData.preview : ""
+                                sourceSize.width: width * Screen.devicePixelRatio
+                                sourceSize.height: height * Screen.devicePixelRatio
+                                asynchronous: true
                             }
                         }
                     }

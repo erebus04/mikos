@@ -70,7 +70,7 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.42.1)
+## MikOS Cockpit – was es kann (0.43.0)
 
 | Reiter | Inhalt |
 |---|---|
@@ -78,6 +78,8 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile |
 | Software | Entdecken (Arch, Flathub), Installiert, AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), Hardware (Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+
+**0.43.0 (19.12.) – Drei weitere Icon-Themes:** Nordlicht, Alpenglühen und Kontur (Entwürfe von Mike am 19.12. freigegeben: „Die sehen richtig gut aus. Das kannst du veröffentlichen.“). Quelle `branding/symbole/stile.py`; der Erzeuger schreibt je `MikOS-<Name>-Dark`/`-Light` ins Paket `mikos-symbole`, die Linien verweisen auf die von MikOS, Embleme und Startsymbol bleiben die von MikOS. Kontur folgt dem Farbschema auch in den farbigen Symbolen (Stylesheet `current-color-scheme`) und zeichnet deshalb hell und dunkel getrennt. Im Cockpit: Aussehen › Theme › Zeile „Icons“ (mit farbiger Vorschau), `--darstellung icons=nordlicht|alpengluehen|kontur|mikos`; der Schalter Hell/Dunkel behält die gewählte Icon-Familie (`appearance::icon_target`). Vorgabe bleibt MikOS. Entwurfsbögen: `branding/symbole/entwurfsbogen.py`; Doku `docs/SYMBOLE.md`.
 
 **0.42.1 (19.12.) – Kleinigkeit aus den Bildern der Probe:** Über dem ersten Eintrag einer Karte (System › Hardware, Kernel, Snapshots, Paketquellen, Aufräumen) stand eine Trennlinie direkt unter dem Kartenrand. `SysItemBlock`/`SysItemRow` zeichnen sie jetzt nur zwischen Einträgen (Repeater und Teile ohne Höhe zählen nicht mit). Die übrigen Bilder der Probe 50472456051 (Start, Zustand, Kernel & Start, Updates, Drucker, Theme dunkel und hell, Software) zeigen die Gestaltung wie gedacht. *Veröffentlicht* am 19.12. als `mikos-cockpit 0.42.1.r171-1` (Paketbau 50477469781 mit allen Stufen; „Prüfen“ 50477339384).
 

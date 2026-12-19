@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 19.12.2026, Fassung 0.42.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 19.12.2026, Fassung 0.43.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `system/anmeldung-hintergrund` (Paket `mikos-settings`) und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -720,6 +720,12 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**19.12.2026 (0.43.0) – Icon-Themes.** Neu: die Zeile „Icons“ auf Aussehen › Theme und `--darstellung icons=KENNUNG`.
+Gewählt wird nur aus einer festen Liste im Programm (`appearance::ICON_STYLES`, unbekannte Kennungen werden
+abgelehnt); gesetzt wird wie bisher über `plasma-changeicons` bzw. `kdeglobals` und `gsettings`, ohne
+Verwalterrechte und erst, wenn das Theme installiert ist. Der Stand davor wird festgehalten. Die Vorschau
+lädt ein SVG aus dem installierten Theme unter `/usr/share/icons` (nur lesend).
 
 **19.12.2026 (0.42.0) – Durchsicht von Code und Gestaltung.** Neu: nur ein Fenster (Socket, siehe „Ein Fenster,
 Fristen“), Fristen für lesende Abfragen, der Update-Hinweis liest einmal am Tag den Zustand, der Installer plant den

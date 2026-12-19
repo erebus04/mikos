@@ -98,6 +98,28 @@ Linguist, D-Bus Viewer, V4L2-Testprogramme, lstopo, seit dem 17.12.2026 auch „
 Der Rest – vor allem seltene Aktionen einzelner Programme – kommt von Breeze und sieht damit etwas
 anders aus (dünnere Linie, einfarbig).
 
+## Weitere Icon-Themes: Nordlicht, Alpenglühen, Kontur (seit 19.12.2026)
+
+Drei weitere Themes mit denselben Zeichen und Namen wie MikOS, aber anderen Hüllen und Farben
+(`branding/symbole/stile.py`, Entwürfe von Mike freigegeben am 19.12.2026). Jedes gibt es als `-Dark`
+und `-Light`; im Paket `mikos-symbole`, gewählt unter MikOS Cockpit › Aussehen › Theme › Icons
+(oder `mikos-cockpit --darstellung icons=nordlicht`).
+
+| Theme | Ordner | Programme | Geräte, Dateien, Dialoge |
+|---|---|---|---|
+| `MikOS-Nordlicht` | dunkler Schiefer, oben eine leuchtende Kante, je Ordnergruppe eigene Lichtfarben | fast schwarze Kachel mit Lichtvorhang (Mint nach Violett), Zeichen weiß | dunkle Platte auf einem Lichtsaum; dunkles Blatt mit farbiger Ecke; Scheiben mit leuchtendem Ring |
+| `MikOS-Alpengluehen` (Name „MikOS-Alpenglühen“) | Front mit Grat (zwei Gipfel) als Oberkante; Rosé, Salbei, Honig, Koralle, Lavendel, Fels; `folder-blue` in Himmelblau | runde Scheibe im Morgenhimmel mit violetten Gipfeln | sandfarbene Platte; warmes Papier; Scheiben in den Gruppenfarben, die Warnung ein Gipfel in Honig |
+| `MikOS-Kontur` | Umriss in Textfarbe, Front leicht getönt in der Akzentfarbe; die farbigen Gruppen behalten feste Nord-Farben | Umriss-Kachel, Zeichen in Text- und Akzentfarbe | alles als Linie; folgt dem Farbschema |
+
+- **Was gleich bleibt:** Embleme (kleine Signale, überall gleich gelernt), das Startsymbol, die Linien in
+  Leiste und Menüs – die Themes verweisen mit `symbolic` auf die Ordner von `MikOS-Dark`/`MikOS-Light`.
+- **Kontur** trägt in jedem farbigen Symbol das Stylesheet `current-color-scheme` (Klassen `ColorScheme-Text`,
+  `-Highlight`, `-NegativeText`, `-PositiveText`, `-NeutralText`). Plasma ersetzt es durch das Farbschema; die
+  Werte im Stylesheet sind nur Ersatzfarben (für GTK-Programme). Deshalb zeichnet Kontur hell und dunkel getrennt.
+- **Hell/Dunkel:** Gilt eines der Themes, stellt der Schalter Hell/Dunkel des Cockpits dessen andere Fassung ein.
+- **Entwurfsbögen:** `python3 branding/symbole/entwurfsbogen.py ZIEL` legt sie als SVG an (nicht im Paket).
+- Die Paketprüfung verlangt, dass jedes Theme genau die Namen von `MikOS-Dark` kennt.
+
 ## Wie die Linien dem Farbschema folgen
 
 Die Linien-Symbole liegen in `symbolic/` und tragen das Stylesheet `current-color-scheme` mit den
@@ -159,3 +181,5 @@ Die Listen in `branding/symbole/namen/` und `branding/zeiger/verweise.txt` sind 
 - **Seltene Aktionen und Dateitypen** kommen von Breeze (siehe Abdeckung oben).
 - **SVG-Zeiger** für Plasma 6 (siehe oben).
 - Das Cockpit-Symbol bleibt die dunkle „Schalttafel“ (Mikes Wahl vom 14.12.).
+- **Nordlicht, Alpenglühen, Kontur** sind bisher in den Entwurfsbögen und in der Probe gesehen, nicht auf echter
+  Hardware. Dass Kontur in Plasma die Akzentfarbe übernimmt, folgt aus demselben Weg wie bei den Linien.

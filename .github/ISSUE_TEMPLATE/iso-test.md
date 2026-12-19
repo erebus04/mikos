@@ -88,6 +88,10 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] Mauszeiger: MikOS Cockpit › Aussehen › Mauszeiger auf „MikOS-Nacht“ stellen – dunkel mit weißem Rand; zurückstellen geht
 - [ ] Icons: was MikOS nicht selbst zeichnet (seltene Aktionen), sieht nach Breeze aus – nichts fehlt oder zeigt ein leeres Icon
 - [ ] MikOS Cockpit › Aussehen: Hell/Dunkel umschalten – die Icons wechseln mit (MikOS-Light/MikOS-Dark)
+- [ ] (ab 0.43.0) MikOS Cockpit › Aussehen › Theme: Zeile „Icons“ mit MikOS, Nordlicht, Alpenglühen, Kontur (je mit einem kleinen farbigen Ordner). Nordlicht wählen – Dolphin und Startmenü zeigen dunkle Ordner mit leuchtender Kante und Programme mit Lichtvorhang
+- [ ] (ab 0.43.0) mit Nordlicht auf Hell umschalten und zurück: Die Icons bleiben Nordlicht (Systemeinstellungen › Farben und Themes › Symbole zeigt „MikOS-Nordlicht-Light“ bzw. „-Dark“)
+- [ ] (ab 0.43.0) Kontur wählen, dann unter Systemeinstellungen › Farben eine andere Akzentfarbe: Ordner und Programme färben sich mit um; Alpenglühen wählen – warme Ordner mit Grat, runde Programme
+- [ ] (ab 0.43.0) wieder „MikOS“ wählen: alles wie ausgeliefert
 - [ ] MikOS Cockpit › Start: sechs Kacheln (System, Updates, Firmware, Snapshots, Aufräumen, Firewall); „Firewall“ zeigt „Eingeschaltet“ und öffnet die Firewall-Seite der Systemeinstellungen
 - [ ] (ab 0.35.3, wenn ein Flatpak-Update ansteht – etwa einige Tage nach dem Installieren einer App aus Flathub) System › Updates › „Nach Updates suchen“: die App steht mit Name und neuer Fassung in der Liste, dahinter „Flatpak“ (für alle Benutzer installiert) oder „Flatpak, nur für dich“; der Satz darüber zählt sie mit („… 1 Flatpak.“), ebenso die Kachel „Updates“ auf der Startseite
 - [ ] (ab 0.35.3) steht nur ein Flatpak-Update an und kein Paket: „Jetzt aktualisieren“ ist trotzdem da; die Rückfrage nennt die App und sagt, dass „pacman -Syu“ mitläuft. Ist die App nur für dich installiert (`flatpak install --user …`), kommt keine Passwortabfrage, und die Rückfrage sagt das

@@ -56,6 +56,11 @@ pub mod qobject {
         #[cxx_name = "applyAppearance"]
         fn apply_appearance(self: Pin<&mut Self>, mode: &QString);
 
+        /// Ein Icon-Theme von MikOS einstellen (Kennung, etwa `nordlicht`), passend zur Darstellung.
+        #[qinvokable]
+        #[cxx_name = "applyIcons"]
+        fn apply_icons(self: Pin<&mut Self>, id: &QString);
+
         /// Die eigene Akzentfarbe zurücknehmen.
         #[qinvokable]
         #[cxx_name = "resetAccent"]
@@ -251,6 +256,12 @@ impl qobject::Themes {
             "dark" => appearance::apply(&mut SystemRunner, env, defaults, false, now()),
             scheme => appearance::apply_variant(&mut SystemRunner, env, defaults, scheme, now()),
         });
+    }
+
+    /// Ein Icon-Theme von MikOS einstellen (im Hintergrund; geprüft wird die Kennung in appearance::apply_icon_style).
+    pub fn apply_icons(self: Pin<&mut Self>, id: &QString) {
+        let id = id.to_string();
+        self.work(move |env, defaults| appearance::apply_icon_style(&mut SystemRunner, env, defaults, &id, now()));
     }
 
     /// Die eigene Akzentfarbe zurücknehmen (im Hintergrund).

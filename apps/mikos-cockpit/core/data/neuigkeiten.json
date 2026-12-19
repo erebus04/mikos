@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.43.0",
+    "datum": "2026-12-19",
+    "titel": "Drei neue Icon-Themes",
+    "punkte": [
+      "Unter Aussehen › Theme gibt es die Zeile „Icons“: neben MikOS jetzt Nordlicht (dunkle Flächen, leuchtende Kanten), Alpenglühen (warm, der Grat als Ordnerkante, runde Programme) und Kontur (Linien in Text- und Akzentfarbe).",
+      "Jedes gibt es hell und dunkel. Beim Wechsel der Darstellung bleibt die gewählte Icon-Familie, Kontur folgt außerdem der Akzentfarbe.",
+      "Auch als Befehl: mikos-cockpit --darstellung icons=nordlicht (mikos, nordlicht, alpengluehen, kontur)."
+    ]
+  },
+  {
     "version": "0.42.1",
     "datum": "2026-12-19",
     "titel": "Kleinigkeit",
