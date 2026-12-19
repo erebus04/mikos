@@ -56,7 +56,28 @@ pub fn systemd_initramfs(conf: &str) -> bool {
 }
 
 /// Liest den Stand.
+/// In einer QEMU-Maschine mit dem Wachhund der virtuellen Hauptplatine (iTCO, Maschinentyp q35) startet das System
+/// kurz nach dem Aufwachen neu: Nach dem Einschalten läuft der Wachhund der neuen Maschine, das aufgeweckte System
+/// weiß davon nichts. Beobachtet in der Probe „Installation prüfen“ (QEMU meldet WATCHDOG, 13 Sekunden nach dem Aufwachen).
+fn virtual_watchdog(places: &Places) -> bool {
+    if read(places, "/sys/class/dmi/id/sys_vendor").trim() != "QEMU" {
+        return false;
+    }
+    let Ok(entries) = std::fs::read_dir(places.at("/sys/class/watchdog")) else { return false };
+    entries.flatten().any(|e| std::fs::read_to_string(e.path().join("identity")).is_ok_and(|identity| identity.contains("iTCO")))
+}
+
+const VIRTUAL_NOTE: &str = "Dies ist eine virtuelle Maschine (QEMU) mit einem Wachhund auf der virtuellen Hauptplatine: Er setzt das System kurz nach dem Aufwachen zurück. Ausprobieren lässt sich der Ruhezustand hier deshalb nicht.";
+
 pub fn state(places: &Places) -> Hibernate {
+    let mut h = state_without_hints(places);
+    if h.note.is_empty() && matches!(h.state.as_str(), "an" | "aus") && virtual_watchdog(places) {
+        h.note = VIRTUAL_NOTE.into();
+    }
+    h
+}
+
+fn state_without_hints(places: &Places) -> Hibernate {
     let mut h = Hibernate { ram_gib: ram_gib(&read(places, "/proc/meminfo")), ..Hibernate::default() };
     let swaps = read(places, "/proc/swaps");
     // „Dateiname Art Größe(KiB) Benutzt Priorität“, erste Zeile ist die Überschrift
@@ -162,6 +183,27 @@ mod tests {
         let tool = include_str!("../../helper/system-aendern");
         assert!(tool.contains(&format!("readonly SWAP_BEGIN='{FSTAB_MARK} (Auslagerungsdatei)")), "Markierung im Werkzeug");
         assert!(tool.contains(&format!("readonly SWAP_FILE={SWAP_FILE}")) && tool.contains(&format!("(( frei >= gib + {RESERVE_GIB} ))")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hinweis_in_der_virtuellen_maschine_mit_wachhund() {
+        let root = mikos("vm");
+        let places = Places::under(&root);
+        // QEMU ohne Wachhund, ein echter Rechner mit Wachhund: kein Hinweis
+        write(&root, "/sys/class/dmi/id/sys_vendor", "QEMU\n");
+        assert_eq!(state(&places).note, "");
+        write(&root, "/sys/class/watchdog/watchdog0/identity", "iTCO_wdt\n");
+        write(&root, "/sys/class/dmi/id/sys_vendor", "HP\n");
+        assert_eq!(state(&places).note, "");
+        // beides zusammen: einrichtbar bleibt es, der Hinweis steht da
+        write(&root, "/sys/class/dmi/id/sys_vendor", "QEMU\n");
+        let h = state(&places);
+        assert!(h.state == "aus" && h.note.contains("virtuelle Maschine"), "{h:?}");
+        // ein Grund, warum es gar nicht geht, hat Vorrang
+        write(&root, "/sys/power/state", "freeze mem\n");
+        let h = state(&places);
+        assert!(h.state == "nein" && h.note.contains("Kernel"), "{h:?}");
         let _ = std::fs::remove_dir_all(&root);
     }
 

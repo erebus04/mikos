@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.41.0",
+    "datum": "2026-12-18",
+    "titel": "Zustand, Sicherung, Ruhezustand und Start-Einstellungen",
+    "punkte": [
+      "Neuer Reiter System › Zustand: was die Platten über sich selbst sagen (SMART), die Fehlerzähler des Dateisystems, der Platz auf System und EFI-Partition und gescheiterte Dienste – mit Protokoll. Die Startseite zeigt das Ergebnis in der Kachel „Zustand“.",
+      "Btrfs kann alle Daten gegen ihre Prüfsummen prüfen: „Jetzt prüfen …“ startet den Lauf im Hintergrund, „Monatlich prüfen …“ plant ihn ein. Das letzte Ergebnis steht auf der Seite.",
+      "Kachel „Sicherung“: zeigt, ob Kup eingerichtet ist und wann zuletzt gesichert wurde, und öffnet seine Einstellungen. Snapshots schützen das System – gegen einen Schaden an der Platte hilft nur eine Sicherung auf einen anderen Datenträger.",
+      "System › Hardware › Ruhezustand: richtet auf Wunsch eine Auslagerungsdatei in der Größe des Arbeitsspeichers ein. Danach steht im Menü zum Ausschalten „Ruhezustand“ – der Rechner schaltet ganz aus, und beim Einschalten ist die Sitzung wieder da. Lässt sich wieder entfernen.",
+      "System › Kernel & Start: Wartezeit des Bootmenüs und die Zahl der Snapshots im Bootmenü einstellen; „Neu starten ins UEFI …“ öffnet beim nächsten Start einmalig die Einstellungen der Firmware.",
+      "Neuer Befehl „mikos-cockpit --zustand“ gibt dasselbe im Terminal aus."
+    ]
+  },
+  {
     "version": "0.40.0",
     "datum": "2026-12-18",
     "titel": "Update-Ampel und Nacharbeiten nach dem Update",

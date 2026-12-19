@@ -574,7 +574,18 @@ pub fn kconfig_time(value: &str) -> u64 {
 pub fn parse_backup(text: &str, now: u64) -> Backup {
     let ini = Ini::parse(text);
     let enabled = ini.get("Kup settings", "Backups enabled").is_some_and(|v| v.trim() == "true");
-    let plans: usize = ini.get("Kup settings", "Number of backup plans").and_then(|v| v.trim().parse().ok()).unwrap_or(0).min(20);
+    // Wie viele Pläne es gibt, steht unter „Plan count“; fehlt die Angabe, zählen die vorhandenen Abschnitte [Plan/N].
+    let groups: Vec<usize> = text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("[Plan/")?.strip_suffix(']')?.parse().ok())
+        .filter(|n| (1..=20).contains(n))
+        .collect();
+    let counted: Option<usize> = ["Plan count", "Number of backup plans"].iter().find_map(|key| ini.get("Kup settings", key)?.trim().parse().ok());
+    let numbers: Vec<usize> = match counted {
+        Some(count) => (1..=count.min(20)).collect(),
+        None => groups,
+    };
+    let plans = numbers.len();
     let mut backup = Backup { available: true, plans, ..Backup::default() };
     if !enabled || plans == 0 {
         backup.level = "none".into();
@@ -582,7 +593,7 @@ pub fn parse_backup(text: &str, now: u64) -> Backup {
         return backup;
     }
     backup.configured = true;
-    backup.last = (1..=plans).filter_map(|n| ini.get(&format!("Plan/{n}"), "Last complete backup")).map(kconfig_time).max().unwrap_or(0);
+    backup.last = numbers.iter().filter_map(|n| ini.get(&format!("Plan/{n}"), "Last complete backup")).map(kconfig_time).max().unwrap_or(0);
     if backup.last == 0 {
         backup.level = "warn".into();
         backup.summary = "Eingerichtet, aber noch keine Sicherung gelaufen.".into();
@@ -885,9 +896,15 @@ mod tests {
         assert_eq!((fresh.level.as_str(), fresh.plans, fresh.summary.as_str()), ("ok", 2, "Letzte Sicherung gestern."));
         let old = parse_backup(&rc("").replace("2026,11,1", "2026,10,1"), now);
         assert_eq!((old.level.as_str(), old.summary.as_str()), ("warn", "Letzte Sicherung vor 78 Tagen – das ist lange her."));
-        let never = parse_backup("[Kup settings]\nBackups enabled=true\nNumber of backup plans=1\n", now);
+        let never = parse_backup("[Kup settings]\nBackups enabled=true\nPlan count=1\n", now);
         assert_eq!((never.level.as_str(), never.summary.as_str()), ("warn", "Eingerichtet, aber noch keine Sicherung gelaufen."));
         assert_eq!(parse_backup("[Kup settings]\nBackups enabled=false\nNumber of backup plans=1\n", now).level, "none");
+        // ohne Angabe der Zahl zählen die Abschnitte; eine genannte Zahl geht vor (ein übrig gebliebener Abschnitt zählt nicht)
+        let by_groups = parse_backup("[Kup settings]\nBackups enabled=true\n\n[Plan/1]\nLast complete backup=2026,12,17,20,15,0,0\n\n[Plan/2]\nDescription=Bilder\n", now);
+        assert_eq!((by_groups.plans, by_groups.level.as_str()), (2, "ok"));
+        let stale = parse_backup("[Kup settings]\nBackups enabled=true\nPlan count=1\n\n[Plan/1]\nDescription=A\n\n[Plan/2]\nLast complete backup=2026,12,17,20,15,0,0\n", now);
+        assert_eq!((stale.plans, stale.last), (1, 0));
+        assert_eq!(parse_backup("[Kup settings]\nBackups enabled=true\n", now).level, "none");
         assert_eq!(kconfig_time("2026-12-18T17:03:24"), 1_797_613_404);
         assert_eq!(kconfig_time("2026,12,18,17,3,24,0"), 1_797_613_404);
         assert_eq!((kconfig_time(""), kconfig_time("gestern"), kconfig_time("1999,1,1")), (0, 0, 0));

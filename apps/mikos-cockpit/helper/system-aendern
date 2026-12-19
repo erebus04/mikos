@@ -1325,7 +1325,7 @@ ruhezustand() {
       systemctl daemon-reload
       if ! mount "$SWAP_DIR"; then ruhezustand_zurueck; fail "$SWAP_DIR ließ sich nicht einhängen; es ist wieder wie vorher."; fi
       echo "==> Auslagerungsdatei anlegen (${gib} GiB)"
-      if ! btrfs filesystem mkswapfile --size "${gib}g" --uuid clear "$SWAP_FILE" || ! swapon "$SWAP_FILE"; then
+      if ! btrfs filesystem mkswapfile --size "${gib}g" --uuid clear "$SWAP_FILE" || ! swapon --priority 1 "$SWAP_FILE"; then
         ruhezustand_zurueck
         fail "Die Auslagerungsdatei ließ sich nicht anlegen oder einschalten; es ist wieder wie vorher."
       fi

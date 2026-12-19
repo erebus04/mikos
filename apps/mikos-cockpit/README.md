@@ -57,6 +57,7 @@ mikos-cockpit --seite system/updates   # gleich bei einer Seite öffnen
 mikos-cockpit --darstellung hell       # helle oder dunkle Darstellung einstellen (hell|dunkel)
 mikos-cockpit --print                  # Übersicht des Desktops als Text
 mikos-cockpit --system                 # Kernel, Hardware, Aufräumen, Stand der Updates (nur lesend)
+mikos-cockpit --zustand                # Platten, Dateisystem, Platz, Dienste, Sicherung, Ruhezustand (nur lesend)
 mikos-cockpit --software firefox       # Apps suchen (nur lesend)
 mikos-cockpit --drucker                # Druckdienst und Drucker (nur lesend)
 mikos-cockpit --firmware               # nach Firmware-Updates suchen (ändert nichts)

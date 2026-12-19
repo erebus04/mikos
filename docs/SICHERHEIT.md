@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 18.12.2026, Fassung 0.40.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 18.12.2026, Fassung 0.41.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `system/anmeldung-hintergrund` (Paket `mikos-settings`) und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -336,6 +336,61 @@ Dass der Start aus einem Snapshot wirklich funktioniert, prüft die Start-Probe 
 Änderung an den Boot-Paketen und vor jedem ISO: zwei Snapshots, dazwischen eine erkennbare
 Änderung, Start aus dem älteren über das Bootmenü, danach wieder ein gewöhnlicher Start.
 
+## Zustand, Ruhezustand, Start-Einstellungen (0.41)
+
+### Zustand: nur lesen
+
+Die Seite System › Zustand liest ohne Verwalterrechte: `udisksctl dump` (was die Platten über sich sagen; für
+NVMe-Platten dazu je eine Abfrage `SmartGetAttributes` über `busctl`), die Fehlerzähler von Btrfs aus
+`/sys/fs/btrfs/…/error_stats`, `df` für System und EFI-Partition, `systemctl list-units --failed` (System und
+Benutzer), `systemctl show` und `journalctl` für den Prüflauf sowie `~/.config/kuprc` für die Sicherung. Den Pfad
+eines Laufwerks reicht die Seite nur an `busctl` weiter, wenn er unter `/org/freedesktop/UDisks2/drives/` liegt
+und aus Buchstaben, Ziffern und `_` besteht. Das Protokoll eines Dienstes (`journalctl --unit …`) gibt es nur für
+Namen aus der gelesenen Liste; alle Texte werden von Steuerzeichen befreit und als reiner Text gezeigt.
+
+Die Seite wertet, sie repariert nicht: Meldet eine Platte eine kritische Warnung oder zählt das Dateisystem
+Fehler, steht dort „Daten sichern“ – mehr kann ein Programm an dieser Stelle nicht ehrlich versprechen.
+
+### Prüflauf des Dateisystems
+
+`pruefung-starten` startet `btrfs-scrub@-.service` (aus btrfs-progs), `pruefung-timer an|aus` schaltet
+`btrfs-scrub@-.timer`. Beide Befehle nehmen sonst nichts an und laufen nur, wenn das System auf Btrfs liegt. Der
+Lauf liest und vergleicht; er ändert nichts. Ein Snapshot entsteht dafür nicht.
+
+### Ruhezustand
+
+`ruhezustand an` legt eine Auslagerungsdatei in der Größe des Arbeitsspeichers an – in einem eigenen Subvolume
+`@swap` unter `/swap` (ein Subvolume mit aktiver Auslagerungsdatei lässt sich nicht als Snapshot festhalten; in `@`
+stünde sie den Snapshots im Weg) – und trägt zwei Zeilen zwischen Markierungen in `/etc/fstab` ein. Vorher
+entsteht ein Snapshot; eine Kopie der `fstab` bleibt unter `/var/lib/mikos-cockpit`. `ruhezustand aus` nimmt genau
+das wieder weg; ein Subvolume löscht es nur, wenn es leer ist.
+
+- **Am Start ändert sich nichts.** Keine Kernel-Parameter, kein Eingriff ins Bootmenü: Wo das Abbild liegt, merkt
+  sich systemd beim Einschlafen in einer UEFI-Variable, und die Initramfs (mit systemd) liest sie. Schlägt das
+  Aufwachen fehl, startet das System gewöhnlich – verloren ist dann die offene Sitzung, nicht das System.
+- **Voraussetzungen**, die Seite und Werkzeug prüfen: Btrfs, Start über UEFI, Initramfs mit systemd, ein Kernel
+  ohne Riegel (bei Secure Boot sperrt „lockdown“ den Ruhezustand), genug Platz (Datei und 10 GiB Luft). Eine
+  Auslagerung, die jemand anders eingerichtet hat, fasst das Werkzeug nicht an.
+- **Was im Abbild steht.** Das Abbild enthält den Arbeitsspeicher – auch geöffnete Dokumente und Schlüssel. Bei
+  verschlüsselter Platte liegt es in der verschlüsselten Partition, und der Start fragt vor dem Aufwachen nach
+  dem Kennwort. Ohne Verschlüsselung liegt es lesbar auf der Platte, wie alle anderen Daten dort auch.
+- **Snapshots und Ruhezustand.** Die Initramfs weckt, bevor sie das System einhängt. Wer nach dem Einschlafen im
+  Bootmenü einen Snapshot wählt, dürfte deshalb die schlafende Sitzung zurückbekommen und nicht den Snapshot – das
+  ist nicht geprüft. Zum Starten aus einem Snapshot den Rechner vorher gewöhnlich ausschalten, nicht in den
+  Ruhezustand schicken.
+
+### Start-Einstellungen
+
+`bootmenue-wartezeit` setzt `timeout:` oben in `limine.conf` (nur 1, 2, 3, 5, 8, 10, 15 oder 30 Sekunden – mit 0
+erschiene das Menü nicht mehr, und die Snapshots wären beim Start nicht zu erreichen), mit Kopie der Datei unter
+`/var/lib/mikos-cockpit`; es ändert nichts, wenn die Prüfsumme der `limine.conf` im Startprogramm eingetragen ist.
+`bootmenue-snapshots` setzt `MAX_SNAPSHOT_ENTRIES` von limine-snapper-sync (3 bis 10) und gleicht das Bootmenü ab;
+eine Zeile darüber merkt, dass die Zahl von Hand gewählt ist – `mikos-apply` lässt sie dann stehen.
+
+„Neu starten ins UEFI“ ruft kein Werkzeug von MikOS: `systemctl reboot --firmware-setup`, die Abfrage des
+Passworts kommt von systemd (Polkit). Die Seite bietet es nur an, wenn die Firmware es kann
+(`OsIndicationsSupported`).
+
 ## Firmware
 
 **Firmware-Updates (System › Updates, seit 0.35).** Gesucht wird mit `fwupdmgr refresh` und
@@ -634,6 +689,13 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**18.12.2026 (0.41.0) – Zustand, Ruhezustand, Start-Einstellungen.** Die Seite Zustand liest nur (UDisks, sysfs,
+df, systemctl, journalctl, kuprc). Fünf neue Befehle des Werkzeugs: `pruefung-starten`, `pruefung-timer`,
+`ruhezustand`, `bootmenue-wartezeit`, `bootmenue-snapshots` – alle mit festen Wertebereichen. Der Ruhezustand ändert
+nichts am Start (UEFI-Variable von systemd statt Kernel-Parametern) und ist in der Probe „Installation prüfen“ echt
+durchlaufen: einrichten, einschlafen, in derselben Sitzung aufwachen, entfernen. Siehe den Abschnitt „Zustand,
+Ruhezustand, Start-Einstellungen“.
 
 **18.12.2026 (0.40.0) – Update-Ampel und Nacharbeiten.** Ein neuer Abruf aus dem Netz (der Stand der Update-Ampel,
 nur Text, nur bei der Update-Suche) und drei neue Befehle des Werkzeugs: `vorlage-verwerfen`,
