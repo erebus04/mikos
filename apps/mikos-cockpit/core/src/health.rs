@@ -119,11 +119,13 @@ pub struct Backup {
     pub summary: String,
 }
 
-/// Ein Befund: Stufe (`warn` oder `bad`) und ein Satz.
+/// Ein Befund: Stufe (`warn` oder `bad`), Bereich und ein Satz.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
     pub level: String,
+    /// `platten`, `dateisystem`, `platz` oder `dienste`
+    pub area: String,
     pub text: String,
 }
 
@@ -668,30 +670,30 @@ fn worst_of<'a>(levels: impl IntoIterator<Item = &'a str>) -> String {
 }
 
 fn judge(health: &mut Health) {
-    let mut findings: Vec<(u8, String)> = Vec::new();
-    let mut note = |level: &str, text: String| {
+    let mut findings: Vec<(u8, &str, String)> = Vec::new();
+    let mut note = |level: &str, area: &'static str, text: String| {
         if rank(level) > 0 {
-            findings.push((rank(level), text));
+            findings.push((rank(level), area, text));
         }
     };
     for d in &health.disks {
-        note(&d.level, format!("{}: {}", d.name, d.summary));
+        note(&d.level, "platten", format!("{}: {}", d.name, d.summary));
     }
     for f in &health.filesystems {
         if f.errors > 0 {
-            note("bad", format!("Das Dateisystem „{}“ hat Fehler gezählt ({}) – Daten sichern und die Platte prüfen.", f.name, f.counters.join(", ")));
+            note("bad", "dateisystem", format!("Das Dateisystem „{}“ hat Fehler gezählt ({}) – Daten sichern und die Platte prüfen.", f.name, f.counters.join(", ")));
         }
     }
     if health.scrub.result == "errors" {
-        note("bad", format!("Der letzte Prüflauf des Dateisystems hat Fehler gefunden ({}).", health.scrub.detail));
+        note("bad", "dateisystem", format!("Der letzte Prüflauf des Dateisystems hat Fehler gefunden ({}).", health.scrub.detail));
     }
     for s in &health.space {
-        note(&s.level, format!("{}: {}", s.label, s.hint));
+        note(&s.level, "platz", format!("{}: {}", s.label, s.hint));
     }
     match health.failed.len() {
         0 => {}
-        1 => note("warn", format!("Ein Dienst ist gescheitert: {}.", health.failed[0].unit)),
-        n => note("warn", format!("{n} Dienste sind gescheitert: {}.", health.failed.iter().take(4).map(|f| f.unit.as_str()).collect::<Vec<_>>().join(", "))),
+        1 => note("warn", "dienste", format!("Ein Dienst ist gescheitert: {}.", health.failed[0].unit)),
+        n => note("warn", "dienste", format!("{n} Dienste sind gescheitert: {}.", health.failed.iter().take(4).map(|f| f.unit.as_str()).collect::<Vec<_>>().join(", "))),
     }
     findings.sort_by_key(|f| std::cmp::Reverse(f.0));
     // je Bereich
@@ -723,7 +725,10 @@ fn judge(health: &mut Health) {
         (_, 1) => "1 Hinweis".into(),
         (_, n) => format!("{n} Hinweise"),
     };
-    health.findings = findings.into_iter().map(|(rank, text)| Finding { level: if rank == 2 { "bad" } else { "warn" }.into(), text }).collect();
+    health.findings = findings
+        .into_iter()
+        .map(|(rank, area, text)| Finding { level: if rank == 2 { "bad" } else { "warn" }.into(), area: area.into(), text })
+        .collect();
 }
 
 /// Liest alles. `esp`: wo die EFI-Partition eingehängt ist (bei MikOS `/boot`); `config`: der Ordner mit den
@@ -745,6 +750,12 @@ pub fn read(runner: &mut dyn Runner, places: &Places, esp: &str, config: &Path, 
 }
 
 impl Health {
+    /// Was der Update-Hinweis in der Taskleiste meldet (seit 0.42): das Schwerste an Platten, Dateisystem und Platz.
+    /// Gescheiterte Dienste nicht – sie sind oft harmlos und stehen in MikOS Cockpit.
+    pub fn alarm(&self) -> Option<&Finding> {
+        self.findings.iter().find(|f| f.area != "dienste")
+    }
+
     /// Als JSON für die Oberfläche.
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_else(|_| "{}".to_string())

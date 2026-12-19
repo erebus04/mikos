@@ -121,3 +121,22 @@ Am Bild gesehen, wo nichts anderes steht.
 4. D2 mit C2, D3, D4, D7 – die einheitliche Form; vorher ein Bild der neuen Form zur Entscheidung.
 5. C1, C3 bis C9 – Aufräumen ohne sichtbare Wirkung.
 6. B4/E3 (ein Fenster), D10, D11, E1, E2 – je nach Entscheidung.
+
+## Umgesetzt (19.12.2026, MikOS Cockpit 0.42.0)
+
+Mike am 19.12., 09:33 Uhr: „Ja bitte setzt alle vorgeschlagenen Punkte gewissenhaft um.“ Alle Punkte A1 bis E2 sind
+mit 0.42.0 umgesetzt; was daraus gilt, steht in [STAND.md](../STAND.md). Abweichungen vom Vorschlag:
+
+- **C7:** Acht der 21 Hinweise stehen jetzt über `tip`; die übrigen sitzen an Knöpfen in Listen mit eigener Bedingung
+  (nur bei Platzmangel, nur ohne Vormerkung) oder an anderen Elementen und bleiben, wie sie sind.
+- **C9:** Die drei Funktionen mit vielen Argumenten sind Schnittstellen zu QML und C++; dort ist die Grenze von clippy
+  mit Begründung abgeschaltet, statt die Angaben über JSON zu bündeln.
+- **D2:** Die Überschriften in Karten (Name eines Themes, eines Wallpapers) bleiben; vereinheitlicht sind die
+  Überschriften über Karten und Kartenreihen.
+- **D15:** Die Vorschau im Installer behält ihre festen Farben – der Text steht dort auf dem Wallpaper, nicht auf der
+  Fläche des Farbschemas.
+- **E1:** Ohne Bedingung „nur am Netzteil“: Sie ließe den Lauf auf Notebooks, die meist im Akkubetrieb laufen, fast nie
+  zu (der Zeitplan holt einen ausgelassenen Lauf nicht nach, wenn die Bedingung scheitert).
+- **Dazu gefunden:** Die Kachel „Snapshots“ der Startseite führte zum Reiter Aufräumen; die Kurzbeschreibung auf der
+  Info-Seite nannte noch nur das Aussehen.
+

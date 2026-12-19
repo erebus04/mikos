@@ -66,6 +66,12 @@ mikos-cockpit --bericht                # Bericht für die Fehlersuche (früher -
 mikos-cockpit --help                   # alle Optionen
 ```
 
+Es gibt ein Fenster je Sitzung: Ein zweiter Aufruf (auch mit `--seite`) holt das offene Fenster nach vorn und zeigt
+dort die Seite.
+
+Tastenkürzel im Fenster: **Strg+1** bis **Strg+8** die Reiter, **Strg+Tab** und **Strg+Umschalt+Tab** die
+Unterreiter, **F5** liest die offene Seite neu ein, **Strg+Q** beendet.
+
 Installiert wird die App mit MikOS; einzeln: `sudo pacman -S mikos-cockpit` aus der
 [MikOS-Paketquelle](https://github.com/erebus04/mikos-repo#einbinden).
 

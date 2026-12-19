@@ -36,7 +36,7 @@ nachgeführt – was daraus heute gilt, steht in den Dokumenten oben.
 
 | Bericht | Inhalt |
 |---|---|
-| [APP-PRUEFUNG-2026-12-19.md](berichte/APP-PRUEFUNG-2026-12-19.md) | MikOS Cockpit 0.41.0: Durchsicht von Code und Gestaltung – fünf Fehler, Robustheit, Aufräumen, fünfzehn Punkte zur Gestaltung; Vorschläge, nichts davon umgesetzt |
+| [APP-PRUEFUNG-2026-12-19.md](berichte/APP-PRUEFUNG-2026-12-19.md) | MikOS Cockpit 0.41.0: Durchsicht von Code und Gestaltung – fünf Fehler, Robustheit, Aufräumen, fünfzehn Punkte zur Gestaltung; alles mit 0.42.0 umgesetzt |
 | [ANMELDUNG-2026-12-18.md](berichte/ANMELDUNG-2026-12-18.md) | Anmeldebildschirm: X-Server-Fehler bei Arch, SDDM unter Wayland, Prüfung des Plasma Login Managers, Umbauplan in vier Stufen und was am selben Tag umgesetzt wurde |
 | [IDEEN-2026-12-18.md](berichte/IDEEN-2026-12-18.md) | Ideensammlung: zehn Vorschläge für Erweiterungen (Update-Ampel, Nacharbeiten, Zustand, Sicherung …); 1 bis 6 sind mit 0.40.0 und 0.41.0 gebaut |
 | [PAKETE-2026-12-17.md](berichte/PAKETE-2026-12-17.md) | was MikOS installiert und woran es hängt (Anlass: tesseract); Kandidaten zum Weglassen und was davon umgesetzt ist |

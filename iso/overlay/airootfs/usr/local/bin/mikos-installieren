@@ -407,7 +407,10 @@ chmod 440 "$TARGET/etc/sudoers.d/10-mikos-wheel"
 note "$user (Gruppe wheel, sudo), Shell fish; root ist gesperrt"
 
 step "Dienste"
-for unit in NetworkManager.service systemd-timesyncd.service fstrim.timer; do
+# btrfs-scrub@-.timer (seit MikOS Cockpit 0.42): Btrfs liest einmal im Monat alle Daten und vergleicht sie mit ihren
+# Prüfsummen – beschädigte Daten fallen auf, bevor man sie braucht. Läuft mit niedrigster Priorität; abschalten
+# lässt er sich unter System › Zustand.
+for unit in NetworkManager.service systemd-timesyncd.service fstrim.timer btrfs-scrub@-.timer; do
   in_target systemctl enable "$unit" > /dev/null 2>&1 && note "$unit" || note "Hinweis: $unit ließ sich nicht einschalten"
 done
 

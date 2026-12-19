@@ -77,7 +77,7 @@ jobs:
           cd /mikos/apps/mikos-cockpit
           cargo test --locked -p mikos-cockpit-core
           cargo clippy --locked -p mikos-cockpit-core --all-targets -- -D warnings
-      - name: MikOS Cockpit – App bauen und linken (Pull Request, Handstart)
+      - name: MikOS Cockpit – App bauen, linken und clippy (Pull Request, Handstart)
         # Tests und clippy oben prüfen nur die Logik (core). Ob sich die Oberfläche mit den Bausteinen aus
         # Cargo.lock noch übersetzen und zu einem Programm binden lässt, zeigt erst der Bau der App – und der
         # lief bis zum 17.12.2026 nur im Paketbau, also erst nach dem Zusammenführen. Anlass: ein Pull Request
@@ -103,6 +103,8 @@ jobs:
           cargo build --locked -p mikos-cockpit
           # Startet das Programm (findet es seine Bibliotheken)? --version braucht keine Oberfläche.
           /ziel/debug/mikos-cockpit --version
+          # clippy auch für den App-Teil (seit 0.42; nutzt, was der Bau eben übersetzt hat)
+          cargo clippy --locked -p mikos-cockpit -- -D warnings
       - name: Paketversionen
         run: |
           # Zählt jedes Paket alle Pfade mit, aus denen es Dateien nimmt? Steigt die Version bei einer Änderung dort –

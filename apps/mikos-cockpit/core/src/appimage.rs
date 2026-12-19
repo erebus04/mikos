@@ -2163,8 +2163,7 @@ mod tests {
     #[test]
     fn projekt_und_eingebettete_quelle() {
         for ok in ["https://github.com/localsend/localsend", "github.com/localsend/localsend/releases/tag/v1", "github:localsend/localsend", " localsend/localsend.git ", "https://github.com/localsend/localsend?tab=readme#x"] {
-            let source = parse_source(ok).unwrap();
-            assert_eq!((source.kind.as_str(), source.owner.as_str(), source.repo.as_str()), ("github", "localsend", "localsend"), "{ok}");
+            assert_eq!(parse_source(ok).unwrap().label(), "github:localsend/localsend", "{ok}");
         }
         for bad in ["", "localsend", "a/b c", "-a/b", "a/..", "a/b;rm", "https://github.com/a", "ftp://x.org/a.AppImage", "http://example.org/a.AppImage"] {
             assert!(parse_source(bad).is_err(), "{bad}");

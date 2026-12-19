@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.42.0",
+    "datum": "2026-12-19",
+    "titel": "Aufgeräumt: einheitlicher, ruhiger, verlässlicher",
+    "punkte": [
+      "Oben im Fenster, auf der Startseite und unter System › Zustand zählen die Hinweise jetzt aus derselben Liste – sie widersprechen sich nicht mehr. Meldet eine Platte einen Ausfall, wird es rot. „In Ordnung“ oben rechts ist ein Knopf: Er führt zum ersten Hinweis.",
+      "System › Zustand in Abschnitten: Platten, Dateisystem, Platz (als Balken), Dienste, Sicherung – jeder mit einem Punkt in der Farbe seines Zustands. Nach einem Eingriff stimmt der Stand sofort.",
+      "Alle Seiten haben dieselben Überschriften mit Icon, dieselben Marken und Trennlinien; Karten und Text stehen auf einer Kante. Lange Erklärungen stehen hinter „Mehr dazu“.",
+      "Kernel & Start in zwei Abschnitten, die Einstellungen des Bootmenüs in einer Flucht. „Was ist neu“ ist eine Zeile mit „Ansehen“.",
+      "Hängt eine Abfrage, bricht MikOS Cockpit sie nach einer Frist ab und sagt es – die Seite bleibt nicht mehr bei „Wird gelesen …“ stehen.",
+      "Nur noch ein Fenster: Ein zweiter Start holt das offene Fenster nach vorn.",
+      "Tastenkürzel: Strg+1 bis Strg+8 für die Reiter, Strg+Tab für die Unterreiter, F5 zum Neu-Einlesen, Strg+Q zum Beenden.",
+      "Der Update-Hinweis in der Taskleiste meldet auch, wenn eine Platte warnt, das Dateisystem Fehler zählt oder der Platz ausgeht.",
+      "Neu installiert: Der Prüflauf von Btrfs ist ab Werk monatlich eingeplant."
+    ]
+  },
+  {
     "version": "0.41.0",
     "datum": "2026-12-19",
     "titel": "Zustand, Sicherung, Ruhezustand und Start-Einstellungen",

@@ -2,7 +2,8 @@
 // immer in der Taskleiste: zwei Pfeile, wenn alles aktuell ist, mit Punkt, wenn Updates
 // anstehen – dazu eine Meldung, sobald es mehr werden. Ein Klick öffnet MikOS Cockpit bei den Updates. Gesucht
 // wird einige Minuten nach der Anmeldung, danach alle sechs Stunden und kurz nachdem etwas
-// installiert oder aktualisiert wurde. Der Hinweis installiert selbst nichts.
+// installiert oder aktualisiert wurde. Der Hinweis installiert selbst nichts. Seit 0.42 meldet er auch einen schlechten
+// Zustand (Platte warnt, Dateisystem zählt Fehler, Platz fast aus) – gelesen mit der ersten Suche und dann einmal am Tag.
 import QtQuick
 import Qt.labs.platform as Platform
 
@@ -19,7 +20,18 @@ QtObject {
             }
             root.told = total
         }
+        onAlarmTextChanged: {
+            // jeden Befund einmal melden, nicht bei jedem Lesen
+            if (alarmText.length > 0 && alarmText !== root.toldAlarm && root.tray.available && !selfTest) {
+                root.tray.showMessage(alarmLevel === "bad" ? "MikOS: Handeln nötig" : "MikOS: ein Hinweis zum Zustand",
+                                      alarmText + "\nAnsehen: MikOS Cockpit › System › Zustand.")
+            }
+            root.toldAlarm = alarmText
+        }
     }
+    // der zuletzt gemeldete Befund des Zustands
+    property string toldAlarm: ""
+    readonly property bool alarm: backend.alarmText.length > 0
     // wie viele Updates zuletzt gemeldet wurden
     property int told: 0
     // Stempel der installierten Software beim letzten Blick
@@ -28,21 +40,32 @@ QtObject {
     readonly property Platform.SystemTrayIcon tray: Platform.SystemTrayIcon {
         visible: true
         // Namen wie bei Plasma; MikOS zeichnet sie selbst (mikos-symbole), sonst kommen sie von Breeze
-        icon.name: root.backend.total > 0 ? "update-high" : "update-none"
-        tooltip: root.backend.busy && !root.backend.checked ? "MikOS: Sucht nach Updates …"
-               : !root.backend.checked ? "MikOS: Sucht in wenigen Minuten nach Updates."
-               : root.backend.total > 0 ? "MikOS: " + root.backend.summary + " – Klick zum Ansehen"
-               : "MikOS: " + root.backend.summary
+        icon.name: root.alarm ? "dialog-warning" : root.backend.total > 0 ? "update-high" : "update-none"
+        tooltip: (root.backend.busy && !root.backend.checked ? "MikOS: Sucht nach Updates …"
+                  : !root.backend.checked ? "MikOS: Sucht in wenigen Minuten nach Updates."
+                  : root.backend.total > 0 ? "MikOS: " + root.backend.summary + " – Klick zum Ansehen"
+                  : "MikOS: " + root.backend.summary)
+                 + (root.alarm ? "\nZustand: " + root.backend.alarmText : "")
         // Linksklick (und Doppelklick, Mittelklick): öffnen; Rechtsklick: das Menü
         onActivated: reason => {
             if (reason !== Platform.SystemTrayIcon.Context) {
-                root.backend.open()
+                // ein schlechter Zustand geht vor, solange keine Updates anstehen
+                if (root.alarm && root.backend.total === 0) {
+                    root.backend.openHealth()
+                } else {
+                    root.backend.open()
+                }
             }
         }
         menu: Platform.Menu {
             Platform.MenuItem {
                 text: "Updates ansehen"
                 onTriggered: root.backend.open()
+            }
+            Platform.MenuItem {
+                visible: root.alarm
+                text: "Zustand ansehen"
+                onTriggered: root.backend.openHealth()
             }
             Platform.MenuItem {
                 text: root.backend.busy ? "Suche läuft …" : "Jetzt nachsehen"
@@ -69,7 +92,15 @@ QtObject {
             }
             root.seen = root.backend.stamp()
             root.backend.check()
+            root.backend.checkHealth()
         }
+    }
+    // der Zustand: einmal am Tag
+    readonly property Timer daily: Timer {
+        interval: 24 * 60 * 60 * 1000
+        repeat: true
+        running: !root.backend.selfTest
+        onTriggered: root.backend.checkHealth()
     }
     readonly property Timer regular: Timer {
         interval: 6 * 60 * 60 * 1000

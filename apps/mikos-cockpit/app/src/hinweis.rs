@@ -1,6 +1,7 @@
 //! Update-Hinweis in der Taskleiste (`mikos-cockpit --hinweis`, seit 0.29): die Verbindung zur
 //! kleinen Oberfläche in `qml/Hinweis.qml`. Gezählt wird in `mikos_cockpit_core::notice`, immer
-//! in einem eigenen Thread. Der Hinweis installiert nichts – er öffnet MikOS Cockpit.
+//! in einem eigenen Thread. Der Hinweis installiert nichts – er öffnet MikOS Cockpit. Seit 0.42 meldet er auch
+//! einen schlechten Zustand (Platte warnt, Dateisystem zählt Fehler, Platz fast aus), einmal am Tag gelesen.
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -18,7 +19,20 @@ pub mod qobject {
         #[qproperty(bool, busy)]
         #[qproperty(bool, checked)]
         #[qproperty(bool, self_test, cxx_name = "selfTest")]
+        #[qproperty(QString, alarm_level, cxx_name = "alarmLevel")]
+        #[qproperty(QString, alarm_text, cxx_name = "alarmText")]
         type Hinweis = super::HinweisRust;
+
+        /// Den Zustand lesen (kein Netz, im Hintergrund): Meldet etwas an Platten, Dateisystem oder Platz, stehen
+        /// Stufe und Satz in `alarmLevel` und `alarmText` (sonst leer).
+        #[qinvokable]
+        #[cxx_name = "checkHealth"]
+        fn check_health(self: Pin<&mut Self>);
+
+        /// MikOS Cockpit beim Zustand öffnen.
+        #[qinvokable]
+        #[cxx_name = "openHealth"]
+        fn open_health(self: &Hinweis);
 
         /// Nach Updates suchen (Netz). Läuft schon eine Suche, geschieht nichts.
         #[qinvokable]
@@ -58,11 +72,22 @@ pub struct HinweisRust {
     checked: bool,
     /// `--selftest`: laden, melden, beenden
     self_test: bool,
+    /// was der Zustand meldet (`warn` oder `bad`; leer: nichts) und der Satz dazu
+    alarm_level: QString,
+    alarm_text: QString,
 }
 
 impl Default for HinweisRust {
     fn default() -> Self {
-        Self { total: 0, summary: QString::from("Noch nicht nach Updates gesucht."), busy: false, checked: false, self_test: std::env::args().any(|a| a == "--selftest") }
+        Self {
+            total: 0,
+            summary: QString::from("Noch nicht nach Updates gesucht."),
+            busy: false,
+            checked: false,
+            self_test: std::env::args().any(|a| a == "--selftest"),
+            alarm_level: QString::default(),
+            alarm_text: QString::default(),
+        }
     }
 }
 
@@ -89,6 +114,27 @@ impl qobject::Hinweis {
                 this.as_mut().set_busy(false);
             });
         });
+    }
+
+    pub fn check_health(self: Pin<&mut Self>) {
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let places = mikos_cockpit_core::system::Places::system();
+            let env = Env::from_system();
+            let now = std::time::SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let health = mikos_cockpit_core::health::read(&mut SystemRunner, &places, &mikos_cockpit_core::system::esp_path(&places), &env.config_home, now);
+            let (level, text) = health.alarm().map(|f| (f.level.clone(), f.text.clone())).unwrap_or_default();
+            trace(&format!("Hinweis: Zustand {}{}", health.level, if text.is_empty() { String::new() } else { format!(" – {text}") }));
+            let _ = qt_thread.queue(move |mut this| {
+                this.as_mut().set_alarm_level(QString::from(&level));
+                this.as_mut().set_alarm_text(QString::from(&text));
+            });
+        });
+    }
+
+    pub fn open_health(&self) {
+        let exe = std::env::current_exe().unwrap_or_else(|_| "/usr/bin/mikos-cockpit".into());
+        crate::open::detached(&exe.to_string_lossy(), &["--seite", "system/zustand"]);
     }
 
     pub fn stamp(&self) -> QString {

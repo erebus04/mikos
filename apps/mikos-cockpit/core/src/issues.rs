@@ -70,8 +70,8 @@ mod tests {
         state.notes = vec!["Die Paketdatenbank ließ sich nicht lesen.".into()];
         let health = Health {
             findings: vec![
-                Finding { level: "warn".into(), text: "Ein Dienst ist gescheitert: cups.service.".into() },
-                Finding { level: "bad".into(), text: "Platte: Ausfall droht".into() },
+                Finding { level: "warn".into(), area: "dienste".into(), text: "Ein Dienst ist gescheitert: cups.service.".into() },
+                Finding { level: "bad".into(), area: "platten".into(), text: "Platte: Ausfall droht".into() },
             ],
             notes: vec!["Die Platten ließen sich nicht abfragen.".into()],
             ..Health::default()
@@ -87,5 +87,9 @@ mod tests {
         let list = collect(&state, None);
         assert_eq!(list.iter().filter(|i| i.text.starts_with("Neustart")).count(), 1);
         assert!(to_json(&list).starts_with("[{\"area\":\"system\",\"level\":\"warn\""));
+        // die Taskleiste meldet Platten, Dateisystem und Platz – keine Dienste
+        assert_eq!(health.alarm().map(|f| f.text.as_str()), Some("Platte: Ausfall droht"));
+        let only_service = Health { findings: vec![health.findings[0].clone()], ..Health::default() };
+        assert!(only_service.alarm().is_none());
     }
 }

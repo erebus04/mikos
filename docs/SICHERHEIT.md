@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 19.12.2026, Fassung 0.41.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 19.12.2026, Fassung 0.42.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `system/anmeldung-hintergrund` (Paket `mikos-settings`) und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -355,7 +355,9 @@ Fehler, steht dort „Daten sichern“ – mehr kann ein Programm an dieser Stel
 
 `pruefung-starten` startet `btrfs-scrub@-.service` (aus btrfs-progs), `pruefung-timer an|aus` schaltet
 `btrfs-scrub@-.timer`. Beide Befehle nehmen sonst nichts an und laufen nur, wenn das System auf Btrfs liegt. Der
-Lauf liest und vergleicht; er ändert nichts. Ein Snapshot entsteht dafür nicht.
+Lauf liest und vergleicht; er ändert nichts. Ein Snapshot entsteht dafür nicht. Seit 0.42 schaltet der Installer den
+Zeitplan ein (monatlich, mit niedrigster Priorität für Rechner und Platte); auf einem Notebook läuft er auch im
+Akkubetrieb, wenn der Termin fällig ist.
 
 ### Ruhezustand
 
@@ -635,6 +637,23 @@ Zeile `hosts:` in `/etc/nsswitch.conf`, zwei Einstellungen in `limine.conf` und 
   (bis zur nächsten Anmeldung) oder dauerhaft in den Systemeinstellungen unter „Autostart“.
 - **Von außen kommt nur Text an:** Die Zahl der Zeilen aus `checkupdates`/`flatpak` wird gezählt,
   ihr Inhalt nicht ausgeführt und nicht angezeigt.
+- **Zustand (seit 0.42):** Mit der ersten Suche und dann einmal am Tag liest der Hinweis den Zustand – dieselben
+  Abfragen wie die Seite Zustand, ohne Verwalterrechte. Meldet eine Platte etwas, zählt das Dateisystem Fehler oder
+  geht der Platz aus, zeigt das Icon eine Warnung und der Hinweis meldet es einmal. Gescheiterte Dienste meldet er
+  nicht (oft harmlos; sie stehen in der App).
+
+## Ein Fenster, Fristen (0.42)
+
+- **Nur ein Fenster je Sitzung.** Das erste Fenster legt einen Socket im Laufzeitordner des Benutzers an
+  (`$XDG_RUNTIME_DIR/mikos-cockpit-fenster.sock`, nur für ihn erreichbar). Ein weiterer Start schreibt dort eine Zeile –
+  die gewünschte Seite, etwa `system/updates` – und endet; das Fenster kommt nach vorn. Angenommen werden höchstens
+  128 Bytes und nur Seitennamen aus Kleinbuchstaben (`[a-z]+(/[a-z]+)?`); alles andere holt das Fenster nur nach vorn.
+  Ein übrig gebliebener Socket (Absturz) wird beim nächsten Start ersetzt. Selbsttest und Update-Hinweis nehmen nicht teil.
+- **Fristen für Abfragen.** Lesende Programme bekommen eine Frist (am Rechner 30 Sekunden: `udisksctl`, `busctl`,
+  `systemctl`, `journalctl`, `df`, `snapper`, `pacman`, `lpstat` …; im Netz 120 Sekunden: `checkupdates`, `fwupdmgr`,
+  `flatpak`). Danach wird das Programm beendet, und die Seite sagt, welches nicht geantwortet hat. Keine Frist haben
+  `pkexec` (dort wartet die Passwortabfrage auf den Menschen) und alle Eingriffe mit laufender Ausgabe – ein Update
+  bricht nie wegen einer Frist ab.
 
 ## Installer: verschlüsselte Platte
 
@@ -701,6 +720,11 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**19.12.2026 (0.42.0) – Durchsicht von Code und Gestaltung.** Neu: nur ein Fenster (Socket, siehe „Ein Fenster,
+Fristen“), Fristen für lesende Abfragen, der Update-Hinweis liest einmal am Tag den Zustand, der Installer plant den
+Prüflauf von Btrfs monatlich ein. Kein neuer Befehl im Werkzeug; das Werkzeug selbst ist unverändert. Siehe
+[APP-PRUEFUNG-2026-12-19.md](berichte/APP-PRUEFUNG-2026-12-19.md).
 
 **19.12.2026 (0.41.0) – Zustand, Ruhezustand, Start-Einstellungen.** Die Seite Zustand liest nur (UDisks, sysfs,
 df, systemctl, journalctl, kuprc). Fünf neue Befehle des Werkzeugs: `pruefung-starten`, `pruefung-timer`,
