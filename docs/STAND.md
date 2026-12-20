@@ -70,7 +70,7 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.43.0)
+## MikOS Cockpit – was es kann (0.44.0)
 
 | Reiter | Inhalt |
 |---|---|
@@ -78,6 +78,12 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile |
 | Software | Entdecken (Arch, Flathub), Installiert, AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), Hardware (Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+
+**0.44.0 (20.12.) – Der Installer kann mehr:** Die Seite „Installieren“ (nur im Live-System) bekommt die Prüfung
+„Ist der Rechner bereit?“, die Arten ganz/frei/behalten, Tastatur und Zeitzone (die Wahl stellt auch die Belegung der
+Sitzung um), Wiederherstellungsschlüssel mit QR-Code (Baustein `qrcodegen`), Aussehen, Programme und eine zweite Platte;
+Fehler mit Schritt, „Platte verändert?“, „Protokoll speichern …“ und „Nochmal versuchen“. Neu auf der Befehlszeile:
+`--wallpaper NAME`. Einzelheiten unter [Installer](#installer-mikos-installieren-im-live-system).
 
 **0.43.0 (19.12.) – Drei weitere Icon-Themes:** Nordlicht, Alpenglühen und Kontur (Entwürfe von Mike am 19.12. freigegeben: „Die sehen richtig gut aus. Das kannst du veröffentlichen.“). Quelle `branding/symbole/stile.py`; der Erzeuger schreibt je `MikOS-<Name>-Dark`/`-Light` ins Paket `mikos-symbole`, die Linien verweisen auf die von MikOS, Embleme und Startsymbol bleiben die von MikOS. Kontur folgt dem Farbschema auch in den farbigen Symbolen (Stylesheet `current-color-scheme`) und zeichnet deshalb hell und dunkel getrennt. Im Cockpit: Aussehen › Theme › Zeile „Icons“ (mit farbiger Vorschau), `--darstellung icons=nordlicht|alpengluehen|kontur|mikos`; der Schalter Hell/Dunkel behält die gewählte Icon-Familie (`appearance::icon_target`). Vorgabe bleibt MikOS. Entwurfsbögen: `branding/symbole/entwurfsbogen.py`; Doku `docs/SYMBOLE.md`. *Veröffentlicht* am 19.12. als `mikos-cockpit 0.43.0.r172-1` und `mikos-symbole r17-1` (Paketbau 50523810454 mit allen Stufen; „Prüfen“ 50523661421). Desktop-Probe 50527430210 (Bilder i1–i5): Nordlicht in Dolphin und Startmenü, Kontur unter Fjord in Gletschergrün (Plasma ersetzt das Stylesheet also auch in den farbigen Symbolen), Alpenglühen hell nach dem Wechsel der Darstellung (`MikOS-Alpengluehen-Light`), die Zeile „Icons“ mit Vorschau. **Eigenheit:** Die angehefteten Programme in der Leiste (Helium, Konsole, Systemeinstellungen) behalten nach dem Wechsel der Icons die alten, bis Plasma sie neu zeichnet (nach dem Wechsel Hell/Dunkel oder einer neuen Anmeldung waren sie richtig); laufende Programme und das Startmenü wechseln sofort.
 
