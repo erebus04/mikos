@@ -120,6 +120,10 @@ parts_of() {  # <Platte>
 # Eine Angabe zu einer Partition, direkt von der Platte gelesen (blkid -p; geht auch ohne udev, braucht root):
 # TYPE, LABEL, UUID, PART_ENTRY_NAME, PART_ENTRY_TYPE, PART_ENTRY_UUID, PART_ENTRY_NUMBER
 probe() {  # <Gerät> <Angabe>
+  # Ohne udev zuerst das Gerät richten: Liest der Kern die Partitionstabelle neu ein (etwa nach dem Anlegen der
+  # Partitionen von MikOS neben Windows), bekommen Partitionen von Loop-Geräten neue Nummern – ein altes
+  # /dev/loop0p1 zeigte dann ins Leere (Probe „neben-windows“, 20.12.2026: Windows fehlte im Bootmenü).
+  ((EUID == 0)) && { ensure_node "$1" 2> /dev/null || true; }
   blkid -p -o value -s "$2" "$1" 2> /dev/null | head -n 1 || true
 }
 # Ohne udev (etwa im Container des Installationstests) legt niemand die Geräte der Partitionen an – und ein
@@ -291,7 +295,9 @@ echo "== mikos-installieren, $(date '+%d.%m.%Y %H:%M') =="
 # Verständliche Fehler (seit dem 20.12.2026): Was unerwartet scheitert, meldet sich mit dem Schritt und dem Befehl als
 # „FEHLER:“-Zeile – die liest auch die Seite „Installieren“. Ob die Platte schon verändert war, sagt die Zeile
 # „Ab hier wird die Platte verändert.“ davor.
-trap 'printf "\n%sFEHLER: Beim Schritt „%s“ ist ein Befehl gescheitert: %s (Zeile %s). Protokoll: %s%s\n" "$red$bold" "${CURRENT_STEP:-Start}" "$BASH_COMMAND" "$LINENO" "$LOG" "$off" >&2' ERR
+# Nur die Shell selbst meldet: In einer Ersetzung $(…) oder <(…) erbt die Unter-Shell die Falle (set -E), dort ist
+# ein Fehlschlag oft gewollt (Abfrage ohne Treffer); scheitert er wirklich, scheitert danach der Befehl hier.
+trap '[[ $BASHPID == "$$" ]] && printf "\n%sFEHLER: Beim Schritt „%s“ ist ein Befehl gescheitert: %s (Zeile %s). Protokoll: %s%s\n" "$red$bold" "${CURRENT_STEP:-Start}" "$BASH_COMMAND" "$LINENO" "$LOG" "$off" >&2' ERR
 TOUCH_MARK="Ab hier wird die Platte verändert."
 
 # --- Antworten ------------------------------------------------------------------------------
@@ -327,7 +333,7 @@ done < <(check_ready)
 ((stops == 0)) || die "Der Rechner ist noch nicht bereit (siehe oben) – nichts geändert."
 command -v cryptsetup > /dev/null || note "Hinweis: cryptsetup fehlt – Verschlüsseln ist in dieser Umgebung nicht möglich"
 # Der Schlüsselbund von pacman wird beim Start des Live-Systems eingerichtet
-if grep -q pacman-init < <(systemctl list-units --all pacman-init.service 2> /dev/null); then
+if grep -q pacman-init < <(systemctl list-units --all pacman-init.service 2> /dev/null || true); then
   systemctl is-active --quiet pacman-init.service || { note "warte auf pacman-init …"; systemctl start pacman-init.service || true; }
 fi
 
@@ -984,6 +990,7 @@ done
 windows=0
 for p in $(printf '%s\n' "${other_esps[@]}" | sort -u); do
   look_dir=$(mktemp -d /run/mikos-esp.XXXXXX)
+  ensure_node "$p"
   if mount -o ro "$p" "$look_dir" 2> /dev/null; then
     loader=$(find "$look_dir" -maxdepth 4 -ipath '*/efi/microsoft/boot/bootmgfw.efi' 2> /dev/null | head -n 1 || true)
     umount "$look_dir"
