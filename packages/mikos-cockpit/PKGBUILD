@@ -769,6 +769,8 @@ package() {
     if (( n == 0 )); then
       case $name in
         cxx-qt*) install -Dm644 -t "$lic/rust/$name-$version" "$_app"/licenses/cxx-qt/* ;;
+        # Der Lizenztext steht nur im Kopf von src/lib.rs (MIT, Project Nayuki); abgeschrieben in licenses/qrcodegen
+        qrcodegen) install -Dm644 -t "$lic/rust/$name-$version" "$_app"/licenses/qrcodegen/* ;;
         *) echo "mikos-cockpit: Für den Baustein $name $version liegt kein Lizenztext vor." >&2; return 1 ;;
       esac
     fi
