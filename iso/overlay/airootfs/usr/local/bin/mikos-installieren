@@ -407,12 +407,12 @@ if [[ -n $second ]]; then
   [[ -b $second && $second != "$target_dev" ]] || die "ZWEITE: $second ist keine andere Platte."
   # eine ganze Platte (im Installationstest ein Loop-Gerät), nicht das Medium des Live-Systems
   [[ $(lsblk -dno TYPE "$second" 2> /dev/null) =~ ^(disk|loop)$ ]] || die "ZWEITE: $second ist keine ganze Platte."
-  ! findmnt -no SOURCE /run/archiso/bootmnt 2> /dev/null | grep -q "^$second" || die "ZWEITE: $second ist das Medium des Live-Systems."
+  ! grep -q "^$second" < <(findmnt -no SOURCE /run/archiso/bootmnt 2> /dev/null || true) || die "ZWEITE: $second ist das Medium des Live-Systems."
   case "$second_kind" in
     home) [[ $mode != behalten ]] || die "Beim Behalten bleibt /home, wo es ist – die zweite Platte geht dann nur als Datenplatte." ;;
     daten) ;;
     einbinden)
-      parts_of "$second" | grep -qxF "$second_part" || die "ZWEITE_PARTITION: $second_part liegt nicht auf $second."
+      grep -qxF "$second_part" < <(parts_of "$second") || die "ZWEITE_PARTITION: $second_part liegt nicht auf $second."
       second_fs=$(probe "$second_part" TYPE)
       [[ $second_fs =~ ^(ntfs|ext4|btrfs|xfs|exfat|vfat)$ ]] || die "ZWEITE_PARTITION: Das Dateisystem „${second_fs:-unbekannt}“ lässt sich nicht einbinden." ;;
     *) die "ZWEITE_ART: home, daten oder einbinden." ;;
@@ -591,7 +591,7 @@ case "$mode" in
     # zwei freie Nummern und der größte freie Bereich; die vorhandenen Partitionen bleiben, wie sie sind
     nums=()
     for n in $(seq 1 128); do
-      sgdisk -i "$n" "$target_dev" 2> /dev/null | grep -q 'Partition unique GUID' || nums+=("$n")
+      grep -q 'Partition unique GUID' < <(sgdisk -i "$n" "$target_dev" 2> /dev/null || true) || nums+=("$n")
       ((${#nums[@]} == 2)) && break
     done
     ((${#nums[@]} == 2)) || die "Auf $target_dev ist keine Partitionsnummer mehr frei."
@@ -1036,7 +1036,7 @@ if ((encrypt)); then
   note "Verschlüsselung: Bootmenü und Initramfs passen ($crypt_img Initramfs geprüft: enthalten das Werkzeug zum Entsperren); Hooks:$hooks"
 fi
 if ((recovery)); then
-  cryptsetup luksDump "$part_root" | grep -q 'systemd-recovery' || die "Der Wiederherstellungsschlüssel fehlt im Kopf der verschlüsselten Platte."
+  grep -q 'systemd-recovery' < <(cryptsetup luksDump "$part_root") || die "Der Wiederherstellungsschlüssel fehlt im Kopf der verschlüsselten Platte."
   note "Wiederherstellungsschlüssel: im Kopf der Platte eingetragen (systemd-recovery)"
 fi
 grep -qx "KEYMAP=$kb_console" "$TARGET/etc/vconsole.conf" || die "Die Tastatur ist nicht eingetragen (/etc/vconsole.conf)."
