@@ -1394,7 +1394,8 @@ Kirigami.ScrollablePage {
         title: "Protokoll der Installation speichern"
         fileMode: FileDialog.SaveFile
         defaultSuffix: "log"
-        currentFile: "file:///home/liveuser/mikos-installieren.log"
+        // Kein Vorschlag für den Namen: currentFile/selectedFile verlangen eine vorhandene Datei – sonst meldet Qt
+        // eine Warnung, und der Selbsttest im Paketbau scheitert daran (20.12.2026).
         nameFilters: ["Protokoll (*.log)", "Alle Dateien (*)"]
         onAccepted: page.logMessage = page.installer.saveLog(selectedFile.toString())
     }
