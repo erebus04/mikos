@@ -661,9 +661,13 @@ if [[ $mode == behalten ]]; then
     [[ $name == @home ]] && continue
     [[ -d $TARGET/$name ]] && btrfs -q subvolume delete -R "$TARGET/$name" > /dev/null
   done
-  for sv in "${SUBVOLS[@]}"; do [[ ${sv%%:*} == @home ]] || btrfs -q subvolume create "$TARGET/${sv%%:*}"; done
+  renewed=()
+  for sv in "${SUBVOLS[@]}"; do
+    [[ ${sv%%:*} == @home ]] && continue
+    btrfs -q subvolume create "$TARGET/${sv%%:*}"; renewed+=("${sv%%:*}")
+  done
   umount "$TARGET"
-  note "Neu angelegt: ${SUBVOLS[*]%%:*} außer @home"
+  note "Neu angelegt: ${renewed[*]} (@home bleibt)"
 else
   mkfs.btrfs -q -f -L MikOS "$root"
   mount "$root" "$TARGET"
