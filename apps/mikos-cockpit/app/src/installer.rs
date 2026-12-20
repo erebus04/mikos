@@ -26,6 +26,11 @@ pub mod qobject {
         #[qproperty(i32, step)]
         #[qproperty(QString, last_line, cxx_name = "lastLine")]
         #[qproperty(QString, log_text, cxx_name = "logText")]
+        #[qproperty(QString, checks_json, cxx_name = "checksJson")]
+        #[qproperty(bool, checking)]
+        #[qproperty(bool, touched)]
+        #[qproperty(QString, recovery_key, cxx_name = "recoveryKey")]
+        #[qproperty(QString, recovery_qr, cxx_name = "recoveryQr")]
         type Installer = super::InstallerRust;
 
         /// Feststellen, ob es die Seite gibt, und die Platten lesen (im Hintergrund).
@@ -36,6 +41,31 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "stepsJson"]
         fn steps_json(self: &Self) -> QString;
+
+        /// Ist der Rechner bereit? (im Hintergrund; Ergebnis in `checksJson`)
+        #[qinvokable]
+        #[cxx_name = "refreshChecks"]
+        fn refresh_checks(self: Pin<&mut Self>);
+
+        /// Die Auswahlen der Seite als JSON: Tastaturen, Zeitzonen, Farbtöne, Wallpaper, Icons, Programme.
+        #[qinvokable]
+        #[cxx_name = "choicesJson"]
+        fn choices_json(self: &Self) -> QString;
+
+        /// Die Tastatur des Live-Systems umstellen (damit Passwörter mit der gewählten Belegung getippt werden).
+        #[qinvokable]
+        #[cxx_name = "setLiveKeyboard"]
+        fn set_live_keyboard(self: &Self, id: &QString);
+
+        /// Das Protokoll des Installers an einen Ort kopieren (Adresse aus dem Dateidialog); Ergebnis: Satz dazu.
+        #[qinvokable]
+        #[cxx_name = "saveLog"]
+        fn save_log(self: &Self, target: &QString) -> QString;
+
+        /// Den gezeigten Wiederherstellungsschlüssel vergessen.
+        #[qinvokable]
+        #[cxx_name = "forgetKey"]
+        fn forget_key(self: Pin<&mut Self>);
 
         /// Die Angaben prüfen (JSON wie `installer::Answers`); Ergebnis: JSON-Liste der Einwände.
         #[qinvokable]
@@ -97,6 +127,16 @@ pub struct InstallerRust {
     last_line: QString,
     /// das Ende der Ausgabe zum Nachlesen
     log_text: QString,
+    /// die Prüfung, ob der Rechner bereit ist (`installer::Check`)
+    checks_json: QString,
+    /// läuft die Prüfung?
+    checking: bool,
+    /// hat der Installer die Platte schon verändert?
+    touched: bool,
+    /// der Wiederherstellungsschlüssel nach der Installation (bis „notiert“)
+    recovery_key: QString,
+    /// … als QR-Code (Adresse eines SVG)
+    recovery_qr: QString,
     log_lines: Vec<String>,
     disks: Vec<Disk>,
 }
@@ -117,6 +157,11 @@ impl Default for InstallerRust {
             step: -1,
             last_line: QString::default(),
             log_text: QString::default(),
+            checks_json: QString::from("[]"),
+            checking: false,
+            touched: false,
+            recovery_key: QString::default(),
+            recovery_qr: QString::default(),
             log_lines: Vec::new(),
             disks: Vec::new(),
         }
@@ -156,6 +201,7 @@ impl qobject::Installer {
         if !live {
             return;
         }
+        self.as_mut().refresh_checks();
         self.as_mut().set_busy(true);
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
@@ -177,6 +223,94 @@ impl qobject::Installer {
     /// Die Schritte des Installers.
     pub fn steps_json(&self) -> QString {
         QString::from(&serde_json::to_string(&installer::STEPS).unwrap_or_else(|_| "[]".into()))
+    }
+
+    /// Ist der Rechner bereit?
+    pub fn refresh_checks(mut self: Pin<&mut Self>) {
+        if *self.checking() || !installer::available(&root()) {
+            return;
+        }
+        self.as_mut().set_checking(true);
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let checks = installer::readiness(&mut SystemRunner, &tool()).unwrap_or_else(|e| {
+                vec![installer::Check { level: "hinweis".into(), id: "pruefung".into(), text: e }]
+            });
+            let json = serde_json::to_string(&checks).unwrap_or_else(|_| "[]".into());
+            let _ = qt_thread.queue(move |mut this| {
+                this.as_mut().set_checks_json(QString::from(&json));
+                this.as_mut().set_checking(false);
+            });
+        });
+    }
+
+    /// Die Auswahlen der Seite.
+    pub fn choices_json(&self) -> QString {
+        let root = root();
+        let keyboards: Vec<serde_json::Value> = installer::KEYBOARDS.iter().map(|(id, name, ..)| serde_json::json!({ "id": id, "name": name })).collect();
+        let icons: Vec<serde_json::Value> = mikos_cockpit_core::appearance::ICON_STYLES
+            .iter()
+            .map(|(id, stem, name, text)| {
+                let preview = root.join(format!("usr/share/icons/{stem}-Dark/scalable/places/folder-downloads.svg"));
+                serde_json::json!({ "id": id, "name": name, "text": text, "preview": if preview.is_file() { preview.display().to_string() } else { String::new() } })
+            })
+            .collect();
+        let value = serde_json::json!({
+            "keyboards": keyboards,
+            "defaultKeyboard": installer::DEFAULT_KEYBOARD,
+            "timezones": installer::timezones(&root),
+            "defaultTimezone": installer::DEFAULT_TIMEZONE,
+            "tones": installer::tones(&root),
+            "wallpapers": installer::wallpapers(&root),
+            "icons": icons,
+            "programs": installer::programs(),
+        });
+        QString::from(&value.to_string())
+    }
+
+    /// Die Tastatur des Live-Systems umstellen (Plasma liest kxkbrc neu, wenn es das Signal bekommt).
+    pub fn set_live_keyboard(&self, id: &QString) {
+        let id = id.to_string();
+        if !*self.available() || *self.preview() {
+            return;
+        }
+        let Some((_, _, layout, variant)) = installer::KEYBOARDS.iter().find(|(k, ..)| *k == id) else { return };
+        let (layout, variant) = (layout.to_string(), variant.to_string());
+        std::thread::spawn(move || {
+            let write = |key: &str, value: &str| {
+                std::process::Command::new("kwriteconfig6")
+                    .args(["--file", "kxkbrc", "--group", "Layout", "--key", key, value])
+                    .stdin(std::process::Stdio::null())
+                    .status()
+            };
+            let _ = write("Use", "true");
+            let _ = write("LayoutList", &layout);
+            let _ = write("VariantList", &variant);
+            let _ = std::process::Command::new("dbus-send")
+                .args(["--session", "--type=signal", "/Layouts", "org.kde.keyboard.reloadConfig"])
+                .stdin(std::process::Stdio::null())
+                .status();
+        });
+    }
+
+    /// Das Protokoll sichern.
+    pub fn save_log(&self, target: &QString) -> QString {
+        let target = target.to_string();
+        let path = target.strip_prefix("file://").unwrap_or(&target);
+        let path = PathBuf::from(percent_decode(path));
+        if !path.is_absolute() || path.file_name().is_none() {
+            return QString::from("Dort lässt sich das Protokoll nicht ablegen.");
+        }
+        match std::fs::copy(root().join(installer::LOG.trim_start_matches('/')), &path) {
+            Ok(_) => QString::from(&format!("Protokoll gesichert: {}", path.display())),
+            Err(e) => QString::from(&format!("Das Protokoll ließ sich nicht sichern: {e}")),
+        }
+    }
+
+    /// Den Schlüssel vergessen.
+    pub fn forget_key(mut self: Pin<&mut Self>) {
+        self.as_mut().set_recovery_key(QString::default());
+        self.as_mut().set_recovery_qr(QString::default());
     }
 
     /// Die Angaben prüfen.
@@ -207,11 +341,16 @@ impl qobject::Installer {
         let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_absolute() && p.is_dir()) else {
             return self.fail("Es gibt keinen Laufzeitordner für die Angaben (XDG_RUNTIME_DIR) – nichts geändert.");
         };
-        let file = match installer::write_answers(&runtime, &answers, now()) {
+        let now = now();
+        let key_file = installer::key_file_path(&runtime, now);
+        let file = match installer::write_answers(&runtime, &answers, Some(&key_file), now) {
             Ok(file) => file,
             Err(e) => return self.fail(&e),
         };
         drop(answers);
+        self.as_mut().set_recovery_key(QString::default());
+        self.as_mut().set_recovery_qr(QString::default());
+        self.as_mut().set_touched(false);
         self.as_mut().rust_mut().log_lines.clear();
         self.as_mut().set_log_text(QString::default());
         self.as_mut().set_last_line(QString::default());
@@ -222,7 +361,7 @@ impl qobject::Installer {
         let qt_thread = self.qt_thread();
         std::thread::spawn(move || {
             let lines = qt_thread.clone();
-            let (ok, text) = installer::run(&mut SystemRunner, &tool(), Path::new(&file), &mut |line| {
+            let outcome = installer::run(&mut SystemRunner, &tool(), Path::new(&file), &mut |line| {
                 let line = mikos_cockpit_core::run::strip_ansi(line);
                 let step = installer::step_of(&line);
                 let _ = lines.queue(move |mut this| {
@@ -243,9 +382,17 @@ impl qobject::Installer {
                     }
                 });
             });
+            // Den Schlüssel legt der Installer erst am Ende ab; gelesen wird er einmal, die Datei ist danach weg
+            let key = installer::take_key(&key_file);
+            let qr = key.as_deref().map(installer::qr_svg).filter(|svg| !svg.is_empty())
+                .map(|svg| format!("data:image/svg+xml;base64,{}", base64(svg.as_bytes()))).unwrap_or_default();
             let _ = qt_thread.queue(move |mut this| {
-                this.as_mut().set_ok(ok);
-                this.as_mut().set_message(QString::from(&text));
+                this.as_mut().set_recovery_key(QString::from(key.as_deref().unwrap_or("")));
+                this.as_mut().set_recovery_qr(QString::from(&qr));
+                this.as_mut().set_ok(outcome.ok);
+                this.as_mut().set_touched(outcome.touched);
+                this.as_mut().set_step(i32::try_from(outcome.step).unwrap_or(-1));
+                this.as_mut().set_message(QString::from(&outcome.text));
                 this.as_mut().set_running(false);
                 this.as_mut().set_finished(true);
             });
@@ -270,5 +417,53 @@ impl qobject::Installer {
             }
             Err(_) => false,
         }
+    }
+}
+
+/// Base64 für eine data:-Adresse (das Bild des QR-Codes).
+fn base64(bytes: &[u8]) -> String {
+    const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
+        out.push(ABC[(n >> 18) as usize & 63] as char);
+        out.push(ABC[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { ABC[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { ABC[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+/// Eine Adresse aus dem Dateidialog (%20 usw.) als Pfad.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Some(b) = std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adressen_umwandeln() {
+        assert_eq!(percent_decode("/home/live/Mein%20Ordner/x.log"), "/home/live/Mein Ordner/x.log");
+        assert_eq!(percent_decode("/a%2"), "/a%2");
+        assert_eq!(percent_decode("/%C3%A4"), "/ä");
+        assert_eq!(base64(b"MikOS"), "TWlrT1M=");
+        assert_eq!(base64(b"ab"), "YWI=");
+        assert_eq!(base64(b"abc"), "YWJj");
     }
 }

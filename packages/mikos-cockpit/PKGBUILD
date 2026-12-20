@@ -701,20 +701,25 @@ gsettings set org.gnome.desktop.interface icon-theme MikOS-Light'
   # kommen); Wartezeit 5 Sekunden, 5 Snapshots im Bootmenü, die Firmware kann „in die Einstellungen starten“.
   grep -qxF 'Selbsttest Zustand: 1 Hinweis (warn); Platten: Samsung SSD 870 ok; Dienste: probe-dienst.service; Sicherung: warn; Hinweise: 1 – Ein Dienst ist gescheitert: probe-dienst.service.; Prüflauf: Dateisystem monatlich prüfen? / Dateisystem jetzt prüfen?; Ruhezustand: aus – Ruhezustand einrichten?; Start: 5 s, 5 Snapshots, UEFI ja – Wartezeit im Bootmenü auf 10 Sekunden setzen? / Höchstens 8 Snapshots im Bootmenü? / Jetzt neu starten und die Firmware-Einstellungen (UEFI) öffnen?' "$out" \
     || { grep 'Selbsttest Zustand' "$out"; echo "mikos-cockpit: Zustand, Start-Einstellungen oder Ruhezustand im Selbsttest sehen nicht aus wie erwartet." >&2; return 1; }
-  # Installieren: Die Seite liest die Platten vom Installer (eine passt, eine ist zu klein), kennt seine 13 Schritte
-  # und beanstandet leere Angaben. Mit ausgefüllten Angaben startet sie ihn über sudo von seinem festen Pfad; die
-  # Datei mit den Antworten ist nur für den Benutzer lesbar (600), enthält das Passwort unverändert (es endet auf
-  # „=“) und ist nach dem Lauf gelöscht.
-  grep -qxF 'Selbsttest Installieren: 2 Platten (/dev/nvme0n1 476,9 GiB, /dev/sda 14,9 GiB zu klein), 13 Schritte, UEFI ja, leere Angaben: disk hostname user password confirmed' "$out" \
-    && grep -qxF 'Selbsttest Installieren, Lauf: geklappt – MikOS ist installiert. Das Medium entfernen und neu starten. | Schritt 12 | letzte Zeile: MikOS ist auf /dev/nvme0n1 installiert.' "$out" \
+  # Installieren: Die Seite liest die Platten vom Installer (eine passt, eine ist zu klein; seit 0.44 über sudo),
+  # prüft, ob der Rechner bereit ist, kennt seine 14 Schritte, die 8 Gruppen der Programme und beanstandet leere
+  # Angaben. Mit ausgefüllten Angaben startet sie ihn über sudo von seinem festen Pfad; die Datei mit den Antworten
+  # ist nur für den Benutzer lesbar (600), enthält das Passwort unverändert (es endet auf „=“) und ist nach dem Lauf
+  # gelöscht. Seit 0.44 nennt sie eine Schlüsseldatei im Laufzeitordner: Den Schlüssel, den die Attrappe dort ablegt,
+  # zeigt die Seite (mit QR-Code), und die Datei ist danach weg.
+  grep -qxF 'Selbsttest Installieren: 2 Platten (/dev/nvme0n1 476,9 GiB, /dev/sda 14,9 GiB zu klein), 14 Schritte, UEFI ja, Prüfung: ok uefi, hinweis strom, Programme: 8 Gruppen, leere Angaben: disk hostname user password confirmed' "$out" \
+    && grep -qxF 'Selbsttest Installieren, Lauf: geklappt – MikOS ist installiert. Das Medium entfernen und neu starten. | Schritt 13 | letzte Zeile: MikOS ist auf /dev/nvme0n1 installiert. | Schlüssel: cbdefghi-jklnrtuv-cbdefghi-jklnrtuv-cbdefghi-jklnrtuv-cbdefghi-jklnrtuv mit QR-Code' "$out" \
+    && grep -qxF "sudo -n $sysdemo/root/usr/local/bin/mikos-installieren --platten" "$calls" \
     && grep -qE "^sudo -n systemd-inhibit --what=idle:sleep:handle-lid-switch --who=MikOS --why=Installation läuft $sysdemo/root/usr/local/bin/mikos-installieren --antworten $srcdir/run/mikos-cockpit-installieren-[0-9]+-[0-9]+\.antworten\$" "$calls" \
     && [[ $(cat "$sysdemo/antworten-rechte.txt") == 600 ]] \
-    && [[ $(cat "$sysdemo/antworten-gesehen.txt") == $'ZIEL=/dev/nvme0n1\nRECHNER=probe-pc\nBENUTZER=anna\nNAME=Anna Beispiel\nPASSWORT=geheim=\nVERSCHLUESSELN=j\nPLATTENKENNWORT=lang genug 1!\nLOESCHEN=JA' ]] \
+    && [[ $(grep -v '^SCHLUESSELDATEI=' "$sysdemo/antworten-gesehen.txt") == $'ZIEL=/dev/nvme0n1\nMODUS=ganz\nRECHNER=probe-pc\nBENUTZER=anna\nNAME=Anna Beispiel\nPASSWORT=geheim=\nTASTATUR=de-nodeadkeys\nZEITZONE=Europe/Berlin\nVERSCHLUESSELN=j\nPLATTENKENNWORT=lang genug 1!\nWIEDERHERSTELLUNG=j\nLOESCHEN=JA' ]] \
+    && grep -qE "^SCHLUESSELDATEI=$srcdir/run/mikos-cockpit-schluessel-[0-9]+-[0-9]+\$" "$sysdemo/antworten-gesehen.txt" \
     && [[ -z $(compgen -G "$srcdir/run/mikos-cockpit-installieren-*" || true) ]] \
+    && [[ -z $(compgen -G "$srcdir/run/mikos-cockpit-schluessel-*" || true) ]] \
     || { grep 'Selbsttest Installieren' "$out"; grep '^sudo ' "$calls"; cat "$sysdemo/antworten-gesehen.txt" 2> /dev/null; ls "$srcdir/run";
          echo "mikos-cockpit: Die Seite „Installieren“ im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
-  # (66 seit 0.40: dazu kam der Abruf der Update-Ampel)
-  [[ $(wc -l < "$calls") == 66 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 66)." >&2; return 1; }
+  # (66 seit 0.40: dazu kam der Abruf der Update-Ampel; 67 seit 0.44: Die Platten liest die Seite über sudo)
+  [[ $(wc -l < "$calls") == 67 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 67)." >&2; return 1; }
 }
 
 package() {

@@ -1,10 +1,14 @@
 // Installieren (seit 0.38): die Oberfläche für den Installer des Live-Systems. Es gibt die Seite nur dort.
-// Installiert wird von mikos-installieren – ganze Platte, automatisch aufgeteilt, wie bisher. Die Seite fragt ab,
-// was der Installer sonst im Terminal fragt, prüft die Angaben (mikos_cockpit_core::installer, dieselben Regeln
-// wie das Skript) und zeigt, bei welchem Schritt er ist. Verbindung zur Programmlogik: app/src/installer.rs.
+// Installiert wird von mikos-installieren. Die Seite fragt ab, was der Installer sonst im Terminal fragt, prüft die
+// Angaben (mikos_cockpit_core::installer, dieselben Regeln wie das Skript) und zeigt, bei welchem Schritt er ist.
+// Seit 0.44: Prüfung, ob der Rechner bereit ist; ganze Platte, freier Bereich oder MikOS ersetzen und /home
+// behalten; Tastatur und Zeitzone; Wiederherstellungsschlüssel (mit QR-Code); Aussehen und Programme; zweite
+// Platte; verständliche Fehler mit „Protokoll speichern“ und „Nochmal versuchen“.
+// Verbindung zur Programmlogik: app/src/installer.rs.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
@@ -17,12 +21,36 @@ Kirigami.ScrollablePage {
 
     readonly property var disks: JSON.parse(installer.disksJson.length > 0 ? installer.disksJson : "[]")
     readonly property var steps: JSON.parse(installer.stepsJson())
+    readonly property var checks: JSON.parse(installer.checksJson.length > 0 ? installer.checksJson : "[]")
+    readonly property bool blocked: checks.some(c => c.level === "stopp")
+    // Auswahlen: Tastaturen, Zeitzonen, Farbtöne, Wallpaper, Icons, Programme (einmal gelesen)
+    readonly property var choices: JSON.parse(installer.choicesJson())
     readonly property var chosen: disks.find(d => d.path === page.disk) ?? null
     readonly property string chosenText: chosen ? chosen.path + " (" + chosen.size + (chosen.model.length > 0 ? ", " + chosen.model : "") + ")" : ""
+    readonly property bool windowsFound: disks.some(d => d.systems.indexOf("windows") >= 0)
+    readonly property var otherDisks: disks.filter(d => d.path !== page.disk)
+    readonly property var secondDisk: otherDisks.find(d => d.path === page.second) ?? null
     // Die Angaben
     property string disk: ""
+    property string mode: "ganz"
+    property bool resetSettings: false
+    property string keyboard: choices.defaultKeyboard
+    property string timezone: choices.defaultTimezone
     property bool encrypt: false
+    property bool recovery: true
+    property string second: ""
+    property string secondKind: "daten"
+    property string secondPart: ""
+    property var programs: []
+    // Aussehen: leer heißt „wie ausgeliefert“
+    property string look: ""
+    property string tone: ""
+    property string icons: ""
+    property string wallpaper: ""
     property bool confirmed: false
+    readonly property bool keep: mode === "behalten"
+    readonly property bool keepEncrypted: keep && chosen !== null && chosen.mikos === "luks"
+    readonly property bool lookShown: !keep || resetSettings
     // Einwände gegen die Angaben (nach dem ersten Versuch laufend neu geprüft)
     property var objections: []
     property bool tried: false
@@ -32,14 +60,21 @@ Kirigami.ScrollablePage {
     property int seconds: 0
     property bool showLog: false
     property int slide: 0
+    property bool keyNoted: false
+    property bool showPrograms: false
+    property string logMessage: ""
 
     title: "MikOS installieren"
 
     function answers() {
         return JSON.stringify({
-            disk: page.disk, hostname: hostField.text.trim(), user: userField.text.trim(), fullName: nameField.text.trim(),
-            password: passField.text, passwordAgain: passAgainField.text, encrypt: page.encrypt,
-            diskPassword: cryptField.text, diskPasswordAgain: cryptAgainField.text, confirmed: page.confirmed })
+            disk: page.disk, mode: page.mode, hostname: hostField.text.trim(), user: userField.text.trim(), fullName: nameField.text.trim(),
+            password: passField.text, passwordAgain: passAgainField.text, keyboard: page.keyboard, timezone: page.timezone,
+            encrypt: page.keep ? page.keepEncrypted : page.encrypt, diskPassword: cryptField.text, diskPasswordAgain: cryptAgainField.text,
+            recovery: (page.keep ? page.keepEncrypted : page.encrypt) && page.recovery, resetSettings: page.keep && page.resetSettings,
+            second: page.second, secondKind: page.second.length > 0 ? page.secondKind : "", secondPart: page.secondKind === "einbinden" ? page.secondPart : "",
+            programs: page.programs, appearance: page.lookShown ? page.look : "", tone: page.lookShown && page.look !== "hell" ? page.tone : "",
+            icons: page.lookShown ? page.icons : "", wallpaper: page.lookShown ? page.wallpaper : "", confirmed: page.confirmed })
     }
 
     function recheck() {
@@ -62,7 +97,61 @@ Kirigami.ScrollablePage {
         backToForm = false
         seconds = 0
         slide = 0
+        keyNoted = false
+        logMessage = ""
         installer.start(answers())
+    }
+
+    function toggleProgram(item, on) {
+        const list = page.programs.filter(p => p !== item)
+        if (on) {
+            list.push(item)
+        }
+        page.programs = list
+        page.recheck()
+    }
+
+    function modeText(m, d) {
+        if (m === "ganz") {
+            return "Die ganze Platte – alles darauf wird gelöscht"
+        }
+        if (m === "frei") {
+            return "Den freien Bereich (" + d.freeSize + ") – die übrigen Partitionen bleiben unberührt"
+        }
+        return "MikOS neu installieren und die Dateien in /home behalten – davor wird ein Snapshot angelegt"
+    }
+
+    function diskDetails(d) {
+        const parts = []
+        if (d.mikos === "luks") {
+            parts.push("MikOS (verschlüsselt)")
+        } else if (d.mikos === "btrfs") {
+            parts.push("MikOS")
+        }
+        if (d.systems.indexOf("windows") >= 0) {
+            parts.push("Windows")
+        }
+        if (d.systems.indexOf("linux") >= 0) {
+            parts.push("anderes Linux")
+        }
+        let text = parts.length > 0 ? "Darauf: " + parts.join(", ") : ""
+        if (d.smart === "fehler") {
+            text += (text.length > 0 ? "  ·  " : "") + "SMART meldet einen Fehler – die Platte könnte bald ausfallen"
+        }
+        return text
+    }
+
+    function confirmText() {
+        if (!page.chosen) {
+            return "Erst oben eine Platte wählen."
+        }
+        let text = page.mode === "frei" ? "Im freien Bereich von " + page.chosenText + " werden zwei Partitionen angelegt; die übrigen bleiben unberührt."
+                 : page.keep ? "Das bisherige MikOS auf " + page.chosenText + " wird ersetzt; /home bleibt."
+                 : "Alles auf " + page.chosenText + " darf gelöscht werden."
+        if (page.second.length > 0 && page.secondKind !== "einbinden") {
+            text += " Auch alles auf " + page.second + " wird gelöscht."
+        }
+        return text
     }
 
     // Für den Selbsttest: was die Seite gelesen hat und was sie zu leeren Angaben sagt, in einer Zeile.
@@ -70,18 +159,22 @@ Kirigami.ScrollablePage {
         const empty = JSON.parse(installer.check(JSON.stringify({})))
         return disks.length + " Platten (" + disks.map(d => d.path + " " + d.size + (d.fits ? "" : " zu klein")).join(", ") + "), "
              + steps.length + " Schritte, UEFI " + (installer.uefi ? "ja" : "nein")
+             + ", Prüfung: " + checks.map(c => c.level + " " + c.id).join(", ")
+             + ", Programme: " + choices.programs.length + " Gruppen"
              + ", leere Angaben: " + empty.map(o => o.field).join(" ")
     }
 
     // Für den Selbsttest: die Angaben ausfüllen (mit einem Passwort, das auf „=“ endet) und installieren.
     function selfTestInstall() {
         disk = disks.length > 0 ? disks[0].path : ""
+        mode = "ganz"
         hostField.text = "probe-pc"
         userField.text = "anna"
         nameField.text = "Anna Beispiel"
         passField.text = "geheim="
         passAgainField.text = "geheim="
         encrypt = true
+        recovery = true
         cryptField.text = "lang genug 1!"
         cryptAgainField.text = "lang genug 1!"
         confirmed = true
@@ -96,7 +189,7 @@ Kirigami.ScrollablePage {
     }
     // eine einzige passende Platte ist gleich gewählt
     onDisksChanged: {
-        const fitting = disks.filter(d => d.fits)
+        const fitting = disks.filter(d => d.modes.length > 0)
         if (disk.length === 0 && fitting.length === 1) {
             disk = fitting[0].path
         }
@@ -104,7 +197,11 @@ Kirigami.ScrollablePage {
             disk = ""
             confirmed = false
         }
+        if (chosen && chosen.modes.indexOf(mode) < 0) {
+            mode = chosen.modes.length > 0 ? chosen.modes[0] : "ganz"
+        }
     }
+    onKeyboardChanged: installer.setLiveKeyboard(keyboard)
 
     // Die Schreibmarke steht gleich im ersten Feld (kurz nach dem Aufbau der Seite – vorher nimmt die Seite selbst
     // den Fokus). Danach geht es mit der Tabulatortaste durch alle Angaben bis zum Knopf.
@@ -123,7 +220,11 @@ Kirigami.ScrollablePage {
 
         function onFinishedChanged() {
             if (page.installer.finished && page.installer.ok) {
-                restartButton.forceActiveFocus()
+                if (page.installer.recoveryKey.length > 0) {
+                    notedBox.forceActiveFocus()
+                } else {
+                    restartButton.forceActiveFocus()
+                }
             }
         }
     }
@@ -203,18 +304,70 @@ Kirigami.ScrollablePage {
             type: Kirigami.MessageType.Information
             text: "Nur zur Ansicht: Diese Seite gibt es im Live-System des MikOS-ISO. Auf einem installierten Rechner lässt sich hier nichts starten."
         }
-        Kirigami.InlineMessage {
-            Layout.fillWidth: true
-            visible: !page.installer.preview && !page.installer.uefi && !page.showProgress
-            type: Kirigami.MessageType.Error
-            text: "Der Rechner ist nicht über UEFI gestartet. MikOS braucht UEFI (in VMware: Einstellungen → Optionen → Erweitert → Firmware-Typ UEFI)."
-        }
 
         // ------------------------------------------------------------------------------ Angaben
         ColumnLayout {
             Layout.fillWidth: true
             visible: !page.showProgress
             spacing: Kirigami.Units.largeSpacing
+
+            // 0 · Ist der Rechner bereit? (seit 0.44)
+            Card {
+                Layout.fillWidth: true
+                visible: !page.installer.preview
+
+                contentItem: ColumnLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 3
+                            text: page.blocked ? "Der Rechner ist noch nicht bereit" : "Ist der Rechner bereit?"
+                        }
+                        QQC2.BusyIndicator {
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                            running: page.installer.checking
+                            visible: running
+                        }
+                        PillButton {
+                            flat: true
+                            icon.name: "view-refresh"
+                            text: "Erneut prüfen"
+                            enabled: !page.installer.checking
+                            onClicked: page.installer.refreshChecks()
+                        }
+                    }
+                    Repeater {
+                        model: page.checks
+
+                        delegate: RowLayout {
+                            id: checkRow
+
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            Kirigami.Icon {
+                                Layout.alignment: Qt.AlignTop
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                                source: checkRow.modelData.level === "ok" ? "dialog-ok" : checkRow.modelData.level === "stopp" ? "dialog-error" : "dialog-warning"
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                color: checkRow.modelData.level === "stopp" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                                text: checkRow.modelData.text
+                            }
+                        }
+                    }
+                }
+            }
 
             Card {
                 Layout.fillWidth: true
@@ -247,8 +400,7 @@ Kirigami.ScrollablePage {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
-                        text: "MikOS nimmt die ganze Platte und teilt sie selbst auf: 2 GiB Startbereich, der Rest Btrfs mit Snapshots. "
-                              + "Was auf der Platte liegt, wird gelöscht."
+                        text: "MikOS teilt seinen Bereich selbst auf: 2 GiB Startbereich, der Rest Btrfs mit Snapshots."
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
@@ -261,20 +413,38 @@ Kirigami.ScrollablePage {
                     Repeater {
                         model: page.disks
 
-                        delegate: QQC2.RadioDelegate {
+                        delegate: ColumnLayout {
                             id: diskRow
 
                             required property var modelData
+                            readonly property string details: page.diskDetails(modelData)
 
                             Layout.fillWidth: true
-                            enabled: modelData.fits
-                            checked: page.disk === modelData.path
-                            text: modelData.path + "   ·   " + modelData.size + (modelData.model.length > 0 ? "   ·   " + modelData.model : "")
-                                  + (modelData.fits ? "" : "   ·   zu klein (mindestens 30 GiB)")
-                            onClicked: {
-                                page.disk = modelData.path
-                                page.confirmed = false
-                                page.recheck()
+                            spacing: 0
+
+                            QQC2.RadioDelegate {
+                                Layout.fillWidth: true
+                                enabled: diskRow.modelData.modes.length > 0
+                                checked: page.disk === diskRow.modelData.path
+                                text: diskRow.modelData.path + "   ·   " + diskRow.modelData.size + (diskRow.modelData.model.length > 0 ? "   ·   " + diskRow.modelData.model : "")
+                                      + (diskRow.modelData.modes.length > 0 ? "" : "   ·   zu klein (mindestens 30 GiB)")
+                                onClicked: {
+                                    page.disk = diskRow.modelData.path
+                                    page.mode = diskRow.modelData.modes.length > 0 ? diskRow.modelData.modes[0] : "ganz"
+                                    page.confirmed = false
+                                    if (page.second === page.disk) {
+                                        page.second = ""
+                                    }
+                                    page.recheck()
+                                }
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: Kirigami.Units.gridUnit * 2
+                                visible: diskRow.details.length > 0
+                                wrapMode: Text.WordWrap
+                                color: diskRow.modelData.smart === "fehler" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
+                                text: diskRow.details
                             }
                         }
                     }
@@ -284,6 +454,59 @@ Kirigami.ScrollablePage {
                         wrapMode: Text.WordWrap
                         color: Kirigami.Theme.negativeTextColor
                         text: page.objectionFor("disk")
+                    }
+
+                    // Wohin auf der Platte (seit 0.44)
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        visible: page.chosen !== null && page.chosen.modes.length > 1
+                        spacing: 0
+
+                        QQC2.Label {
+                            text: "Wie soll MikOS auf diese Platte?"
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+                        Repeater {
+                            model: page.chosen ? page.chosen.modes : []
+
+                            delegate: QQC2.RadioDelegate {
+                                id: modeRow
+
+                                required property string modelData
+
+                                Layout.fillWidth: true
+                                checked: page.mode === modelData
+                                text: page.chosen ? page.modeText(modelData, page.chosen) : ""
+                                onClicked: {
+                                    page.mode = modeRow.modelData
+                                    page.confirmed = false
+                                    page.recheck()
+                                }
+                            }
+                        }
+                    }
+                    QQC2.CheckBox {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Kirigami.Units.gridUnit * 2
+                        visible: page.keep
+                        checked: page.resetSettings
+                        text: "Einstellungen zurücksetzen (Plasma und Programme) – die bisherigen kommen in einen Ordner im Persönlichen Ordner"
+                        onToggled: page.resetSettings = checked
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: page.objectionFor("mode").length > 0
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.negativeTextColor
+                        text: page.objectionFor("mode")
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: page.windowsFound
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Windows ist auf diesem Rechner: Es kommt ins Bootmenü von MikOS. Ist es mit BitLocker verschlüsselt, den Wiederherstellungsschlüssel bereitlegen – Windows fragt danach einmal danach."
                     }
                 }
             }
@@ -317,7 +540,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                         Field {
-                            label: "Benutzername (klein, ohne Leerzeichen)"
+                            label: page.keep ? "Benutzername (wie im bisherigen MikOS)" : "Benutzername (klein, ohne Leerzeichen)"
                             objection: page.objectionFor("user")
 
                             QQC2.TextField {
@@ -365,12 +588,42 @@ Kirigami.ScrollablePage {
                                 onTextEdited: page.recheck()
                             }
                         }
+                        Field {
+                            label: "Tastatur (gilt gleich auch hier im Live-System)"
+                            objection: page.objectionFor("keyboard")
+
+                            QQC2.ComboBox {
+                                Layout.fillWidth: true
+                                model: page.choices.keyboards
+                                textRole: "name"
+                                valueRole: "id"
+                                currentIndex: Math.max(0, page.choices.keyboards.findIndex(k => k.id === page.keyboard))
+                                onActivated: {
+                                    page.keyboard = currentValue
+                                    page.recheck()
+                                }
+                            }
+                        }
+                        Field {
+                            label: "Zeitzone"
+                            objection: page.objectionFor("timezone")
+
+                            QQC2.ComboBox {
+                                Layout.fillWidth: true
+                                model: page.choices.timezones
+                                currentIndex: Math.max(0, page.choices.timezones.indexOf(page.timezone))
+                                onActivated: {
+                                    page.timezone = currentText
+                                    page.recheck()
+                                }
+                            }
+                        }
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: Kirigami.Theme.disabledTextColor
-                        text: "Sprache Deutsch, Tastatur deutsch, Zeitzone Europe/Berlin. Der Benutzer darf das System verwalten (sudo); root bleibt gesperrt."
+                        text: "Sprache Deutsch. Der Benutzer darf das System verwalten (sudo); root bleibt gesperrt."
                     }
                 }
             }
@@ -390,6 +643,7 @@ Kirigami.ScrollablePage {
                             text: "3 · Verschlüsselung"
                         }
                         QQC2.Switch {
+                            visible: !page.keep
                             text: "Platte verschlüsseln"
                             checked: page.encrypt
                             onToggled: {
@@ -401,20 +655,21 @@ Kirigami.ScrollablePage {
                     QQC2.Label {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
-                        text: page.encrypt
-                            ? "Der Rechner fragt bei jedem Start nach diesem Kennwort – mit deutscher Tastatur, bevor irgendetwas anderes läuft. "
-                              + "Ohne das Kennwort sind die Daten nicht mehr lesbar; es lässt sich nicht zurücksetzen."
+                        text: page.keep ? (page.keepEncrypted ? "Die Platte bleibt verschlüsselt, mit dem bisherigen Kennwort. Zum Öffnen braucht der Installer es einmal."
+                                                              : "Die Platte bleibt unverschlüsselt (wie bisher).")
+                            : page.encrypt
+                            ? "Der Rechner fragt bei jedem Start nach diesem Kennwort – mit der gewählten Tastatur, bevor irgendetwas anderes läuft."
                             : "Ohne Verschlüsselung kann jeder, der die Platte ausbaut, die Daten lesen. Für ein Notebook empfiehlt sie sich."
                     }
                     GridLayout {
                         Layout.fillWidth: true
-                        visible: page.encrypt
+                        visible: page.keep ? page.keepEncrypted : page.encrypt
                         columns: page.width >= Kirigami.Units.gridUnit * 40 ? 2 : 1
                         columnSpacing: Kirigami.Units.largeSpacing * 2
                         rowSpacing: Kirigami.Units.largeSpacing
 
                         Field {
-                            label: "Kennwort für die Platte (mindestens 8 Zeichen, ohne Umlaute)"
+                            label: page.keep ? "Bisheriges Kennwort der Platte" : "Kennwort für die Platte (mindestens 8 Zeichen, ohne Umlaute)"
                             objection: page.objectionFor("diskPassword")
 
                             QQC2.TextField {
@@ -426,6 +681,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                         Field {
+                            visible: !page.keep
                             label: "Kennwort wiederholen"
 
                             QQC2.TextField {
@@ -436,6 +692,354 @@ Kirigami.ScrollablePage {
                                 onTextEdited: page.recheck()
                             }
                         }
+                    }
+                    QQC2.CheckBox {
+                        Layout.fillWidth: true
+                        visible: page.keep ? page.keepEncrypted : page.encrypt
+                        checked: page.recovery
+                        text: page.keep ? "Einen neuen Wiederherstellungsschlüssel anlegen" : "Wiederherstellungsschlüssel anlegen (empfohlen)"
+                        onToggled: page.recovery = checked
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: (page.keep ? page.keepEncrypted : page.encrypt) && page.recovery
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Ein zweiter, langer Schlüssel für den Fall, dass das Kennwort vergessen ist. Er wird am Ende einmal gezeigt (auch als QR-Code zum Abfotografieren) und steht nirgends sonst – auch nicht im Protokoll."
+                    }
+                }
+            }
+
+            // 4 · Aussehen (seit 0.44): gilt beim ersten Anmelden. Leer heißt: wie ausgeliefert.
+            Card {
+                Layout.fillWidth: true
+                visible: page.lookShown
+
+                contentItem: ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing
+
+                    Kirigami.Heading {
+                        level: 3
+                        text: "4 · Aussehen"
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        QQC2.Label {
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 7
+                            text: "Darstellung"
+                        }
+                        PillButton {
+                            text: "Dunkel"
+                            checkable: true
+                            checked: page.look !== "hell"
+                            onClicked: page.look = ""
+                        }
+                        PillButton {
+                            text: "Hell"
+                            checkable: true
+                            checked: page.look === "hell"
+                            onClicked: page.look = "hell"
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: page.look !== "hell" && page.choices.tones.length > 1
+                        spacing: Kirigami.Units.smallSpacing
+
+                        QQC2.Label {
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 7
+                            text: "Farbton"
+                        }
+                        Repeater {
+                            model: page.choices.tones
+
+                            delegate: PillButton {
+                                id: toneButton
+
+                                required property var modelData
+                                required property int index
+
+                                text: modelData.name
+                                checkable: true
+                                checked: page.tone === modelData.id || (page.tone.length === 0 && index === 0)
+                                onClicked: page.tone = index === 0 ? "" : toneButton.modelData.id
+                            }
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.smallSpacing
+
+                        QQC2.Label {
+                            width: Kirigami.Units.gridUnit * 7
+                            height: Kirigami.Units.gridUnit * 2
+                            verticalAlignment: Text.AlignVCenter
+                            text: "Icons"
+                        }
+                        Repeater {
+                            model: page.choices.icons
+
+                            delegate: PillButton {
+                                id: iconButton
+
+                                required property var modelData
+                                required property int index
+
+                                text: modelData.name
+                                tip: modelData.text
+                                checkable: true
+                                checked: page.icons === modelData.id || (page.icons.length === 0 && index === 0)
+                                leftPadding: iconPreview.visible ? iconPreview.width + Kirigami.Units.largeSpacing * 1.4 : Kirigami.Units.largeSpacing * 1.6
+                                onClicked: page.icons = index === 0 ? "" : iconButton.modelData.id
+
+                                Image {
+                                    id: iconPreview
+
+                                    x: Kirigami.Units.largeSpacing * 0.8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Kirigami.Units.iconSizes.small
+                                    height: width
+                                    visible: iconButton.modelData.preview.length > 0
+                                    source: visible ? "file://" + iconButton.modelData.preview : ""
+                                    sourceSize.width: width * 2
+                                    sourceSize.height: height * 2
+                                    asynchronous: true
+                                }
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        text: "Wallpaper"
+                        visible: page.choices.wallpapers.length > 0
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.largeSpacing
+                        visible: page.choices.wallpapers.length > 0
+
+                        Repeater {
+                            model: page.choices.wallpapers
+
+                            delegate: QQC2.ItemDelegate {
+                                id: paperTile
+
+                                required property var modelData
+                                readonly property bool picked: page.wallpaper === modelData.id
+                                                               || (page.wallpaper.length === 0 && modelData.id === "MikOS-Gipfel-Tag-und-Nacht")
+
+                                width: Kirigami.Units.gridUnit * 9
+                                height: Kirigami.Units.gridUnit * 6.6
+                                padding: Kirigami.Units.smallSpacing
+                                onClicked: page.wallpaper = modelData.id === "MikOS-Gipfel-Tag-und-Nacht" ? "" : modelData.id
+
+                                background: Rectangle {
+                                    radius: Kirigami.Units.gridUnit * 0.5
+                                    color: paperTile.picked ? Kirigami.Theme.highlightColor : (paperTile.hovered ? Kirigami.Theme.hoverColor : "transparent")
+                                }
+                                contentItem: ColumnLayout {
+                                    spacing: Kirigami.Units.smallSpacing / 2
+
+                                    Image {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        sourceSize.width: 320
+                                        source: paperTile.modelData.preview.length > 0 ? "file://" + paperTile.modelData.preview : ""
+                                    }
+                                    QQC2.Label {
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
+                                        color: paperTile.picked ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                                        text: paperTile.modelData.name
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Gilt ab der ersten Anmeldung; alles lässt sich danach unter Aussehen ändern."
+                    }
+                }
+            }
+
+            // 5 · Programme (seit 0.44): Pakete gleich beim Installieren, Flatpaks beim ersten Start
+            Card {
+                Layout.fillWidth: true
+
+                contentItem: ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 3
+                            text: "5 · Programme" + (page.programs.length > 0 ? " (" + page.programs.length + " gewählt)" : "")
+                        }
+                        PillButton {
+                            flat: true
+                            icon.name: page.showPrograms ? "arrow-up" : "arrow-down"
+                            text: page.showPrograms ? "Ausblenden" : "Auswählen"
+                            onClicked: page.showPrograms = !page.showPrograms
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Dazu, was MikOS ohnehin mitbringt. Pakete von Arch kommen gleich mit, Flatpaks beim ersten Start. Alles lässt sich später unter Software ändern."
+                    }
+                    Repeater {
+                        model: page.showPrograms ? page.choices.programs : []
+
+                        delegate: ColumnLayout {
+                            id: group
+
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            QQC2.Label {
+                                font.weight: Font.DemiBold
+                                text: group.modelData.category
+                            }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: Kirigami.Units.smallSpacing
+
+                                Repeater {
+                                    model: group.modelData.items
+
+                                    delegate: QQC2.CheckBox {
+                                        id: programBox
+
+                                        required property var modelData
+
+                                        width: Kirigami.Units.gridUnit * 13
+                                        enabled: !modelData.included
+                                        checked: modelData.included || page.programs.indexOf(modelData.item) >= 0
+                                        text: modelData.name + (modelData.included ? " (ist dabei)" : "")
+                                        onToggled: page.toggleProgram(programBox.modelData.item, checked)
+                                        QQC2.ToolTip.visible: hovered
+                                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                                        QQC2.ToolTip.text: modelData.summary
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: page.objectionFor("programs").length > 0
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.negativeTextColor
+                        text: page.objectionFor("programs")
+                    }
+                }
+            }
+
+            // 6 · Zweite Platte (seit 0.44): nur, wenn es eine gibt
+            Card {
+                Layout.fillWidth: true
+                visible: page.otherDisks.length > 0
+
+                contentItem: ColumnLayout {
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Heading {
+                        level: 3
+                        text: "6 · Zweite Platte"
+                    }
+                    QQC2.ComboBox {
+                        Layout.fillWidth: true
+                        model: [{ path: "", label: "Keine – nur die Platte für MikOS" }].concat(page.otherDisks.map(d => ({ path: d.path, label: d.path + " · " + d.size + (d.model.length > 0 ? " · " + d.model : "") })))
+                        textRole: "label"
+                        valueRole: "path"
+                        currentIndex: Math.max(0, model.findIndex(o => o.path === page.second))
+                        onActivated: {
+                            page.second = currentValue
+                            page.secondPart = ""
+                            page.recheck()
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: page.secondDisk !== null
+                        spacing: 0
+
+                        QQC2.RadioDelegate {
+                            Layout.fillWidth: true
+                            visible: !page.keep
+                            checked: page.secondKind === "home"
+                            text: "Als Persönlicher Ordner (/home) – alles darauf wird gelöscht"
+                            onClicked: {
+                                page.secondKind = "home"
+                                page.recheck()
+                            }
+                        }
+                        QQC2.RadioDelegate {
+                            Layout.fillWidth: true
+                            checked: page.secondKind === "daten"
+                            text: "Als Datenplatte (/daten, im Persönlichen Ordner „Daten“) – alles darauf wird gelöscht"
+                            onClicked: {
+                                page.secondKind = "daten"
+                                page.recheck()
+                            }
+                        }
+                        QQC2.RadioDelegate {
+                            Layout.fillWidth: true
+                            enabled: page.secondDisk !== null && page.secondDisk.parts.some(p => p.mountable)
+                            checked: page.secondKind === "einbinden"
+                            text: "Vorhandene Daten einbinden, ohne etwas zu löschen (NTFS, ext4, Btrfs, XFS, exFAT, FAT)"
+                            onClicked: {
+                                page.secondKind = "einbinden"
+                                const first = page.secondDisk.parts.find(p => p.mountable)
+                                page.secondPart = first ? first.path : ""
+                                page.recheck()
+                            }
+                        }
+                        QQC2.ComboBox {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Kirigami.Units.gridUnit * 2
+                            visible: page.secondKind === "einbinden"
+                            model: page.secondDisk ? page.secondDisk.parts.filter(p => p.mountable).map(p => ({ path: p.path, label: p.path + " · " + p.size + " · " + p.fs + (p.label.length > 0 ? " · " + p.label : "") })) : []
+                            textRole: "label"
+                            valueRole: "path"
+                            currentIndex: Math.max(0, model.findIndex(o => o.path === page.secondPart))
+                            onActivated: {
+                                page.secondPart = currentValue
+                                page.recheck()
+                            }
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: page.secondKind !== "einbinden" && (page.keep ? page.keepEncrypted : page.encrypt)
+                            wrapMode: Text.WordWrap
+                            color: Kirigami.Theme.disabledTextColor
+                            text: "Sie wird wie die erste verschlüsselt und beim Start mit entsperrt – kein zweites Kennwort."
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: page.objectionFor("second").length > 0
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.negativeTextColor
+                        text: page.objectionFor("second")
                     }
                 }
             }
@@ -448,7 +1052,7 @@ Kirigami.ScrollablePage {
 
                     Kirigami.Heading {
                         level: 3
-                        text: "4 · Installieren"
+                        text: page.otherDisks.length > 0 ? "7 · Installieren" : "6 · Installieren"
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
@@ -460,7 +1064,7 @@ Kirigami.ScrollablePage {
                         Layout.fillWidth: true
                         enabled: page.chosen !== null
                         checked: page.confirmed
-                        text: page.chosen ? "Alles auf " + page.chosenText + " darf gelöscht werden." : "Erst oben eine Platte wählen."
+                        text: page.confirmText()
                         onToggled: {
                             page.confirmed = checked
                             page.recheck()
@@ -481,7 +1085,7 @@ Kirigami.ScrollablePage {
                             highlighted: true
                             icon.name: "system-software-install"
                             text: "MikOS installieren"
-                            enabled: page.confirmed && !page.installer.preview && page.installer.uefi && !page.installer.running
+                            enabled: page.confirmed && !page.installer.preview && page.installer.uefi && !page.blocked && !page.installer.running
                             onClicked: page.begin()
                             Keys.onReturnPressed: clicked()
                             Keys.onEnterPressed: clicked()
@@ -489,8 +1093,10 @@ Kirigami.ScrollablePage {
                         QQC2.Label {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
-                            color: Kirigami.Theme.disabledTextColor
-                            text: "Danach gibt es kein Zurück: Die Platte wird sofort neu aufgeteilt."
+                            color: page.blocked ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
+                            text: page.blocked ? "Erst oben beheben, was rot markiert ist."
+                                : page.keep ? "Danach gibt es kein Zurück: Das bisherige System wird ersetzt (/home bleibt)."
+                                : "Danach gibt es kein Zurück: Die Platte wird sofort neu aufgeteilt."
                         }
                     }
                 }
@@ -509,6 +1115,56 @@ Kirigami.ScrollablePage {
                 type: page.installer.ok ? Kirigami.MessageType.Positive : Kirigami.MessageType.Error
                 text: page.installer.message
             }
+            // Der Wiederherstellungsschlüssel (seit 0.44): einmal gezeigt, nirgends gespeichert
+            Card {
+                Layout.fillWidth: true
+                visible: page.installer.finished && page.installer.ok && page.installer.recoveryKey.length > 0
+
+                contentItem: RowLayout {
+                    spacing: Kirigami.Units.largeSpacing * 2
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        spacing: Kirigami.Units.largeSpacing
+
+                        Kirigami.Heading {
+                            level: 3
+                            text: "Wiederherstellungsschlüssel – jetzt aufschreiben"
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: "Ist das Kennwort der Platte vergessen, öffnet dieser Schlüssel sie: beim Start statt des Kennworts eingeben. "
+                                  + "Er steht nirgends sonst – auch nicht im Protokoll. Aufschreiben oder den QR-Code abfotografieren und sicher aufbewahren."
+                        }
+                        QQC2.TextField {
+                            Layout.fillWidth: true
+                            readOnly: true
+                            font.family: "monospace"
+                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.15
+                            text: page.installer.recoveryKey
+                        }
+                        QQC2.CheckBox {
+                            id: notedBox
+
+                            checked: page.keyNoted
+                            text: "Ich habe den Schlüssel aufgeschrieben oder abfotografiert."
+                            onToggled: page.keyNoted = checked
+                        }
+                    }
+                    Image {
+                        Layout.alignment: Qt.AlignTop
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 9
+                        visible: page.installer.recoveryQr.length > 0
+                        source: page.installer.recoveryQr
+                        sourceSize.width: 360
+                        sourceSize.height: 360
+                        smooth: false
+                    }
+                }
+            }
             RowLayout {
                 Layout.fillWidth: true
                 visible: page.installer.finished
@@ -518,10 +1174,14 @@ Kirigami.ScrollablePage {
                     id: restartButton
 
                     visible: page.installer.ok
+                    enabled: page.installer.recoveryKey.length === 0 || page.keyNoted
                     highlighted: true
                     icon.name: "system-reboot"
                     text: "Neu starten"
-                    onClicked: page.installer.reboot()
+                    onClicked: {
+                        page.installer.forgetKey()
+                        page.installer.reboot()
+                    }
                     Keys.onReturnPressed: clicked()
                     Keys.onEnterPressed: clicked()
                 }
@@ -534,6 +1194,19 @@ Kirigami.ScrollablePage {
                 }
                 PillButton {
                     visible: !page.installer.ok
+                    highlighted: true
+                    icon.name: "view-refresh"
+                    text: "Nochmal versuchen"
+                    onClicked: page.begin()
+                }
+                PillButton {
+                    visible: !page.installer.ok
+                    icon.name: "document-save"
+                    text: "Protokoll speichern …"
+                    onClicked: logDialog.open()
+                }
+                PillButton {
+                    visible: !page.installer.ok
                     icon.name: "go-previous"
                     text: "Zurück zu den Angaben"
                     onClicked: {
@@ -542,6 +1215,19 @@ Kirigami.ScrollablePage {
                         page.installer.load()
                     }
                 }
+                Item {
+                    Layout.fillWidth: true
+                    visible: !page.installer.ok
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                visible: page.installer.finished && !page.installer.ok
+                wrapMode: Text.WordWrap
+                color: Kirigami.Theme.disabledTextColor
+                text: page.logMessage.length > 0 ? page.logMessage
+                    : page.installer.touched ? "„Nochmal versuchen“ beginnt von vorn. Wurde im freien Bereich installiert, ist der Bereich jetzt belegt – dann unter „Zurück zu den Angaben“ eine andere Art wählen."
+                    : "Das Protokoll hilft bei der Suche nach dem Grund – etwa auf einem USB-Stick sichern."
             }
 
             RowLayout {
@@ -696,5 +1382,16 @@ Kirigami.ScrollablePage {
                 text: "Das vollständige Protokoll steht in /var/log/mikos-installieren.log – im Live-System und danach im installierten System."
             }
         }
+    }
+
+    FileDialog {
+        id: logDialog
+
+        title: "Protokoll der Installation speichern"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "log"
+        currentFile: "file:///home/liveuser/mikos-installieren.log"
+        nameFilters: ["Protokoll (*.log)", "Alle Dateien (*)"]
+        onAccepted: page.logMessage = page.installer.saveLog(selectedFile.toString())
     }
 }

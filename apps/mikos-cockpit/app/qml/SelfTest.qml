@@ -502,7 +502,7 @@ Timer {
             // Platten abwarten, melden; die Angaben ausfüllen und installieren (sudo und der Installer sind
             // Attrappen); abwarten und das Ergebnis melden
             if (installState === 0) {
-                if (current.installer.busy && ++installTicks < 240) {
+                if ((current.installer.busy || current.installer.checking) && ++installTicks < 240) {
                     return
                 }
                 root.studio.report("Selbsttest Installieren: " + current.selfTestSummary())
@@ -529,7 +529,10 @@ Timer {
                 }
                 root.studio.report("Selbsttest Installieren, Lauf: " + (!current.installer.finished ? "nicht fertig geworden"
                                    : (current.installer.ok ? "geklappt" : "Fehler") + " – " + current.installer.message
-                                     + " | Schritt " + current.installer.step + " | letzte Zeile: " + current.installer.lastLine))
+                                     + " | Schritt " + current.installer.step + " | letzte Zeile: " + current.installer.lastLine
+                                     + " | Schlüssel: " + (current.installer.recoveryKey.length > 0
+                                                           ? current.installer.recoveryKey + (current.installer.recoveryQr.startsWith("data:image/svg+xml;base64,") ? " mit QR-Code" : " ohne QR-Code")
+                                                           : "keiner")))
                 installState = 3
                 settle = 0
                 return

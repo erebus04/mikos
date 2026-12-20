@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.44.0",
+    "datum": "2026-12-20",
+    "titel": "Der Installer kann mehr",
+    "punkte": [
+      "Im Live-System prüft die Seite „Installieren“ zuerst, ob der Rechner bereit ist: UEFI, Secure Boot, Netz, Netzteil, Arbeitsspeicher; dazu der Zustand der Platte (SMART).",
+      "MikOS kommt wahlweise auf die ganze Platte, in den freien Bereich (etwa neben Windows) oder ersetzt ein vorhandenes MikOS und behält /home – mit Snapshot davor.",
+      "Windows kommt ins Bootmenü, auch von einer anderen Platte.",
+      "Tastatur (Deutschland, Österreich, Schweiz) und Zeitzone sind wählbar.",
+      "Wiederherstellungsschlüssel für die verschlüsselte Platte, am Ende einmal gezeigt – auch als QR-Code.",
+      "Aussehen (hell/dunkel, Farbton, Icons, Wallpaper) und Programme gleich beim Installieren wählen.",
+      "Eine zweite Platte als /home, als Datenplatte oder mit ihren Daten unverändert einbinden.",
+      "Scheitert etwas, sagt die Seite in einem Satz, woran, und bietet „Protokoll speichern“ und „Nochmal versuchen“.",
+      "Neu: mikos-cockpit --wallpaper NAME."
+    ]
+  },
+  {
     "version": "0.43.0",
     "datum": "2026-12-19",
     "titel": "Drei neue Icon-Themes",

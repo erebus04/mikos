@@ -163,6 +163,24 @@ else
   echo "    Leiste: Plasma-Stil $PLASMA_THEME ist nicht installiert – bitte mikos-update ausführen"
 fi
 
+# Beim Installieren gewähltes Aussehen (Seite „Installieren“, seit dem 20.12.2026): Darstellung, Farbton, Icons,
+# Wallpaper – mit denselben Befehlen wie die Knöpfe von MikOS Cockpit. Die Datei gilt einmal und wird dann gelöscht.
+CHOICE="$CFG/mikos/erste-wahl"
+if ((FIRST_LOGIN)) && [[ -f $CHOICE ]] && command -v mikos-cockpit > /dev/null; then
+  echo "==> Gewähltes Aussehen"
+  declare -A WAHL=()
+  while IFS= read -r line; do
+    key=${line%%=*}; value=${line#*=}
+    [[ $key =~ ^(DARSTELLUNG|FARBTON|ICONS|WALLPAPER)$ && $value =~ ^[A-Za-z0-9-]{1,48}$ ]] && WAHL[$key]=$value
+  done < "$CHOICE"
+  # Reihenfolge: erst hell/dunkel (setzt Farben, Icons der Darstellung), dann Farbton und Icons, zuletzt das Wallpaper
+  [[ -z ${WAHL[DARSTELLUNG]:-} ]] || mikos-cockpit --darstellung "${WAHL[DARSTELLUNG]}" | sed 's/^/    /' || true
+  [[ -z ${WAHL[FARBTON]:-} || ${WAHL[DARSTELLUNG]:-dunkel} == hell ]] || mikos-cockpit --darstellung "farbton=${WAHL[FARBTON]}" | sed 's/^/    /' || true
+  [[ -z ${WAHL[ICONS]:-} ]] || mikos-cockpit --darstellung "icons=${WAHL[ICONS]}" | sed 's/^/    /' || true
+  [[ -z ${WAHL[WALLPAPER]:-} ]] || mikos-cockpit --wallpaper "${WAHL[WALLPAPER]}" | sed 's/^/    /' || true
+  rm -f "$CHOICE"
+fi
+
 if ((FIRST_LOGIN)); then rm -f "$CFG/autostart/mikos-first-login.desktop"; fi
 
 echo

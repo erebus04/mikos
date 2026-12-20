@@ -18,3 +18,5 @@ quick-xml = "0.41"
 # festgehalten: ab 1.5 bringt crc32fast einen AVX-512-Zweig mit (zur Laufzeit gewählt); der Paketbau
 # lässt solche Befehle im Programm nicht zu. Wird von flate2 gebraucht.
 crc32fast = "=1.4.2"
+# Wiederherstellungsschlüssel als QR-Code (Seite „Installieren“, seit 0.44): ohne weitere Abhängigkeiten
+qrcodegen = "1.8"

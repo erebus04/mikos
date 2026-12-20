@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# MikOS installieren (Live-System des MikOS-ISO). Richtet MikOS auf einer ganzen Platte
-# ein – so, wie es bisher der Installer von CachyOS getan hat:
+# MikOS installieren (Live-System des MikOS-ISO). Richtet MikOS ein – so, wie es bisher der Installer von
+# CachyOS getan hat:
 #
 #   * UEFI, EFI-Systempartition (2 GiB, FAT32) unter /boot, darauf Limine mit den Werkzeugen
 #     limine-mkinitcpio-hook und limine-snapper-sync (Einträge je Kernel und für Snapshots)
@@ -9,16 +9,37 @@
 #     Behälter, der Rechner fragt bei jedem Start nach dem Kennwort. Die EFI-Partition (/boot mit
 #     Limine, Kernel und Initramfs) bleibt unverschlüsselt – sonst könnte der Rechner nicht starten.
 #   * Kernel linux (Standard) und linux-lts (Reserve), KDE Plasma, die MikOS-Pakete
-#   * Deutsch: Sprache, Tastatur, Zeitzone Europe/Berlin; ein Benutzer mit sudo (Gruppe wheel)
+#   * Sprache Deutsch; Tastatur (Deutschland, Österreich, Schweiz) und Zeitzone wählbar (Vorgabe: deutsch ohne
+#     Tottasten, Europe/Berlin); ein Benutzer mit sudo (Gruppe wheel)
 #   * danach mikos-apply (Hardware, Design, Bootmenü, Anmeldebildschirm …) über /usr/lib/mikos/installer-setup
 #
-#   mikos-installieren                  fragt nach Platte, Rechnername, Benutzer und Passwort
-#   mikos-installieren --antworten DATEI  ohne Rückfragen (Test): ZIEL, RECHNER, BENUTZER, NAME,
-#                                       PASSWORT, LOESCHEN=JA als SCHLÜSSEL=Wert-Zeilen; dazu auf
-#                                       Wunsch VERSCHLUESSELN=j und PLATTENKENNWORT
-#   mikos-installieren --platten        nennt nur die Platten, die zur Wahl stehen (je Zeile: Gerät, Größe in
-#                                       Bytes, Modell – durch Tabulator getrennt), und endet; braucht kein root.
-#                                       Für die Seite „Installieren“ von MikOS Cockpit (seit 0.38).
+# Wohin (seit dem 20.12.2026, MODUS):
+#   ganz      die ganze Platte (alles darauf wird gelöscht) – wie bisher
+#   frei      in den größten freien Bereich einer GPT-Platte (etwa neben Windows); die übrigen Partitionen bleiben
+#             unberührt. MikOS legt dort eine eigene EFI-Partition an (die von Windows ist für die Kernel zu klein).
+#   behalten  ein vorhandenes MikOS neu installieren und /home (Subvolume @home) behalten. Davor wird ein
+#             Snapshot von @home angelegt; die übrigen Subvolumes und die EFI-Partition werden neu angelegt.
+# Windows (auch auf einer anderen Platte) kommt ins Bootmenü. Dazu auf Wunsch: Wiederherstellungsschlüssel für
+# die verschlüsselte Platte, eine zweite Platte (als /home, als Datenplatte oder vorhandene Daten einbinden),
+# zusätzliche Programme und das Aussehen nach der ersten Anmeldung.
+#
+#   mikos-installieren                  fragt nach Platte, Rechnername, Benutzer, Passwort, Tastatur, Zeitzone …
+#   mikos-installieren --antworten DATEI  ohne Rückfragen (Test, Seite „Installieren“): SCHLÜSSEL=Wert-Zeilen
+#                                       ZIEL, RECHNER, BENUTZER, NAME, PASSWORT, LOESCHEN=JA; auf Wunsch
+#                                       MODUS (ganz|frei|behalten), VERSCHLUESSELN=j, PLATTENKENNWORT (bei
+#                                       „behalten“ das bisherige), WIEDERHERSTELLUNG=j|n, SCHLUESSELDATEI,
+#                                       TASTATUR (de-nodeadkeys|de|at|ch), ZEITZONE, EINSTELLUNGEN
+#                                       (behalten|zuruecksetzen), ZWEITE, ZWEITE_ART (home|daten|einbinden),
+#                                       ZWEITE_PARTITION, PROGRAMME (paket:NAME und flatpak:KENNUNG, durch
+#                                       Leerzeichen getrennt), DARSTELLUNG, FARBTON, ICONS, WALLPAPER
+#   mikos-installieren --platten        nennt die Platten, die zur Wahl stehen, und endet. Je Zeile (Tabulator):
+#                                       Gerät, Bytes, Modell, Partitionstabelle, größter freier Bereich (Bytes),
+#                                       MikOS darauf (btrfs|luks|leer), andere Systeme (windows,linux), SMART
+#                                       (ok|fehler|unbekannt); dazu je Partition eine Zeile „teil“ mit Platte,
+#                                       Gerät, Bytes, Dateisystem, Bezeichnung. Ohne root fehlen freier Bereich
+#                                       und SMART. Für die Seite „Installieren“ von MikOS Cockpit (seit 0.38).
+#   mikos-installieren --vorab          prüft, ob der Rechner bereit ist (UEFI, Secure Boot, Netz, Strom,
+#                                       Arbeitsspeicher), und endet. Je Zeile: ok|hinweis|stopp, Kennung, Text.
 #   mikos-installieren --ohne-uefi      Limine nur auf den Standardpfad der EFI-Partition legen,
 #                                       ohne Eintrag im UEFI (Test in einem Container)
 #   mikos-installieren --konsole TTY    zusätzlich Ausgabe auf dieser Konsole (Test: ttyS0)
@@ -42,6 +63,8 @@ SUBVOLS=(@:/ @home:/home @root:/root @srv:/srv @cache:/var/cache @tmp:/var/tmp @
 MOUNT_OPTS="noatime,compress=zstd"
 # Name des entsperrten Behälters bei verschlüsselter Platte: /dev/mapper/mikos
 CRYPT_NAME=mikos
+# … und der zweiten Platte (seit dem 20.12.2026)
+CRYPT_SECOND="mikos-zweite"
 
 # Stufe 1: Grundsystem ohne Kernel (die Einstellungen für Limine müssen stehen, bevor ein Kernel
 # kommt – dessen Hook legt die Einträge im Bootmenü an)
@@ -63,25 +86,94 @@ DESKTOP_PACKAGES=(
   mikos-desktop mikos-boot
 )
 
-ANSWERS=""; NO_UEFI=0; CONSOLE=""; ALL_DRIVERS=0; ONLY_DISKS=0
+ANSWERS=""; NO_UEFI=0; CONSOLE=""; ALL_DRIVERS=0; ONLY_DISKS=0; ONLY_CHECK=0
 while (($#)); do
   case "$1" in
     --antworten) ANSWERS="${2:?}"; shift ;;
     --platten) ONLY_DISKS=1 ;;
+    --vorab) ONLY_CHECK=1 ;;
     --ohne-uefi) NO_UEFI=1 ;;
     --konsole) CONSOLE="${2:?}"; shift ;;
     --alle-treiber) ALL_DRIVERS=1 ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,52p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 1 ;;
   esac
   shift
 done
 
 bold=$'\e[1m'; blue=$'\e[38;2;108;180;238m'; red=$'\e[31m'; off=$'\e[0m'
-step() { printf '\n%s==> %s%s\n' "$blue$bold" "$*" "$off"; }
+# Der laufende Schritt – für die Fehlermeldung (verständliche Fehler, seit dem 20.12.2026)
+CURRENT_STEP=""
+step() { CURRENT_STEP="$*"; printf '\n%s==> %s%s\n' "$blue$bold" "$*" "$off"; }
 note() { printf '    %s\n' "$*"; }
 die()  { printf '\n%sFEHLER: %s%s\n' "$red$bold" "$*" "$off" >&2; exit 1; }
 in_target() { arch-chroot "$TARGET" "$@"; }
+
+part() { if [[ $1 =~ [0-9]$ ]]; then echo "${1}p$2"; else echo "$1$2"; fi; }
+# Die Partitionen einer Platte (Geräte), aus /sys – unabhängig von udev
+parts_of() {  # <Platte>
+  local name=${1#/dev/} d
+  for d in /sys/class/block/"$name"/"$name"*; do
+    if [[ -e $d/partition ]]; then echo "/dev/${d##*/}"; fi
+  done | sort -V
+}
+# Eine Angabe zu einer Partition, direkt von der Platte gelesen (blkid -p; geht auch ohne udev, braucht root):
+# TYPE, LABEL, UUID, PART_ENTRY_NAME, PART_ENTRY_TYPE, PART_ENTRY_UUID, PART_ENTRY_NUMBER
+probe() {  # <Gerät> <Angabe>
+  blkid -p -o value -s "$2" "$1" 2> /dev/null | head -n 1 || true
+}
+# Ohne udev (etwa im Container des Installationstests) legt niemand die Geräte der Partitionen an – und ein
+# vorhandenes kann von einem früheren Einhängen stammen und auf ein anderes Gerät zeigen.
+ensure_node() {  # <Gerät>
+  local p=$1 want have
+  want=$(cat "/sys/class/block/${p#/dev/}/dev" 2> /dev/null) || return 0
+  [[ -S /run/udev/control ]] && return 0
+  have=""; [[ -b $p ]] && have=$(printf '%d:%d' "0x$(stat -c %t "$p")" "0x$(stat -c %T "$p")")
+  if [[ $have != "$want" ]]; then rm -f "$p"; mknod "$p" b "${want%:*}" "${want#*:}"; fi
+}
+wait_parts() {  # <Gerät> …
+  local p ok
+  for _ in 1 2 3 4 5 6 7 8; do
+    ok=1
+    for p; do ensure_node "$p"; [[ -b $p ]] || ok=0; done
+    ((ok)) && return 0
+    sleep 1
+  done
+  return 1
+}
+
+ESP_TYPE=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+MSRES_TYPE=e3c9e316-0b5c-4db8-817d-f92df00215ae
+# (Die Hilfen hier enden immer mit 0 und sagen ihr Ergebnis nur über die Ausgabe: Mit „set -E“ meldete sonst
+# jede Abfrage ohne Treffer in einer $(…)-Ersetzung einen Fehler.)
+# MikOS auf einer Platte: die Partition mit der Bezeichnung „MikOS“ (Btrfs oder verschlüsselt) – Ausgabe: Gerät
+mikos_root_of() {  # <Platte>
+  local p
+  for p in $(parts_of "$1"); do
+    [[ $(probe "$p" PART_ENTRY_NAME) == MikOS ]] || continue
+    case "$(probe "$p" TYPE)" in btrfs|crypto_LUKS) echo "$p"; return 0 ;; esac
+  done
+  return 0
+}
+# Die EFI-Partition von MikOS auf einer Platte („MikOS-EFI“, bis 20.12.2026 „EFI“)
+mikos_esp_of() {  # <Platte>
+  local p found=""
+  for p in $(parts_of "$1"); do
+    [[ $(probe "$p" TYPE) == vfat ]] || continue
+    case "$(probe "$p" PART_ENTRY_NAME)" in
+      MikOS-EFI) echo "$p"; return 0 ;;
+      EFI) found=$p ;;
+    esac
+  done
+  if [[ -n $found ]]; then echo "$found"; fi
+}
+# Der größte freie Bereich einer GPT-Platte: „erster letzter“ Sektor (leer, wenn keiner)
+largest_free() {  # <Platte>
+  local first last
+  first=$(sgdisk -F "$1" 2> /dev/null | tail -n 1) || return 0
+  last=$(sgdisk -E "$1" 2> /dev/null | tail -n 1) || return 0
+  if [[ $first =~ ^[0-9]+$ && $last =~ ^[0-9]+$ ]] && (( last > first )); then echo "$first $last"; fi
+}
 
 # Die Platten, die zur Wahl stehen (füllt „disks“). Nur wirkliche Platten: nicht das Medium, von dem das
 # Live-System läuft, und keine Geräte im Arbeitsspeicher (zram, ram). Seit das Live-System die MikOS-Pakete
@@ -96,19 +188,111 @@ find_disks() {
   mapfile -t disks < <(lsblk -dpno NAME,TYPE,RO | awk '$2 == "disk" && $3 == 0 { print $1 }' \
                          | grep -vE '^/dev/(zram|ram|loop|fd|sr)[0-9]' | grep -v "/dev/${live_dev:-NICHTS}$" || true)
 }
+# Was auf einer Platte liegt: Partitionstabelle, größter freier Bereich, MikOS, andere Systeme, SMART
+disk_line() {  # <Platte>
+  local d=$1 pt free=0 mikos="" systems=() p type ptype smart=unbekannt range ss
+  pt=$(blkid -p -o value -s PTTYPE "$d" 2> /dev/null || true)
+  [[ -z $pt ]] && pt=$(lsblk -dno PTTYPE "$d" 2> /dev/null | xargs || true)
+  range=""
+  [[ $EUID -eq 0 && $pt == gpt ]] && range=$(largest_free "$d")
+  if [[ -n $range ]]; then
+    ss=$(blockdev --getss "$d" 2> /dev/null || echo 512)
+    free=$(( (${range#* } - ${range% *} + 1) * ss ))
+  fi
+  p=$(mikos_root_of "$d")
+  if [[ -n $p ]]; then
+    [[ $(probe "$p" TYPE) == crypto_LUKS ]] && mikos=luks || mikos=btrfs
+  fi
+  for p in $(parts_of "$d"); do
+    type=$(probe "$p" TYPE); ptype=$(probe "$p" PART_ENTRY_TYPE)
+    if [[ $type == ntfs || $ptype == "$MSRES_TYPE" ]]; then systems+=(windows)
+    elif [[ $(probe "$p" PART_ENTRY_NAME) != MikOS && $type =~ ^(ext4|xfs|f2fs|btrfs)$ ]]; then systems+=(linux)
+    fi
+  done
+  if [[ $EUID -eq 0 ]] && command -v smartctl > /dev/null; then
+    case "$(smartctl -H -j "$d" 2> /dev/null | grep -oE '"passed": *(true|false)' | head -n 1)" in
+      *true) smart=ok ;;
+      *false) smart=fehler ;;
+    esac
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$d" "$(lsblk -bdno SIZE "$d")" "$(lsblk -dno MODEL "$d" | xargs)" "${pt:-}" \
+    "$free" "${mikos:-leer}" "$(printf '%s\n' "${systems[@]}" | sort -u | paste -sd, -)" "$smart"
+  for p in $(parts_of "$d"); do
+    printf 'teil\t%s\t%s\t%s\t%s\t%s\n' "$d" "$p" "$(lsblk -bdno SIZE "$p" 2> /dev/null || echo 0)" "$(probe "$p" TYPE)" \
+      "$(probe "$p" LABEL | tr -d '\t')"
+  done
+}
 if ((ONLY_DISKS)); then
   find_disks
-  for d in "${disks[@]}"; do
-    printf '%s\t%s\t%s\n' "$d" "$(lsblk -bdno SIZE "$d")" "$(lsblk -dno MODEL "$d" | xargs)"
+  for d in "${disks[@]}"; do disk_line "$d"; done
+  exit 0
+fi
+
+# Ist der Rechner bereit? (seit dem 20.12.2026) Je Zeile: ok|hinweis|stopp, Kennung, Text. „stopp“ verhindert die
+# Installation; ein Hinweis nicht. Braucht kein root.
+REPO_REACHABLE=""
+check_ready() {
+  local sb f online=0 battery=0 mem
+  if [[ -d /sys/firmware/efi ]]; then
+    printf 'ok\tuefi\tGestartet über UEFI.\n'
+  elif ((NO_UEFI)); then
+    printf 'hinweis\tuefi\tKein UEFI – Limine kommt nur auf den Standardpfad der EFI-Partition (--ohne-uefi).\n'
+  else
+    printf 'stopp\tuefi\tDer Rechner ist nicht über UEFI gestartet. MikOS braucht UEFI (im BIOS/UEFI-Setup „UEFI“ statt „Legacy“/„CSM“ wählen; in VMware: Optionen → Erweitert → Firmware-Typ UEFI).\n'
+  fi
+  sb=$(od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2> /dev/null | awk '{ print $NF }' || true)
+  if [[ $sb == 1 ]]; then
+    printf 'hinweis\tsecureboot\tSecure Boot ist eingeschaltet. MikOS startet damit noch nicht: vor dem Neustart im UEFI-Setup ausschalten. Ist Windows mit BitLocker verschlüsselt, fragt es danach einmal nach dem Wiederherstellungsschlüssel – den vorher bereitlegen.\n'
+  elif [[ -n $sb ]]; then
+    printf 'ok\tsecureboot\tSecure Boot ist aus.\n'
+  fi
+  if [[ -z $REPO_REACHABLE ]]; then
+    curl -fsS --retry 2 --max-time 20 -o /dev/null "$REPO_URL/mikos.db" 2> /dev/null && REPO_REACHABLE=1 || REPO_REACHABLE=0
+  fi
+  if ((REPO_REACHABLE)); then
+    printf 'ok\tnetz\tNetz und MikOS-Paketquelle erreichbar.\n'
+  else
+    printf 'stopp\tnetz\tKeine Verbindung zur MikOS-Paketquelle. Installiert wird aus dem Netz – bitte verbinden (WLAN: Netzwerk-Icon in der Leiste; auf der Konsole: nmtui).\n'
+  fi
+  for f in /sys/class/power_supply/*; do
+    [[ -r $f/type ]] || continue
+    case "$(cat "$f/type")" in
+      Battery) battery=1 ;;
+      Mains|USB) [[ $(cat "$f/online" 2> /dev/null) == 1 ]] && online=1 ;;
+    esac
   done
+  if ((battery && !online)); then
+    printf 'hinweis\tstrom\tDas Notebook läuft auf Akku. Die Installation dauert 10 bis 30 Minuten – besser das Netzteil anschließen.\n'
+  elif ((battery)); then
+    printf 'ok\tstrom\tNetzteil angeschlossen.\n'
+  fi
+  mem=$(awk '/^MemTotal:/ { print int($2 / 1024 / 1024 + 0.5) }' /proc/meminfo 2> /dev/null || echo 0)
+  if (( mem < 4 )); then
+    printf 'hinweis\tspeicher\tNur %s GiB Arbeitsspeicher – KDE Plasma läuft ab 4 GiB flüssig.\n' "$mem"
+  else
+    printf 'ok\tspeicher\t%s GiB Arbeitsspeicher.\n' "$mem"
+  fi
+}
+if ((ONLY_CHECK)); then
+  check_ready
   exit 0
 fi
 
 [[ $EUID -eq 0 ]] || die "Bitte als root starten: sudo mikos-installieren"
 install -d "$(dirname "$LOG")"
+# Das Protokoll darf der Benutzer des Live-Systems lesen und sichern (Seite „Installieren“: „Protokoll speichern“).
+# Es enthält keine Passwörter: Die gehen nur über Standardeingaben und Dateien, nie in die Ausgabe.
+touch "$LOG"; chmod 644 "$LOG"
+# Die Ausgabe des Terminals, an der das Protokoll vorbeigeht (der Wiederherstellungsschlüssel im Textmodus)
+TTY_OUT=""
+{ : > /dev/tty; } 2> /dev/null && TTY_OUT=/dev/tty
 exec > >(tee -a "$LOG") 2>&1
 echo "== mikos-installieren, $(date '+%d.%m.%Y %H:%M') =="
-trap 'printf "\n%sDie Installation ist nicht fertig geworden (Zeile %s: %s). Protokoll: %s%s\n" "$red$bold" "$LINENO" "$BASH_COMMAND" "$LOG" "$off"' ERR
+# Verständliche Fehler (seit dem 20.12.2026): Was unerwartet scheitert, meldet sich mit dem Schritt und dem Befehl als
+# „FEHLER:“-Zeile – die liest auch die Seite „Installieren“. Ob die Platte schon verändert war, sagt die Zeile
+# „Ab hier wird die Platte verändert.“ davor.
+trap 'printf "\n%sFEHLER: Beim Schritt „%s“ ist ein Befehl gescheitert: %s (Zeile %s). Protokoll: %s%s\n" "$red$bold" "${CURRENT_STEP:-Start}" "$BASH_COMMAND" "$LINENO" "$LOG" "$off" >&2' ERR
+TOUCH_MARK="Ab hier wird die Platte verändert."
 
 # --- Antworten ------------------------------------------------------------------------------
 declare -A A=()
@@ -117,7 +301,7 @@ if [[ -n $ANSWERS ]]; then
   # Dabei ging ein „=“ am Ende des Werts verloren, etwa bei einem Passwort, das so endet.)
   while IFS= read -r line || [[ -n $line ]]; do
     key=${line%%=*}
-    [[ $line == *=* && $key =~ ^[A-Z]+$ ]] && A[$key]=${line#*=}
+    [[ $line == *=* && $key =~ ^[A-Z_]+$ ]] && A[$key]=${line#*=}
   done < "$ANSWERS"
 fi
 
@@ -131,18 +315,16 @@ ask() {  # <Schlüssel> <Frage> [Vorgabe]
 
 # --- Voraussetzungen -------------------------------------------------------------------------
 step "Voraussetzungen"
-if [[ -d /sys/firmware/efi ]]; then
-  note "Start über UEFI"
-elif ((NO_UEFI)); then
-  note "kein UEFI – Limine kommt nur auf den Standardpfad der EFI-Partition (--ohne-uefi)"
-else
-  die "Der Rechner ist nicht über UEFI gestartet. MikOS braucht UEFI (in VMware: Einstellungen →
-       Optionen → Erweitert → Firmware-Typ UEFI)."
-fi
 timedatectl set-ntp true 2> /dev/null || true
-curl -fsS --retry 3 --max-time 30 -o /dev/null "$REPO_URL/mikos.db" \
-  || die "Keine Verbindung zur MikOS-Paketquelle ($REPO_URL). Ist das Netz da? (WLAN: Netzwerk-Icon in der Leiste, auf der Konsole nmtui)"
-note "Netz und MikOS-Paketquelle erreichbar"
+stops=0
+while IFS=$'\t' read -r level _ text; do
+  case "$level" in
+    ok) note "$text" ;;
+    hinweis) note "Hinweis: $text" ;;
+    stopp) printf '    %s%s%s\n' "$red" "$text" "$off"; stops=$((stops + 1)) ;;
+  esac
+done < <(check_ready)
+((stops == 0)) || die "Der Rechner ist noch nicht bereit (siehe oben) – nichts geändert."
 command -v cryptsetup > /dev/null || note "Hinweis: cryptsetup fehlt – Verschlüsseln ist in dieser Umgebung nicht möglich"
 # Der Schlüsselbund von pacman wird beim Start des Live-Systems eingerichtet
 if grep -q pacman-init < <(systemctl list-units --all pacman-init.service 2> /dev/null); then
@@ -164,15 +346,83 @@ if [[ -z $target_dev ]]; then
 fi
 [[ -b $target_dev ]] || die "$target_dev ist keine Platte."
 size_gb=$(( $(blockdev --getsize64 "$target_dev") / 1024 / 1024 / 1024 ))
-(( size_gb >= 30 )) || die "$target_dev ist zu klein (${size_gb} GB, gebraucht werden mindestens 30 GB)."
 note "$target_dev, ${size_gb} GB"
 lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS "$target_dev" | sed 's/^/    /'
+smart=$(disk_line "$target_dev" | awk -F'\t' 'NR == 1 { print $8 }')
+case "$smart" in
+  ok) note "SMART: Die Platte meldet keinen Fehler." ;;
+  fehler) note "Hinweis: Die Platte meldet über SMART einen Fehler – sie könnte bald ausfallen. Besser eine andere nehmen." ;;
+esac
+
+# Wohin auf der Platte (seit dem 20.12.2026): ganz, in den freien Bereich, oder ein vorhandenes MikOS ersetzen und
+# /home behalten. Im Textmodus wird nur gefragt, wenn es mehr als „ganz“ gibt.
+old_root=$(mikos_root_of "$target_dev")
+free_range=""; free_gb=0
+[[ $(blkid -p -o value -s PTTYPE "$target_dev" 2> /dev/null || true) == gpt ]] && free_range=$(largest_free "$target_dev")
+if [[ -n $free_range ]]; then
+  free_gb=$(( (${free_range#* } - ${free_range% *} + 1) * $(blockdev --getss "$target_dev") / 1024 / 1024 / 1024 ))
+fi
+mode="${A[MODUS]:-}"
+if [[ -z $mode ]]; then
+  if [[ -z $ANSWERS ]] && { [[ -n $old_root ]] || (( free_gb >= 32 )); }; then
+    note "Wie soll MikOS auf die Platte?"
+    note "  g) die ganze Platte – alles darauf wird gelöscht"
+    (( free_gb >= 32 )) && note "  f) in den freien Bereich (${free_gb} GB) – die übrigen Partitionen bleiben unberührt"
+    [[ -n $old_root ]] && note "  b) das vorhandene MikOS neu installieren und die Dateien in /home behalten"
+    case "$(ask MODUSWAHL "Auswahl (g/f/b)" "g")" in
+      g|G) mode=ganz ;;
+      f|F) mode=frei ;;
+      b|B) mode=behalten ;;
+      *) die "Bitte g, f oder b antworten." ;;
+    esac
+  else
+    mode=ganz
+  fi
+fi
+case "$mode" in
+  ganz)
+    (( size_gb >= 30 )) || die "$target_dev ist zu klein (${size_gb} GB, gebraucht werden mindestens 30 GB)."
+    note "Verwendet wird die ganze Platte." ;;
+  frei)
+    [[ -n $free_range ]] || die "Auf $target_dev gibt es keinen freien Bereich (oder die Platte hat keine GPT-Partitionstabelle)."
+    (( free_gb >= 32 )) || die "Der größte freie Bereich auf $target_dev ist zu klein (${free_gb} GB, gebraucht werden mindestens 32 GB)."
+    note "Verwendet wird der freie Bereich (${free_gb} GB); die übrigen Partitionen bleiben unberührt." ;;
+  behalten)
+    [[ -n $old_root ]] || die "Auf $target_dev ist kein MikOS zu finden (Partition „MikOS“) – „Dateien behalten“ geht nur dort."
+    [[ -n $(mikos_esp_of "$target_dev") ]] || die "Auf $target_dev fehlt die EFI-Partition von MikOS."
+    note "Das vorhandene MikOS ($old_root) wird ersetzt; /home bleibt erhalten." ;;
+  *) die "MODUS: ganz, frei oder behalten." ;;
+esac
+
+# Eine zweite Platte (seit dem 20.12.2026; nur über --antworten bzw. die Seite „Installieren“)
+second="${A[ZWEITE]:-}"; second_kind=""; second_part=""
+[[ -z $second ]] || { second_kind="${A[ZWEITE_ART]:-}"; second_part="${A[ZWEITE_PARTITION]:-}"; }
+if [[ -n $second ]]; then
+  [[ -b $second && $second != "$target_dev" ]] || die "ZWEITE: $second ist keine andere Platte."
+  # eine ganze Platte (im Installationstest ein Loop-Gerät), nicht das Medium des Live-Systems
+  [[ $(lsblk -dno TYPE "$second" 2> /dev/null) =~ ^(disk|loop)$ ]] || die "ZWEITE: $second ist keine ganze Platte."
+  ! findmnt -no SOURCE /run/archiso/bootmnt 2> /dev/null | grep -q "^$second" || die "ZWEITE: $second ist das Medium des Live-Systems."
+  case "$second_kind" in
+    home) [[ $mode != behalten ]] || die "Beim Behalten bleibt /home, wo es ist – die zweite Platte geht dann nur als Datenplatte." ;;
+    daten) ;;
+    einbinden)
+      parts_of "$second" | grep -qxF "$second_part" || die "ZWEITE_PARTITION: $second_part liegt nicht auf $second."
+      second_fs=$(probe "$second_part" TYPE)
+      [[ $second_fs =~ ^(ntfs|ext4|btrfs|xfs|exfat|vfat)$ ]] || die "ZWEITE_PARTITION: Das Dateisystem „${second_fs:-unbekannt}“ lässt sich nicht einbinden." ;;
+    *) die "ZWEITE_ART: home, daten oder einbinden." ;;
+  esac
+  case "$second_kind" in
+    home) note "Zweite Platte: $second wird gelöscht und als /home eingerichtet." ;;
+    daten) note "Zweite Platte: $second wird gelöscht und als Datenplatte unter /daten eingerichtet." ;;
+    einbinden) note "Zweite Platte: $second_part ($second_fs) wird unverändert unter /daten eingebunden." ;;
+  esac
+fi
 
 # --- Fragen -----------------------------------------------------------------------------------
 step "Angaben"
 hostname=$(ask RECHNER "Name des Rechners" "mikos")
 [[ $hostname =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$ ]] || die "Der Rechnername darf nur Buchstaben, Ziffern und - enthalten."
-user=$(ask BENUTZER "Benutzername (klein, ohne Leerzeichen)" "")
+user=$(ask BENUTZER "Benutzername (klein, ohne Leerzeichen$([[ $mode == behalten ]] && echo "; wie im bisherigen MikOS"))" "")
 [[ $user =~ ^[a-z_][a-z0-9_-]{0,31}$ && $user != root ]] || die "Ungültiger Benutzername: '$user'."
 fullname=$(ask NAME "Voller Name (für die Anmeldung)" "$user")
 [[ $fullname != *:* ]] || die "Der Name darf keinen Doppelpunkt enthalten."
@@ -185,86 +435,242 @@ if [[ -z $password ]]; then
     echo "Die Passwörter sind leer oder verschieden – noch einmal."
   done
 fi
-note "Sprache Deutsch, Tastatur deutsch, Zeitzone Europe/Berlin"
 
-# Verschlüsselung. Das Kennwort wird beim Start mit deutscher Tastatur getippt, bevor irgendetwas
-# anderes läuft – deshalb nur Zeichen, die sich dort sicher tippen lassen (keine Umlaute, kein ß).
+# Tastatur und Zeitzone (seit dem 20.12.2026 wählbar; die Sprache bleibt Deutsch).
+# Tastatur: Kennung → Belegung der Konsole, XKB-Belegung, XKB-Variante, Name
+declare -A KEYBOARDS=(
+  [de-nodeadkeys]="de-latin1-nodeadkeys|de|nodeadkeys|Deutschland (ohne Tottasten)"
+  [de]="de-latin1|de||Deutschland"
+  [at]="de-latin1-nodeadkeys|at|nodeadkeys|Österreich (ohne Tottasten)"
+  [ch]="de_CH-latin1|ch||Schweiz (deutsch)"
+)
+keyboard=$(ask TASTATUR "Tastatur: de-nodeadkeys, de, at oder ch" "de-nodeadkeys")
+[[ -n ${KEYBOARDS[$keyboard]:-} ]] || die "TASTATUR: de-nodeadkeys, de, at oder ch."
+IFS='|' read -r kb_console kb_layout kb_variant kb_name <<< "${KEYBOARDS[$keyboard]}"
+timezone=$(ask ZEITZONE "Zeitzone (etwa Europe/Berlin, Europe/Vienna, Europe/Zurich)" "Europe/Berlin")
+[[ $timezone =~ ^[A-Za-z_]+(/[A-Za-z0-9_+-]+){1,2}$ && -f /usr/share/zoneinfo/$timezone ]] || die "Unbekannte Zeitzone: '$timezone'."
+note "Sprache Deutsch, Tastatur $kb_name, Zeitzone $timezone"
+
+# Verschlüsselung. Das Kennwort wird beim Start mit der gewählten Tastatur getippt, bevor irgendetwas anderes
+# läuft – deshalb nur Zeichen, die sich dort sicher tippen lassen (keine Umlaute, kein ß).
 crypt_ok() { [[ ${#1} -ge 8 && $1 =~ ^[[:print:]]+$ && ! $1 =~ [^\ -~] ]]; }
-encrypt=0; crypt_pass=""
-case "$(ask VERSCHLUESSELN "Platte verschlüsseln? Der Rechner fragt dann bei jedem Start nach einem Kennwort (j/N)" "n")" in
-  j|J|ja|Ja|JA) encrypt=1 ;;
-  n|N|nein|Nein|NEIN|"") ;;
-  *) die "Bitte j oder n antworten." ;;
-esac
-if ((encrypt)); then
-  command -v cryptsetup > /dev/null || die "Zum Verschlüsseln fehlt cryptsetup."
-  crypt_pass="${A[PLATTENKENNWORT]:-}"
-  if [[ -n $ANSWERS ]]; then
-    crypt_ok "$crypt_pass" || die "PLATTENKENNWORT: mindestens 8 Zeichen, ohne Umlaute und Sonderbuchstaben."
+encrypt=0; crypt_pass=""; recovery=0
+if [[ $mode == behalten ]]; then
+  # Beim Behalten bleibt die Platte, wie sie ist: verschlüsselt, wenn sie es war – mit dem bisherigen Kennwort
+  if [[ $(probe "$old_root" TYPE) == crypto_LUKS ]]; then
+    encrypt=1
+    command -v cryptsetup > /dev/null || die "Zum Öffnen der verschlüsselten Platte fehlt cryptsetup."
+    crypt_pass="${A[PLATTENKENNWORT]:-}"
+    [[ -n $crypt_pass || -n $ANSWERS ]] || { read -r -s -p "Bisheriges Kennwort der Platte: " crypt_pass; echo; }
+    [[ -n $crypt_pass ]] || die "PLATTENKENNWORT: das bisherige Kennwort der Platte fehlt."
+    note "Platte: bleibt verschlüsselt (bisheriges Kennwort)"
   else
-    note "Kennwort für die Platte: mindestens 8 Zeichen; Buchstaben ohne Umlaute, Ziffern, Satzzeichen."
-    note "Ohne dieses Kennwort sind die Daten nicht mehr lesbar – es lässt sich nicht zurücksetzen."
-    while true; do
-      read -r -s -p "Kennwort für die Platte: " crypt_pass; echo
-      read -r -s -p "Kennwort wiederholen: " again; echo
-      if [[ $crypt_pass != "$again" ]]; then echo "Die Kennwörter sind verschieden – noch einmal."; continue; fi
-      crypt_ok "$crypt_pass" && break
-      echo "Mindestens 8 Zeichen, ohne Umlaute und Sonderbuchstaben (ä, ö, ü, ß …) – noch einmal."
-    done
+    note "Platte: bleibt unverschlüsselt"
   fi
-  note "Platte: verschlüsselt (LUKS2); Kennwortabfrage bei jedem Start"
 else
-  note "Platte: nicht verschlüsselt"
+  case "$(ask VERSCHLUESSELN "Platte verschlüsseln? Der Rechner fragt dann bei jedem Start nach einem Kennwort (j/N)" "n")" in
+    j|J|ja|Ja|JA) encrypt=1 ;;
+    n|N|nein|Nein|NEIN|"") ;;
+    *) die "Bitte j oder n antworten." ;;
+  esac
+  if ((encrypt)); then
+    command -v cryptsetup > /dev/null || die "Zum Verschlüsseln fehlt cryptsetup."
+    crypt_pass="${A[PLATTENKENNWORT]:-}"
+    if [[ -n $ANSWERS ]]; then
+      crypt_ok "$crypt_pass" || die "PLATTENKENNWORT: mindestens 8 Zeichen, ohne Umlaute und Sonderbuchstaben."
+    else
+      note "Kennwort für die Platte: mindestens 8 Zeichen; Buchstaben ohne Umlaute, Ziffern, Satzzeichen."
+      while true; do
+        read -r -s -p "Kennwort für die Platte: " crypt_pass; echo
+        read -r -s -p "Kennwort wiederholen: " again; echo
+        if [[ $crypt_pass != "$again" ]]; then echo "Die Kennwörter sind verschieden – noch einmal."; continue; fi
+        crypt_ok "$crypt_pass" && break
+        echo "Mindestens 8 Zeichen, ohne Umlaute und Sonderbuchstaben (ä, ö, ü, ß …) – noch einmal."
+      done
+    fi
+    note "Platte: verschlüsselt (LUKS2); Kennwortabfrage bei jedem Start"
+  else
+    note "Platte: nicht verschlüsselt"
+  fi
 fi
+# Wiederherstellungsschlüssel (seit dem 20.12.2026): ein zweiter, langer Schlüssel für den Fall, dass das Kennwort
+# vergessen ist. Er wird einmal angezeigt (Seite „Installieren“ bzw. Terminal) und landet nicht im Protokoll.
+key_file="${A[SCHLUESSELDATEI]:-}"
+if ((encrypt)); then
+  case "$(ask WIEDERHERSTELLUNG "Wiederherstellungsschlüssel anlegen (für ein vergessenes Kennwort)? (J/n)" "$([[ $mode == behalten ]] && echo n || echo j)")" in
+    j|J|ja|Ja|JA) recovery=1 ;;
+    n|N|nein|Nein|NEIN) ;;
+    *) die "Bitte j oder n antworten." ;;
+  esac
+  if ((recovery)); then
+    command -v systemd-cryptenroll > /dev/null || die "Für den Wiederherstellungsschlüssel fehlt systemd-cryptenroll."
+    if [[ -n $key_file ]]; then
+      # nur eine neue Datei in einem Ordner, der dem aufrufenden Benutzer gehört (Seite „Installieren“: sein
+      # Laufzeitordner) – so kann über diese Angabe keine fremde Datei entstehen oder überschrieben werden
+      key_dir=$(dirname -- "$key_file")
+      [[ $key_file == /* && $key_file != *..* && -d $key_dir && ! -e $key_file && ! -L $key_file ]] \
+        || die "SCHLUESSELDATEI: $key_file geht nicht (neue Datei in einem vorhandenen Ordner)."
+      [[ $(stat -c %u "$key_dir") == "${SUDO_UID:-0}" ]] || die "SCHLUESSELDATEI: Der Ordner $key_dir gehört nicht dem aufrufenden Benutzer."
+    elif [[ -z $TTY_OUT ]]; then
+      die "Der Wiederherstellungsschlüssel braucht SCHLUESSELDATEI oder ein Terminal, um ihn zu zeigen."
+    fi
+    note "Wiederherstellungsschlüssel: wird angelegt und am Ende einmal gezeigt"
+  fi
+fi
+
+# Beim Behalten: die bisherigen Einstellungen (Plasma, Programme) behalten oder beiseitelegen
+settings="${A[EINSTELLUNGEN]:-behalten}"
+[[ $settings =~ ^(behalten|zuruecksetzen)$ ]] || die "EINSTELLUNGEN: behalten oder zuruecksetzen."
+if [[ $mode == behalten ]]; then
+  [[ $settings == behalten ]] && note "Einstellungen: bleiben wie bisher" \
+    || note "Einstellungen: werden beiseitegelegt (Ordner „MikOS-alte-Einstellungen-…“ im Persönlichen Ordner)"
+fi
+
+# Zusätzliche Programme (Pakete von Arch, Flatpaks beim ersten Start) und das Aussehen nach der ersten Anmeldung
+programs=()
+for item in ${A[PROGRAMME]:-}; do
+  [[ $item =~ ^(paket:[a-z0-9@._+-]{1,64}|flatpak:[A-Za-z0-9._-]{3,128})$ ]] || die "PROGRAMME: '$item' ist keine gültige Angabe."
+  programs+=("$item")
+done
+((${#programs[@]})) && note "Zusätzliche Programme: ${#programs[@]}" || true
+look=()
+[[ -z ${A[DARSTELLUNG]:-} || ${A[DARSTELLUNG]} =~ ^(hell|dunkel)$ ]] || die "DARSTELLUNG: hell oder dunkel."
+[[ -z ${A[FARBTON]:-} || ${A[FARBTON]} =~ ^MikOS[A-Za-z]{1,32}$ ]] || die "FARBTON: ein Farbschema von MikOS (etwa MikOSMitternacht)."
+[[ -z ${A[ICONS]:-} || ${A[ICONS]} =~ ^(mikos|nordlicht|alpengluehen|kontur)$ ]] || die "ICONS: mikos, nordlicht, alpengluehen oder kontur."
+[[ -z ${A[WALLPAPER]:-} || ${A[WALLPAPER]} =~ ^MikOS[A-Za-z0-9-]{0,40}$ ]] || die "WALLPAPER: ein Wallpaper von MikOS (Ordnername)."
+for k in DARSTELLUNG FARBTON ICONS WALLPAPER; do [[ -z ${A[$k]:-} ]] || look+=("$k=${A[$k]}"); done
+((${#look[@]})) && note "Aussehen nach der ersten Anmeldung: ${look[*]}" || true
 
 confirm="${A[LOESCHEN]:-}"
 if [[ -z $confirm ]]; then
-  printf '\n%sAlles auf %s wird gelöscht.%s Zum Fortfahren JA eingeben: ' "$red$bold" "$target_dev" "$off"
+  case "$mode" in
+    ganz) printf '\n%sAlles auf %s wird gelöscht.%s' "$red$bold" "$target_dev" "$off" ;;
+    frei) printf '\n%sIm freien Bereich von %s werden zwei Partitionen angelegt; die übrigen bleiben unberührt.%s' "$red$bold" "$target_dev" "$off" ;;
+    behalten) printf '\n%sDas bisherige MikOS auf %s wird ersetzt; /home bleibt.%s' "$red$bold" "$target_dev" "$off" ;;
+  esac
+  [[ -n $second && $second_kind != einbinden ]] && printf '\n%sAlles auf %s wird gelöscht.%s' "$red$bold" "$second" "$off" || true
+  printf ' Zum Fortfahren JA eingeben: '
   read -r confirm
 fi
 [[ $confirm == JA ]] || die "Abgebrochen – nichts geändert."
 
 # --- Partitionen und Dateisysteme ---------------------------------------------------------------
 step "Partitionen und Dateisysteme"
-part() { if [[ $1 =~ [0-9]$ ]]; then echo "${1}p$2"; else echo "$1$2"; fi; }
 umount -R "$TARGET" 2> /dev/null || true
 # ein Behälter aus einem abgebrochenen Versuch gibt die Platte sonst nicht frei
-[[ ! -e /dev/mapper/$CRYPT_NAME ]] || cryptsetup close "$CRYPT_NAME" || die "Der verschlüsselte Behälter $CRYPT_NAME ist noch in Benutzung."
-wipefs -a -q "$target_dev"
-sgdisk -Z "$target_dev" > /dev/null
-sgdisk -n "1:0:+$ESP_SIZE" -t 1:ef00 -c 1:EFI -n 2:0:0 -t 2:8300 -c 2:MikOS "$target_dev" > /dev/null
-partprobe "$target_dev" 2> /dev/null || true
-udevadm settle
-esp=$(part "$target_dev" 1); root=$(part "$target_dev" 2)
-for _ in 1 2 3 4 5; do [[ -b $esp && -b $root ]] && break; sleep 1; done
-# Ohne udev (etwa im Container des Installationstests) legt niemand die Geräte der Partitionen an
-for p in "$esp" "$root"; do
-  if [[ ! -b $p && -r /sys/class/block/${p#/dev/}/dev ]]; then
-    IFS=: read -r major minor < "/sys/class/block/${p#/dev/}/dev"
-    mknod "$p" b "$major" "$minor"
-  fi
+for m in "$CRYPT_NAME" "$CRYPT_SECOND"; do
+  [[ ! -e /dev/mapper/$m ]] || cryptsetup close "$m" || die "Der verschlüsselte Behälter $m ist noch in Benutzung."
 done
-[[ -b $esp && -b $root ]] || die "Die neuen Partitionen erscheinen nicht ($esp, $root)."
-mkfs.fat -F 32 -n EFI "$esp" > /dev/null
-part_root="$root"; luks_uuid=""
+# Ohne udev (Installationstest im Container) wartet die Geräteverwaltung sonst endlos auf udev
+[[ -S /run/udev/control ]] || export DM_DISABLE_UDEV=1
+# Kennwort über eine Datei im Arbeitsspeicher (für cryptsetup und systemd-cryptenroll), danach gelöscht
+pass_file=""
 if ((encrypt)); then
-  # Ohne udev (Installationstest im Container) wartet die Geräteverwaltung sonst endlos auf udev
-  [[ -S /run/udev/control ]] || export DM_DISABLE_UDEV=1
-  # Kennwort über die Standardeingabe, ohne Zeilenende – genau die Zeichen, die später getippt werden
-  printf '%s' "$crypt_pass" | cryptsetup luksFormat --type luks2 --batch-mode --label MikOS-LUKS --key-file - "$part_root"
-  printf '%s' "$crypt_pass" | cryptsetup open --key-file - "$part_root" "$CRYPT_NAME"
+  pass_file=$(mktemp /run/mikos-kennwort.XXXXXX)
+  chmod 600 "$pass_file"
+  printf '%s' "$crypt_pass" > "$pass_file"
+fi
+cleanup_secrets() { [[ -z $pass_file ]] || rm -f "$pass_file"; [[ -z ${second_key:-} ]] || rm -f "$second_key"; }
+trap cleanup_secrets EXIT
+
+luks_uuid=""
+case "$mode" in
+  ganz)
+    note "$TOUCH_MARK"
+    wipefs -a -q "$target_dev"
+    sgdisk -Z "$target_dev" > /dev/null
+    sgdisk -n "1:0:+$ESP_SIZE" -t 1:ef00 -c 1:MikOS-EFI -n 2:0:0 -t 2:8300 -c 2:MikOS "$target_dev" > /dev/null
+    esp=$(part "$target_dev" 1); part_root=$(part "$target_dev" 2) ;;
+  frei)
+    # zwei freie Nummern und der größte freie Bereich; die vorhandenen Partitionen bleiben, wie sie sind
+    nums=()
+    for n in $(seq 1 128); do
+      sgdisk -i "$n" "$target_dev" 2> /dev/null | grep -q 'Partition unique GUID' || nums+=("$n")
+      ((${#nums[@]} == 2)) && break
+    done
+    ((${#nums[@]} == 2)) || die "Auf $target_dev ist keine Partitionsnummer mehr frei."
+    read -r first last <<< "$free_range"
+    ss=$(blockdev --getss "$target_dev")
+    first=$(( (first + 2047) / 2048 * 2048 ))
+    esp_end=$(( first + 2 * 1024 * 1024 * 1024 / ss - 1 ))
+    (( last - esp_end > 30 * 1024 * 1024 * 1024 / ss )) || die "Der freie Bereich reicht nicht."
+    note "$TOUCH_MARK"
+    sgdisk -n "${nums[0]}:$first:$esp_end" -t "${nums[0]}:ef00" -c "${nums[0]}:MikOS-EFI" \
+           -n "${nums[1]}:$((esp_end + 1)):$last" -t "${nums[1]}:8300" -c "${nums[1]}:MikOS" "$target_dev" > /dev/null
+    esp=$(part "$target_dev" "${nums[0]}"); part_root=$(part "$target_dev" "${nums[1]}")
+    note "Neu: $esp (EFI, 2 GiB) und $part_root (MikOS); unberührt: $(parts_of "$target_dev" | grep -vxF -e "$esp" -e "$part_root" | paste -sd' ' - || true)" ;;
+  behalten)
+    esp=$(mikos_esp_of "$target_dev"); part_root=$old_root ;;
+esac
+if [[ $mode != behalten ]]; then
+  partprobe "$target_dev" 2> /dev/null || true
+  udevadm settle 2> /dev/null || true
+fi
+wait_parts "$esp" "$part_root" || die "Die Partitionen erscheinen nicht ($esp, $part_root)."
+
+root="$part_root"
+if ((encrypt)); then
+  if [[ $mode == behalten ]]; then
+    cryptsetup open --test-passphrase --key-file "$pass_file" "$part_root" 2> /dev/null \
+      || die "Das bisherige Kennwort öffnet die Platte nicht – nichts geändert."
+  else
+    # Kennwort ohne Zeilenende – genau die Zeichen, die später getippt werden
+    cryptsetup luksFormat --type luks2 --batch-mode --label MikOS-LUKS --key-file "$pass_file" "$part_root"
+  fi
+  cryptsetup open --key-file "$pass_file" "$part_root" "$CRYPT_NAME"
   luks_uuid=$(cryptsetup luksUUID "$part_root")
   [[ $luks_uuid =~ ^[0-9a-f-]{36}$ ]] || die "Der verschlüsselte Behälter nennt keine UUID."
   root="/dev/mapper/$CRYPT_NAME"
   [[ -b $root ]] || die "Der entsperrte Behälter erscheint nicht ($root)."
-  crypt_pass=""
+  if ((recovery)); then
+    # Der Schlüssel geht nicht in die Ausgabe (die ins Protokoll läuft), sondern nur in die Variable
+    enroll=$(systemd-cryptenroll --unlock-key-file="$pass_file" --recovery-key "$part_root" 2>&1) \
+      || die "Der Wiederherstellungsschlüssel ließ sich nicht anlegen (systemd-cryptenroll)."
+    recovery_key=$(grep -oE '[cbdefghijklnrtuv]{8}(-[cbdefghijklnrtuv]{8}){7}' <<< "$enroll" | head -n 1)
+    enroll=""
+    [[ -n $recovery_key ]] || die "systemd-cryptenroll nannte keinen Wiederherstellungsschlüssel."
+    printf '%s' "$recovery_key" | cryptsetup open --test-passphrase --key-file - "$part_root" \
+      || die "Der neue Wiederherstellungsschlüssel öffnet die Platte nicht."
+    note "Wiederherstellungsschlüssel angelegt und geprüft (er öffnet die Platte; gezeigt wird er am Ende)"
+  fi
 fi
-mkfs.btrfs -q -f -L MikOS "$root"
-mount "$root" "$TARGET"
-for sv in "${SUBVOLS[@]}"; do btrfs -q subvolume create "$TARGET/${sv%%:*}"; done
-umount "$TARGET"
+
+if [[ $mode == behalten ]]; then
+  # Erst prüfen, dann ändern: @home und der Benutzer müssen da sein
+  mount -o subvolid=5 "$root" "$TARGET"
+  [[ -d $TARGET/@home ]] || { umount "$TARGET"; die "Im bisherigen MikOS fehlt das Subvolume @home – nichts geändert."; }
+  if [[ ! -d $TARGET/@home/$user ]]; then
+    found=$(find "$TARGET/@home" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2> /dev/null)
+    umount "$TARGET"
+    die "Im bisherigen MikOS gibt es keinen Benutzer „$user“ (gefunden: ${found:-keiner}) – nichts geändert."
+  fi
+  home_uid=$(stat -c %u "$TARGET/@home/$user"); home_gid=$(stat -c %g "$TARGET/@home/$user")
+  (( home_uid >= 1000 && home_uid < 60000 )) || { umount "$TARGET"; die "Der Ordner /home/$user gehört keinem gewöhnlichen Benutzer (UID $home_uid)."; }
+  note "$TOUCH_MARK"
+  stamp=$(date +%Y%m%d-%H%M)
+  btrfs -q subvolume snapshot -r "$TARGET/@home" "$TARGET/@home-vor-neuinstallation-$stamp"
+  note "Snapshot von /home: @home-vor-neuinstallation-$stamp"
+  for sv in "${SUBVOLS[@]}"; do
+    name=${sv%%:*}
+    [[ $name == @home ]] && continue
+    [[ -d $TARGET/$name ]] && btrfs -q subvolume delete -R "$TARGET/$name" > /dev/null
+  done
+  for sv in "${SUBVOLS[@]}"; do [[ ${sv%%:*} == @home ]] || btrfs -q subvolume create "$TARGET/${sv%%:*}"; done
+  umount "$TARGET"
+  note "Neu angelegt: ${SUBVOLS[*]%%:*} außer @home"
+else
+  mkfs.btrfs -q -f -L MikOS "$root"
+  mount "$root" "$TARGET"
+  for sv in "${SUBVOLS[@]}"; do
+    [[ ${sv%%:*} == @home && $second_kind == home ]] && continue
+    btrfs -q subvolume create "$TARGET/${sv%%:*}"
+  done
+  umount "$TARGET"
+fi
+mkfs.fat -F 32 -n EFI "$esp" > /dev/null
 mount -o "$MOUNT_OPTS,subvol=@" "$root" "$TARGET"
 for sv in "${SUBVOLS[@]:1}"; do
+  [[ ${sv%%:*} == @home && $second_kind == home ]] && continue
   install -d "$TARGET${sv#*:}"
   mount -o "$MOUNT_OPTS,subvol=${sv%%:*}" "$root" "$TARGET${sv#*:}"
 done
@@ -273,6 +679,46 @@ mount -o umask=0077 "$esp" "$TARGET/boot"
 root_uuid=$(blkid -s UUID -o value "$root")
 note "EFI: $esp (2 GiB, /boot) · Btrfs: $root (UUID $root_uuid), Subvolumes ${SUBVOLS[*]%%:*}"
 ((encrypt)) && note "Verschlüsselt: $part_root (LUKS2, UUID $luks_uuid), entsperrt als $root" || true
+
+# Zweite Platte: gelöscht als /home oder Datenplatte (Btrfs; verschlüsselt, wenn die erste es ist – entsperrt
+# beim Start mit einer Schlüsseldatei, die auf der verschlüsselten ersten Platte liegt), oder unverändert eingebunden
+second_luks=""; second_key=""
+if [[ -n $second && $second_kind != einbinden ]]; then
+  wipefs -a -q "$second"
+  sgdisk -Z "$second" > /dev/null
+  label=$([[ $second_kind == home ]] && echo MikOS-Home || echo MikOS-Daten)
+  sgdisk -n 1:0:0 -t 1:8300 -c "1:$label" "$second" > /dev/null
+  partprobe "$second" 2> /dev/null || true
+  udevadm settle 2> /dev/null || true
+  second_dev=$(part "$second" 1)
+  wait_parts "$second_dev" || die "Die Partition auf $second erscheint nicht."
+  sdev=$second_dev
+  if ((encrypt)); then
+    second_key=$(mktemp /run/mikos-zweite.XXXXXX)
+    chmod 600 "$second_key"
+    head -c 64 /dev/urandom > "$second_key"
+    cryptsetup luksFormat --type luks2 --batch-mode --label "$label-LUKS" --key-file "$pass_file" "$second_dev"
+    cryptsetup luksAddKey --batch-mode --key-file "$pass_file" "$second_dev" "$second_key"
+    cryptsetup open --key-file "$second_key" "$second_dev" "$CRYPT_SECOND"
+    second_luks=$(cryptsetup luksUUID "$second_dev")
+    sdev=/dev/mapper/$CRYPT_SECOND
+    [[ -b $sdev ]] || die "Der entsperrte Behälter der zweiten Platte erscheint nicht."
+  fi
+  mkfs.btrfs -q -f -L "$label" "$sdev"
+  top=$(mktemp -d /run/mikos-zweite-top.XXXXXX)
+  mount "$sdev" "$top"
+  sub=$([[ $second_kind == home ]] && echo @home || echo @daten)
+  btrfs -q subvolume create "$top/$sub"
+  umount "$top"; rmdir "$top"
+  mp=$([[ $second_kind == home ]] && echo /home || echo /daten)
+  install -d "$TARGET$mp"
+  mount -o "$MOUNT_OPTS,subvol=$sub" "$sdev" "$TARGET$mp"
+
+  note "Zweite Platte: $second_dev → $mp (Btrfs $label$([[ -n $second_luks ]] && echo ", verschlüsselt"))"
+fi
+# Das Kennwort wird nicht mehr gebraucht
+[[ -z $pass_file ]] || { rm -f "$pass_file"; pass_file=""; }
+crypt_pass=""
 
 # --- Paketquellen -----------------------------------------------------------------------------
 # eine eigene Datei mit zufälligem Namen (kein fester Pfad unter /tmp, den vorher jemand anlegen könnte)
@@ -304,6 +750,20 @@ while IFS= read -r line; do
 done < <(genfstab -U "$TARGET") >> "$TARGET/etc/fstab"
 grep -qE "^UUID=${root_uuid}[[:space:]]+/[[:space:]]" "$TARGET/etc/fstab" || die "/etc/fstab nennt die Wurzel nicht über ihre UUID."
 ! grep -qE '^/dev/' "$TARGET/etc/fstab" || die "/etc/fstab nennt Geräte statt UUIDs."
+# Zweite Platte: Die Datenplatte darf fehlen, ohne dass der Start hängen bleibt (nofail); das Entsperren übernimmt
+# systemd nach dem Start der ersten Platte (/etc/crypttab, Schlüsseldatei auf der verschlüsselten ersten Platte)
+if [[ $second_kind == daten ]]; then
+  sed -i -E 's#^(UUID=[^[:space:]]+[[:space:]]+/daten[[:space:]]+[^[:space:]]+[[:space:]]+)([^[:space:]]+)#\1\2,nofail,x-systemd.device-timeout=20s#' "$TARGET/etc/fstab"
+  grep -qE '[[:space:]]/daten[[:space:]].*nofail' "$TARGET/etc/fstab" || die "/etc/fstab: Die Datenplatte ist nicht eingetragen."
+fi
+if [[ -n $second_luks ]]; then
+  install -d -m 700 "$TARGET/etc/cryptsetup-keys.d"
+  install -m 400 "$second_key" "$TARGET/etc/cryptsetup-keys.d/$CRYPT_SECOND.key"
+  rm -f "$second_key"; second_key=""
+  printf '# MikOS (mikos-installieren): zweite Platte, entsperrt mit der Schlüsseldatei auf der ersten (verschlüsselten)\n%s UUID=%s /etc/cryptsetup-keys.d/%s.key luks,discard%s\n' \
+    "$CRYPT_SECOND" "$second_luks" "$CRYPT_SECOND" "$([[ $second_kind == daten ]] && echo ",nofail")" >> "$TARGET/etc/crypttab"
+  note "crypttab: $CRYPT_SECOND (zweite Platte, Schlüsseldatei)"
+fi
 note "fstab: $(grep -cE '^UUID=' "$TARGET/etc/fstab") Einträge über UUID"
 sed -i -E 's/^#(de_DE\.UTF-8 UTF-8|en_US\.UTF-8 UTF-8)/\1/' "$TARGET/etc/locale.gen"
 in_target locale-gen > /dev/null
@@ -316,19 +776,20 @@ grep -qiE '^de_DE\.utf-?8$' <<< "$sprachen" \
   || die "Die Sprache de_DE.UTF-8 ließ sich nicht einrichten (locale-gen). Fehlen dem System die Sprachdaten von glibc?"
 echo "LANG=de_DE.UTF-8" > "$TARGET/etc/locale.conf"
 # XKBLAYOUT: für das Startbild (Plymouth) – dort wird bei verschlüsselter Platte das Kennwort getippt
-printf 'KEYMAP=de-latin1-nodeadkeys\nXKBLAYOUT=de\nXKBVARIANT=nodeadkeys\n' > "$TARGET/etc/vconsole.conf"
+{
+  printf 'KEYMAP=%s\nXKBLAYOUT=%s\n' "$kb_console" "$kb_layout"
+  [[ -z $kb_variant ]] || printf 'XKBVARIANT=%s\n' "$kb_variant"
+} > "$TARGET/etc/vconsole.conf"
 # Tastaturbelegung des Systems (das, was „localectl“ zeigt). Die Datei heißt nach X11, wird aber auch ohne
 # X-Server gebraucht: Der Anmeldebildschirm (KWin mit --locale1) fragt die Belegung beim System ab.
 install -d "$TARGET/etc/X11/xorg.conf.d"
-cat > "$TARGET/etc/X11/xorg.conf.d/00-keyboard.conf" <<'EOF'
-Section "InputClass"
-        Identifier "system-keyboard"
-        MatchIsKeyboard "on"
-        Option "XkbLayout" "de"
-        Option "XkbVariant" "nodeadkeys"
-EndSection
-EOF
-ln -sf /usr/share/zoneinfo/Europe/Berlin "$TARGET/etc/localtime"
+{
+  printf 'Section "InputClass"\n        Identifier "system-keyboard"\n        MatchIsKeyboard "on"\n'
+  printf '        Option "XkbLayout" "%s"\n' "$kb_layout"
+  [[ -z $kb_variant ]] || printf '        Option "XkbVariant" "%s"\n' "$kb_variant"
+  printf 'EndSection\n'
+} > "$TARGET/etc/X11/xorg.conf.d/00-keyboard.conf"
+ln -sf "/usr/share/zoneinfo/$timezone" "$TARGET/etc/localtime"
 in_target hwclock --systohc 2> /dev/null || true
 echo "$hostname" > "$TARGET/etc/hostname"
 printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s.localdomain %s\n' "$hostname" "$hostname" >> "$TARGET/etc/hosts"
@@ -398,13 +859,55 @@ step "Kernel, Desktop und MikOS (pacstrap) – das dauert"
 pacstrap -C "$conf" "$TARGET" "${DESKTOP_PACKAGES[@]}"
 
 step "Benutzer"
-in_target useradd -m -G wheel -s /usr/bin/fish -c "$fullname" "$user"
+if [[ $mode == behalten ]]; then
+  # Der Persönliche Ordner ist schon da: derselbe Benutzer mit denselben Nummern, damit ihm seine Dateien gehören
+  if ! in_target getent group "$home_gid" > /dev/null; then
+    in_target groupadd -g "$home_gid" "$user"
+  fi
+  in_target useradd -M -d "/home/$user" -u "$home_uid" -g "$home_gid" -G wheel -s /usr/bin/fish -c "$fullname" "$user"
+  note "$user wie bisher (UID $home_uid); Persönlicher Ordner unverändert"
+  if [[ $settings == zuruecksetzen ]]; then
+    old="MikOS-alte-Einstellungen-$(date +%Y%m%d-%H%M)"
+    install -d -o "$home_uid" -g "$home_gid" "$TARGET/home/$user/$old"
+    for d in .config .cache .local/state .local/share/plasma .local/share/kscreen; do
+      if [[ -e $TARGET/home/$user/$d ]]; then
+        install -d -o "$home_uid" -g "$home_gid" "$(dirname "$TARGET/home/$user/$old/$d")"
+        mv "$TARGET/home/$user/$d" "$TARGET/home/$user/$old/$d"
+      fi
+    done
+    note "Einstellungen beiseitegelegt: ~/$old"
+  fi
+else
+  in_target useradd -m -G wheel -s /usr/bin/fish -c "$fullname" "$user"
+fi
 printf '%s:%s\n' "$user" "$password" | in_target chpasswd
 in_target passwd -l root > /dev/null
 install -d -m 750 "$TARGET/etc/sudoers.d"
 echo '%wheel ALL=(ALL:ALL) ALL' > "$TARGET/etc/sudoers.d/10-mikos-wheel"
 chmod 440 "$TARGET/etc/sudoers.d/10-mikos-wheel"
 note "$user (Gruppe wheel, sudo), Shell fish; root ist gesperrt"
+user_uid=$(in_target id -u "$user"); user_gid=$(in_target id -g "$user")
+case "$second_kind" in
+  daten)
+    chown "$user_uid:$user_gid" "$TARGET/daten"
+    ln -sfn /daten "$TARGET/home/$user/Daten"
+    chown -h "$user_uid:$user_gid" "$TARGET/home/$user/Daten"
+    note "Datenplatte: /daten gehört $user; im Persönlichen Ordner als „Daten“" ;;
+  einbinden)
+    fs_uuid=$(probe "$second_part" UUID)
+    [[ -n $fs_uuid ]] || die "Die einzubindende Partition $second_part nennt keine UUID."
+    case "$second_fs" in
+      ntfs) fs_line="ntfs3 uid=$user_uid,gid=$user_gid,windows_names,nofail" ;;
+      vfat|exfat) fs_line="$second_fs uid=$user_uid,gid=$user_gid,umask=022,nofail" ;;
+      *) fs_line="$second_fs defaults,nofail" ;;
+    esac
+    install -d "$TARGET/daten"
+    printf '# MikOS (mikos-installieren): vorhandene Daten der zweiten Platte (%s), unverändert eingebunden\nUUID=%s /daten %s,x-systemd.device-timeout=20s 0 0\n' \
+      "$second_part" "$fs_uuid" "$fs_line" >> "$TARGET/etc/fstab"
+    ln -sfn /daten "$TARGET/home/$user/Daten"
+    chown -h "$user_uid:$user_gid" "$TARGET/home/$user/Daten"
+    note "Eingebunden: $second_part ($second_fs) unter /daten, im Persönlichen Ordner als „Daten“" ;;
+esac
 
 step "Dienste"
 # btrfs-scrub@-.timer (seit MikOS Cockpit 0.42): Btrfs liest einmal im Monat alle Daten und vergleicht sie mit ihren
@@ -414,11 +917,87 @@ for unit in NetworkManager.service systemd-timesyncd.service fstrim.timer btrfs-
   in_target systemctl enable "$unit" > /dev/null 2>&1 && note "$unit" || note "Hinweis: $unit ließ sich nicht einschalten"
 done
 
+step "Zusätzliche Programme"
+# Seit dem 20.12.2026: Pakete von Arch gleich jetzt; Flatpaks holt der erste Start (mikos-apply liest die Liste).
+# Ein Paket, das es nicht gibt, hält die Installation nicht auf – es wird genannt und übersprungen.
+pkgs=(); flatpaks=()
+for item in "${programs[@]}"; do
+  case "$item" in
+    paket:*) pkgs+=("${item#paket:}") ;;
+    flatpak:*) flatpaks+=("${item#flatpak:}") ;;
+  esac
+done
+if ((${#pkgs[@]})); then
+  # Steam (und alles mit 32-Bit-Bibliotheken) kommt aus der Paketquelle multilib – nur dann wird sie eingebunden
+  need_multilib=0
+  for p in "${pkgs[@]}"; do
+    if [[ $p == steam || $p == lib32-* ]]; then need_multilib=1; fi
+  done
+  if ((need_multilib)); then
+    sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' "$TARGET/etc/pacman.conf"
+    grep -q '^\[multilib\]' "$TARGET/etc/pacman.conf" || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$TARGET/etc/pacman.conf"
+    grep -q '^\[multilib\]' "$conf" || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$conf"
+    note "Paketquelle multilib eingebunden (für ${pkgs[*]})"
+  fi
+  if pacstrap -C "$conf" "$TARGET" --needed "${pkgs[@]}"; then
+    note "installiert: ${pkgs[*]}"
+  else
+    missing=()
+    for p in "${pkgs[@]}"; do pacstrap -C "$conf" "$TARGET" --needed "$p" > /dev/null 2>&1 || missing+=("$p"); done
+    note "Hinweis: nicht installiert (gibt es das Paket?): ${missing[*]:-–} – später: MikOS Cockpit › Software"
+  fi
+fi
+if ((${#flatpaks[@]})); then
+  install -d "$TARGET/var/lib/mikos"
+  printf '%s\n' "${flatpaks[@]}" > "$TARGET/var/lib/mikos/flatpaks-erststart"
+  note "Flatpaks beim ersten Start: ${flatpaks[*]}"
+fi
+((${#pkgs[@]} + ${#flatpaks[@]})) || note "keine gewählt"
+
 step "MikOS einrichten (mikos-apply)"
 # Hardware, Design, Bootmenü (Eintrag MikOS, Snapshots), Plymouth, Anmeldebildschirm, Drucken; Flatpak-Apps
 # holt der erste Start nach (mikos-firstboot). Das Protokoll liegt in /var/log/mikos-install.log.
 in_target /usr/lib/mikos/installer-setup "$user" || note "Hinweis: installer-setup meldete einen Fehler"
 grep -E 'WARNUNG|==>' "$TARGET/var/log/mikos-install.log" 2> /dev/null | sed 's/^/    /' || true
+if [[ $mode == behalten && $settings == behalten ]]; then
+  # Die bisherigen Einstellungen bleiben: das MikOS-Theme beim ersten Anmelden nicht neu setzen
+  rm -f "$TARGET/home/$user/.config/autostart/mikos-first-login.desktop"
+  note "Aussehen: bleibt wie bisher (kein Theme beim ersten Anmelden)"
+elif ((${#look[@]})); then
+  # Das gewählte Aussehen setzt mikos-look beim ersten Anmelden (mit den Befehlen von MikOS Cockpit)
+  install -d -o "$user_uid" -g "$user_gid" "$TARGET/home/$user/.config" "$TARGET/home/$user/.config/mikos"
+  printf '%s\n' "${look[@]}" > "$TARGET/home/$user/.config/mikos/erste-wahl"
+  chown "$user_uid:$user_gid" "$TARGET/home/$user/.config/mikos/erste-wahl"
+  note "Aussehen beim ersten Anmelden: ${look[*]}"
+fi
+
+# Andere Systeme ins Bootmenü (seit dem 20.12.2026): Windows auf einer eigenen EFI-Partition – auf dieser oder einer
+# anderen Platte. Limine startet dessen Bootmanager über die Kennung der Partition (guid).
+find_disks
+other_esps=()
+for d in "${disks[@]}" "$target_dev"; do
+  for p in $(parts_of "$d"); do
+    [[ $p == "$esp" ]] && continue
+    [[ $(probe "$p" PART_ENTRY_TYPE) == "$ESP_TYPE" && $(probe "$p" TYPE) == vfat ]] && other_esps+=("$p")
+  done
+done
+windows=0
+for p in $(printf '%s\n' "${other_esps[@]}" | sort -u); do
+  look_dir=$(mktemp -d /run/mikos-esp.XXXXXX)
+  if mount -o ro "$p" "$look_dir" 2> /dev/null; then
+    loader=$(find "$look_dir" -maxdepth 4 -ipath '*/efi/microsoft/boot/bootmgfw.efi' 2> /dev/null | head -n 1 || true)
+    umount "$look_dir"
+    partuuid=$(probe "$p" PART_ENTRY_UUID)
+    if [[ -n $loader && $partuuid =~ ^[0-9a-fA-F-]{36}$ ]] && ! grep -qi "guid($partuuid)" "$TARGET/boot/limine.conf" 2> /dev/null; then
+      printf '\n/Windows\n    comment: Windows Boot Manager (%s)\n    protocol: efi\n    path: guid(%s):/EFI/Microsoft/Boot/bootmgfw.efi\n' \
+        "$p" "$partuuid" >> "$TARGET/boot/limine.conf"
+      windows=$((windows + 1))
+      note "Bootmenü: Windows ($p)"
+    fi
+  fi
+  rmdir "$look_dir"
+done
+((windows)) || note "Kein Windows gefunden – im Bootmenü nur MikOS"
 
 # --- Prüfen -----------------------------------------------------------------------------------
 step "Prüfen"
@@ -444,6 +1023,17 @@ if ((encrypt)); then
   done < <(find "$TARGET/boot" -type f -iname 'initramfs*' 2> /dev/null)
   ((crypt_img)) || die "Auf der EFI-Partition liegt keine Initramfs, die sich prüfen ließe."
   note "Verschlüsselung: Bootmenü und Initramfs passen ($crypt_img Initramfs geprüft: enthalten das Werkzeug zum Entsperren); Hooks:$hooks"
+fi
+if ((recovery)); then
+  cryptsetup luksDump "$part_root" | grep -q 'systemd-recovery' || die "Der Wiederherstellungsschlüssel fehlt im Kopf der verschlüsselten Platte."
+  note "Wiederherstellungsschlüssel: im Kopf der Platte eingetragen (systemd-recovery)"
+fi
+grep -qx "KEYMAP=$kb_console" "$TARGET/etc/vconsole.conf" || die "Die Tastatur ist nicht eingetragen (/etc/vconsole.conf)."
+[[ $(readlink "$TARGET/etc/localtime") == "/usr/share/zoneinfo/$timezone" ]] || die "Die Zeitzone ist nicht eingetragen (/etc/localtime)."
+note "Tastatur $kb_console/$kb_layout${kb_variant:+ ($kb_variant)}, Zeitzone $timezone"
+if [[ $mode == behalten ]]; then
+  [[ $(stat -c %u "$TARGET/home/$user") == "$(in_target id -u "$user")" ]] || die "Der Persönliche Ordner gehört nicht dem Benutzer $user."
+  note "Behalten: /home/$user gehört $user, wie vorher"
 fi
 [[ -f $TARGET/boot/EFI/BOOT/BOOTX64.EFI ]] || die "Limine liegt nicht auf dem Standardpfad der EFI-Partition."
 note "Bootmenü: $(grep -cE 'kernel-id=' "$conf_file") Einträge unter MikOS"
@@ -474,5 +1064,22 @@ if ((encrypt)); then
   ((closed)) || note "Hinweis: Der Behälter $CRYPT_NAME bleibt bis zum Neustart geöffnet (schadet nicht)."
 fi
 step "Fertig"
-((encrypt)) && note "Die Platte ist verschlüsselt: Nach dem Bootmenü fragt der Rechner nach dem Kennwort (deutsche Tastatur)." || true
+((encrypt)) && note "Die Platte ist verschlüsselt: Nach dem Bootmenü fragt der Rechner nach dem Kennwort (Tastatur: $kb_name)." || true
+if ((recovery)); then
+  if [[ -n $key_file ]]; then
+    # für die Seite „Installieren“: neue Datei, nur für den aufrufenden Benutzer lesbar
+    (umask 077; printf '%s\n' "$recovery_key" > "$key_file")
+    chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$key_file"
+    note "Wiederherstellungsschlüssel: liegt für die Anzeige bereit (nicht im Protokoll)"
+  else
+    {
+      printf '\n%sWiederherstellungsschlüssel – jetzt aufschreiben oder abfotografieren:%s\n\n    %s\n\n' "$bold" "$off" "$recovery_key"
+      command -v qrencode > /dev/null && qrencode -t ANSIUTF8 -m 2 "$recovery_key" || true
+      printf 'Er öffnet die Platte, wenn das Kennwort vergessen ist (beim Start statt des Kennworts eingeben).\n'
+      printf 'Er steht nirgends sonst – auch nicht im Protokoll.\n'
+    } > "$TTY_OUT"
+    read -r -p "Aufgeschrieben? Weiter mit Enter. " _ < /dev/tty || true
+  fi
+  recovery_key=""
+fi
 note "MikOS ist auf $target_dev installiert. Medium entfernen und neu starten (auf der Konsole: reboot)."

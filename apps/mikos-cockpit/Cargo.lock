@@ -377,7 +377,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "mikos-cockpit"
-version = "0.43.0"
+version = "0.44.0"
 dependencies = [
  "cxx",
  "cxx-qt",
@@ -390,10 +390,11 @@ dependencies = [
 
 [[package]]
 name = "mikos-cockpit-core"
-version = "0.43.0"
+version = "0.44.0"
 dependencies = [
  "crc32fast",
  "flate2",
+ "qrcodegen",
  "quick-xml",
  "serde",
  "serde_json",
@@ -413,6 +414,12 @@ checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
 ]
+
+[[package]]
+name = "qrcodegen"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4339fc7a1021c9c1621d87f5e3505f2805c8c105420ba2f2a4df86814590c142"
 
 [[package]]
 name = "qt-build-utils"

@@ -438,6 +438,23 @@ elif have flatpak; then
       warn "${app#*:} konnte nicht installiert werden (Netzwerk?) – später: MikOS Cockpit › Software"
     fi
   done
+  # Beim Installieren gewählte Flatpaks (Seite „Installieren“, seit dem 20.12.2026): je Zeile eine Kennung. Die Liste
+  # verschwindet, sobald alle da sind; sonst versucht es der nächste Lauf (mikos-firstboot) noch einmal.
+  chosen=/var/lib/mikos/flatpaks-erststart
+  if [[ -f $chosen ]]; then
+    left=()
+    while IFS= read -r app; do
+      [[ $app =~ ^[A-Za-z0-9._-]{3,128}$ ]] || continue
+      if flatpak info --system "$app" > /dev/null 2>&1 \
+         || flatpak install -y --noninteractive --system flathub "$app" > /dev/null 2>&1; then
+        ok "$app (beim Installieren gewählt) ist da"
+      else
+        warn "$app konnte nicht installiert werden (Netzwerk?) – neuer Versuch beim nächsten Start"
+        left+=("$app")
+      fi
+    done < "$chosen"
+    if ((${#left[@]})); then printf '%s\n' "${left[@]}" > "$chosen"; else rm -f "$chosen"; fi
+  fi
   # Breeze für GTK-3-Programme aus Flatpak: Sie sehen /usr/share/themes des Systems nicht und holen das Theme
   # als Erweiterung von Flathub (die Farben bekommen sie aus ~/.config/gtk-3.0, Freigabe von mikos-look).
   # Fehlt es, sehen sie aus wie bei GNOME – kein Grund, die Ersteinrichtung zu wiederholen.

@@ -61,6 +61,9 @@ Aufruf: mikos-cockpit [Option]
                   auf der Seite Aussehen › Theme (Farbschema, Plasma-Stil, Icons, GTK; braucht
                   eine laufende Plasma-Sitzung, keine Verwalterrechte); icons= wählt die Icons
                   (mikos, nordlicht, alpengluehen, kontur)
+  --wallpaper NAME
+                  ein Wallpaper von MikOS (etwa MikOS-Nordlicht) für Desktop und Sperrbildschirm setzen
+                  (braucht eine laufende Plasma-Sitzung)
   --firmware      nach Firmware-Updates suchen (fwupd; braucht das Netz, ändert nichts)
   --hinweis       Update-Hinweis: läuft ohne Fenster und zeigt ein Icon in der Taskleiste, wenn
                   Updates anstehen (startet mit der Anmeldung von selbst)
@@ -331,6 +334,34 @@ fn darstellung(wahl: Option<&String>) -> i32 {
     }
 }
 
+/// `--wallpaper NAME`: ein Wallpaper von MikOS (Ordner unter /usr/share/wallpapers, etwa `MikOS-Nordlicht`) für den
+/// Desktop und den Sperrbildschirm – wie die Knöpfe der Seite Aussehen › Wallpaper (`wallpaper::apply`). Für das
+/// beim Installieren gewählte Wallpaper (mikos-look beim ersten Anmelden, seit 0.44).
+fn set_wallpaper(name: Option<&String>) -> i32 {
+    use mikos_cockpit_core::run::SystemRunner;
+    use mikos_cockpit_core::wallpaper::{self, Kind};
+    let Some(name) = name.filter(|n| n.starts_with("MikOS") && n.len() <= 48 && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')) else {
+        eprintln!("Aufruf: mikos-cockpit --wallpaper NAME (ein Wallpaper von MikOS, etwa MikOS-Nordlicht)");
+        return 2;
+    };
+    let folder = format!("/usr/share/wallpapers/{name}");
+    if !std::path::Path::new(&folder).join("metadata.json").is_file() && !std::path::Path::new(&folder).join("contents").is_dir() {
+        eprintln!("mikos-cockpit: Das Wallpaper {name} ist nicht installiert.");
+        return 1;
+    }
+    let steps = wallpaper::apply(&mut SystemRunner, &folder, Kind::Package, true, true, None);
+    let mut ok = true;
+    for step in &steps {
+        if step.ok {
+            println!("{}: {name}", step.label);
+        } else {
+            ok = false;
+            eprintln!("mikos-cockpit: {}: {}", step.label, step.detail);
+        }
+    }
+    if ok { 0 } else { 1 }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |name: &str| args.iter().any(|a| a == name);
@@ -344,6 +375,9 @@ fn main() {
     }
     if let Some(pos) = args.iter().position(|a| a == "--darstellung") {
         std::process::exit(darstellung(args.get(pos + 1)));
+    }
+    if let Some(pos) = args.iter().position(|a| a == "--wallpaper") {
+        std::process::exit(set_wallpaper(args.get(pos + 1)));
     }
     if has("--uebersicht") || has("--print") {
         let env = Env::from_system();

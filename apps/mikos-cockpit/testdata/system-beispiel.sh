@@ -150,20 +150,24 @@ printf 'LIMIT_USAGE_PERCENT=85\nMAX_SNAPSHOT_ENTRIES=5\n' > "$root/etc/limine-sn
 
 # Ein nachgestelltes Live-System des ISO (seit 0.38, Seite „Installieren“): archiso hängt sein Medium unter
 # /run/archiso ein, der Rechner ist über UEFI gestartet, und unter dem festen Pfad liegt der Installer – hier
-# eine Attrappe. Sie nennt zwei Platten (eine zu klein) und spielt einen Lauf ab: die Schritte des echten
-# Installers aus dem Repo, in derselben Form. Die Datei mit den Antworten hält sie samt ihren Rechten fest.
+# eine Attrappe. Sie nennt zwei Platten (eine zu klein), prüft „bereit“ (seit 0.44: ein Hinweis) und spielt einen
+# Lauf ab: die Schritte des echten Installers aus dem Repo, in derselben Form. Die Datei mit den Antworten hält sie
+# samt ihren Rechten fest; nennt sie eine Schlüsseldatei, legt die Attrappe dort einen Wiederherstellungsschlüssel ab.
 install -d "$root/run/archiso" "$root/sys/firmware/efi" "$root/usr/local/bin"
 echt="$(dirname "$(readlink -f "$0")")/../../../iso/overlay/airootfs/usr/local/bin/mikos-installieren"
 {
   cat <<STUB
 #!/bin/sh
 case "\$1" in
-  --platten) printf '/dev/nvme0n1\t512110190592\tProbe SSD\n/dev/sda\t16000000000\tKlein\n' ;;
+  --platten) printf '/dev/nvme0n1\t512110190592\tProbe SSD\tgpt\t0\tleer\t\tok\n/dev/sda\t16000000000\tKlein\n' ;;
+  --vorab) printf 'ok\tuefi\tGestartet über UEFI.\nhinweis\tstrom\tDas Notebook läuft auf Akku.\n' ;;
   --antworten)
     cp "\$2" "$dest/antworten-gesehen.txt"; stat -c %a "\$2" > "$dest/antworten-rechte.txt"
+    schluessel=\$(sed -n 's/^SCHLUESSELDATEI=//p' "\$2")
 STUB
   sed -n 's/^step "\(.*\)"$/    printf "\\033[1m==> \1\\033[0m\\n"/p' "$echt"
   cat <<'STUB'
+    [ -z "$schluessel" ] || echo "cbdefghi-jklnrtuv-cbdefghi-jklnrtuv-cbdefghi-jklnrtuv-cbdefghi-jklnrtuv" > "$schluessel"
     echo "    MikOS ist auf /dev/nvme0n1 installiert." ;;
   *) echo "FEHLER: unerwarteter Aufruf" >&2; exit 1 ;;
 esac
