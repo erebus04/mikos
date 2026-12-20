@@ -201,7 +201,6 @@ Kirigami.ScrollablePage {
             mode = chosen.modes.length > 0 ? chosen.modes[0] : "ganz"
         }
     }
-    onKeyboardChanged: installer.setLiveKeyboard(keyboard)
 
     // Die Schreibmarke steht gleich im ersten Feld (kurz nach dem Aufbau der Seite – vorher nimmt die Seite selbst
     // den Fokus). Danach geht es mit der Tabulatortaste durch alle Angaben bis zum Knopf.
@@ -936,8 +935,13 @@ Kirigami.ScrollablePage {
                                 textRole: "name"
                                 valueRole: "id"
                                 currentIndex: Math.max(0, page.choices.keyboards.findIndex(k => k.id === page.keyboard))
+                                // Nur auf Wahl des Benutzers auch die Belegung der Sitzung umstellen – nicht schon, wenn beim
+                                // Laden die Vorgabe eintrifft (das wären drei Programme und ein Signal ohne Nutzen).
                                 onActivated: {
-                                    page.keyboard = currentValue
+                                    if (page.keyboard !== currentValue) {
+                                        page.keyboard = currentValue
+                                        page.installer.setLiveKeyboard(currentValue)
+                                    }
                                     page.recheck()
                                 }
                             }
