@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 19.12.2026, Fassung 0.43.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 20.12.2026, Fassung 0.44.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `system/anmeldung-hintergrund` (Paket `mikos-settings`) und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -675,6 +675,34 @@ Seit dem 15.12.2026 kann `mikos-installieren` die Platte verschlüsseln.
   welche Bereiche der Platte unbenutzt sind, nicht ihren Inhalt – der übliche Kompromiss.
 - **Der Installer prüft vor „Fertig“**, dass die Zeile im Bootmenü (`rd.luks.name=…`) und das
   Entsperren in jeder Initramfs (Hook `sd-encrypt`) vorhanden sind.
+- **Wiederherstellungsschlüssel (0.44).** Auf Wunsch (Vorgabe: ja) legt der Installer mit
+  `systemd-cryptenroll --recovery-key` einen zweiten Schlüssel an; entsperrt wird dafür mit einer Kennwortdatei
+  in `/run` (Rechte 600, beim Ende gelöscht), nicht über die Befehlszeile. Der Schlüssel wird vor dem Weitermachen
+  einmal zum Öffnen probiert. Er steht **nicht im Protokoll**: Der Textmodus zeigt ihn am Ende (mit QR-Code, wenn
+  `qrencode` da ist) und wartet auf die Eingabetaste; mit `--antworten` schreibt der Installer ihn in die Datei
+  `SCHLUESSELDATEI` – nur einen absoluten, noch nicht vorhandenen Pfad ohne `..`, in einem Ordner, der root oder
+  dem aufrufenden Benutzer gehört, mit `umask 077` und dem aufrufenden Benutzer als Besitzer. MikOS Cockpit legt
+  dafür eine zufällig benannte Datei in `$XDG_RUNTIME_DIR` an, liest sie nach dem Lauf, prüft die Form (8 Gruppen
+  zu 8 Zeichen aus dem Alphabet von systemd), **löscht sie sofort** und hält den Schlüssel nur im Speicher, bis die
+  Seite verlassen wird („Vergessen“). Der QR-Code entsteht im Programm (Baustein `qrcodegen`), nicht im Netz.
+- **Neu installieren mit „Dateien behalten“ (0.44).** Der Installer fragt das vorhandene Kennwort ab und prüft
+  es (`cryptsetup open --test-passphrase`) – er legt kein neues an. Alles, was scheitern kann (Kennwort,
+  `@home`, der Ordner des Benutzers), wird geprüft, **bevor** etwas geändert wird; erst dann steht im Protokoll
+  „Ab hier wird die Platte verändert.“ Vor dem Löschen der Systemteile ein schreibgeschützter Snapshot
+  `@home-vor-neuinstallation-…`. Besitzer und Gruppe des Ordners werden übernommen (`useradd -M -u … -g …`),
+  nichts wird rekursiv umgeschrieben.
+- **Zweite Platte (0.44).** Als `/home` oder Datenplatte wird sie gelöscht, verschlüsselt mit demselben Kennwort
+  und zusätzlich mit einer zufälligen Schlüsseldatei (`/etc/cryptsetup-keys.d/mikos-zweite.key`, 400, root) –
+  so entsperrt sie beim Start ohne zweite Abfrage, aber nur, wenn die Systemplatte schon offen ist. „Einbinden“
+  ändert nichts auf der Platte: nur eine Zeile in `/etc/fstab` mit `nofail` und Frist; NTFS mit `windows_names`,
+  ohne fremde Rechte zu setzen. Die Datenplatte hängt mit `nofail`, damit ein fehlendes Kabel den Start nicht
+  aufhält.
+- **Windows im Bootmenü (0.44).** Andere EFI-Partitionen werden nur lesend eingehängt; eingetragen wird ein fester
+  Pfad (`/EFI/Microsoft/Boot/bootmgfw.efi`) über die PARTUUID. Eine Windows-Partition wird nie verkleinert oder
+  beschrieben; „neben Windows“ heißt: im freien Bereich.
+- **Zusätzliche Programme (0.44).** Paketnamen und Flatpak-Kennungen werden gegen enge Muster geprüft; die Seite
+  bietet nur die Empfehlungsliste von Software an. Flatpaks merkt sich der Installer in
+  `/var/lib/mikos/flatpaks-erststart` (root), `mikos-apply` prüft jede Zeile noch einmal und installiert von Flathub.
 
 ## Rust-Bausteine und Bau
 
@@ -720,6 +748,17 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**20.12.2026 (0.44.0) – Installer erweitert.** Neu im Installer: Vorab-Prüfung (`--vorab`, liest nur),
+freier Bereich, Neuinstallation mit `/home`, Wiederherstellungsschlüssel, Tastatur und Zeitzone (nur aus festen
+Listen bzw. vorhandenen Dateien unter `/usr/share/zoneinfo`), zweite Platte, Programme, Aussehen; Einzelheiten
+oben unter [Installer](#installer-verschlüsselte-platte). Neu in MikOS Cockpit (nur im Live-System von Belang):
+`--platten` wird zuerst mit `sudo -n` gelesen (sonst fehlt SMART), bei Ablehnung ohne; „Protokoll speichern“
+kopiert `/var/log/mikos-installieren.log` an einen Ort, den der Benutzer im Dialog wählt; die Tastaturwahl
+schaltet im Live-System auch die Belegung der Sitzung um (`kxkbrc` des Benutzers, Signal an KDE – keine
+Verwalterrechte). `--wallpaper NAME` nimmt nur Ordner `MikOS*` unter `/usr/share/wallpapers`; `mikos-look`
+liest beim ersten Anmelden die Wahl aus `~/.config/mikos/erste-wahl` (Werte nur aus Buchstaben, Ziffern, `-`)
+und löscht die Datei. Das Werkzeug `system-aendern` ist unverändert.
 
 **19.12.2026 (0.43.0) – Icon-Themes.** Neu: die Zeile „Icons“ auf Aussehen › Theme und `--darstellung icons=KENNUNG`.
 Gewählt wird nur aus einer festen Liste im Programm (`appearance::ICON_STYLES`, unbekannte Kennungen werden

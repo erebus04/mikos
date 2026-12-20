@@ -13,14 +13,17 @@ wartet auf die Bestätigung.*
 |---|---|
 | Start | nur UEFI (in VMware: Firmware-Typ UEFI einstellen) |
 | Live-System | KDE Plasma, Anmeldung ohne Passwort als `liveuser`; WLAN über das Netzwerk-Icon; Fenster mit Begrüßung und Icon „MikOS installieren“ |
-| Platte | ganze Platte: EFI-Partition 2 GiB unter `/boot`, Rest Btrfs – auf Wunsch verschlüsselt (LUKS2; der Rechner fragt dann bei jedem Start nach dem Kennwort) |
+| Platte | ganze Platte, der größte freie Bereich (etwa neben Windows) oder ein vorhandenes MikOS ersetzen und `/home` behalten (davor ein Snapshot von `@home`); jeweils eigene EFI-Partition 2 GiB unter `/boot`, Rest Btrfs – auf Wunsch verschlüsselt (LUKS2; Kennwort bei jedem Start), mit Wiederherstellungsschlüssel |
+| Zweite Platte | auf Wunsch: als `/home`, als Datenplatte (`/daten`) oder mit ihren Daten unverändert eingebunden (NTFS, ext4, Btrfs, XFS, exFAT, FAT) |
+| Andere Systeme | Windows kommt ins Bootmenü, auch von einer anderen Platte |
 | Btrfs | Subvolumes `@`, `@home`, `@root`, `@srv`, `@cache`, `@tmp`, `@log` wie bei CachyOS; Snapper für `@` |
 | Bootmanager | Limine mit `limine-mkinitcpio-hook` und `limine-snapper-sync`: Eintrag „MikOS“ mit den Kerneln und den letzten 5 Snapshots |
 | Kernel | `linux` (Standard) und `linux-lts` (Reserve); Liquorix später über MikOS Cockpit |
 | Desktop | KDE Plasma (die Pakete von `plasma-meta` ohne Discover und ohne den Begrüßungsassistenten) mit Konsole, Dolphin, Kate, Ark, Spectacle, Gwenview, Okular u. a.; Anmeldung über den Plasma Login Manager (Wayland, ohne X-Server) |
 | MikOS | `mikos-desktop`, `mikos-boot` (Design, Helium, FreeCAD, Flatpak, Drucken, MikOS Cockpit; OnlyOffice und Orca Slicer von Flathub beim ersten Start), danach `mikos-apply --anmeldung` |
 | Hardware | `mikos-apply` richtet nach den Hardware-Regeln ein, was fehlt (Grafik, Ton, Bluetooth, Fingerabdruck …) |
-| Sprache | Deutsch, Tastatur deutsch (ohne Tottasten), Zeitzone Europe/Berlin |
+| Sprache | Deutsch; Tastatur (Deutschland, Österreich, Schweiz) und Zeitzone wählbar – Vorgabe: deutsch ohne Tottasten, Europe/Berlin |
+| Dazu | Programme aus der Empfehlungsliste der Seite Software und das Aussehen (hell/dunkel, Farbton, Icons, Wallpaper) gleich beim Installieren |
 | Benutzer | einer, mit sudo (Gruppe wheel), Shell fish; root ist gesperrt |
 
 ## Bauen
@@ -47,8 +50,9 @@ git clone https://github.com/erebus04/mikos.git ~/MikOS
 
 ## Testen auf einem echten Rechner (Notebook)
 
-**Die Installation löscht die gewählte Platte vollständig** – auch ein Windows oder ein anderes
-Linux darauf. Vorher sichern, was bleiben soll (`/home`, Dokumente, Schlüssel, Lesezeichen).
+**Mit „Die ganze Platte“ löscht die Installation alles darauf** – auch ein Windows oder ein anderes
+Linux. „Den freien Bereich“ lässt die übrigen Partitionen unberührt, „MikOS neu installieren“ behält
+`/home`. Trotzdem vorher sichern, was bleiben soll (Dokumente, Schlüssel, Lesezeichen).
 
 1. ISO auf einen USB-Stick schreiben (siehe unten) und im BIOS **Secure Boot ausschalten**.
 2. Vom Stick starten (bei HP: Esc oder F9 beim Einschalten). Im Bootmenü „MikOS installieren
@@ -56,12 +60,13 @@ Linux darauf. Vorher sichern, was bleiben soll (`/home`, Dokumente, Schlüssel, 
 3. Es startet ohne Anmeldung die grafische Oberfläche (Benutzer `liveuser`, kein Passwort). Ein
    Fenster begrüßt und prüft das Netz. Ohne Netzwerkkabel: **WLAN über das Netzwerk-Icon unten
    rechts** verbinden, danach im Fenster die Eingabetaste drücken.
-4. Auf „MikOS jetzt installieren?“ mit `j` antworten (oder später das Icon „MikOS installieren“
-   auf dem Desktop). Der Installer fragt nach der Platte (Nummer), dem Rechnernamen, dem
-   Benutzernamen, dem vollen Namen und dem Passwort und ob die Platte verschlüsselt werden soll;
-   zum Löschen der Platte muss man **JA** eingeben. Danach läuft alles ohne weitere Fragen, je nach Leitung 15 bis 40 Minuten (es werden
-   rund 3 GB geladen).
-5. Am Ende fragt das Fenster nach dem Neustart: Stick abziehen, Eingabetaste.
+4. MikOS Cockpit öffnet sich auf der Seite **Installieren**. Oben steht, ob der Rechner bereit ist
+   (UEFI, Secure Boot, Netz, Netzteil, Arbeitsspeicher). Dann: Platte und Art wählen (ganz, freier Bereich
+   oder MikOS ersetzen), auf Wunsch eine zweite Platte, Aussehen und Programme; Name, Benutzer, Passwort,
+   Tastatur und Zeitzone; auf Wunsch verschlüsseln; bestätigen, „MikOS installieren“. Danach läuft alles
+   ohne weitere Fragen, je nach Leitung 15 bis 40 Minuten (es werden rund 3 GB geladen).
+5. Mit Verschlüsselung zeigt die Seite am Ende den **Wiederherstellungsschlüssel** (auch als QR-Code):
+   aufschreiben oder abfotografieren. Dann „Neu starten“ und den Stick abziehen.
 
 Startet die Oberfläche nicht: Mit Strg+Alt+F2 auf eine Konsole wechseln, als `root` ohne Passwort
 anmelden, WLAN mit `nmtui` verbinden und `mikos-installieren` starten.
@@ -120,8 +125,13 @@ im BIOS), sieht der Kernel sie trotzdem (Modul `vmd`).
 
 ## Wie der Installer vorgeht
 
-1. Prüft UEFI, Netz und die MikOS-Paketquelle; fragt nach Platte und Angaben.
-2. Partitionen und Btrfs-Subvolumes, eingehängt unter `/mnt` (EFI unter `/mnt/boot`).
+1. Prüft, ob der Rechner bereit ist (`--vorab`: UEFI, Secure Boot, Netz und MikOS-Paketquelle, Strom,
+   Arbeitsspeicher; dazu SMART der Platte); fragt nach Platte, Art und Angaben.
+2. Partitionen und Btrfs-Subvolumes, eingehängt unter `/mnt` (EFI unter `/mnt/boot`). „Ganz“: neue
+   Partitionstabelle; „frei“: zwei neue Partitionen im größten freien Bereich; „behalten“: vorher prüfen
+   (Kennwort, `@home`, Benutzer), dann Snapshot von `@home`, die übrigen Subvolumes neu. Erst danach steht im
+   Protokoll „Ab hier wird die Platte verändert.“ Verschlüsselt: auf Wunsch ein Wiederherstellungsschlüssel
+   (`systemd-cryptenroll --recovery-key`), geprüft und nur in eine Datei für die Anzeige geschrieben.
 3. `pacstrap` in drei Stufen: das Grundsystem ohne Kernel; dann `/etc/default/limine`
    (ESP `/boot`, Kernel-Zeile, BOOT_ORDER, `TARGET_OS_NAME="MikOS"`) und Snapper; dann
    `limine-mkinitcpio-hook` und `limine-install --fallback` (Limine in die EFI-Partition samt
@@ -129,8 +139,11 @@ im BIOS), sieht der Kernel sie trotzdem (Modul `vmd`).
    und Einträge im Bootmenü an.
 4. Benutzer, Dienste, `installer-setup` (darin `mikos-apply --anmeldung`: Hardware, Design, Plymouth,
    Anmeldebildschirm, Drucken, Snapshots im Bootmenü).
-5. Prüft am Ende, dass `limine.conf` den Eintrag „MikOS“ mit `linux` und `linux-lts` hat und Limine
-   auf dem Standardpfad liegt.
+5. Zusätzliche Programme (Pakete gleich, Flatpaks beim ersten Start), das gewählte Aussehen (setzt
+   `mikos-look` beim ersten Anmelden), Windows ins Bootmenü (über die Kennung seiner EFI-Partition).
+6. Prüft am Ende, dass `limine.conf` den Eintrag „MikOS“ mit `linux` und `linux-lts` hat, Limine
+   auf dem Standardpfad liegt, Tastatur und Zeitzone eingetragen sind und – wenn gewählt – der
+   Wiederherstellungsschlüssel im Kopf der Platte steht.
 
 ## Wenn archiso etwas ändert
 
@@ -141,18 +154,23 @@ dann neu bauen.
 
 ## Installieren mit Oberfläche (seit dem ISO vom 17.12.2026, abends)
 
-Nach dem Start des Live-Systems öffnet sich MikOS Cockpit auf dem Reiter **Installieren**: Platte wählen,
-Benutzer anlegen, auf Wunsch verschlüsseln, bestätigen. Dahinter läuft derselbe Installer wie bisher
-(`mikos-installieren`): ganze Platte, automatisch aufgeteilt. Wer lieber im Terminal installiert, nimmt das
-Icon „MikOS installieren (Textmodus)“ auf dem Desktop.
+Nach dem Start des Live-Systems öffnet sich MikOS Cockpit auf dem Reiter **Installieren**. Dahinter läuft
+der Installer `mikos-installieren`; die Seite reicht ihm die Angaben. Seit MikOS Cockpit 0.44 (ab dem ISO
+nach dem 20.12.2026): Prüfung „bereit?“, freier Bereich und „Dateien behalten“, Tastatur und Zeitzone,
+Wiederherstellungsschlüssel mit QR-Code, Aussehen, Programme, zweite Platte. Scheitert etwas, nennt die
+Seite den Grund in einem Satz, sagt, ob die Platte schon verändert war, und bietet „Protokoll speichern“ und
+„Nochmal versuchen“. Wer lieber im Terminal installiert, nimmt das Icon „MikOS installieren (Textmodus)“;
+dort fragt der Installer nach Art, Tastatur, Zeitzone und Schlüssel (zweite Platte, Programme und Aussehen
+nur über die Seite oder `--antworten`).
 
 ![Nach der Installation: alle Schritte abgehakt](../docs/bilder/live-installiert.png)
 
 ## Bekannte Grenzen
 
-- Nur UEFI und nur eine ganze Platte; kein Nebeneinander mit Windows oder einem anderen Linux.
+- Nur UEFI. Neben Windows nur in einem freien Bereich – eine Partition verkleinert der Installer nicht
+  (dafür ist im Live-System die Partitionsverwaltung von KDE dabei; bei BitLocker erst in Windows).
 - Secure Boot muss ausgeschaltet sein (steht auf der Warteliste).
-- Sprache, Tastatur und Zeitzone sind fest auf Deutsch.
+- Die Sprache ist Deutsch.
 - Der Installer lädt alle Pakete aus dem Netz – ohne Netz keine Installation. Er installiert den
   Stand der Paketquellen zum Zeitpunkt der Installation, nicht den vom Tag des ISO.
 - Das Live-System ist zum Installieren da: eine schlanke Plasma-Oberfläche mit MikOS Cockpit, ohne

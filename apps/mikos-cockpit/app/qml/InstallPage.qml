@@ -311,7 +311,7 @@ Kirigami.ScrollablePage {
             visible: !page.showProgress
             spacing: Kirigami.Units.largeSpacing
 
-            // 0 · Ist der Rechner bereit? (seit 0.44)
+            // Ist der Rechner bereit? (seit 0.44)
             Card {
                 Layout.fillWidth: true
                 visible: !page.installer.preview
@@ -381,7 +381,7 @@ Kirigami.ScrollablePage {
                         Kirigami.Heading {
                             Layout.fillWidth: true
                             level: 3
-                            text: "1 · Platte"
+                            text: "Platte"
                         }
                         QQC2.BusyIndicator {
                             Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
@@ -506,211 +506,107 @@ Kirigami.ScrollablePage {
                         visible: page.windowsFound
                         wrapMode: Text.WordWrap
                         color: Kirigami.Theme.disabledTextColor
-                        text: "Windows ist auf diesem Rechner: Es kommt ins Bootmenü von MikOS. Ist es mit BitLocker verschlüsselt, den Wiederherstellungsschlüssel bereitlegen – Windows fragt danach einmal danach."
+                        text: "Windows ist auf diesem Rechner: Es kommt ins Bootmenü von MikOS. Ist es mit BitLocker verschlüsselt, den Wiederherstellungsschlüssel bereitlegen – Windows fragt beim nächsten Start einmal danach."
                     }
                 }
             }
 
+            // Reihenfolge (seit 0.44): erst, was installiert wird und wohin (Platten, Aussehen, Programme), dann die
+            // persönlichen Angaben und das Kennwort, zuletzt „Installieren“. Vom Feld „Voller Name“ (dort steht die
+            // Schreibmarke) führt die Tabulatortaste so ohne Umweg bis zum Knopf – darauf verlässt sich die
+            // ISO-Prüfung (mikos-repo: scripts/iso-probe.sh).
+            // Zweite Platte (seit 0.44): nur, wenn es eine gibt
             Card {
                 Layout.fillWidth: true
+                visible: page.otherDisks.length > 0
 
                 contentItem: ColumnLayout {
-                    spacing: Kirigami.Units.largeSpacing
+                    spacing: Kirigami.Units.smallSpacing
 
                     Kirigami.Heading {
                         level: 3
-                        text: "2 · Rechner und Benutzer"
+                        text: "Zweite Platte"
                     }
-                    GridLayout {
+                    QQC2.ComboBox {
                         Layout.fillWidth: true
-                        columns: page.width >= Kirigami.Units.gridUnit * 40 ? 2 : 1
-                        columnSpacing: Kirigami.Units.largeSpacing * 2
-                        rowSpacing: Kirigami.Units.largeSpacing
-
-                        Field {
-                            label: "Voller Name (für die Anmeldung)"
-                            objection: page.objectionFor("fullName")
-
-                            QQC2.TextField {
-                                id: nameField
-
-                                Layout.fillWidth: true
-                                placeholderText: "Anna Beispiel"
-                                onTextEdited: page.recheck()
-                            }
-                        }
-                        Field {
-                            label: page.keep ? "Benutzername (wie im bisherigen MikOS)" : "Benutzername (klein, ohne Leerzeichen)"
-                            objection: page.objectionFor("user")
-
-                            QQC2.TextField {
-                                id: userField
-
-                                Layout.fillWidth: true
-                                placeholderText: "anna"
-                                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
-                                onTextEdited: page.recheck()
-                            }
-                        }
-                        Field {
-                            label: "Passwort"
-                            objection: page.objectionFor("password")
-
-                            QQC2.TextField {
-                                id: passField
-
-                                Layout.fillWidth: true
-                                echoMode: TextInput.Password
-                                onTextEdited: page.recheck()
-                            }
-                        }
-                        Field {
-                            label: "Passwort wiederholen"
-
-                            QQC2.TextField {
-                                id: passAgainField
-
-                                Layout.fillWidth: true
-                                echoMode: TextInput.Password
-                                onTextEdited: page.recheck()
-                            }
-                        }
-                        Field {
-                            label: "Name des Rechners"
-                            objection: page.objectionFor("hostname")
-
-                            QQC2.TextField {
-                                id: hostField
-
-                                Layout.fillWidth: true
-                                text: "mikos"
-                                inputMethodHints: Qt.ImhNoPredictiveText
-                                onTextEdited: page.recheck()
-                            }
-                        }
-                        Field {
-                            label: "Tastatur (gilt gleich auch hier im Live-System)"
-                            objection: page.objectionFor("keyboard")
-
-                            QQC2.ComboBox {
-                                Layout.fillWidth: true
-                                model: page.choices.keyboards
-                                textRole: "name"
-                                valueRole: "id"
-                                currentIndex: Math.max(0, page.choices.keyboards.findIndex(k => k.id === page.keyboard))
-                                onActivated: {
-                                    page.keyboard = currentValue
-                                    page.recheck()
-                                }
-                            }
-                        }
-                        Field {
-                            label: "Zeitzone"
-                            objection: page.objectionFor("timezone")
-
-                            QQC2.ComboBox {
-                                Layout.fillWidth: true
-                                model: page.choices.timezones
-                                currentIndex: Math.max(0, page.choices.timezones.indexOf(page.timezone))
-                                onActivated: {
-                                    page.timezone = currentText
-                                    page.recheck()
-                                }
-                            }
+                        model: [{ path: "", label: "Keine – nur die Platte für MikOS" }].concat(page.otherDisks.map(d => ({ path: d.path, label: d.path + " · " + d.size + (d.model.length > 0 ? " · " + d.model : "") })))
+                        textRole: "label"
+                        valueRole: "path"
+                        currentIndex: Math.max(0, model.findIndex(o => o.path === page.second))
+                        onActivated: {
+                            page.second = currentValue
+                            page.secondPart = ""
+                            page.recheck()
                         }
                     }
-                    QQC2.Label {
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: Kirigami.Theme.disabledTextColor
-                        text: "Sprache Deutsch. Der Benutzer darf das System verwalten (sudo); root bleibt gesperrt."
-                    }
-                }
-            }
+                        visible: page.secondDisk !== null
+                        spacing: 0
 
-            Card {
-                Layout.fillWidth: true
-
-                contentItem: ColumnLayout {
-                    spacing: Kirigami.Units.largeSpacing
-
-                    RowLayout {
-                        Layout.fillWidth: true
-
-                        Kirigami.Heading {
+                        QQC2.RadioDelegate {
                             Layout.fillWidth: true
-                            level: 3
-                            text: "3 · Verschlüsselung"
-                        }
-                        QQC2.Switch {
                             visible: !page.keep
-                            text: "Platte verschlüsseln"
-                            checked: page.encrypt
-                            onToggled: {
-                                page.encrypt = checked
+                            checked: page.secondKind === "home"
+                            text: "Als Persönlicher Ordner (/home) – alles darauf wird gelöscht"
+                            onClicked: {
+                                page.secondKind = "home"
                                 page.recheck()
                             }
                         }
+                        QQC2.RadioDelegate {
+                            Layout.fillWidth: true
+                            checked: page.secondKind === "daten"
+                            text: "Als Datenplatte (/daten, im Persönlichen Ordner „Daten“) – alles darauf wird gelöscht"
+                            onClicked: {
+                                page.secondKind = "daten"
+                                page.recheck()
+                            }
+                        }
+                        QQC2.RadioDelegate {
+                            Layout.fillWidth: true
+                            enabled: page.secondDisk !== null && page.secondDisk.parts.some(p => p.mountable)
+                            checked: page.secondKind === "einbinden"
+                            text: "Vorhandene Daten einbinden, ohne etwas zu löschen (NTFS, ext4, Btrfs, XFS, exFAT, FAT)"
+                            onClicked: {
+                                page.secondKind = "einbinden"
+                                const first = page.secondDisk.parts.find(p => p.mountable)
+                                page.secondPart = first ? first.path : ""
+                                page.recheck()
+                            }
+                        }
+                        QQC2.ComboBox {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Kirigami.Units.gridUnit * 2
+                            visible: page.secondKind === "einbinden"
+                            model: page.secondDisk ? page.secondDisk.parts.filter(p => p.mountable).map(p => ({ path: p.path, label: p.path + " · " + p.size + " · " + p.fs + (p.label.length > 0 ? " · " + p.label : "") })) : []
+                            textRole: "label"
+                            valueRole: "path"
+                            currentIndex: Math.max(0, model.findIndex(o => o.path === page.secondPart))
+                            onActivated: {
+                                page.secondPart = currentValue
+                                page.recheck()
+                            }
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            visible: page.secondKind !== "einbinden" && (page.keep ? page.keepEncrypted : page.encrypt)
+                            wrapMode: Text.WordWrap
+                            color: Kirigami.Theme.disabledTextColor
+                            text: "Sie wird wie die erste verschlüsselt und beim Start mit entsperrt – kein zweites Kennwort."
+                        }
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
+                        visible: page.objectionFor("second").length > 0
                         wrapMode: Text.WordWrap
-                        text: page.keep ? (page.keepEncrypted ? "Die Platte bleibt verschlüsselt, mit dem bisherigen Kennwort. Zum Öffnen braucht der Installer es einmal."
-                                                              : "Die Platte bleibt unverschlüsselt (wie bisher).")
-                            : page.encrypt
-                            ? "Der Rechner fragt bei jedem Start nach diesem Kennwort – mit der gewählten Tastatur, bevor irgendetwas anderes läuft."
-                            : "Ohne Verschlüsselung kann jeder, der die Platte ausbaut, die Daten lesen. Für ein Notebook empfiehlt sie sich."
-                    }
-                    GridLayout {
-                        Layout.fillWidth: true
-                        visible: page.keep ? page.keepEncrypted : page.encrypt
-                        columns: page.width >= Kirigami.Units.gridUnit * 40 ? 2 : 1
-                        columnSpacing: Kirigami.Units.largeSpacing * 2
-                        rowSpacing: Kirigami.Units.largeSpacing
-
-                        Field {
-                            label: page.keep ? "Bisheriges Kennwort der Platte" : "Kennwort für die Platte (mindestens 8 Zeichen, ohne Umlaute)"
-                            objection: page.objectionFor("diskPassword")
-
-                            QQC2.TextField {
-                                id: cryptField
-
-                                Layout.fillWidth: true
-                                echoMode: TextInput.Password
-                                onTextEdited: page.recheck()
-                            }
-                        }
-                        Field {
-                            visible: !page.keep
-                            label: "Kennwort wiederholen"
-
-                            QQC2.TextField {
-                                id: cryptAgainField
-
-                                Layout.fillWidth: true
-                                echoMode: TextInput.Password
-                                onTextEdited: page.recheck()
-                            }
-                        }
-                    }
-                    QQC2.CheckBox {
-                        Layout.fillWidth: true
-                        visible: page.keep ? page.keepEncrypted : page.encrypt
-                        checked: page.recovery
-                        text: page.keep ? "Einen neuen Wiederherstellungsschlüssel anlegen" : "Wiederherstellungsschlüssel anlegen (empfohlen)"
-                        onToggled: page.recovery = checked
-                    }
-                    QQC2.Label {
-                        Layout.fillWidth: true
-                        visible: (page.keep ? page.keepEncrypted : page.encrypt) && page.recovery
-                        wrapMode: Text.WordWrap
-                        color: Kirigami.Theme.disabledTextColor
-                        text: "Ein zweiter, langer Schlüssel für den Fall, dass das Kennwort vergessen ist. Er wird am Ende einmal gezeigt (auch als QR-Code zum Abfotografieren) und steht nirgends sonst – auch nicht im Protokoll."
+                        color: Kirigami.Theme.negativeTextColor
+                        text: page.objectionFor("second")
                     }
                 }
             }
 
-            // 4 · Aussehen (seit 0.44): gilt beim ersten Anmelden. Leer heißt: wie ausgeliefert.
+            // Aussehen (seit 0.44): gilt beim ersten Anmelden. Leer heißt: wie ausgeliefert.
             Card {
                 Layout.fillWidth: true
                 visible: page.lookShown
@@ -720,7 +616,7 @@ Kirigami.ScrollablePage {
 
                     Kirigami.Heading {
                         level: 3
-                        text: "4 · Aussehen"
+                        text: "Aussehen"
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -875,7 +771,7 @@ Kirigami.ScrollablePage {
                 }
             }
 
-            // 5 · Programme (seit 0.44): Pakete gleich beim Installieren, Flatpaks beim ersten Start
+            // Programme (seit 0.44): Pakete gleich beim Installieren, Flatpaks beim ersten Start
             Card {
                 Layout.fillWidth: true
 
@@ -888,7 +784,7 @@ Kirigami.ScrollablePage {
                         Kirigami.Heading {
                             Layout.fillWidth: true
                             level: 3
-                            text: "5 · Programme" + (page.programs.length > 0 ? " (" + page.programs.length + " gewählt)" : "")
+                            text: "Programme" + (page.programs.length > 0 ? " (" + page.programs.length + " gewählt)" : "")
                         }
                         PillButton {
                             flat: true
@@ -953,93 +849,201 @@ Kirigami.ScrollablePage {
                 }
             }
 
-            // 6 · Zweite Platte (seit 0.44): nur, wenn es eine gibt
             Card {
                 Layout.fillWidth: true
-                visible: page.otherDisks.length > 0
 
                 contentItem: ColumnLayout {
-                    spacing: Kirigami.Units.smallSpacing
+                    spacing: Kirigami.Units.largeSpacing
 
                     Kirigami.Heading {
                         level: 3
-                        text: "6 · Zweite Platte"
+                        text: "Rechner und Benutzer"
                     }
-                    QQC2.ComboBox {
+                    GridLayout {
                         Layout.fillWidth: true
-                        model: [{ path: "", label: "Keine – nur die Platte für MikOS" }].concat(page.otherDisks.map(d => ({ path: d.path, label: d.path + " · " + d.size + (d.model.length > 0 ? " · " + d.model : "") })))
-                        textRole: "label"
-                        valueRole: "path"
-                        currentIndex: Math.max(0, model.findIndex(o => o.path === page.second))
-                        onActivated: {
-                            page.second = currentValue
-                            page.secondPart = ""
-                            page.recheck()
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: page.secondDisk !== null
-                        spacing: 0
+                        columns: page.width >= Kirigami.Units.gridUnit * 40 ? 2 : 1
+                        columnSpacing: Kirigami.Units.largeSpacing * 2
+                        rowSpacing: Kirigami.Units.largeSpacing
 
-                        QQC2.RadioDelegate {
-                            Layout.fillWidth: true
-                            visible: !page.keep
-                            checked: page.secondKind === "home"
-                            text: "Als Persönlicher Ordner (/home) – alles darauf wird gelöscht"
-                            onClicked: {
-                                page.secondKind = "home"
-                                page.recheck()
+                        Field {
+                            label: "Voller Name (für die Anmeldung)"
+                            objection: page.objectionFor("fullName")
+
+                            QQC2.TextField {
+                                id: nameField
+
+                                Layout.fillWidth: true
+                                placeholderText: "Anna Beispiel"
+                                onTextEdited: page.recheck()
                             }
                         }
-                        QQC2.RadioDelegate {
-                            Layout.fillWidth: true
-                            checked: page.secondKind === "daten"
-                            text: "Als Datenplatte (/daten, im Persönlichen Ordner „Daten“) – alles darauf wird gelöscht"
-                            onClicked: {
-                                page.secondKind = "daten"
-                                page.recheck()
+                        Field {
+                            label: page.keep ? "Benutzername (wie im bisherigen MikOS)" : "Benutzername (klein, ohne Leerzeichen)"
+                            objection: page.objectionFor("user")
+
+                            QQC2.TextField {
+                                id: userField
+
+                                Layout.fillWidth: true
+                                placeholderText: "anna"
+                                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                                onTextEdited: page.recheck()
                             }
                         }
-                        QQC2.RadioDelegate {
-                            Layout.fillWidth: true
-                            enabled: page.secondDisk !== null && page.secondDisk.parts.some(p => p.mountable)
-                            checked: page.secondKind === "einbinden"
-                            text: "Vorhandene Daten einbinden, ohne etwas zu löschen (NTFS, ext4, Btrfs, XFS, exFAT, FAT)"
-                            onClicked: {
-                                page.secondKind = "einbinden"
-                                const first = page.secondDisk.parts.find(p => p.mountable)
-                                page.secondPart = first ? first.path : ""
-                                page.recheck()
+                        Field {
+                            label: "Passwort"
+                            objection: page.objectionFor("password")
+
+                            QQC2.TextField {
+                                id: passField
+
+                                Layout.fillWidth: true
+                                echoMode: TextInput.Password
+                                onTextEdited: page.recheck()
                             }
                         }
-                        QQC2.ComboBox {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: Kirigami.Units.gridUnit * 2
-                            visible: page.secondKind === "einbinden"
-                            model: page.secondDisk ? page.secondDisk.parts.filter(p => p.mountable).map(p => ({ path: p.path, label: p.path + " · " + p.size + " · " + p.fs + (p.label.length > 0 ? " · " + p.label : "") })) : []
-                            textRole: "label"
-                            valueRole: "path"
-                            currentIndex: Math.max(0, model.findIndex(o => o.path === page.secondPart))
-                            onActivated: {
-                                page.secondPart = currentValue
-                                page.recheck()
+                        Field {
+                            label: "Passwort wiederholen"
+
+                            QQC2.TextField {
+                                id: passAgainField
+
+                                Layout.fillWidth: true
+                                echoMode: TextInput.Password
+                                onTextEdited: page.recheck()
                             }
                         }
-                        QQC2.Label {
-                            Layout.fillWidth: true
-                            visible: page.secondKind !== "einbinden" && (page.keep ? page.keepEncrypted : page.encrypt)
-                            wrapMode: Text.WordWrap
-                            color: Kirigami.Theme.disabledTextColor
-                            text: "Sie wird wie die erste verschlüsselt und beim Start mit entsperrt – kein zweites Kennwort."
+                        Field {
+                            label: "Name des Rechners"
+                            objection: page.objectionFor("hostname")
+
+                            QQC2.TextField {
+                                id: hostField
+
+                                Layout.fillWidth: true
+                                text: "mikos"
+                                inputMethodHints: Qt.ImhNoPredictiveText
+                                onTextEdited: page.recheck()
+                            }
+                        }
+                        Field {
+                            label: "Tastatur (gilt gleich auch hier im Live-System)"
+                            objection: page.objectionFor("keyboard")
+
+                            QQC2.ComboBox {
+                                Layout.fillWidth: true
+                                model: page.choices.keyboards
+                                textRole: "name"
+                                valueRole: "id"
+                                currentIndex: Math.max(0, page.choices.keyboards.findIndex(k => k.id === page.keyboard))
+                                onActivated: {
+                                    page.keyboard = currentValue
+                                    page.recheck()
+                                }
+                            }
+                        }
+                        Field {
+                            label: "Zeitzone"
+                            objection: page.objectionFor("timezone")
+
+                            QQC2.ComboBox {
+                                Layout.fillWidth: true
+                                model: page.choices.timezones
+                                currentIndex: Math.max(0, page.choices.timezones.indexOf(page.timezone))
+                                onActivated: {
+                                    page.timezone = currentText
+                                    page.recheck()
+                                }
+                            }
                         }
                     }
                     QQC2.Label {
                         Layout.fillWidth: true
-                        visible: page.objectionFor("second").length > 0
                         wrapMode: Text.WordWrap
-                        color: Kirigami.Theme.negativeTextColor
-                        text: page.objectionFor("second")
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Sprache Deutsch. Der Benutzer darf das System verwalten (sudo); root bleibt gesperrt."
+                    }
+                }
+            }
+
+            Card {
+                Layout.fillWidth: true
+
+                contentItem: ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 3
+                            text: "Verschlüsselung"
+                        }
+                        QQC2.Switch {
+                            visible: !page.keep
+                            text: "Platte verschlüsseln"
+                            checked: page.encrypt
+                            onToggled: {
+                                page.encrypt = checked
+                                page.recheck()
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: page.keep ? (page.keepEncrypted ? "Die Platte bleibt verschlüsselt, mit dem bisherigen Kennwort. Zum Öffnen braucht der Installer es einmal."
+                                                              : "Die Platte bleibt unverschlüsselt (wie bisher).")
+                            : page.encrypt
+                            ? "Der Rechner fragt bei jedem Start nach diesem Kennwort – mit der gewählten Tastatur, bevor irgendetwas anderes läuft."
+                            : "Ohne Verschlüsselung kann jeder, der die Platte ausbaut, die Daten lesen. Für ein Notebook empfiehlt sie sich."
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        visible: page.keep ? page.keepEncrypted : page.encrypt
+                        columns: page.width >= Kirigami.Units.gridUnit * 40 ? 2 : 1
+                        columnSpacing: Kirigami.Units.largeSpacing * 2
+                        rowSpacing: Kirigami.Units.largeSpacing
+
+                        Field {
+                            label: page.keep ? "Bisheriges Kennwort der Platte" : "Kennwort für die Platte (mindestens 8 Zeichen, ohne Umlaute)"
+                            objection: page.objectionFor("diskPassword")
+
+                            QQC2.TextField {
+                                id: cryptField
+
+                                Layout.fillWidth: true
+                                echoMode: TextInput.Password
+                                onTextEdited: page.recheck()
+                            }
+                        }
+                        Field {
+                            visible: !page.keep
+                            label: "Kennwort wiederholen"
+
+                            QQC2.TextField {
+                                id: cryptAgainField
+
+                                Layout.fillWidth: true
+                                echoMode: TextInput.Password
+                                onTextEdited: page.recheck()
+                            }
+                        }
+                    }
+                    QQC2.CheckBox {
+                        Layout.fillWidth: true
+                        visible: page.keep ? page.keepEncrypted : page.encrypt
+                        checked: page.recovery
+                        text: page.keep ? "Einen neuen Wiederherstellungsschlüssel anlegen" : "Wiederherstellungsschlüssel anlegen (empfohlen)"
+                        onToggled: page.recovery = checked
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: (page.keep ? page.keepEncrypted : page.encrypt) && page.recovery
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Ein zweiter, langer Schlüssel für den Fall, dass das Kennwort vergessen ist. Er wird am Ende einmal gezeigt (auch als QR-Code zum Abfotografieren) und steht nirgends sonst – auch nicht im Protokoll."
                     }
                 }
             }
@@ -1052,7 +1056,7 @@ Kirigami.ScrollablePage {
 
                     Kirigami.Heading {
                         level: 3
-                        text: page.otherDisks.length > 0 ? "7 · Installieren" : "6 · Installieren"
+                        text: "Installieren"
                     }
                     QQC2.Label {
                         Layout.fillWidth: true

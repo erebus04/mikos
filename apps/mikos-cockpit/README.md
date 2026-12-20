@@ -56,6 +56,7 @@ mikos-cockpit                          # Oberfläche (auch im Startmenü: MikOS 
 mikos-cockpit --seite system/updates   # gleich bei einer Seite öffnen
 mikos-cockpit --darstellung hell       # helle oder dunkle Darstellung einstellen (hell|dunkel)
 mikos-cockpit --darstellung icons=nordlicht  # Icons wählen (mikos|nordlicht|alpengluehen|kontur)
+mikos-cockpit --wallpaper MikOS-Gipfel   # ein Wallpaper von MikOS setzen (Ordnername unter /usr/share/wallpapers)
 mikos-cockpit --uebersicht             # Übersicht des Desktops als Text (früher --print)
 mikos-cockpit --system                 # Kernel, Hardware, Aufräumen, Stand der Updates (nur lesend)
 mikos-cockpit --zustand                # Platten, Dateisystem, Platz, Dienste, Sicherung, Ruhezustand (nur lesend)

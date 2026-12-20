@@ -157,8 +157,18 @@ scheitert an QML-Warnungen) und in den Proben fotografiert.
 
 ## Installer (`mikos-installieren` im Live-System)
 
-Ganze Platte, UEFI, EFI-Partition 2 GiB unter `/boot`, Btrfs mit Subvolumes, Snapper, Limine,
-Deutsch. Start aus einem Snapshot mit beschreibbarer Schicht im Arbeitsspeicher (Hook `sd-btrfs-overlayfs`,
+UEFI, EFI-Partition 2 GiB unter `/boot`, Btrfs mit Subvolumes, Snapper, Limine, Deutsch. Seit 0.44.0
+(20.12.2026, Mike: „Deine vorschläge aus bereich A und B würde ich umsetzten“): **Vorab-Prüfung** (UEFI,
+Secure Boot, Netz, Netzteil, Arbeitsspeicher; SMART je Platte); **Art**: ganze Platte, größter freier Bereich
+(etwa neben Windows; nichts wird verkleinert) oder „MikOS neu installieren, `/home` behalten“ (Snapshot von
+`@home` vorher, Einstellungen behalten oder nach `~/MikOS-alte-Einstellungen-…`); **Tastatur** (de ohne
+Tottasten, de, at, ch) und **Zeitzone**; **Wiederherstellungsschlüssel** bei Verschlüsselung (einmal angezeigt,
+QR-Code); **Aussehen** (hell/dunkel, Farbton, Icons, Wallpaper – gesetzt beim ersten Anmelden) und
+**Programme** aus der Empfehlungsliste; **zweite Platte** als `/home`, Datenplatte `/daten` oder eingebunden;
+Windows auf irgendeiner Platte kommt ins Bootmenü; **verständliche Fehler** mit Schritt, „Platte verändert ja/
+nein“, „Protokoll speichern“ und „Nochmal versuchen“. Zurückgestellt: TPM (C9), Antwortdatei vom Stick (C10);
+keine manuelle Partitionierung, keine Offline-Installation.
+Proben: `installer.yml` mit Eingabe `variante` (behalten, neben-windows, zweite-platte mit `zweite_art`). Start aus einem Snapshot mit beschreibbarer Schicht im Arbeitsspeicher (Hook `sd-btrfs-overlayfs`,
 von `mikos-apply` eingetragen). **Auf Wunsch verschlüsselt** (LUKS2, Kennwort beim Start; `/boot` bleibt offen). Secure
 Boot ist nicht eingerichtet.
 

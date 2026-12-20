@@ -78,11 +78,12 @@ nachgestellt. Woher jedes einzelne kommt: [docs/bilder](docs/bilder/README.md).
 1. Das ISO aus dem Release [`iso`](https://github.com/erebus04/mikos-repo/releases/tag/iso) laden
    und mit der Prüfsumme daneben vergleichen.
 2. Auf einen USB-Stick schreiben, im BIOS Secure Boot ausschalten, vom Stick starten.
-3. Im Live-System auf „MikOS jetzt installieren?“ mit `j` antworten. Der Installer fragt nach
-   Platte, Rechnername, Benutzer und Passwort und ob die Platte verschlüsselt werden soll; danach
+3. Im Live-System öffnet sich MikOS Cockpit auf der Seite „Installieren“: Platte (ganz, freier Bereich
+   oder ein vorhandenes MikOS ersetzen und `/home` behalten), Benutzer, Tastatur, Zeitzone, auf Wunsch
+   Verschlüsselung mit Wiederherstellungsschlüssel, Aussehen, Programme und eine zweite Platte; danach
    läuft er allein durch (15 bis 40 Minuten, rund 3 GB aus dem Netz).
 
-**Die Installation löscht die gewählte Platte vollständig.** Voraussetzungen, Schritte im
+**„Die ganze Platte“ löscht alles darauf**; „der freie Bereich“ lässt die übrigen Partitionen unberührt. Voraussetzungen, Schritte im
 Einzelnen, Test in einer VM und bekannte Grenzen: [iso/README.md](iso/README.md). Zum Testen gibt
 es eine [Checkliste zum Abhaken](https://github.com/erebus04/mikos/issues/new?template=iso-test.md).
 
