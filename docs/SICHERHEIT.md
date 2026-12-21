@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 20.12.2026, Fassung 0.44.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 21.12.2026, Fassung 0.45.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `system/anmeldung-hintergrund` (Paket `mikos-settings`) und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -505,6 +505,22 @@ Seit 0.35.2:
   und Grund, und der Eintrag bleibt für einen neuen Versuch.
 - **Weiterleitungen.** `curl` folgt höchstens fünf (statt bis zu 50), weiter nur über https.
 
+### Fundstücke (seit 0.45.0)
+
+- **Kein eigener Weg ins System.** Die Seite Fundstücke liest nur die mitgelieferte Liste
+  (`core/data/fundstuecke.txt`, im Programm einkompiliert); beim Öffnen geht nichts ins Netz und nichts auf die Platte.
+- **Aufnehmen = Nachschlagen unter Software › AppImages.** Der Knopf trägt die Projektadresse aus der Liste in das Feld
+  der AppImage-Seite ein und schlägt nach. Alles Weitere ist der bekannte Weg oben: Datei wählen, Größe und Prüfsumme
+  gegen die Angaben des Dienstes, erst nach dem Bestätigen in `~/Applications`. Die Liste kann so nichts an der
+  Prüfung vorbei installieren.
+- **Adressen geprüft.** Beim Lesen der Liste müssen Webseite und Quelltext `https://` sein; „AppImage | ja“ nimmt nur
+  Projekte bei GitHub, GitLab oder Codeberg an (derselbe Leser wie die AppImage-Seite). Die Tests des Kerns lehnen
+  eine Liste mit anderen Adressen ab, der Paketbau also auch.
+- **Links öffnen im Browser** (`Qt.openUrlExternally`, also `xdg-open`); die App lädt dort nichts.
+- **Was die Liste verspricht, prüft ein Ablauf auf GitHub** (`.github/workflows/fundstuecke.yml`, von Hand und
+  montags): Gibt es die Repos noch, sind sie archiviert, hat das neueste Release das AppImage? Er liest nur, mit
+  dem Token des Laufs, ohne Rechte zum Schreiben.
+
 ## Fremde Dateien und Downloads
 
 **Was MikOS Cockpit aus dem Netz holt** – vollständig:
@@ -748,6 +764,10 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**21.12.2026 (0.45.0) – Fundstücke.** Neue Seite mit fremden Projekten zum Ausprobieren; sie installiert nichts
+selbst, sondern übergibt an die AppImage-Seite (Einzelheiten unter [Fundstücke](#fundstücke-seit-0450)). Neu auf
+GitHub: der lesende Ablauf „Fundstücke prüfen“.
 
 **20.12.2026 (0.44.0) – Installer erweitert.** Neu im Installer: Vorab-Prüfung (`--vorab`, liest nur),
 freier Bereich, Neuinstallation mit `/home`, Wiederherstellungsschlüssel, Tastatur und Zeitzone (nur aus festen

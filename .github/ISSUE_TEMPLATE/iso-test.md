@@ -153,6 +153,8 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] die Oberfläche bleibt während des Ladens bedienbar (Reiter wechseln geht)
 - [ ] bei einer Datei ohne Quelle: „Quelle nachtragen …“ nimmt die Projektadresse an
 - [ ] „Entfernen“ fragt nach und nimmt Starter und Datei weg
+- [ ] (ab 0.45.0) Reiter „Fundstücke“: Kategorien, Suche (etwa „kalender“) und die Sammlung ArtCraft zum Aufklappen; „Webseite“ und „Quelltext“ öffnen den Browser
+- [ ] (ab 0.45.0) bei einem Fundstück „Aufnehmen“: Software › AppImages öffnet sich mit der Adresse und schlägt nach; erst „Laden und aufnehmen“ dort installiert. Zurück bei den Fundstücken steht „Aufgenommen“
 - [ ] Seite System, Karte „Paketquellen“: core, extra, mikos; Chaotic-AUR als „aus“ mit Knopf „Einbinden“
 - [ ] Notebook: Akku-Icon bietet die Energieprofile (Sparsam, Ausgeglichen, Leistung)
 - [ ] MikOS Cockpit › System › Hardware zeigt „Energie und Akku“: Ladestand, Zustand, Ladezyklen stimmen ungefähr

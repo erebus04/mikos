@@ -13,6 +13,7 @@ heißen `mikos-cockpit`. Geschrieben in Rust, die Oberfläche mit Kirigami (QML)
 | **Start** | – | Überblick in acht Kacheln (System, Zustand, Updates, Firmware, Snapshots, Sicherung, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Liste „Einrichten“ |
 | **Aussehen** | Mein Desktop, Wallpaper, Layout, Theme, Profile | Vorschau des Desktops und Vergleich mit den MikOS-Vorgaben; Wallpaper je Bildschirm, Sperrbildschirm, Diashow, Hintergrund des Anmeldebildschirms (Plasma Login Manager); Leisten-Layouts; hell/dunkel, Akzentfarbe, eigene Themes; der ganze Desktop als Profil |
 | **Software** | Entdecken, Installiert, AppImages | Apps von Arch Linux, MikOS und Flathub suchen, installieren, entfernen; AppImages aufnehmen, mit Quelle für Updates |
+| **Fundstücke** | – | Projekte, die noch nicht fertig sind (seit 0.45.0): nach Kategorien, mit Suche und Sammlungen; „Aufnehmen“ übergibt ein Projekt mit AppImage an Software › AppImages. Die Liste steht in [`core/data/fundstuecke.txt`](core/data/fundstuecke.txt), der Ablauf „Fundstücke prüfen“ sieht montags nach, ob die Releases noch stimmen |
 | **System** | Zustand, Kernel & Start, Hardware, Updates, Paketquellen, Snapshots, Aufräumen | Zustand von Platten, Dateisystem, Platz und Diensten, Stand der Sicherung; Kernel und Bootmenü (Wartezeit, Snapshots im Menü, Neustart ins UEFI); Treiber, Energie und Akku, Ruhezustand; Updates für Pakete, Flatpak und Firmware – mit Update-Ampel (hat der Stand der Paketquellen die Start-Probe bestanden?), „Was ist neu“ (was ein Update bringt, Meldungen von Arch Linux, Verlauf mit dem Snapshot davor) und den Nacharbeiten danach (Neustart, Dienste, abgelegte Einstellungsdateien); zusätzliche Paketquellen; Snapshots ansehen, anlegen, zurückgehen; verwaiste Pakete und Zwischenspeicher |
 | **Drucker** | – | Druckdienst, eingerichtete und gefundene Drucker; Einrichten ohne Treiber, Testseite |
 | **Vela** | – | die zweite Desktop-Umgebung Vela installieren und entfernen, mit Prüfung der Voraussetzungen |
@@ -71,7 +72,7 @@ mikos-cockpit --help                   # alle Optionen
 Es gibt ein Fenster je Sitzung: Ein zweiter Aufruf (auch mit `--seite`) holt das offene Fenster nach vorn und zeigt
 dort die Seite.
 
-Tastenkürzel im Fenster: **Strg+1** bis **Strg+8** die Reiter, **Strg+Tab** und **Strg+Umschalt+Tab** die
+Tastenkürzel im Fenster: **Strg+1** bis **Strg+9** die Reiter, **Strg+Tab** und **Strg+Umschalt+Tab** die
 Unterreiter, **F5** liest die offene Seite neu ein, **Strg+Q** beendet.
 
 Installiert wird die App mit MikOS; einzeln: `sudo pacman -S mikos-cockpit` aus der

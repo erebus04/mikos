@@ -38,11 +38,12 @@ Timer {
     property int printerTicks: 0
     property int velaState: 0 // Vela: 0 Einlesen, 1 Rückfrage, 2 Installieren, 3 Foto, 6 erledigt
     property int velaTicks: 0
+    property bool findsReported: false
     // „Installieren“ gibt es nur im Live-System; der Selbsttest des Paketbaus stellt eines nach
     readonly property bool withInstaller: root.installer.available
-    readonly property var pages: [root.pageComponents.startPage, root.pageComponents.overviewPage, root.pageComponents.wallpaperPage, root.pageComponents.layoutPage, root.pageComponents.themePage, root.pageComponents.profilePage, root.pageComponents.softwarePage, root.pageComponents.systemPage, root.pageComponents.printerPage, root.pageComponents.velaPage, root.pageComponents.infoPage, root.pageComponents.appImagePage]
+    readonly property var pages: [root.pageComponents.startPage, root.pageComponents.overviewPage, root.pageComponents.wallpaperPage, root.pageComponents.layoutPage, root.pageComponents.themePage, root.pageComponents.profilePage, root.pageComponents.softwarePage, root.pageComponents.systemPage, root.pageComponents.printerPage, root.pageComponents.velaPage, root.pageComponents.infoPage, root.pageComponents.appImagePage, root.pageComponents.findsPage]
                                  .concat(withInstaller ? [root.pageComponents.installPage] : [])
-    readonly property var names: ["start", "uebersicht", "wallpaper", "layout", "theme", "profile", "software", "system", "drucker", "vela", "info", "appimages"]
+    readonly property var names: ["start", "uebersicht", "wallpaper", "layout", "theme", "profile", "software", "system", "drucker", "vela", "info", "appimages", "fundstuecke"]
                                  .concat(withInstaller ? ["installieren"] : [])
     property int installState: 0 // Installieren: 0 Platten abwarten, 1 Foto der Angaben, 2 Lauf abwarten, 3 Foto, 6 erledigt
     property int installTicks: 0
@@ -51,7 +52,7 @@ Timer {
     // der Weg zu jeder Seite: Hauptreiter, Unterreiter
     readonly property var routes: [["start", ""], ["aussehen", "desk"], ["aussehen", "wallpaper"], ["aussehen", "layout"], ["aussehen", "theme"],
                                    ["aussehen", "profile"], ["software", "discover"], ["system", "kernel"], ["drucker", ""], ["vela", ""], ["info", ""],
-                                   ["software", "appimages"]].concat(withInstaller ? [["installieren", ""]] : [])
+                                   ["software", "appimages"], ["fundstuecke", ""]].concat(withInstaller ? [["installieren", ""]] : [])
 
     function advance() {
         waiting = 0
@@ -449,6 +450,15 @@ Timer {
                     current.flickable.contentY = Math.max(0, current.flickable.contentHeight - current.flickable.height)
                 }
             })
+            return
+        }
+        if (names[step - 1] === "fundstuecke" && current && current.everything && !findsReported) {
+            // was die Liste hergibt, dazu Suche und Kategorie wie mit der Hand (ohne Netz, ohne Aufnehmen)
+            findsReported = true
+            root.studio.report("Selbsttest Fundstücke: " + current.selfTestSummary())
+            root.studio.report("Selbsttest Fundstücke-Suche: kalender → " + current.selfTestFilter("kalender", "")
+                               + " | 3D-Druck und CAD → " + current.selfTestFilter("", "3D-Druck und CAD"))
+            settle = 0
             return
         }
         if (names[step - 1] === "vela" && current && current.backend && velaState < 6) {

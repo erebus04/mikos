@@ -20,6 +20,7 @@ pub mod desk;
 pub mod env;
 pub mod firewall;
 pub mod firmware;
+pub mod finds;
 pub mod followup;
 pub mod hardware;
 pub mod health;

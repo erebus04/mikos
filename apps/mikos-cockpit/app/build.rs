@@ -47,9 +47,10 @@ fn main() {
             "qml/PrinterPage.qml",
             "qml/VelaPage.qml",
             "qml/InstallPage.qml",
+            "qml/FindsPage.qml",
         ]),
     )
-    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/software.rs", "src/appimages.rs", "src/hinweis.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs", "src/installer.rs", "src/instance.rs"])
+    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/software.rs", "src/appimages.rs", "src/hinweis.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs", "src/installer.rs", "src/instance.rs", "src/finds.rs"])
     // Bildverarbeitung mit Qt (lesen, zuschneiden, speichern)
     .include_dir("cpp")
     .cpp_files(["cpp/imaging.cpp", "cpp/imaging.h"])

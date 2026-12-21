@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.45.0",
+    "datum": "2026-12-21",
+    "titel": "Fundstücke",
+    "punkte": [
+      "Neuer Reiter „Fundstücke“: Projekte, die noch nicht fertig sind – nach Kategorien, mit Suche, Sammlungen zum Aufklappen",
+      "Dabei: die Mailprogramme Flectar Mail, Aerion und satchel.email, SolidCraft, FieldCraft und PCBCraft von Tangency Labs und die 17 Programme von ArtCraft samt ArtCraft Studio",
+      "„Aufnehmen“ schlägt ein Projekt unter Software › AppImages nach – installiert wird dort erst nach dem Bestätigen, mit Prüfsumme und Updates",
+      "Was schon aufgenommen ist, steht als „Aufgenommen“ da; Webseite und Quelltext öffnen im Browser",
+      "Die Liste kommt mit dem Programm, beim Öffnen geht nichts ins Netz; ein Ablauf auf GitHub prüft wöchentlich, ob die Releases noch stimmen"
+    ]
+  },
+  {
     "version": "0.44.0",
     "datum": "2026-12-20",
     "titel": "Der Installer kann mehr",

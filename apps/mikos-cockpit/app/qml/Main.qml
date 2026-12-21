@@ -28,10 +28,11 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // Tastenkürzel (seit 0.42): Strg+1 … Strg+8 die Reiter, Strg+Tab und Strg+Umschalt+Tab die Unterreiter,
-    // F5 neu einlesen, Strg+Q beenden. Im Selbsttest nicht – dort bestimmt der Ablauf, was geschieht.
+    // Tastenkürzel (seit 0.42): Strg+1 … Strg+9 die Reiter (seit 0.45.0 neun mit den Fundstücken und dem Installieren
+    // im Live-System), Strg+Tab und Strg+Umschalt+Tab die Unterreiter, F5 neu einlesen, Strg+Q beenden. Im Selbsttest
+    // nicht – dort bestimmt der Ablauf, was geschieht.
     Instantiator {
-        model: 8
+        model: 9
 
         delegate: Shortcut {
             required property int index
@@ -433,6 +434,7 @@ Kirigami.ApplicationWindow {
         { id: "start", text: "Start" },
         { id: "aussehen", text: "Aussehen" },
         { id: "software", text: "Software" },
+        { id: "fundstuecke", text: "Fundstücke" },
         { id: "system", text: "System" },
         { id: "drucker", text: "Drucker" },
         { id: "vela", text: "Vela" },
@@ -536,6 +538,9 @@ Kirigami.ApplicationWindow {
             }
             openPage(systemPage)
             break
+        case "fundstuecke":
+            openPage(findsPage)
+            break
         case "drucker":
             openPage(printerPage)
             break
@@ -550,6 +555,17 @@ Kirigami.ApplicationWindow {
             break
         default:
             openPage(startPage)
+        }
+    }
+
+    // Von den Fundstücken (seit 0.45.0): eine Projektadresse unter Software › AppImages nachschlagen lassen – dort
+    // geht es weiter wie nach dem Einfügen von Hand (Datei wählen, Prüfsumme, bestätigen). Leer: nur die Seite öffnen.
+    function takeAppImage(address) {
+        show("software", "appimages")
+        const target = livePages.get(appImagePage)
+        if (address.length > 0 && target && target.idle && !appImages.busy) {
+            target.project = address
+            target.lookUp(address, "")
         }
     }
 
@@ -670,6 +686,13 @@ Kirigami.ApplicationWindow {
         }
     }
     Component {
+        id: findsPage
+        FindsPage {
+            appImages: root.appImages
+            onTakeRequested: address => root.takeAppImage(address)
+        }
+    }
+    Component {
         id: printerPage
         PrinterPage {}
     }
@@ -699,7 +722,8 @@ Kirigami.ApplicationWindow {
     readonly property var pageComponents: ({ startPage: startPage, overviewPage: overviewPage, wallpaperPage: wallpaperPage,
                                              layoutPage: layoutPage, themePage: themePage, profilePage: profilePage,
                                              softwarePage: softwarePage, appImagePage: appImagePage, systemPage: systemPage,
-                                             printerPage: printerPage, installPage: installPage, velaPage: velaPage, infoPage: infoPage })
+                                             printerPage: printerPage, installPage: installPage, velaPage: velaPage, infoPage: infoPage,
+                                             findsPage: findsPage })
     Loader {
         active: root.studio.selfTest
         source: "SelfTest.qml"

@@ -485,9 +485,14 @@ ATTRAPPE
     return 1
   fi
   grep -F 'Selbsttest Hinweis' "$hin"
-  grep -q 'Selbsttest: 13 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-cockpit: Selbsttest unvollständig" >&2; return 1; }
+  grep -q 'Selbsttest: 14 Seiten geöffnet' "$out" || { cat "$out"; echo "mikos-cockpit: Selbsttest unvollständig" >&2; return 1; }
   # Seiten bleiben beim Wechsel bestehen (seit 0.20): Der zweite Besuch zeigt dieselbe Seite.
-  grep -qF 'Selbsttest Seiten: bleiben erhalten (13)' "$out" || { cat "$out"; echo "mikos-cockpit: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
+  grep -qF 'Selbsttest Seiten: bleiben erhalten (14)' "$out" || { cat "$out"; echo "mikos-cockpit: Die Seiten bleiben beim Wechsel nicht erhalten." >&2; return 1; }
+  # Fundstücke (seit 0.45.0): die mitgelieferte Liste ist gelesen, Suche und Kategorie finden etwas – die genauen Zahlen
+  # prüfen die Tests des Kerns (core/src/finds.rs), damit eine neue Zeile in der Liste nicht den Paketbau ändert
+  grep -qE '^Selbsttest Fundstücke: [1-9][0-9]* Einträge, davon [1-9][0-9]* in [1-9][0-9]* Sammlung(en)?, [1-9][0-9]* mit AppImage, Kategorien: .+, geprüft am [0-9]{2}\.[0-9]{2}\.[0-9]{4}$' "$out" \
+    && grep -qE '^Selbsttest Fundstücke-Suche: kalender → [1-9][0-9]* \(.+\) \| 3D-Druck und CAD → [1-9][0-9]* \(.+\)$' "$out" \
+    || { cat "$out"; echo "mikos-cockpit: Die Seite Fundstücke zeigt nicht, was in der Liste steht." >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
   # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.

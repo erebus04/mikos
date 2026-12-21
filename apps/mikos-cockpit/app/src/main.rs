@@ -14,6 +14,7 @@ mod appimages;
 mod hinweis;
 mod backend;
 mod crash;
+mod finds;
 mod imaging;
 mod installer;
 mod instance;

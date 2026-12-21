@@ -70,14 +70,21 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.44.0)
+## MikOS Cockpit – was es kann (0.45.0)
 
 | Reiter | Inhalt |
 |---|---|
 | Start | Überblick in acht Kacheln (System, **Zustand**, Updates, Firmware, Snapshots, **Sicherung**, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Einrichten-Liste |
 | Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile |
 | Software | Entdecken (Arch, Flathub), Installiert, AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
+| Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › AppImages; Ablauf „Fundstücke prüfen“ (montags) |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), Hardware (Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+
+**0.45.0 (21.12.) – Fundstücke:** Eigener Reiter oben (Mike: „Dann bleibt Software übersichtlicher“; Name von ihm
+gewählt). Erste Einträge: Flectar Mail, Aerion, satchel.email (private Mail bei Infomaniak, IMAP/CalDAV/CardDAV);
+SolidCraft, FieldCraft, PCBCraft (Tangency Labs); Sammlung ArtCraft mit 17 Programmen und ArtCraft Studio. Geprüft
+am 21.12. über den neuen Ablauf: 22 Einträge haben ein AppImage im neuesten Release, Aerion keins (nur Webseite),
+Craft Anything noch kein Repo.
 
 **0.44.0 (20.12.) – Der Installer kann mehr:** Die Seite „Installieren“ (nur im Live-System) bekommt die Prüfung
 „Ist der Rechner bereit?“, die Arten ganz/frei/behalten, Tastatur und Zeitzone (die Wahl stellt auch die Belegung der
