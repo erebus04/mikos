@@ -49,7 +49,7 @@ def eintraege(datei):
             zeile = zeile.strip()
             if not zeile or zeile.startswith("#") or zeile.startswith("@"):
                 continue
-            felder = [t.strip() for t in zeile.split(" | ")]
+            felder = [t.strip() for t in zeile.split("|")]
             yield felder
 
 
