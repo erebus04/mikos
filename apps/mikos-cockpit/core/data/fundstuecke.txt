@@ -1,0 +1,44 @@
+# Fundstücke in MikOS Cockpit (seit 0.45.0): Projekte, die Mike gefunden hat – noch nicht fertig, zum Ansehen und Ausprobieren.
+# Eine Zeile je Eintrag, Felder durch „ | “ getrennt:
+#   Kategorie | Name | Sammlung | Webseite | Quelltext | AppImage | Stand | Lizenz | Beschreibung
+# Kategorie: Büro, Internet, Bild und Foto, Video und Ton, 3D-Druck und CAD, Spiele, Entwicklung, System, KI – oder „Sammlung“
+#   für den Kopf einer Sammlung (dann bleibt das Feld Sammlung leer und AppImage ist „nein“).
+# Sammlung: leer oder der Name einer Sammlung, deren Kopf weiter oben steht – der Eintrag erscheint dann in ihr.
+# Webseite und Quelltext: https-Adressen; Quelltext darf leer sein.
+# AppImage: „ja“, wenn das neueste Release (GitHub, GitLab, Codeberg) unter der Quelltext-Adresse ein AppImage für x86_64 hat –
+#   dann übergibt „Aufnehmen“ die Adresse an Software › AppImages. Sonst „nein“.
+# Stand: stabil, Beta, Alpha, früh oder „in Entwicklung“ – wie das Projekt sich selbst einordnet.
+# Die Beschreibung ist ein eigener deutscher Kurztext. Reihenfolge = Reihenfolge der Anzeige.
+# Geprüft (Releases, Lizenzen, Stand): Datum unten; der Ablauf „Fundstücke prüfen“ wiederholt die Prüfung.
+@geprueft 2026-12-21
+
+# --- Mail, Kalender und Kontakte ---
+Internet | Flectar Mail | | https://github.com/flectar/mail | https://github.com/flectar/mail | ja | Alpha | AGPL-3.0 | Mail, Kalender und Kontakte in einem schlanken Programm – IMAP, JMAP, CalDAV und CardDAV, Oberfläche mit Slint
+Internet | Aerion | | https://github.com/hkdb/aerion | https://github.com/hkdb/aerion | ja | in Entwicklung | Apache-2.0 | Schlankes Mailprogramm mit deutscher Übersetzung; Kalender und Kontakte als Zusatz im Alpha-Stand
+Internet | satchel.email | | https://satchel.email | https://github.com/davidfig/satchel-mail | ja | früh | AGPL-3.0 | Mail, Kalender und Kontakte, die Daten bleiben auf dem eigenen Rechner – IMAP mit CalDAV, Kontakte über CardDAV
+
+# --- Tangency Labs: Konstruktion und Berechnung ---
+3D-Druck und CAD | SolidCraft | | https://github.com/tangency-labs/solidcraft | https://github.com/tangency-labs/solidcraft | ja | früh | MIT oder Apache-2.0 | Parametrisches 3D-CAD in Rust von Tangency Labs – einfache Teile gehen schon
+3D-Druck und CAD | FieldCraft | | https://github.com/tangency-labs/fieldcraft | https://github.com/tangency-labs/fieldcraft | ja | früh | MIT oder Apache-2.0 | Berechnung von Festigkeit, Wärme und Strömung (FEM, CFD) mit eigenem Vernetzer und Lösern, von Tangency Labs
+3D-Druck und CAD | PCBCraft | | https://github.com/tangency-labs/pcbcraft | https://github.com/tangency-labs/pcbcraft | nein | früh | GPL-3.0 | Leiterplatten entwerfen nach dem Vorbild von KiCad, von Tangency Labs – bisher nur aus dem Quelltext
+
+# --- ArtCraft: Kreativ- und Büro-Apps in Rust ---
+Sammlung | ArtCraft | | https://getartcraft.com/apps | https://github.com/storytold | nein | Alpha | MIT oder Apache-2.0 | 17 freie Programme in Rust für Bild, Vektor, Video, Ton, Seitenlayout, Büro und CAD – jedes einzeln aufnehmbar
+Bild und Foto | PhotoCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/photocraft | ja | Alpha | Apache-2.0 | Bildbearbeitung mit Ebenen
+Bild und Foto | VectorCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/vectorcraft | ja | in Entwicklung | Apache-2.0 | Vektorgrafiken zeichnen
+Video und Ton | FilmCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/filmcraft | ja | in Entwicklung | Apache-2.0 | Videoschnitt
+Bild und Foto | LightCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/lightcraft | ja | in Entwicklung | Apache-2.0 | Fotos verwalten und RAW entwickeln, alles auf dem eigenen Rechner
+Büro | PdfCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/pdfcraft | ja | Alpha | Apache-2.0 | PDF lesen, ordnen, zusammenfügen, teilen und schützen
+Video und Ton | EffectCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/effectcraft | ja | in Entwicklung | Apache-2.0 | Bewegte Grafik und Effekte
+Video und Ton | AniCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/anicraft | ja | Alpha | Apache-2.0 | 2D-Animation mit Vektoren
+Büro | DesignCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/designcraft | ja | in Entwicklung | Apache-2.0 | Seitenlayout für Hefte, Flyer und Bücher
+Entwicklung | FigCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/figcraft | ja | Alpha | Apache-2.0 | Oberflächen entwerfen und Klick-Prototypen bauen
+Bild und Foto | TextureCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/texturecraft | ja | in Entwicklung | Apache-2.0 | Texturen auf 3D-Modelle malen
+Bild und Foto | MaterialCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/materialcraft | ja | in Entwicklung | Apache-2.0 | Materialien für 3D aus Knoten zusammenstellen
+Video und Ton | SoundCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/soundcraft | ja | in Entwicklung | Apache-2.0 | Ton aufnehmen, schneiden und mischen
+Büro | WordCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/wordcraft | ja | in Entwicklung | Apache-2.0 | Textverarbeitung
+Büro | DeckCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/deckcraft | ja | in Entwicklung | Apache-2.0 | Präsentationen
+3D-Druck und CAD | CADCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/cadcraft | ja | in Entwicklung | Apache-2.0 | Konstruieren und Zeichnen (CAD)
+Büro | GridCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/gridcraft | ja | in Entwicklung | Apache-2.0 | Tabellenkalkulation und Datenauswertung
+Entwicklung | Craft Anything | ArtCraft | https://getartcraft.com/apps | | nein | Alpha | | Erkunden, wie Programme gebaut sind, und eigene Fassungen bauen
+KI | ArtCraft Studio | ArtCraft | https://getartcraft.com | https://github.com/storytold/artcraft | nein | in Entwicklung | MIT oder Apache-2.0 | KI-Bilder und -Videos in 2D und 3D – nutzt fremde Dienste, unter Linux nur aus dem Quelltext

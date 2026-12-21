@@ -1,0 +1,31 @@
+name: Fundstücke prüfen
+
+# Die Seite Fundstücke in MikOS Cockpit (seit 0.45.0) nennt fremde Projekte; bei „AppImage | ja“ übergibt ihr
+# Knopf „Aufnehmen“ die Adresse an Software › AppImages. Dieser Ablauf sieht nach, ob die Repos noch da sind
+# und ob die neuesten Releases das AppImage noch haben – von Hand und montags früh. Scheitert er, stimmt ein
+# Eintrag in apps/mikos-cockpit/core/data/fundstuecke.txt nicht mehr; das Programm selbst ist davon nicht
+# betroffen (es fragt erst beim Aufnehmen nach).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    name: Repos und Releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Quelltext
+        run: git clone -q --depth 1 --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}" mikos
+      - name: Prüfen
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd mikos
+          python3 .github/pruefung/fundstuecke.py | tee -a "$GITHUB_STEP_SUMMARY"
