@@ -545,7 +545,8 @@ Kirigami.Page {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: page.sideMargin
-                    Layout.rightMargin: page.sideMargin
+                    // die Bildlaufleiste nimmt selbst Platz weg (wie Main.qml, rightMargin)
+                    Layout.rightMargin: Math.max(Kirigami.Units.largeSpacing, page.sideMargin - (scroll.width - scroll.availableWidth))
                     Layout.topMargin: Kirigami.Units.largeSpacing
                     Layout.bottomMargin: Kirigami.Units.largeSpacing * 2
                     spacing: Kirigami.Units.largeSpacing * 1.5
@@ -935,6 +936,7 @@ Kirigami.Page {
                                     Layout.fillWidth: true
                                     // feste Wunschbreite: Die Breite hängt nicht vom Text ab (siehe SystemPage, Section)
                                     Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                                    leftPadding: Kirigami.Units.largeSpacing
                                     highlighted: active
                                     text: modelData.name
                                     Accessible.name: modelData.name + ": " + modelData.hint + ", " + modelData.count + " Apps" + (active ? " – gewählt" : "")

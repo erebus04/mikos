@@ -69,5 +69,6 @@ farben Light; starten; groesse 1280 860
 reihe hell start fundstuecke system/updates system/hardware software/discover aussehen/theme info
 beenden
 # das Live-System mit der Seite „Installieren“
-mv /tmp/archiso /tmp/demo/root/run/archiso; farben Dark; starten; foto live-installieren; beenden
+mv /tmp/archiso /tmp/demo/root/run/archiso; farben Dark; starten; groesse 1280 860
+reihe live installieren; beenden
 echo "==> $(find "$ZIEL" -name '*.jpg' | wc -l) Bilder"

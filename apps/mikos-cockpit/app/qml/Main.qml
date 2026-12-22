@@ -605,6 +605,14 @@ Kirigami.ApplicationWindow {
                    : ""
     }
 
+    // Rechter Rand einer Seite: Die Bildlaufleiste nimmt selbst Platz weg; ohne diesen Abzug endete der Inhalt ein
+    // Stück vor dem Kopf – und sprang, sobald die Leiste kam oder ging.
+    function rightMargin(page) {
+        const bar = page.flickable ? page.width - page.flickable.width : 0
+        const taken = bar > 0 && bar < Kirigami.Units.gridUnit * 3 ? bar : 0
+        return Math.max(Kirigami.Units.largeSpacing, root.sideMargin - taken)
+    }
+
     function ensurePage(component) {
         let page = livePages.get(component)
         if (!page) {
@@ -618,7 +626,7 @@ Kirigami.ApplicationWindow {
             // Inhalt mittig mit Höchstbreite (Seiten, die ihre Ränder selbst setzen, nennen `ownMargins`)
             if (page.ownMargins !== true) {
                 page.leftPadding = Qt.binding(() => root.sideMargin)
-                page.rightPadding = Qt.binding(() => root.sideMargin)
+                page.rightPadding = Qt.binding(() => root.rightMargin(page))
             }
         }
         return page

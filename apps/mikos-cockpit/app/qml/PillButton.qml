@@ -17,7 +17,10 @@ QQC2.Button {
     property color tint: "transparent"
     // Hinweis unter dem Mauszeiger (leer: keiner)
     property string tip
-    readonly property color ink: strong ? Kirigami.Theme.highlightedTextColor : tint.a > 0 ? tint : Kirigami.Theme.textColor
+    // Gesperrt blendet das Farbschema die Farben schon ab; zusammen mit `opacity` war der Text kaum zu lesen. Deshalb
+    // kommt die Textfarbe dann vom Element darüber, das nicht gesperrt ist.
+    readonly property color plainInk: enabled || !parent ? Kirigami.Theme.textColor : parent.Kirigami.Theme.textColor
+    readonly property color ink: strong ? Kirigami.Theme.highlightedTextColor : tint.a > 0 ? tint : plainInk
 
     QQC2.ToolTip.text: tip
     QQC2.ToolTip.visible: tip.length > 0 && hovered
@@ -37,7 +40,7 @@ QQC2.Button {
         radius: height / 2
         color: {
             const base = Kirigami.Theme.backgroundColor
-            const text = Kirigami.Theme.textColor
+            const text = control.plainInk
             if (control.strong) {
                 return control.down ? Qt.darker(Kirigami.Theme.highlightColor, 1.15)
                      : control.hovered ? Qt.lighter(Kirigami.Theme.highlightColor, 1.08) : Kirigami.Theme.highlightColor
