@@ -69,7 +69,8 @@ farben Light; starten; groesse 1280 860
 reihe hell start fundstuecke system/updates system/hardware software/discover aussehen/theme info
 beenden
 # das Live-System mit der Seite „Installieren“
-mv /tmp/archiso /tmp/demo/root/run/archiso; farben Dark; starten; groesse 1280 860
+mv /tmp/archiso /tmp/demo/root/run/archiso
 install -d /tmp/demo/root/run/archiso/cowspace   # daran erkennt MikOS Cockpit das echte Live-System
-seite start 4; reihe live installieren start system/zustand; beenden
+farben Dark; starten; groesse 1280 860
+reihe live installieren start system/zustand; beenden
 echo "==> $(find "$ZIEL" -name '*.jpg' | wc -l) Bilder"
