@@ -96,7 +96,9 @@ Commit. *Rückfrage:* `FlatpakDialog.qml`, mit den Rechten außerhalb der Sandbo
 Zusatz, dieselbe wird abgelehnt; stammt die App von Flathub, bleibt Flathub ihre Quelle, und das nächste Update holt wieder
 dessen Fassung; ohne Quelle in der Datei gibt es keine Updates (`…-origin`, verborgen). „Installiert“ zeigt jetzt auch
 Flatpaks, die nicht von Flathub kommen. Prüfung mit dem echten flatpak: `.github/pruefung/flatpak-datei.sh` (Job „App“).
-Beispieldateien der Tests: `testdata/flatpak/`. Weiterhin nicht gebaut: Flatpaks über GitHub nachschlagen (siehe unten).
+Beispieldateien der Tests: `testdata/flatpak/`. Weiterhin nicht gebaut: Flatpaks über GitHub nachschlagen (siehe unten). *Veröffentlicht* am
+22.12. als `mikos-cockpit 0.47.0.r194-1` (Paketbau 51072485514). *Nicht geprüft:* die Laufzeit einer wirklichen App dabei von
+Flathub holen (nur am 17.12. mit RustDesk gesehen), das Ziehen mit der Maus und der Doppelklick in einer echten Plasma-Sitzung.
 
 **0.46.2 (22.12.) – Live-System ohne falschen Alarm** (aus den Bildern der ISO-Prüfung 51030626194): Im Live-System steht oben
 „Live-System“ statt „4 Hinweise“; gezählt werden dort nur Befunde von Platten und Dateisystemen (`Places::live`, erkannt an den
