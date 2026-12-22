@@ -153,7 +153,12 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] die Oberfläche bleibt während des Ladens bedienbar (Reiter wechseln geht)
 - [ ] bei einer Datei ohne Quelle: „Quelle nachtragen …“ nimmt die Projektadresse an
 - [ ] „Entfernen“ fragt nach und nimmt Starter und Datei weg
-- [ ] (ab 0.45.0) Reiter „Fundstücke“: Kategorien, Suche (etwa „kalender“) und die Sammlung ArtCraft zum Aufklappen; „Webseite“ und „Quelltext“ öffnen den Browser
+- [ ] (ab 0.46.0) Strg+K: „wartezeit“ tippen, Enter – System › Kernel & Start öffnet sich, der Abschnitt „Start“ blinkt kurz blau auf; Pfeiltasten wählen, Esc schließt; die letzte Zeile sucht im Reiter Software weiter
+- [ ] (ab 0.46.0) Fenster langsam schmaler ziehen: Oben verschwinden nacheinander der Name, dann die Texte; „Updates“ bleibt immer zu sehen. Auf dem Ultrawide stehen Fundstücke und die Abschnitte von System › Zustand zu zweit nebeneinander
+- [ ] (ab 0.46.0) das Logo oben links öffnet „Info“ mit den Tastenkürzeln; Vela steht unter Aussehen
+- [ ] (ab 0.46.0) Fundstücke zeigen je Projekt „Release vom … (Fassung)“; „Aufnehmen“ bei zwei Fundstücken nacheinander: Beide Male steht die Adresse im Feld und wird nachgeschlagen
+- [ ] (ab dem ISO nach dem 22.12., nur Testrechner/VM) MikOS mit zweiter Platte (Datenplatte oder /home) installiert, dann „MikOS neu installieren, Dateien behalten“, ohne eine zweite Platte zu wählen: Sie ist danach wieder da, mit allen Dateien
+- [ ] (ab 0.45.0) Reiter „Fundstücke“: Kategorien, Suche (etwa „kalender“) und die Sammlung ArtCraft zum Aufklappen; die kleinen Knöpfe für Webseite und Quelltext öffnen den Browser
 - [ ] (ab 0.45.0) bei einem Fundstück „Aufnehmen“: Software › AppImages öffnet sich mit der Adresse und schlägt nach; erst „Laden und aufnehmen“ dort installiert. Zurück bei den Fundstücken steht „Aufgenommen“
 - [ ] Seite System, Karte „Paketquellen“: core, extra, mikos; Chaotic-AUR als „aus“ mit Knopf „Einbinden“
 - [ ] Notebook: Akku-Icon bietet die Energieprofile (Sparsam, Ausgeglichen, Leistung)

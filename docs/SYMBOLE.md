@@ -130,6 +130,8 @@ Akzentfarbe an. Programme, die das nicht können, sehen die eingetragenen Farben
 MikOS-Dark, dunkel in MikOS-Light). GTK färbt `-symbolic`-Symbole selbst um und füllt dabei jede
 Form; damit aus Linien keine Flächen werden, verbietet jede Linie die Füllung (`fill:none
 !important`). Geprüft mit Qt 6 und librsvg am 15.12.2026, nicht in einem laufenden GTK-Programm.
+Namen mit `-symbolic` zeigen deshalb nie auf ein farbiges Emblem: Eingefärbt bliebe nur eine volle Scheibe (so war es bis
+zum 22.12.2026 bei `emblem-important-symbolic`, dem Warnzeichen in MikOS Cockpit).
 
 **Aktionen bleiben ausgegraut erkennbar.** Auf einem Knopf, der gerade nichts tun kann, zeichnet Breeze das
 Symbol mit den Farben des ausgegrauten Zustands, und dort ist die Akzentfarbe fast die des Hintergrunds. In der

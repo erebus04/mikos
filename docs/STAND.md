@@ -23,7 +23,9 @@ OnlyOffice und Orca Slicer kommen als Flatpak.
 | `erebus04/vela` | Fork von Vela; `main` folgt dem Original (die deutsche Übersetzung ist dort aufgenommen) |
 
 Gearbeitet wird auf `main`. In `mikos-repo` bleibt zusätzlich `probe-arch` (Probe-Skripte, die Fragen an ein
-echtes Arch-System beantworten). Andere Zweige gibt es nicht mehr (Stand 17.12.2026).
+echtes Arch-System beantworten) und `ampel` (Stand der Update-Ampel). In `mikos` schreibt der Ablauf „Fundstücke
+prüfen“ in den Zweig `fundstuecke-stand`. Größere Änderungen entstehen auf einem eigenen Zweig (seit 22.12.2026):
+Dort läuft der ganze App-Test, bevor etwas nach `main` kommt.
 
 Releases in `mikos-repo`: `x86_64` (die Paketquelle `[mikos]`), `x86_64-vorstufe` (Zwischenstand
 des Paketbaus, nicht für Rechner), `iso`.
@@ -32,12 +34,14 @@ des Paketbaus, nicht für Rechner), `iso`.
 
 1. Push nach `mikos`. Dort läuft **„Prüfen“** (`pruefen.yml`, wenige Minuten):
    shellcheck, Erzeuger für Icons und Farbschemas, Tests und clippy der App-Logik, Schreibweise der QML-Seiten.
-   Bei einem Pull Request, der die App betrifft, und beim Start von Hand baut er zusätzlich die App.
+   Auf jedem anderen Zweig als `main`, bei einem Pull Request und beim Start von Hand baut der Job **„App“** zusätzlich
+   das Paket genau wie der Paketbau (`makepkg` mit Selbsttest der Oberfläche und Lizenzprüfung) und macht Bilder aller
+   Seiten in mehreren Breiten, hell und dunkel (`.github/bilder/aufnehmen.sh`; im Lauf unter „Artifacts“).
    Ist das Secret `MIKOS_REPO_TOKEN` hinterlegt, stößt der Ablauf danach den Paketbau an.
 2. „Pakete bauen“ in `mikos-repo` (`build.yml`; läuft bei Push in `mikos-repo`, angestoßen von „Prüfen“,
    alle sechs Stunden und von Hand; der Bau von MikOS Cockpit nutzt einen Zwischenspeicher für Rust-Bausteine):
-   - **Quellen prüfen** – hat sich etwas geändert? Dazu shellcheck und zwei nachgestellte Tests
-     (`test-vorstufe.sh`, `test-iso-freigabe.sh`).
+   - **Quellen prüfen** – hat sich etwas geändert? Dazu shellcheck und nachgestellte Tests
+     (`test-vorstufe.sh`, `test-boot.sh`, `test-iso-freigabe.sh`, `test-ampel.sh`).
    - **Bauen** – ohne Schreibrecht und ohne Token; genau die Commits, die vorher festgehalten wurden.
      Das Ergebnis geht als Artefakt weiter.
    - **In die Vorstufe legen** (`scripts/vorstufe.sh`) – prüft Namen und Prüfsummen jeder Datei gegen die
@@ -46,7 +50,8 @@ des Paketbaus, nicht für Rechner), `iso`.
      starten, Werkzeuge echt ausführen (Paketquellen, TLP, AppImages, Update-Hinweis …).
    - **Start-Probe** (`scripts/test-installation.sh`) – nur wenn sich der Inhalt eines Boot-Pakets
      geändert hat (`limine-mkinitcpio-hook`, `limine-snapper-sync`, `mikos-boot`) oder `mikos-apply`
-     (richtet Initramfs und Bootmenü ein): MikOS mit dem Installer auf ein Platten-Abbild installieren
+     (richtet Initramfs und Bootmenü ein) – das entscheidet `scripts/boot-geaendert.sh` anhand der Paketdatenbanken
+     (bis 22.12.2026 anhand der Dateiliste: Darin standen auch abgelöste Pakete, die Probe lief deshalb jedes Mal): MikOS mit dem Installer auf ein Platten-Abbild installieren
      und in QEMU starten, einmal unverschlüsselt, einmal verschlüsselt. Geprüft: Bootmenü mit beiden
      Kerneln und Snapshots, SDDM läuft; **Start aus einem Snapshot** (im Bootmenü gewählt: älterer Stand,
      beschreibbar, kein Dienst mehr gescheitert als sonst), danach wieder gewöhnlicher Start, `btrfs check`.
@@ -70,15 +75,27 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.45.0)
+## MikOS Cockpit – was es kann (0.46.0)
 
 | Reiter | Inhalt |
 |---|---|
 | Start | Überblick in acht Kacheln (System, **Zustand**, Updates, Firmware, Snapshots, **Sicherung**, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Einrichten-Liste |
-| Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile |
+| Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile, **Vela** (bis 0.45 ein eigener Reiter) |
 | Software | Entdecken (Arch, Flathub), Installiert, AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
-| Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › AppImages; Ablauf „Fundstücke prüfen“ (montags) |
+| Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › AppImages; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), Hardware (Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+
+**0.46.0 (22.12.) – Suche und aufgeräumte Oberfläche** (Durchsicht vom 22.12., Mike: „Bitte setzt alle deine vorschläge um“):
+*Neu:* Suche mit Strg+K; sechs Reiter (Vela unter Aussehen, Info am Logo); Fundstücke mit Fassung, Tag und „neu“ seit dem
+letzten Besuch; eigene Info-Seite mit Tastenkürzeln. *Behoben:* „Aufnehmen“ verlor die Adresse, wenn AppImages schon offen
+war (`AppImagePage.take` wartet jetzt, bis die Seite gelesen hat); der Kopf lief bei schmalem Fenster über (er wird
+gerechnet, `head.stage` in `Main.qml`; der Selbsttest misst sechs Breiten); Karten hatten unten 4 statt 16 Pixel (der
+Plasma-Stil setzt `bottomPadding` eigens, `Card.qml`); `emblem-important-symbolic` war die farbige Scheibe
+(`ergaenzung2.py`); gelbe Marken auf Türkis, weil `Kirigami.ColorUtils.linearInterpolation` über den Farbton mischt –
+**Farben nur noch mit `Qt.tint(grund, Qt.alpha(farbe, anteil))` mischen.** *Bausteine:* `Chip`, `BodyText`, `PageSection`,
+`StatusRow`, `AppIcon`, `MoreText` gelten für alle Seiten (die `Sys…`-Fassungen und die Kopien in den Seiten sind weg).
+Sehr breites Fenster: zwei Spalten bei Fundstücken und auf den System-Reitern mit mehreren Abschnitten. *Paketbau:* Die
+Prüfungen aus `check()` liegen in `packages/mikos-cockpit/pruefung/`.
 
 **0.45.0 (21.12.) – Fundstücke:** Eigener Reiter oben (Mike: „Dann bleibt Software übersichtlicher“; Name von ihm
 gewählt). Erste Einträge: Flectar Mail, Aerion, satchel.email (private Mail bei Infomaniak, IMAP/CalDAV/CardDAV);
@@ -118,7 +135,9 @@ Fehler mit Schritt, „Platte verändert?“, „Protokoll speichern …“ und 
 **0.40.0 (18.12.) – Update-Ampel und Nacharbeiten** (Ideen 1 und 2 aus [IDEEN-2026-12-18.md](berichte/IDEEN-2026-12-18.md); Mike am 18.12.: „1–6 gerne umsetzen“).
 (1) *Update-Ampel:* Im Repo `mikos-repo` läuft der Ablauf „Update-Ampel“ (`.github/workflows/ampel.yml`, dreimal am Tag: 05:41, 11:41, 17:41 Uhr MEZ, und von Hand). Er vergleicht die Paketquellen mit dem Stand der letzten Probe (`scripts/ampel.py noetig`); nur bei geänderten Paketen, nach einer gescheiterten Probe oder nach sieben Tagen läuft die Start-Probe (`test-installation.sh`: installieren, starten, über die Tastatur anmelden, abmelden, noch einmal anmelden; rund 15 Minuten), bei einem Fehlschlag einmal wiederholt. Das Ergebnis steht als `stand.json` im Zweig `ampel` (daneben `gut.json`, die letzte bestandene Probe). MikOS Cockpit lädt es bei der Update-Suche (`core/src/ampel.rs`) und vergleicht Fassung für Fassung: grün (genau dieser Stand geprüft), gelb (Probe bestanden, aber anstehende Pakete weichen ab), rot (Probe gescheitert; mit dem, was sich seit der letzten bestandenen geändert hat), ohne Farbe (kein anstehendes Paket gehört zur Probe). Sie sperrt nichts; bei Rot heißt der Knopf „Trotzdem aktualisieren“. Ein roter Stand macht auch den Lauf bei GitHub rot. **Geprüft:** Der erste Lauf (50345210640) hat bestanden und 872 Pakete abgelegt, der zweite (50348351678) hat nur bestätigt; `test-ampel.sh` spielt die Fälle nach (auch gescheiterte Probe ohne Paketliste, zwei Fehlschläge hintereinander, unlesbare Zeilen). **Nicht geprüft:** ein echter roter Lauf bei GitHub und die Anzeige am Rechner.
 (2) *Nacharbeiten* (`core/src/followup.rs`, Abschnitt „Nach dem Update“ auf System › Updates): „Neustart empfohlen“ für seit dem Start aktualisierte Teile (systemd, glibc, D-Bus, Firmware, Mesa, NVIDIA, Plasma, Qt, Anmeldebildschirm, PipeWire, NetworkManager) – auch auf der Startseite; Dienste aus seit dem Start aktualisierten Paketen, die davor gestartet wurden, mit „Dienste neu starten“; abgelegte Einstellungsdateien unter `/etc` (`.pacnew`, `.pacsave`) mit Erklärung, „Unterschied“ (eigener Zeilenvergleich), „Verwerfen“ und – außer bei geschützten Dateien – „Übernehmen“. Drei neue Befehle in `system-aendern`: `vorlage-verwerfen`, `vorlage-uebernehmen`, `dienste-neustarten` (Kopie unter `/var/lib/mikos-cockpit/abgelegt`, kein Snapshot). **Nicht geprüft:** der Dialog „Unterschied“ am Bildschirm (im Selbsttest wird nur sein Text geprüft); „Dienste in alter Fassung“ an einem echten Update (das Format `systemctl show --timestamp=unix` ist nachgestellt; weicht es ab, meldet die Seite nichts statt Falsches).
-| Drucker, Vela, Info | wie gehabt |
+| Drucker | wie gehabt |
+| (Logo oben links) | Info: Fassung, Tastenkürzel, Lizenz, Bericht kopieren |
+| (Strg+K) | Suche über alle Seiten: Ziele in `core/data/suche.txt`, Rangfolge in `core/src/search.rs`; springt zum Abschnitt |
 
 **Programm-Kacheln sauber beschnitten** (`mikos-symbole` ab r13, 17.12.): Die Gipfel im Grund der 27 Kacheln standen in Plasma über die Kachel hinaus – der SVG-Zeichner von Qt beachtet `clip-path` nicht. In der hellen Darstellung war das als grauer Streifen unter jedem Programm-Icon zu sehen (aufgefallen am Bild der Probe). Jetzt rechnet `erzeugen.py` die Form aus; der Paketbau lehnt Beschneidungspfade, Masken und Filter ab.
 
@@ -165,8 +184,8 @@ und letzter Kernel nicht entfernbar. Einzelheiten und Begründungen: [SICHERHEIT
 
 Für die Arbeit am Quelltext: kein `cargo fmt`; das Programm darf kein AVX-512 enthalten (`%zmm`);
 nach einer neuen Fassung in `Cargo.toml` lokal bauen, damit `Cargo.lock` mitkommt; die Oberfläche
-läuft in der Entwicklungsumgebung nicht – sie wird im Paketbau geladen (`check()` im PKGBUILD,
-scheitert an QML-Warnungen) und in den Proben fotografiert.
+läuft in der Entwicklungsumgebung nicht – sie wird auf dem Zweig und im Paketbau geladen
+(`packages/mikos-cockpit/pruefung/`, scheitert an QML-Warnungen) und dort fotografiert.
 
 ## Installer (`mikos-installieren` im Live-System)
 
@@ -177,11 +196,12 @@ Secure Boot, Netz, Netzteil, Arbeitsspeicher; SMART je Platte); **Art**: ganze P
 `@home` vorher, Einstellungen behalten oder nach `~/MikOS-alte-Einstellungen-…`); **Tastatur** (de ohne
 Tottasten, de, at, ch) und **Zeitzone**; **Wiederherstellungsschlüssel** bei Verschlüsselung (einmal angezeigt,
 QR-Code); **Aussehen** (hell/dunkel, Farbton, Icons, Wallpaper – gesetzt beim ersten Anmelden) und
-**Programme** aus der Empfehlungsliste; **zweite Platte** als `/home`, Datenplatte `/daten` oder eingebunden;
+**Programme** aus der Empfehlungsliste; **zweite Platte** als `/home`, Datenplatte `/daten` oder eingebunden (seit 22.12. kommt sie beim Neuinstallieren mit
+„Dateien behalten“ von selbst wieder dazu – gelesen aus `/etc/fstab` und `/etc/crypttab` des bisherigen Systems);
 Windows auf irgendeiner Platte kommt ins Bootmenü; **verständliche Fehler** mit Schritt, „Platte verändert ja/
 nein“, „Protokoll speichern“ und „Nochmal versuchen“. Zurückgestellt: TPM (C9), Antwortdatei vom Stick (C10);
 keine manuelle Partitionierung, keine Offline-Installation.
-Proben: `installer.yml` mit Eingabe `variante` (behalten, neben-windows, zweite-platte mit `zweite_art`). Start aus einem Snapshot mit beschreibbarer Schicht im Arbeitsspeicher (Hook `sd-btrfs-overlayfs`,
+Proben: `installer.yml` mit Eingabe `variante` (behalten, neben-windows, zweite-platte und behalten-zweite mit `zweite_art`). Start aus einem Snapshot mit beschreibbarer Schicht im Arbeitsspeicher (Hook `sd-btrfs-overlayfs`,
 von `mikos-apply` eingetragen). **Auf Wunsch verschlüsselt** (LUKS2, Kennwort beim Start; `/boot` bleibt offen). Secure
 Boot ist nicht eingerichtet.
 

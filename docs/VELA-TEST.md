@@ -101,7 +101,7 @@ Durchsehen und im Protokoll notieren, was englisch geblieben, abgeschnitten oder
 
 Abmelden, an der Anmeldung wieder **Plasma** wählen. Plasma muss aussehen wie vorher.
 
-Vela wieder entfernen (oder in MikOS Cockpit, Seite Vela, „Vela entfernen“ – das geht nicht,
+Vela wieder entfernen (oder in MikOS Cockpit, Aussehen › Vela, „Vela entfernen“ – das geht nicht,
 solange jemand in Vela angemeldet ist):
 ```bash
 sudo pacman -Rns mikos-vela

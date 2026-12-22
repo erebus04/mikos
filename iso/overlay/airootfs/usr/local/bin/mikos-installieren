@@ -1141,6 +1141,7 @@ sync
 if ((encrypt)); then
   # kurz nach dem Aushängen hält das Dateisystem den Behälter manchmal noch einen Augenblick fest
   closed=0
+  [[ ! -e /dev/mapper/$CRYPT_SECOND ]] || cryptsetup close "$CRYPT_SECOND" 2> /dev/null || true
   for _ in 1 2 3 4 5 6; do
     if cryptsetup close "$CRYPT_NAME" 2> /dev/null; then closed=1; break; fi
     sleep 2

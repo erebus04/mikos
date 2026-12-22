@@ -1,6 +1,6 @@
 # Sicherheit von MikOS Cockpit
 
-Stand: 21.12.2026, Fassung 0.45.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
+Stand: 22.12.2026, Fassung 0.46.0. Diese Datei beschreibt, wie MikOS Cockpit gebaut ist, wovor es
 sich schützt, wo es Systemrechte braucht und was bewusst offen bleibt. Sie ist nach Themen
 geordnet und gibt den Stand des Quelltexts wieder (`apps/mikos-cockpit`, dazu das Werkzeug für den
 Anmeldebildschirm in `system/anmeldung-hintergrund` (Paket `mikos-settings`) und der Installer unter `iso/`). Bei jeder neuen Stelle
@@ -508,7 +508,13 @@ Seit 0.35.2:
 ### Fundstücke (seit 0.45.0)
 
 - **Kein eigener Weg ins System.** Die Seite Fundstücke liest nur die mitgelieferte Liste
-  (`core/data/fundstuecke.txt`, im Programm einkompiliert); beim Öffnen geht nichts ins Netz und nichts auf die Platte.
+  (`core/data/fundstuecke.txt`, im Programm einkompiliert); dazu, seit 0.46, die Datei `stand.json`.
+- **Eine kleine Datei aus dem Repo von MikOS (seit 0.46).** Beim Öffnen lädt die Seite höchstens einmal am Tag
+  `raw.githubusercontent.com/erebus04/mikos/fundstuecke-stand/stand.json` (`curl`, nur https, höchstens 256 KiB, dieselben
+  Grenzen wie die anderen Abrufe) und legt sie unter `~/.cache/mikos-cockpit` ab. Darin stehen je Projekt Fassung und Tag
+  des neuesten Releases; sie werden nur angezeigt (Datum geprüft, Fassung gekürzt, ohne Steuerzeichen). Adressen kommen
+  nie von dort: Maßgeblich bleibt die eingebaute Liste. Die Projekte selbst werden nicht gefragt. Wann die Seite zuletzt offen
+  war und welche Einträge es da gab, steht in `~/.local/share/mikos-cockpit/fundstuecke-besuch.json` und geht nirgends hin.
 - **Aufnehmen = Nachschlagen unter Software › AppImages.** Der Knopf trägt die Projektadresse aus der Liste in das Feld
   der AppImage-Seite ein und schlägt nach. Alles Weitere ist der bekannte Weg oben: Datei wählen, Größe und Prüfsumme
   gegen die Angaben des Dienstes, erst nach dem Bestätigen in `~/Applications`. Die Liste kann so nichts an der
@@ -517,9 +523,9 @@ Seit 0.35.2:
   Projekte bei GitHub, GitLab oder Codeberg an (derselbe Leser wie die AppImage-Seite). Die Tests des Kerns lehnen
   eine Liste mit anderen Adressen ab, der Paketbau also auch.
 - **Links öffnen im Browser** (`Qt.openUrlExternally`, also `xdg-open`); die App lädt dort nichts.
-- **Was die Liste verspricht, prüft ein Ablauf auf GitHub** (`.github/workflows/fundstuecke.yml`, von Hand und
-  montags): Gibt es die Repos noch, sind sie archiviert, hat das neueste Release das AppImage? Er liest nur, mit
-  dem Token des Laufs, ohne Rechte zum Schreiben.
+- **Was die Liste verspricht, prüft ein Ablauf auf GitHub** (`.github/workflows/fundstuecke.yml`, täglich und von
+  Hand): Gibt es die Repos noch, sind sie archiviert, hat das neueste Release das AppImage? Der Job, der fremde Angaben liest,
+  hat keine Rechte zum Schreiben; ein zweiter legt das Ergebnis in den Zweig `fundstuecke-stand` und führt nichts davon aus.
 
 ## Fremde Dateien und Downloads
 
@@ -707,6 +713,11 @@ Seit dem 15.12.2026 kann `mikos-installieren` die Platte verschlüsseln.
   „Ab hier wird die Platte verändert.“ Vor dem Löschen der Systemteile ein schreibgeschützter Snapshot
   `@home-vor-neuinstallation-…`. Besitzer und Gruppe des Ordners werden übernommen (`useradd -M -u … -g …`),
   nichts wird rekursiv umgeschrieben.
+- **… mit zweiter Platte (22.12.2026).** War im bisherigen MikOS eine zweite Platte eingerichtet, liest der Installer vor der
+  ersten Änderung deren Zeile in `/etc/fstab` und `/etc/crypttab` und die Schlüsseldatei; sie liegt bis zum Eintragen in
+  `/run` (600) und wird danach gelöscht. Auf der Platte selbst ändert er nichts außer dem Snapshot, wenn `/home` dort liegt.
+  Ist sie dann nicht angeschlossen oder öffnet die Schlüsseldatei sie nicht, bricht er ab, bevor etwas geändert ist. Eine
+  weitere Platte lässt sich in diesem Fall nicht zugleich löschen – so kann nicht versehentlich die mit `/home` gewählt werden.
 - **Zweite Platte (0.44).** Als `/home` oder Datenplatte wird sie gelöscht, verschlüsselt mit demselben Kennwort
   und zusätzlich mit einer zufälligen Schlüsseldatei (`/etc/cryptsetup-keys.d/mikos-zweite.key`, 400, root) –
   so entsperrt sie beim Start ohne zweite Abfrage, aber nur, wenn die Systemplatte schon offen ist. „Einbinden“
@@ -764,6 +775,10 @@ durch `Cargo.lock` festgelegt (`--locked`), und eine neue Lizenz bricht den Bau 
 ## Verlauf
 
 Die Abschnitte oben beschreiben den jetzigen Stand. Was sich bei den Durchsichten geändert hat:
+
+**22.12.2026 (0.46.0) – Suche, Fundstücke, Installer.** Die Suche (Strg+K) arbeitet nur im Speicher. Neu im Netz: eine
+Datei je Tag für die Fundstücke. Der Installer bindet beim Behalten die zweite Platte wieder ein. Auf GitHub baut ein Zweig
+das Paket jetzt schon vor `main` – ohne Schreibrecht und ohne fremde Geheimnisse.
 
 **21.12.2026 (0.45.0) – Fundstücke.** Neue Seite mit fremden Projekten zum Ausprobieren; sie installiert nichts
 selbst, sondern übergibt an die AppImage-Seite (Einzelheiten unter [Fundstücke](#fundstücke-seit-0450)). Neu auf

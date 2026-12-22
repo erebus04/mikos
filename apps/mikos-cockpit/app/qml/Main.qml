@@ -419,8 +419,10 @@ Kirigami.ApplicationWindow {
                         }
                     }
                 }
-                Row {
-                    spacing: 2
+                TabStrip {
+                    // Passen alle, ist er genau so breit wie die Reiter; den Rest nimmt der Platz dahinter
+                    Layout.maximumWidth: Math.ceil(contentWidth)
+                    gap: 2
 
                     Repeater {
                         model: root.mainTabs
@@ -489,58 +491,18 @@ Kirigami.ApplicationWindow {
                 anchors.rightMargin: root.sideMargin
                 spacing: Kirigami.Units.smallSpacing
 
-                // Unterreiter: Passen sie nicht alle, lässt sich die Reihe schieben (Rad, Finger); der offene ist immer zu sehen.
-                Flickable {
-                    id: tabStrip
+                TabStrip {
+                    gap: Kirigami.Units.smallSpacing
 
-                    readonly property real hidden: Math.max(0, contentWidth - width)
+                    Repeater {
+                        model: head.tabs
 
-                    function reveal(item) {
-                        if (item.x < contentX + Kirigami.Units.gridUnit) {
-                            contentX = Math.max(0, item.x - Kirigami.Units.gridUnit)
-                        } else if (item.x + item.width > contentX + width - Kirigami.Units.gridUnit) {
-                            contentX = Math.max(0, Math.min(hidden, item.x + item.width - width + Kirigami.Units.gridUnit))
-                        }
-                    }
+                        delegate: SubTab {
+                            required property var modelData
 
-                    Layout.fillWidth: true
-                    implicitHeight: tabRow.implicitHeight
-                    contentWidth: tabRow.implicitWidth
-                    contentHeight: height
-                    clip: hidden > 0
-                    interactive: hidden > 0
-                    boundsBehavior: Flickable.StopAtBounds
-                    flickableDirection: Flickable.HorizontalFlick
-                    onHiddenChanged: contentX = Math.min(contentX, hidden)
-
-                    Row {
-                        id: tabRow
-
-                        spacing: Kirigami.Units.smallSpacing
-
-                        Repeater {
-                            model: head.tabs
-
-                            delegate: SubTab {
-                                required property var modelData
-
-                                text: modelData.text
-                                current: root.subTab === modelData.id
-                                onClicked: root.show(root.mainTab, modelData.id)
-                                onCurrentChanged: {
-                                    if (current) {
-                                        tabStrip.reveal(this)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    WheelHandler {
-                        enabled: tabStrip.hidden > 0
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        onWheel: event => {
-                            const by = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
-                            tabStrip.contentX = Math.max(0, Math.min(tabStrip.hidden, tabStrip.contentX - by / 2))
+                            text: modelData.text
+                            current: root.subTab === modelData.id
+                            onClicked: root.show(root.mainTab, modelData.id)
                         }
                     }
                 }
@@ -810,6 +772,55 @@ Kirigami.ApplicationWindow {
     // Von der Übersicht aus zu einer Seite springen: "wallpaper", "layout", "theme" oder "profile".
     function go(name) {
         show("aussehen", name)
+    }
+
+    // Eine Reihe von Reitern. Passen sie nicht alle, lässt sie sich schieben (Rad, Finger); der offene ist immer zu sehen.
+    component TabStrip: Flickable {
+        id: strip
+
+        property alias gap: tabRow.spacing
+        default property alias tabs: tabRow.data
+        readonly property real hidden: Math.max(0, Math.ceil(contentWidth) - Math.ceil(width))
+        readonly property Item open: Array.from(tabRow.children).find(c => c.current === true) ?? null
+
+        function reveal() {
+            if (!open) {
+                return
+            }
+            const edge = Kirigami.Units.gridUnit
+            if (open.x < contentX + edge) {
+                contentX = Math.max(0, open.x - edge)
+            } else if (open.x + open.width > contentX + width - edge) {
+                contentX = Math.max(0, Math.min(hidden, open.x + open.width - width + edge))
+            }
+        }
+
+        Layout.fillWidth: true
+        implicitWidth: Math.ceil(tabRow.implicitWidth)
+        implicitHeight: tabRow.implicitHeight
+        contentWidth: tabRow.implicitWidth
+        contentHeight: height
+        clip: hidden > 0
+        interactive: hidden > 0
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.HorizontalFlick
+        onOpenChanged: Qt.callLater(reveal)
+        onHiddenChanged: {
+            contentX = Math.min(contentX, hidden)
+            Qt.callLater(reveal)
+        }
+
+        Row {
+            id: tabRow
+        }
+        WheelHandler {
+            enabled: strip.hidden > 0
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                const by = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
+                strip.contentX = Math.max(0, Math.min(strip.hidden, strip.contentX - by / 2))
+            }
+        }
     }
 
     // Ein Hauptreiter: abgerundetes Feld; der gewählte liegt auf einer ruhigen Fläche.

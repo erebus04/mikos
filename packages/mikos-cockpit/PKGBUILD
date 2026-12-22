@@ -30,7 +30,8 @@ optdepends=(
   'archlinux-wallpaper: dunkle Wallpaper, die zum Theme passen'
   'qt6-imageformats: Bilder im Format WebP'
 )
-makedepends=('git' 'rust')
+# ttf-dejavu: nur für den Selbsttest – ohne Schriftart misst Qt Ersatzkästchen, und der Kopf passte nirgends
+makedepends=('git' 'rust' 'ttf-dejavu')
 # !lto: Der C++-Teil (von cxx-qt erzeugt) und der Rust-Teil werden gemeinsam gelinkt; mit den
 # LTO-Vorgaben aus makepkg.conf passt das nicht zusammen.
 options=('!debug' '!lto')

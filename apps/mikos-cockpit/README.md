@@ -11,13 +11,15 @@ heißen `mikos-cockpit`. Geschrieben in Rust, die Oberfläche mit Kirigami (QML)
 | Reiter | Unterseiten | Inhalt |
 |---|---|---|
 | **Start** | – | Überblick in acht Kacheln (System, Zustand, Updates, Firmware, Snapshots, Sicherung, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Liste „Einrichten“ |
-| **Aussehen** | Mein Desktop, Wallpaper, Layout, Theme, Profile | Vorschau des Desktops und Vergleich mit den MikOS-Vorgaben; Wallpaper je Bildschirm, Sperrbildschirm, Diashow, Hintergrund des Anmeldebildschirms (Plasma Login Manager); Leisten-Layouts; hell/dunkel, Akzentfarbe, eigene Themes; der ganze Desktop als Profil |
+| **Aussehen** | Mein Desktop, Wallpaper, Layout, Theme, Profile, Vela | Vorschau des Desktops und Vergleich mit den MikOS-Vorgaben; Wallpaper je Bildschirm, Sperrbildschirm, Diashow, Hintergrund des Anmeldebildschirms (Plasma Login Manager); Leisten-Layouts; hell/dunkel, Akzentfarbe, eigene Themes; der ganze Desktop als Profil; die zweite Desktop-Umgebung Vela installieren und entfernen, mit Prüfung der Voraussetzungen |
 | **Software** | Entdecken, Installiert, AppImages | Apps von Arch Linux, MikOS und Flathub suchen, installieren, entfernen; AppImages aufnehmen, mit Quelle für Updates |
-| **Fundstücke** | – | Projekte, die noch nicht fertig sind (seit 0.45.0): nach Kategorien, mit Suche und Sammlungen; „Aufnehmen“ übergibt ein Projekt mit AppImage an Software › AppImages. Die Liste steht in [`core/data/fundstuecke.txt`](core/data/fundstuecke.txt), der Ablauf „Fundstücke prüfen“ sieht montags nach, ob die Releases noch stimmen |
+| **Fundstücke** | – | Projekte, die noch nicht fertig sind (seit 0.45.0): nach Kategorien, mit Suche und Sammlungen; „Aufnehmen“ übergibt ein Projekt mit AppImage an Software › AppImages. Die Liste steht in [`core/data/fundstuecke.txt`](core/data/fundstuecke.txt), der Ablauf „Fundstücke prüfen“ sieht jeden Tag nach, ob die Releases noch stimmen und welches das neueste ist – die Seite zeigt Fassung, Tag und was seit dem letzten Besuch neu ist |
 | **System** | Zustand, Kernel & Start, Hardware, Updates, Paketquellen, Snapshots, Aufräumen | Zustand von Platten, Dateisystem, Platz und Diensten, Stand der Sicherung; Kernel und Bootmenü (Wartezeit, Snapshots im Menü, Neustart ins UEFI); Treiber, Energie und Akku, Ruhezustand; Updates für Pakete, Flatpak und Firmware – mit Update-Ampel (hat der Stand der Paketquellen die Start-Probe bestanden?), „Was ist neu“ (was ein Update bringt, Meldungen von Arch Linux, Verlauf mit dem Snapshot davor) und den Nacharbeiten danach (Neustart, Dienste, abgelegte Einstellungsdateien); zusätzliche Paketquellen; Snapshots ansehen, anlegen, zurückgehen; verwaiste Pakete und Zwischenspeicher |
 | **Drucker** | – | Druckdienst, eingerichtete und gefundene Drucker; Einrichten ohne Treiber, Testseite |
-| **Vela** | – | die zweite Desktop-Umgebung Vela installieren und entfernen, mit Prüfung der Voraussetzungen |
-| **Info** | – | Fassung, Lizenz, Bericht für die Fehlersuche |
+| **Info** (über das Logo) | – | Fassung, Tastenkürzel, Lizenz, Bericht für die Fehlersuche |
+
+**Strg+K** öffnet die Suche über alle Seiten; sie springt zum passenden Abschnitt. Die Ziele stehen in
+[`core/data/suche.txt`](core/data/suche.txt).
 
 Dazu der **Update-Hinweis**: ein Icon in der Taskleiste, das nach Updates sucht (Pakete, Flatpak,
 AppImages) und die App bei System › Updates öffnet.
@@ -101,8 +103,8 @@ bauen“). Geprüft wird in drei Stufen:
 
 | Wo | Was |
 |---|---|
-| Ablauf „Prüfen“ in diesem Repo, bei jeder Änderung | Tests und clippy der Logik (`core/`), Schreibweise aller QML-Seiten |
-| Paketbau, `check()` in [`packages/mikos-cockpit/PKGBUILD`](../../packages/mikos-cockpit/PKGBUILD) | Selbsttest der Oberfläche: Das Programm startet ohne Bildschirm, öffnet jede Seite, schneidet ein Bild zu, wendet Theme, Layout und Profil an. Statt der Werkzeuge von Plasma und statt `pkexec` stehen Attrappen im Pfad, die mitschreiben, womit sie aufgerufen werden. Dazu eine Zeitgrenze für das Einlesen der Seiten |
+| Ablauf „Prüfen“ in diesem Repo, bei jeder Änderung | Tests und clippy der Logik (`core/`), Schreibweise aller QML-Seiten; auf Zweigen und bei Pull Requests auch das ganze Paket samt Selbsttest, dazu Bilder aller Seiten |
+| Paketbau, Skripte in [`packages/mikos-cockpit/pruefung/`](../../packages/mikos-cockpit/pruefung) | Selbsttest der Oberfläche: Das Programm startet ohne Bildschirm, öffnet jede Seite, schneidet ein Bild zu, wendet Theme, Layout und Profil an, sucht, nimmt ein Fundstück auf und misst, ob der Kopf in jede Fensterbreite passt. Statt der Werkzeuge von Plasma und statt `pkexec` stehen Attrappen im Pfad, die mitschreiben, womit sie aufgerufen werden. Dazu eine Zeitgrenze für das Einlesen der Seiten |
 | Paketbau, „Vorstufe prüfen“ | das fertige Paket in einem frischen Arch-Container: installieren, starten, die Werkzeuge mit Verwalterrechten wirklich ausführen |
 
 Von Hand, auf einem Rechner mit Rust (ab 1.89), Qt 6 und Kirigami
