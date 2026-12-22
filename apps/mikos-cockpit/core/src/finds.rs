@@ -350,6 +350,8 @@ mod tests {
         assert!(load_state(&mut Netz(6, 0), &dir).is_none());
         assert!(saved_state(&dir, now).1);
         assert_eq!(load_state(&mut Netz(0, 0), &dir).unwrap().len(), 2);
+        // „jetzt“ erst nach dem Schreiben nehmen, sonst kann die Datei jünger sein als „jetzt“
+        let now = std::time::SystemTime::now();
         let (releases, stale) = saved_state(&dir, now);
         assert!(releases.len() == 2 && !stale);
         assert!(saved_state(&dir, now + std::time::Duration::from_secs(25 * 3600)).1, "nach einem Tag neu laden");
