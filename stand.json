@@ -1,0 +1,121 @@
+{
+ "format": 1,
+ "releases": {
+  "https://github.com/davidfig/satchel-mail": {
+   "datum": "2026-12-15",
+   "fassung": "v0.1.31",
+   "zeit": 1797360176
+  },
+  "https://github.com/flectar/mail": {
+   "datum": "2026-12-03",
+   "fassung": "v0.1.0-beta.1",
+   "zeit": 1796337486
+  },
+  "https://github.com/hkdb/aerion": {
+   "datum": "2026-12-17",
+   "fassung": "v0.3.7",
+   "zeit": 1797544652
+  },
+  "https://github.com/storytold/anicraft": {
+   "datum": "2026-11-28",
+   "fassung": "v0.3.0",
+   "zeit": 1795856166
+  },
+  "https://github.com/storytold/artcraft": {
+   "datum": "2026-11-07",
+   "fassung": "artcraft-v0.41.1",
+   "zeit": 1794019782
+  },
+  "https://github.com/storytold/cadcraft": {
+   "datum": "2026-12-17",
+   "fassung": "v0.22.1",
+   "zeit": 1797494723
+  },
+  "https://github.com/storytold/deckcraft": {
+   "datum": "2026-11-28",
+   "fassung": "v0.20.0",
+   "zeit": 1795899359
+  },
+  "https://github.com/storytold/designcraft": {
+   "datum": "2026-12-20",
+   "fassung": "v0.23.0",
+   "zeit": 1797732371
+  },
+  "https://github.com/storytold/effectcraft": {
+   "datum": "2026-12-20",
+   "fassung": "v0.27.0",
+   "zeit": 1797776253
+  },
+  "https://github.com/storytold/figcraft": {
+   "datum": "2026-12-16",
+   "fassung": "v0.21.0",
+   "zeit": 1797427098
+  },
+  "https://github.com/storytold/filmcraft": {
+   "datum": "2026-12-07",
+   "fassung": "v0.21.1",
+   "zeit": 1796620332
+  },
+  "https://github.com/storytold/gridcraft": {
+   "datum": "2026-11-29",
+   "fassung": "v0.20.0",
+   "zeit": 1795926235
+  },
+  "https://github.com/storytold/lightcraft": {
+   "datum": "2026-12-13",
+   "fassung": "v0.23.0",
+   "zeit": 1797202694
+  },
+  "https://github.com/storytold/materialcraft": {
+   "datum": "2026-12-07",
+   "fassung": "v0.5.0",
+   "zeit": 1796645553
+  },
+  "https://github.com/storytold/pdfcraft": {
+   "datum": "2026-12-02",
+   "fassung": "v0.23.2",
+   "zeit": 1796209784
+  },
+  "https://github.com/storytold/photocraft": {
+   "datum": "2026-12-10",
+   "fassung": "v0.24.6",
+   "zeit": 1796942007
+  },
+  "https://github.com/storytold/soundcraft": {
+   "datum": "2026-11-29",
+   "fassung": "v0.21.0",
+   "zeit": 1795937949
+  },
+  "https://github.com/storytold/texturecraft": {
+   "datum": "2026-12-18",
+   "fassung": "v0.7.4",
+   "zeit": 1797553693
+  },
+  "https://github.com/storytold/vectorcraft": {
+   "datum": "2026-12-21",
+   "fassung": "v0.27.0",
+   "zeit": 1797858878
+  },
+  "https://github.com/storytold/wordcraft": {
+   "datum": "2026-12-09",
+   "fassung": "v0.21.0",
+   "zeit": 1796827063
+  },
+  "https://github.com/tangency-labs/fieldcraft": {
+   "datum": "2026-12-16",
+   "fassung": "v0.11.0",
+   "zeit": 1797437810
+  },
+  "https://github.com/tangency-labs/pcbcraft": {
+   "datum": "2026-12-18",
+   "fassung": "v0.3.0",
+   "zeit": 1797558153
+  },
+  "https://github.com/tangency-labs/solidcraft": {
+   "datum": "2026-12-22",
+   "fassung": "v0.69.1",
+   "zeit": 1797902432
+  }
+ },
+ "zeit": 1797927086
+}
