@@ -136,7 +136,7 @@ Kirigami.Dialog {
             model: dialog.file.rights ?? []
 
             delegate: RowLayout {
-                id: right
+                id: rightRow
 
                 required property var modelData
 
@@ -149,12 +149,12 @@ Kirigami.Dialog {
                     implicitWidth: Kirigami.Units.smallSpacing * 2
                     implicitHeight: implicitWidth
                     radius: width / 2
-                    color: dialog.tone(right.modelData.level)
+                    color: dialog.tone(rightRow.modelData.level)
                 }
                 BodyText {
                     textFormat: Text.PlainText
-                    color: right.modelData.level === "ok" ? Kirigami.Theme.textColor : dialog.tone(right.modelData.level)
-                    text: right.modelData.text
+                    color: rightRow.modelData.level === "ok" ? Kirigami.Theme.textColor : dialog.tone(rightRow.modelData.level)
+                    text: rightRow.modelData.text
                 }
             }
         }
