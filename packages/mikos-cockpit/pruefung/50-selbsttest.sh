@@ -73,6 +73,7 @@
     && grep -qxF 'Selbsttest Suche, Sprung: Abschnitt gefunden' "$out" \
     || { grep 'Selbsttest Suche' "$out"; echo "mikos-cockpit: Die Suche (Strg+K) findet nicht, was sie soll." >&2; return 1; }
   # Kopf mit Reitern: Nichts darf über den Rand ragen – vom kleinsten Fenster bis zum Ultrawide (hier samt „Installieren“)
+  grep 'Selbsttest Breiten' "$out" | cut -c1-1500
   grep -q '^Selbsttest Breiten: der Kopf passt bei 612, ' "$out" \
     || { grep 'Selbsttest Breiten' "$out"; echo "mikos-cockpit: Der Kopf des Fensters passt nicht in jede Breite." >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im

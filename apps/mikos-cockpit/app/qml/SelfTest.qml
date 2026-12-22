@@ -48,13 +48,28 @@ Timer {
     property int measureAt: -1
     property bool measured: false
     property var tooWide: []
+    // Gemessen wird erst, wenn das Fenster nach der Änderung wirklich zweimal gezeichnet hat – vorher haben die Zeilen
+    // ihre neue Breite noch nicht verteilt.
+    property int frames: 0
+    property int frameTicks: 0
+    readonly property Connections drawn: Connections {
+        target: selfTest.root
+
+        function onFrameSwapped() {
+            selfTest.frames++
+        }
+    }
 
     function measure() {
+        if (measureAt >= 0 && frames < 2 && ++frameTicks < 40) {
+            root.requestUpdate()
+            return
+        }
         if (measureAt >= 0) {
             const w = widths[Math.floor(measureAt / wideRoutes.length)]
             const over = root.headOverflow()
             if (over > 0) {
-                tooWide = tooWide.concat([w + " (Fenster " + root.width + "), " + wideRoutes[measureAt % wideRoutes.length].join("/") + ": " + over + " zu breit"])
+                tooWide = tooWide.concat([w + " (Fenster " + root.width + "), " + wideRoutes[measureAt % wideRoutes.length].join("/") + ": " + over + " zu breit (" + frames + " Bilder; " + root.headState() + ")"])
             }
         }
         measureAt++
@@ -65,10 +80,13 @@ Timer {
             advance()
             return
         }
-        interval = 120
+        interval = 60
         root.width = widths[Math.floor(measureAt / wideRoutes.length)]
         const route = wideRoutes[measureAt % wideRoutes.length]
         root.show(route[0], route[1])
+        frames = 0
+        frameTicks = 0
+        root.requestUpdate()
     }
     // „Installieren“ gibt es nur im Live-System; der Selbsttest des Paketbaus stellt eines nach
     readonly property bool withInstaller: root.installer.available

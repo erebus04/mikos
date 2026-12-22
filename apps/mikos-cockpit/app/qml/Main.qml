@@ -290,6 +290,11 @@ Kirigami.ApplicationWindow {
     }
     readonly property real iconPillWidth: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing * 6
 
+    function headState() {
+        return "Stufe " + head.stage + ", Platz " + Math.round(head.space) + ", gebraucht " + Math.round(head.navNeeds(head.stage))
+               + ", Teile " + Array.from(navRow.children).filter(c => c.visible).map(c => Math.round(c.x) + "+" + Math.round(c.width)).join(" ")
+    }
+
     // Für den Selbsttest: Um wie viele Pixel ragt der Inhalt der beiden Zeilen über den Rand (0: passt)?
     function headOverflow() {
         const used = row => {
