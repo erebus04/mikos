@@ -90,7 +90,9 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 „Live-System“ statt „4 Hinweise“; gezählt werden dort nur Befunde von Platten und Dateisystemen (`Places::live`, erkannt an den
 Ordnern von archiso, nicht an `/run/archiso` allein – den haben auch die Beispieldaten). Die Leiste kommt jetzt auch im
 Live-System aus dem Global Theme (`home/liveuser/.config/kdeglobals`); vorher legte Plasma seine eigene an, mit einem angehefteten
-Discover als Fragezeichen. Die ISO-Probe prüft beides (`leiste`, `urteil`). Wirkt ab dem nächsten ISO.
+Discover als Fragezeichen. Die ISO-Probe prüft beides (`leiste`, `urteil`). Wirkt ab dem nächsten ISO. *Veröffentlicht* am 22.12. als
+`mikos-cockpit 0.46.2.r191-1` (Paketbau 51057819581). Die Anzeige ist mit Bildern geprüft (51055368670); die Leiste und die beiden
+neuen Punkte der ISO-Probe laufen erst beim nächsten ISO-Bau zum ersten Mal.
 
 **0.46.1 (22.12.) – FreeCAD und Orca Slicer nur noch auf Wunsch** (Mike: „nicht mehr automatisch installieren“): aus
 `mikos-desktop` und `mikos-apply` heraus, im Installer jetzt anwählbar statt „schon dabei“ (`installer::INCLUDED`), weiter in der
