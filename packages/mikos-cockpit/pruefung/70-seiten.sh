@@ -57,7 +57,7 @@
   grep -qxF "Selbsttest Neuigkeiten: ungelesen $version_app; das Update bringt 99.0.0 (2 Punkte); Arch Linux: Probe: manual intervention & more <https://archlinux.org/news/probe-meldung/>; Verlauf: 1 (Update, 3 aktualisiert, 3 genannt)" "$out" \
     && grep -qxF 'Selbsttest Neuigkeiten gelesen: noch ungelesen 0' "$out" \
     && grep -qF -- '-- https://archlinux.org/feeds/news/' "$calls" \
-    && [[ $(grep -c '^curl ' "$calls") == 3 ]] \
+    && [[ $(grep '^curl ' "$calls" | grep -vc 'api\.github\.com\|fundstuecke-stand') == 3 ]] \
     && [[ $(cat "$srcdir/home/.local/share/mikos-cockpit/neuigkeiten-gelesen") == "$version_app" ]] \
     || { grep 'Selbsttest Neuigkeiten' "$out"; grep '^curl ' "$calls"; echo "mikos-cockpit: „Was ist neu“ im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
   # Update-Ampel: Gelb mit den drei Zeilen dazu (neuer als geprüft, eines wie geprüft, eines außerhalb der Probe)
@@ -91,4 +91,7 @@
     || { grep 'Selbsttest Installieren' "$out"; grep '^sudo ' "$calls"; cat "$sysdemo/antworten-gesehen.txt" 2> /dev/null; ls "$srcdir/run";
          echo "mikos-cockpit: Die Seite „Installieren“ im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
   # (66 seit 0.40: dazu kam der Abruf der Update-Ampel; 67 seit 0.44: Die Platten liest die Seite über sudo)
-  [[ $(wc -l < "$calls") == 67 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($(wc -l < "$calls") statt 67)." >&2; return 1; }
+  # Seit 0.46 fragen die Fundstücke nach (Stand der Releases, „Aufnehmen“ bei GitHub) – geprüft in 50-selbsttest.sh, hier nicht gezählt.
+  local gezaehlt
+  gezaehlt=$(grep -vc '^curl .*\(api\.github\.com\|fundstuecke-stand\)' "$calls")
+  [[ $gezaehlt == 67 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($gezaehlt statt 67)." >&2; return 1; }

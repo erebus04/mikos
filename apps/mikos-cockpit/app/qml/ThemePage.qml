@@ -373,7 +373,7 @@ Kirigami.ScrollablePage {
                                 color: swatch.modelData.color
                                 border.width: swatch.isCurrent ? 3 : 1
                                 border.color: swatch.isCurrent ? Kirigami.Theme.textColor
-                                    : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.3)
+                                    : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.3))
                             }
                         }
                     }
@@ -564,7 +564,7 @@ Kirigami.ScrollablePage {
                                     color: Kirigami.Theme.alternateBackgroundColor
                                     border.width: card.isSelected ? 3 : 1
                                     border.color: card.isSelected ? Kirigami.Theme.highlightColor
-                                        : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
+                                        : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.25))
                                     clip: true
 
                                     Image {

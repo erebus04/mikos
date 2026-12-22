@@ -1,11 +1,23 @@
 //! Fundstücke (Reiter „Fundstücke“, seit 0.45.0): Projekte, die noch nicht fertig sind – zum Ansehen und
-//! Ausprobieren. Die Liste steht in `data/fundstuecke.txt` und kommt mit dem Programm; beim Öffnen der Seite
-//! geht nichts ins Netz. Installiert wird nur über die bestehenden Wege: Einträge mit AppImage übergibt die
+//! Ausprobieren. Die Liste steht in `data/fundstuecke.txt` und kommt mit dem Programm. Dazu lädt die Seite
+//! höchstens einmal am Tag eine kleine Datei aus dem Repo von MikOS ([`STATE_URL`]): das neueste Release je
+//! Projekt mit Datum, wie es der Ablauf „Fundstücke prüfen“ gefunden hat (seit 0.46). Die Projekte selbst werden
+//! nicht gefragt, und ohne Netz fehlt nur das Datum. Installiert wird nur über die bestehenden Wege: Einträge mit AppImage übergibt die
 //! Seite an Software › AppImages (dort Nachschlagen, Prüfsumme, Updates), alles andere öffnet die Webseite.
 
-use serde::Serialize;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
 
 use crate::appimage;
+use crate::run::Runner;
+
+/// Die neuesten Releases, geschrieben vom Ablauf „Fundstücke prüfen“ (Zweig `fundstuecke-stand` im Repo `mikos`).
+pub const STATE_URL: &str = "https://raw.githubusercontent.com/erebus04/mikos/fundstuecke-stand/stand.json";
+/// So lange gilt die geladene Datei (Sekunden).
+const STATE_MAX_AGE: u64 = 24 * 60 * 60;
+const STATE_MAX_BYTES: &str = "262144";
 
 /// Die Liste, `Kategorie | Name | Sammlung | Webseite | Quelltext | AppImage | Stand | Lizenz | Beschreibung`.
 pub const LIST: &str = include_str!("../data/fundstuecke.txt");
@@ -36,6 +48,11 @@ pub struct Find {
     pub text: String,
     pub collection: bool,
     pub members: Vec<Find>,
+    /// das neueste Release: Fassung und Tag (TT.MM.JJJJ); leer: nicht bekannt
+    pub release: String,
+    pub release_date: String,
+    /// seit dem letzten Besuch der Seite: `neu` (Eintrag), `fassung` (neues Release) oder leer
+    pub fresh: String,
 }
 
 /// Alles für die Seite.
@@ -110,7 +127,7 @@ pub fn parse(text: &str) -> Result<Finds, String> {
             license: license.into(),
             text: text.into(),
             collection: head,
-            members: Vec::new(),
+            ..Find::default()
         };
         if head {
             if !group.is_empty() {
@@ -155,9 +172,194 @@ pub fn load() -> Finds {
     parse(LIST).unwrap_or_default()
 }
 
+// ------------------------------------------------------------------- neueste Releases und letzter Besuch
+
+/// Ein Release aus der Datei des Ablaufs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Release {
+    pub version: String,
+    /// TT.MM.JJJJ
+    pub date: String,
+    /// Sekunden seit 1970
+    pub when: u64,
+}
+
+/// Zum Quelltext eines Eintrags (`https://github.com/a/b`, kleingeschrieben) sein neuestes Release.
+pub type Releases = BTreeMap<String, Release>;
+
+#[derive(Deserialize)]
+struct RawState {
+    format: u64,
+    #[serde(default)]
+    releases: BTreeMap<String, RawRelease>,
+}
+
+#[derive(Deserialize)]
+struct RawRelease {
+    #[serde(default)]
+    fassung: String,
+    #[serde(default)]
+    datum: String,
+    #[serde(default)]
+    zeit: u64,
+}
+
+fn iso_date(date: &str) -> Option<String> {
+    let ok = date.len() == 10 && date.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() });
+    ok.then(|| format!("{}.{}.{}", &date[8..10], &date[5..7], &date[..4]))
+}
+
+/// Liest die Datei des Ablaufs. Was nicht passt, fällt weg; `None`: gar nicht lesbar.
+pub fn parse_state(text: &str) -> Option<Releases> {
+    let raw: RawState = serde_json::from_str(text).ok()?;
+    if raw.format != 1 {
+        return None;
+    }
+    Some(
+        raw.releases
+            .into_iter()
+            .filter_map(|(source, r)| {
+                let version: String = r.fassung.chars().filter(|c| !c.is_control()).take(40).collect();
+                (https(&source) && !version.is_empty()).then_some(())?;
+                Some((source.to_lowercase(), Release { version, date: iso_date(&r.datum)?, when: r.zeit }))
+            })
+            .collect(),
+    )
+}
+
+/// Die zuletzt geladene Datei liegt im Zwischenspeicher der App.
+pub fn state_file(cache: &Path) -> PathBuf {
+    cache.join("fundstuecke-stand.json")
+}
+
+/// Die gespeicherte Datei und ob sie neu geladen werden sollte (fehlt, unlesbar oder älter als ein Tag).
+pub fn saved_state(cache: &Path, now: std::time::SystemTime) -> (Releases, bool) {
+    let file = state_file(cache);
+    let Some(releases) = std::fs::read_to_string(&file).ok().and_then(|t| parse_state(&t)) else { return (Releases::new(), true) };
+    let age = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|m| now.duration_since(m).ok());
+    (releases, age.is_none_or(|a| a.as_secs() > STATE_MAX_AGE))
+}
+
+/// Lädt die Datei und legt sie ab. `None`: kein Netz oder nicht lesbar – dann gilt, was schon da war.
+pub fn load_state(runner: &mut dyn Runner, cache: &Path) -> Option<Releases> {
+    let text = crate::news::fetch_text(runner, STATE_URL, STATE_MAX_BYTES).ok()?;
+    let releases = parse_state(&text)?;
+    if std::fs::create_dir_all(cache).is_ok() {
+        let _ = crate::store::write_atomic(&state_file(cache), text.as_bytes());
+    }
+    Some(releases)
+}
+
+/// Der letzte Besuch der Seite: wann, und welche Einträge es da gab.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Visit {
+    pub besucht: u64,
+    pub namen: Vec<String>,
+}
+
+fn visit_file(app_data: &Path) -> PathBuf {
+    app_data.join("fundstuecke-besuch.json")
+}
+
+/// `None`: noch nie besucht – dann gilt nichts als neu.
+pub fn last_visit(app_data: &Path) -> Option<Visit> {
+    serde_json::from_str(&std::fs::read_to_string(visit_file(app_data)).ok()?).ok()
+}
+
+/// Hält fest, dass die Seite jetzt mit diesen Einträgen besucht ist.
+pub fn mark_visit(app_data: &Path, finds: &Finds, now: u64) {
+    let namen = finds.items.iter().flat_map(|f| std::iter::once(f).chain(&f.members)).map(|f| f.name.clone()).collect();
+    if let Ok(text) = serde_json::to_string(&Visit { besucht: now, namen }) {
+        if std::fs::create_dir_all(app_data).is_ok() {
+            let _ = crate::store::write_atomic(&visit_file(app_data), text.as_bytes());
+        }
+    }
+}
+
+/// Trägt Releases ein und merkt an, was seit dem letzten Besuch dazugekommen ist.
+pub fn annotate(finds: &mut Finds, releases: &Releases, visit: Option<&Visit>) {
+    let mark = |f: &mut Find| {
+        let release = releases.get(&f.source.trim_end_matches('/').to_lowercase());
+        if let Some(r) = release {
+            f.release = r.version.clone();
+            f.release_date = r.date.clone();
+        }
+        f.fresh = match visit {
+            Some(v) if !v.namen.contains(&f.name) => "neu".into(),
+            Some(v) if release.is_some_and(|r| r.when > v.besucht) => "fassung".into(),
+            _ => String::new(),
+        };
+    };
+    for f in &mut finds.items {
+        mark(f);
+        f.members.iter_mut().for_each(mark);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::run::Output;
+
+    const STATE: &str = r#"{"format":1,"zeit":1797900000,"releases":{
+        "https://github.com/A/Post":{"fassung":"v1.2","datum":"2026-12-20","zeit":1797700000},
+        "https://codeberg.org/k/blatt":{"fassung":"0.3","datum":"2026-12-01","zeit":1796100000},
+        "https://github.com/x/kaputt":{"fassung":"v1","datum":"gestern","zeit":5},
+        "http://github.com/x/offen":{"fassung":"v1","datum":"2026-12-01","zeit":5}}}"#;
+
+    #[test]
+    fn releases_und_letzter_besuch() {
+        let releases = parse_state(STATE).unwrap();
+        assert_eq!(releases.len(), 2, "unlesbares Datum und http fallen weg");
+        assert!(parse_state(r#"{"format":2}"#).is_none() && parse_state("404: Not Found").is_none());
+        let list = "@geprueft 2026-12-21\n\
+            Internet | Post | | https://post.example | https://github.com/a/post | ja | Alpha | MIT | Mail\n\
+            Sammlung | Kiste | | https://kiste.example | | nein | früh | | Vieles\n\
+            Büro | Blatt | Kiste | https://kiste.example | https://codeberg.org/k/blatt | ja | Beta | GPL-3.0 | Tabellen\n\
+            KI | Bild | Kiste | https://kiste.example | | nein | in Entwicklung | | Bilder\n";
+        let mut finds = parse(list).unwrap();
+        // erster Besuch: Fassung und Tag stehen da, neu ist nichts
+        annotate(&mut finds, &releases, None);
+        assert_eq!((finds.items[0].release.as_str(), finds.items[0].release_date.as_str()), ("v1.2", "20.12.2026"));
+        assert_eq!(finds.items[1].members[0].release_date, "01.12.2026");
+        assert!(finds.items.iter().flat_map(|f| std::iter::once(f).chain(&f.members)).all(|f| f.fresh.is_empty()));
+        // besucht am 10.12., ohne „Bild“: Post hat seitdem ein Release, Bild ist neu, Blatt nicht
+        let visit = Visit { besucht: 1_796_900_000, namen: vec!["Post".into(), "Kiste".into(), "Blatt".into()] };
+        annotate(&mut finds, &releases, Some(&visit));
+        assert_eq!(finds.items[0].fresh, "fassung");
+        assert_eq!(finds.items[1].fresh, "");
+        assert_eq!((finds.items[1].members[0].fresh.as_str(), finds.items[1].members[1].fresh.as_str()), ("", "neu"));
+    }
+
+    struct Netz(i32, u32);
+    impl Runner for Netz {
+        fn run(&mut self, program: &str, args: &[String]) -> Result<Output, String> {
+            assert_eq!((program, args.last().map(String::as_str)), ("curl", Some(STATE_URL)));
+            self.1 += 1;
+            Ok(Output { code: self.0, text: if self.0 == 0 { STATE.into() } else { "curl: (6) kein Netz".into() } })
+        }
+    }
+
+    #[test]
+    fn stand_wird_hoechstens_taeglich_geladen() {
+        let dir = std::env::temp_dir().join(format!("mikos-finds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let now = std::time::SystemTime::now();
+        assert_eq!(saved_state(&dir, now), (Releases::new(), true));
+        // ohne Netz bleibt alles, wie es war
+        assert!(load_state(&mut Netz(6, 0), &dir).is_none());
+        assert!(saved_state(&dir, now).1);
+        assert_eq!(load_state(&mut Netz(0, 0), &dir).unwrap().len(), 2);
+        let (releases, stale) = saved_state(&dir, now);
+        assert!(releases.len() == 2 && !stale);
+        assert!(saved_state(&dir, now + std::time::Duration::from_secs(25 * 3600)).1, "nach einem Tag neu laden");
+        // der Besuch wird gemerkt und wieder gelesen
+        assert_eq!(last_visit(&dir), None);
+        mark_visit(&dir, &load(), 7);
+        let visit = last_visit(&dir).unwrap();
+        assert!(visit.besucht == 7 && visit.namen.iter().any(|n| n == "ArtCraft") && visit.namen.iter().any(|n| n == "PhotoCraft"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn mitgelieferte_liste() {

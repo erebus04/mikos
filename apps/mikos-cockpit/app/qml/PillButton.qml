@@ -29,7 +29,8 @@ QQC2.Button {
     bottomPadding: topPadding
     implicitWidth: Math.max(implicitContentWidth + leftPadding + rightPadding, implicitHeight)
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
-    opacity: enabled ? 1 : 0.45
+    // gesperrt: zurückgenommen, aber noch zu lesen (bis 0.45 0,45 – Kontrast nur rund 2 : 1)
+    opacity: enabled ? 1 : 0.62
     Accessible.name: text
 
     background: Rectangle {
@@ -42,10 +43,10 @@ QQC2.Button {
                      : control.hovered ? Qt.lighter(Kirigami.Theme.highlightColor, 1.08) : Kirigami.Theme.highlightColor
             }
             if (control.flat) {
-                return control.down ? Kirigami.ColorUtils.linearInterpolation(base, text, 0.16)
-                     : control.hovered ? Kirigami.ColorUtils.linearInterpolation(base, text, 0.10) : "transparent"
+                return control.down ? Qt.tint(base, Qt.alpha(text, 0.16))
+                     : control.hovered ? Qt.tint(base, Qt.alpha(text, 0.10)) : "transparent"
             }
-            return Kirigami.ColorUtils.linearInterpolation(base, text, control.down ? 0.24 : control.hovered ? 0.18 : 0.12)
+            return Qt.tint(base, Qt.alpha(text, control.down ? 0.24 : control.hovered ? 0.18 : 0.12))
         }
         border.width: control.visualFocus ? 2 : 0
         border.color: Kirigami.Theme.focusColor

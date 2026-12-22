@@ -24,7 +24,7 @@ Internet | satchel.email | | https://satchel.email | https://github.com/davidfig
 3D-Druck und CAD | PCBCraft | | https://github.com/tangency-labs/pcbcraft | https://github.com/tangency-labs/pcbcraft | ja | früh | Apache-2.0 | Leiterplatten entwerfen nach dem Vorbild von KiCad, von Tangency Labs
 
 # --- ArtCraft: Kreativ- und Büro-Apps in Rust ---
-Sammlung | ArtCraft | | https://getartcraft.com/apps | https://github.com/storytold | nein | Alpha | MIT oder Apache-2.0 | 17 freie Programme in Rust für Bild, Vektor, Video, Ton, Seitenlayout, Büro und CAD – jedes einzeln aufnehmbar
+Sammlung | ArtCraft | | https://getartcraft.com/apps | https://github.com/storytold | nein | Alpha | MIT oder Apache-2.0 | Freie Programme in Rust für Bild, Vektor, Video, Ton, Seitenlayout, Büro und CAD – jedes für sich
 Bild und Foto | PhotoCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/photocraft | ja | Alpha | Apache-2.0 | Bildbearbeitung mit Ebenen
 Bild und Foto | VectorCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/vectorcraft | ja | in Entwicklung | Apache-2.0 | Vektorgrafiken zeichnen
 Video und Ton | FilmCraft | ArtCraft | https://getartcraft.com/apps | https://github.com/storytold/filmcraft | ja | in Entwicklung | Apache-2.0 | Videoschnitt

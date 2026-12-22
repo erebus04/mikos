@@ -154,99 +154,9 @@ Kirigami.ScrollablePage {
         }
     ]
 
-    // Ein Merkmal in einem abgerundeten Feld
-    component Chip: Rectangle {
-        id: chip
 
-        property alias text: chipLabel.text
-        property color tone: Kirigami.Theme.positiveTextColor
 
-        implicitWidth: chipLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
-        implicitHeight: chipLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
-        radius: height / 2
-        color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, tone, 0.18)
 
-        QQC2.Label {
-            id: chipLabel
-
-            anchors.centerIn: parent
-            color: chip.tone
-            font.weight: Font.DemiBold
-        }
-    }
-
-    // Ein Bereich: Überschrift mit Icon über der Karte (wie auf allen Seiten), darin der Inhalt
-    component Section: ColumnLayout {
-        id: section
-
-        property string heading
-        // ein einfarbiges Icon (wie auf allen Seiten, SectionHeading.qml)
-        property string iconName
-        property string iconFallback: "document-print"
-        default property alias content: body.data
-
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.alignment: Qt.AlignTop
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 20
-        spacing: Kirigami.Units.smallSpacing
-
-        SectionHeading {
-            Layout.preferredWidth: 0
-            text: section.heading
-            iconName: section.iconName
-            iconFallback: section.iconFallback
-        }
-        Card {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.preferredWidth: 0
-
-            contentItem: ColumnLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                ColumnLayout {
-                    id: body
-
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-                }
-                Item {
-                    Layout.fillHeight: true
-                }
-            }
-        }
-    }
-
-    // Ein Text in voller Breite, der umbricht
-    component Line: QQC2.Label {
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-    }
-
-    // Ein Baustein der Grundausstattung: Name links, Zustand rechts (grün oder rot)
-    component Status: RowLayout {
-        id: status
-
-        property string label
-        property string value
-        property bool good: true
-
-        Layout.fillWidth: true
-        spacing: Kirigami.Units.largeSpacing
-
-        QQC2.Label {
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 9
-            text: status.label
-            wrapMode: Text.WordWrap
-        }
-        QQC2.Label {
-            Layout.fillWidth: true
-            text: status.value
-            color: status.good ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
-            wrapMode: Text.WordWrap
-        }
-    }
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
@@ -349,16 +259,17 @@ Kirigami.ScrollablePage {
             uniformCellWidths: true
 
             // --- Gefundene Drucker ---------------------------------------------------------------
-            Section {
+            PageSection {
+                fill: true
                 heading: "Gefundene Drucker"
                 iconName: "network-workgroup"
 
-                Line {
+                BodyText {
                     visible: !page.info.searched
                     color: Kirigami.Theme.disabledTextColor
                     text: "Im Netz wurde nicht gesucht: Die Druckersuche ist aus (siehe „Drucken“)."
                 }
-                Line {
+                BodyText {
                     visible: page.info.searched === true && page.found.length === 0
                     color: Kirigami.Theme.disabledTextColor
                     text: "Kein Drucker gefunden. Ist er eingeschaltet und im selben Netz? „Neu suchen“ sucht noch einmal."
@@ -381,17 +292,17 @@ Kirigami.ScrollablePage {
                             Layout.fillWidth: true
                             visible: entry.index > 0
                         }
-                        Line {
+                        BodyText {
                             font.weight: Font.DemiBold
                             text: entry.modelData.model
                         }
-                        Line {
+                        BodyText {
                             color: Kirigami.Theme.disabledTextColor
                             text: entry.modelData.connection === "USB"
                                   ? "Am USB-Kabel" + (entry.modelData.uri.length > 0 ? ", über ipp-usb" : "")
                                   : "Im Netz" + (entry.modelData.host.length > 0 ? " · " + entry.modelData.host : "")
                         }
-                        Line {
+                        BodyText {
                             color: entry.modelData.queue.length > 0 || entry.ready ? Kirigami.Theme.positiveTextColor
                                  : entry.modelData.driverless ? Kirigami.Theme.textColor : Kirigami.Theme.neutralTextColor
                             text: entry.modelData.queue.length > 0 ? "Eingerichtet als „" + entry.modelData.queue + "“"
@@ -424,11 +335,12 @@ Kirigami.ScrollablePage {
             }
 
             // --- Eingerichtete Drucker -----------------------------------------------------------
-            Section {
+            PageSection {
+                fill: true
                 heading: "Eingerichtete Drucker"
                 iconName: "printer"
 
-                Line {
+                BodyText {
                     visible: page.queues.length === 0
                     color: Kirigami.Theme.disabledTextColor
                     text: "Noch kein Drucker eingerichtet."
@@ -470,12 +382,12 @@ Kirigami.ScrollablePage {
                                 text: queue.modelData.state === "angehalten" ? "angehalten" : "nimmt nichts an"
                             }
                         }
-                        Line {
+                        BodyText {
                             color: queue.modelData.driverless ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.textColor
                             text: queue.modelData.driverless ? "Ohne Treiber (IPP Everywhere)"
                                 : queue.modelData.model.length > 0 ? "Treiber: " + queue.modelData.model : "Treiber: unbekannt"
                         }
-                        Line {
+                        BodyText {
                             color: Kirigami.Theme.disabledTextColor
                             text: (queue.modelData.connection === "Netzwerk" ? "Im Netz" : queue.modelData.connection === "USB" ? "Am USB-Kabel"
                                    : queue.modelData.connection === "PDF" ? "Druckt in eine PDF-Datei" : "Andere Verbindung")
@@ -508,38 +420,39 @@ Kirigami.ScrollablePage {
             }
 
             // --- Grundausstattung -----------------------------------------------------------------
-            Section {
+            PageSection {
+                fill: true
                 heading: "Drucken"
                 iconName: "document-print"
 
-                Status {
+                StatusRow {
                     label: "Druckdienst (CUPS)"
                     value: page.cupsText()[0]
-                    good: page.cupsText()[1]
+                    level: page.cupsText()[1] ? "ok" : "bad"
                 }
-                Status {
+                StatusRow {
                     label: "Druckersuche im Netz"
                     value: page.avahiText()[0]
-                    good: page.avahiText()[1]
+                    level: page.avahiText()[1] ? "ok" : "bad"
                 }
-                Status {
+                StatusRow {
                     label: "Druckernamen im Netz"
                     value: page.base.mdns ? "werden aufgelöst (nss-mdns)"
                          : page.packageVersion("nss-mdns").length === 0 ? "nss-mdns fehlt – Drucker im Netz lassen sich nicht ansprechen"
                          : "nss-mdns nicht eingetragen – Drucker im Netz lassen sich nicht ansprechen"
-                    good: page.base.mdns
+                    level: page.base.mdns ? "ok" : "bad"
                 }
-                Status {
+                StatusRow {
                     label: "USB ohne Treiber (ipp-usb)"
                     value: page.packageVersion("ipp-usb").length > 0 ? "installiert" : "fehlt"
-                    good: page.packageVersion("ipp-usb").length > 0
+                    level: page.packageVersion("ipp-usb").length > 0 ? "ok" : "bad"
                 }
-                Status {
+                StatusRow {
                     label: "Druckereinstellungen"
                     value: page.packageVersion("print-manager").length === 0 ? "fehlen (print-manager)"
                          : page.packageVersion("system-config-printer").length === 0 ? "da, aber ohne Treiber-Empfehlung (system-config-printer fehlt)"
                          : "da, mit Treiber-Empfehlung"
-                    good: page.packageVersion("print-manager").length > 0 && page.packageVersion("system-config-printer").length > 0
+                    level: page.packageVersion("print-manager").length > 0 && page.packageVersion("system-config-printer").length > 0 ? "ok" : "bad"
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -556,7 +469,7 @@ Kirigami.ScrollablePage {
                         onClicked: page.ask("drucken-einrichten", [])
                     }
                 }
-                Line {
+                BodyText {
                     visible: !page.base.fix
                     color: Kirigami.Theme.disabledTextColor
                     text: "Alles da. Treiberpakete bringt MikOS bewusst nicht mit – die meisten Drucker brauchen keinen."

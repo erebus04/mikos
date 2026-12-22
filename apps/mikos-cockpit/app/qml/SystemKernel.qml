@@ -19,7 +19,7 @@ ColumnLayout {
     spacing: Kirigami.Units.largeSpacing
 
     // --- Kernel --------------------------------------------------------------------------------
-    SysSection {
+    PageSection {
         heading: "Kernel"
         iconName: "run-build"
         iconFallback: "system-run"
@@ -46,21 +46,21 @@ ColumnLayout {
                           + (kernelRow.modelData.version.length > 0 ? kernelRow.modelData.version : kernelRow.modelData.release)
                 }
                 // die Merkmale gleich hinter dem Namen, nicht am rechten Rand einer breiten Karte
-                SysChip {
+                Chip {
                     visible: kernelRow.modelData.running
                     text: "läuft"
                 }
-                SysChip {
+                Chip {
                     visible: kernelRow.modelData.lts
                     tone: Kirigami.Theme.linkColor
                     text: "LTS"
                 }
-                SysChip {
+                Chip {
                     visible: kernelRow.modelData.bootDefault
                     tone: Kirigami.Theme.linkColor
                     text: "Standard"
                 }
-                SysChip {
+                Chip {
                     visible: page.boot.state === "ok" && !kernelRow.modelData.inBootMenu
                     tone: Kirigami.Theme.negativeTextColor
                     text: "fehlt im Bootmenü"
@@ -87,18 +87,18 @@ ColumnLayout {
                 }
             }
         }
-        SysLine {
+        BodyText {
             visible: page.kernels.installed.length === 0
             color: Kirigami.Theme.disabledTextColor
             text: "Keine Kernel-Pakete gefunden (unter /usr/lib/modules steht keiner)."
         }
-        SysLine {
+        BodyText {
             visible: page.kernels.installed.length > 0 && !page.kernels.lts
             color: Kirigami.Theme.neutralTextColor
             text: "Kein Reserve-Kernel installiert. Ein zweiter Kernel mit Langzeitpflege (linux-lts) "
                   + "steht im Bootmenü zur Wahl, falls nach einem Update der neue Kernel nicht startet."
         }
-        SysLine {
+        BodyText {
             visible: page.kernels.installed.some(k => k.removable)
             color: Kirigami.Theme.disabledTextColor
             text: "Der laufende Kernel und der letzte bleiben immer."
@@ -143,7 +143,7 @@ ColumnLayout {
             Layout.fillWidth: true
             visible: page.can.change && page.kernels.liquorixLeftover
 
-            SysLine {
+            BodyText {
                 color: Kirigami.Theme.neutralTextColor
                 text: "Die Paketquelle von Liquorix ist noch eingetragen, aber kein Liquorix-Kernel installiert."
             }
@@ -157,18 +157,18 @@ ColumnLayout {
     }
 
     // --- Start: Bootmenü und Firmware ------------------------------------------------------------
-    SysSection {
+    PageSection {
         heading: "Start"
         iconName: "system-reboot"
 
-        SysLine {
+        BodyText {
             visible: page.boot.state === "ok"
             text: "Ohne Wahl startet "
                   + (page.boot.rememberLast ? "der zuletzt gewählte Eintrag"
                      : (page.boot.defaultKernel.length > 0 ? page.boot.defaultKernel : "kein Kernel dieses Systems"))
                   + (page.boot.timeout.length > 0 && page.boot.timeout !== "0" ? " – nach " + page.boot.timeout + " Sekunden" : "") + "."
         }
-        SysLine {
+        BodyText {
             visible: page.boot.state !== "" && page.boot.state !== "kein" && page.boot.note.length > 0
             color: Kirigami.Theme.neutralTextColor
             text: page.boot.note
@@ -299,7 +299,7 @@ ColumnLayout {
             visible: page.boot.firmwareSetup && page.can.change
             spacing: Kirigami.Units.smallSpacing
 
-            SysLine {
+            BodyText {
                 text: "Einstellungen der Firmware (BIOS/UEFI): Der Rechner startet neu und öffnet sie einmalig – ohne die richtige Taste "
                       + "beim Einschalten treffen zu müssen."
             }

@@ -71,26 +71,6 @@ Kirigami.ScrollablePage {
         }
     ]
 
-    // Ein Merkmal in einem abgerundeten Feld: „7 von 9 wie MikOS-Vorgabe“
-    component Chip: Rectangle {
-        id: chip
-
-        property alias text: chipLabel.text
-        property color tone: Kirigami.Theme.positiveTextColor
-
-        implicitWidth: chipLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
-        implicitHeight: chipLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
-        radius: height / 2
-        color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, tone, 0.18)
-
-        QQC2.Label {
-            id: chipLabel
-
-            anchors.centerIn: parent
-            color: chip.tone
-            font.weight: Font.DemiBold
-        }
-    }
 
     // Eine Kachel, die zu einer Seite führt: Vorschau, Bezeichnung, Name und ein Satz dazu.
     component Tile: Card {
@@ -335,7 +315,7 @@ Kirigami.ScrollablePage {
                     panels: page.desk.panels
                     detailed: true
                     image: page.desk.wallpaperImage.length > 0 ? page.backend.fileUrl(page.desk.wallpaperImage) : ""
-                    deskColor: Kirigami.ColorUtils.linearInterpolation(cWindow, cAccent, known ? 0.28 : 0.18)
+                    deskColor: Qt.tint(cWindow, Qt.alpha(cAccent, known ? 0.28 : 0.18))
                     windowColor: known ? c.view : Kirigami.Theme.backgroundColor
                     headerColor: known ? c.header : Kirigami.Theme.alternateBackgroundColor
                     textColor: known ? c.text : Kirigami.Theme.textColor
@@ -450,7 +430,7 @@ Kirigami.ScrollablePage {
                     radius: Kirigami.Units.cornerRadius
                     color: Kirigami.Theme.alternateBackgroundColor
                     border.width: 1
-                    border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
+                    border.color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.25))
                     clip: true
 
                     Kirigami.Icon {

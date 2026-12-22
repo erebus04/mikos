@@ -7,23 +7,23 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-SysSection {
+PageSection {
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
     required property var page
 
     visible: page.part === "cleanup"
     heading: "Aufräumen"
-    iconName: "user-trash-full"
+    iconName: "edit-clear-all-symbolic"
     iconFallback: "edit-clear-all"
 
-    SysLine {
+    BodyText {
         font.weight: Font.DemiBold
         text: page.cleanup.orphans.length === 0
             ? "Keine verwaisten Pakete"
             : (page.cleanup.orphans.length === 1 ? "1 verwaistes Paket" : page.cleanup.orphans.length + " verwaiste Pakete")
               + " (" + page.human(page.cleanup.orphansBytes) + ")"
     }
-    SysLine {
+    BodyText {
         visible: page.cleanup.orphans.length > 0
         color: Kirigami.Theme.disabledTextColor
         text: "Als Abhängigkeit installiert, aber von keinem Paket mehr gebraucht."
@@ -91,18 +91,18 @@ SysSection {
     Kirigami.Separator {
         Layout.fillWidth: true
     }
-    SysLine {
+    BodyText {
         font.weight: Font.DemiBold
         text: page.cleanup.cache
             ? "Paket-Zwischenspeicher: " + page.human(page.cleanup.cache.bytes) + " in "
               + (page.cleanup.cache.files === 1 ? "1 Paket" : page.cleanup.cache.files + " Paketen")
             : ""
     }
-    SysLine {
+    BodyText {
         visible: !!page.cleanup.cache
         text: !page.cleanup.cache ? "" : page.cacheText(page.cleanup.cache)
     }
-    SysLine {
+    BodyText {
         visible: !!page.cleanup.cache
         color: Kirigami.Theme.disabledTextColor
         text: !page.cleanup.cache ? ""
@@ -133,7 +133,7 @@ SysSection {
     Kirigami.Separator {
         Layout.fillWidth: true
     }
-    SysLine {
+    BodyText {
         readonly property var snap: page.cleanup.snapshots
 
         font.weight: Font.DemiBold
@@ -143,7 +143,7 @@ SysSection {
             : snap.state === "denied" ? "Snapshots: nur mit Verwalterrechten lesbar"
             : "Snapshots: nicht lesbar"
     }
-    SysLine {
+    BodyText {
         readonly property var snap: page.cleanup.snapshots
 
         visible: text.length > 0

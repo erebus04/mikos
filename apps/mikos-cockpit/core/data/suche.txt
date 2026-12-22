@@ -1,0 +1,54 @@
+# Was die Suche in MikOS Cockpit (Strg+K, seit 0.46) findet. Eine Zeile je Ziel, Felder durch „ | “ getrennt:
+#   Titel | Reiter/Unterreiter | Abschnitt | Stichworte
+# Reiter und Unterreiter: die Kennungen aus Main.qml (mainTabs, subTabs), dazu „info“.
+# Abschnitt: die Überschrift auf der Seite, zu der gesprungen wird (leer: Anfang der Seite). Sie muss genau so in einer
+#   QML-Datei stehen – das prüft ein Test in core/src/search.rs.
+# Stichworte: andere Wörter für dasselbe, durch Leerzeichen getrennt. Groß und klein, Umlaute und ß sind gleich.
+# Passen zwei Ziele gleich gut, gilt die Reihenfolge hier.
+# Ein „*“ vor dem Titel: steht auch da, solange nichts getippt ist.
+
+*Nach Updates suchen | system/updates | Updates | update aktualisieren upgrade pacman flatpak neu ampel
+Einstellungsdateien nach dem Update | system/updates | Updates | pacnew pacsave vorlage nacharbeiten zusammenführen konfiguration
+Verlauf der Updates | system/updates | Updates | protokoll history log pakete zuletzt
+*Zustand des Rechners | system/zustand | Zustand | hinweise gesundheit fehler prüfen
+Platten und SMART | system/zustand | Platten | festplatte ssd nvme temperatur betriebsstunden ausfall
+Dateisystem prüfen | system/zustand | Dateisystem | btrfs scrub prüflauf prüfsummen monatlich
+Freier Platz | system/zustand | Platz | speicher speicherplatz voll belegt platte efi
+Gescheiterte Dienste | system/zustand | Dienste | systemd service dienst fehlgeschlagen journal protokoll
+*Sicherung einrichten | system/zustand | Sicherung der eigenen Daten | backup kup datensicherung externe platte
+Kernel installieren oder entfernen | system/kernel | Kernel | lts liquorix linux kern
+Standard-Kernel | system/kernel | Start | bootmenü limine startet
+*Snapshots | system/snapshots | Snapshots | snapper wiederherstellungspunkt stand löschen
+*Wartezeit im Bootmenü | system/kernel | Start | limine timeout sekunden boot starten hochfahren
+Snapshots im Bootmenü | system/kernel | Start | limine anzahl boot
+Neu starten ins UEFI | system/kernel | Start | bios firmware einstellungen setup
+Hardware und Treiber | system/hardware | Hardware und Treiber | grafik nvidia amd intel wlan bluetooth ton audio treiber geräte
+Fingerabdruck | system/hardware | Hardware und Treiber | fingerprint fprint anmelden sudo
+Firmware der Geräte | system/hardware | Hardware und Treiber | fwupd bios update
+Energie und Akku | system/hardware | Energie und Akku | strom batterie notebook laptop ladegrenze tlp energieprofil leistung
+Ruhezustand | system/hardware | Ruhezustand | hibernate schlafen auslagerung swap ausschalten
+Paketquellen | system/sources | Paketquellen | repo repository chaotic aur multilib 32 bit steam wine
+Snapshot anlegen | system/snapshots | Snapshot anlegen | sichern vorher umbau
+Zu einem früheren Stand zurück | system/snapshots | Zu einem früheren Stand zurückgehen | wiederherstellen rollback zurücksetzen kaputt restore
+Aufräumen | system/cleanup | Aufräumen | verwaiste pakete zwischenspeicher cache platz schaffen löschen paccache
+Mein Desktop | aussehen/desk | | aussehen übersicht abweichungen vorgabe zurücksetzen standard
+*Wallpaper wechseln | aussehen/wallpaper | | hintergrund bild hintergrundbild desktop tapete zuschneiden
+Diashow | aussehen/wallpaper | | hintergrund wechselnd bilder ordner slideshow
+Bild am Anmeldebildschirm | aussehen/wallpaper | | login anmeldung sperrbildschirm sperren hintergrund
+Leisten und Dock | aussehen/layout | | layout taskleiste panel dock fokus cosmic deepin klassisch anordnung
+*Hell oder Dunkel | aussehen/theme | | dunkelmodus darkmode nacht darstellung farbschema hell
+Farbton | aussehen/theme | | mitternacht fjord farbe dunkel theme
+Icons | aussehen/theme | | symbole nordlicht alpenglühen kontur ordner icon-thema
+Akzentfarbe | aussehen/theme | | farbe akzent hervorhebung blau grün
+Theme sichern oder importieren | aussehen/theme | | exportieren weitergeben datei teilen
+Profile | aussehen/profile | | umschalten komplett arbeit abend sichern
+Vela | aussehen/vela | Vela | wayland sitzung desktop compositor alternative installieren
+*Programme suchen und installieren | software/discover | | software apps anwendungen store paket flatpak app
+Installierte Programme entfernen | software/installed | | deinstallieren löschen apps software
+AppImages | software/appimages | | appimage datei aufnehmen github portable
+Fundstücke | fundstuecke | | projekte alpha beta ausprobieren neu mail artcraft
+Drucker einrichten | drucker | Gefundene Drucker | drucken airprint ipp netz usb hinzufügen
+Testseite drucken | drucker | Eingerichtete Drucker | drucker entfernen löschen standard
+Tastenkürzel | info | Tastenkürzel | tastatur shortcuts strg hotkeys
+Bericht für die Fehlersuche | info | | diagnose fehler melden support version fassung kopieren
+Fassung und Lizenz | info | | version über about gpl lizenzen open source

@@ -40,6 +40,7 @@ pub mod printers;
 pub mod profile;
 pub mod report;
 pub mod run;
+pub mod search;
 pub mod sketch;
 pub mod software;
 pub mod store;

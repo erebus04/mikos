@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-SysSection {
+PageSection {
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
     required property var page
 
@@ -16,19 +16,19 @@ SysSection {
     iconName: "edit-undo"
     iconFallback: "go-previous"
 
-    SysLine {
+    BodyText {
         text: "Startet der Rechner noch: „Wiederherstellen“ öffnet das Werkzeug von Limine (limine-snapper-restore). "
               + "Es zeigt die Snapshots, fragt nach und sichert vorher den jetzigen Stand als eigenen Snapshot – "
               + "so lässt sich auch das Zurückgehen wieder zurücknehmen. Danach neu starten."
     }
-    SysLine {
+    BodyText {
         readonly property int offered: (page.boot.snapshots ?? []).length
 
         text: "Startet er nicht mehr: im Bootmenü unter „Snapshots“ einen Stand wählen ("
               + (offered === 0 ? "zurzeit steht dort keiner" : offered === 1 ? "einer steht dort zur Wahl" : offered + " stehen dort zur Wahl")
               + "). Läuft er daraus, hier oder über die Meldung auf dem Bildschirm „Wiederherstellen“ wählen."
     }
-    SysLine {
+    BodyText {
         color: Kirigami.Theme.disabledTextColor
         text: "Zurück geht das System mit seinen Programmen und den passenden Kerneln. Deine Dateien in /home bleiben, wie sie sind."
     }
@@ -44,7 +44,7 @@ SysSection {
                 page.planError = page.backend.openRestore() ? "" : "Das Werkzeug limine-snapper-restore ließ sich nicht starten."
             }
         }
-        SysLine {
+        BodyText {
             visible: !page.snaps.restore
             color: Kirigami.Theme.disabledTextColor
             text: "Das Werkzeug fehlt (Paket limine-snapper-sync)."

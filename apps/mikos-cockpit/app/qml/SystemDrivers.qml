@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-SysSection {
+PageSection {
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
     required property var page
 
@@ -16,7 +16,7 @@ SysSection {
     iconName: "cs-drivers"
     iconFallback: "video-display"
 
-    SysLine {
+    BodyText {
         visible: page.drivers.gpus.length === 0
         color: Kirigami.Theme.disabledTextColor
         text: "Keine Grafikkarte gefunden."
@@ -29,11 +29,11 @@ SysSection {
 
             required property var modelData
 
-            SysLine {
+            BodyText {
                 font.weight: Font.DemiBold
                 text: gpu.modelData.vendor + " " + gpu.modelData.name
             }
-            SysLine {
+            BodyText {
                 color: gpu.modelData.driver.length > 0 ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
                 text: (gpu.modelData.driver.length > 0 ? "Treiber im Kernel: " + gpu.modelData.driver : "Kein Treiber geladen")
                       + " · " + gpu.modelData.ids + (gpu.modelData.primary ? " · startet den Bildschirm" : "")
@@ -46,7 +46,7 @@ SysSection {
                 Repeater {
                     model: gpu.modelData.packages
 
-                    delegate: SysChip {
+                    delegate: Chip {
                         required property var modelData
 
                         tone: modelData.version.length > 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.negativeTextColor
@@ -78,7 +78,7 @@ SysSection {
         }
     }
     // WLAN und Bluetooth: die Geräte und ihr Treiber im Kernel
-    SysLine {
+    BodyText {
         visible: page.loaded
         text: "WLAN: " + (page.hardware.wifi.length === 0 ? "keins gefunden"
               : page.hardware.wifi.map(r => r.name + (r.driver.length > 0 ? " (" + r.driver + ")" : "")).join(", "))
@@ -90,7 +90,7 @@ SysSection {
         Layout.fillWidth: true
         visible: page.hardware.items.length > 0
     }
-    SysLine {
+    BodyText {
         visible: page.hardware.items.length > 0
         color: Kirigami.Theme.disabledTextColor
         text: "Erkannt (Firmware, Pakete und Dienste zur Hardware):"
@@ -103,11 +103,11 @@ SysSection {
 
             required property var modelData
 
-            SysChip {
+            Chip {
                 tone: hwItem.modelData.ok ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
                 text: hwItem.modelData.ok ? "eingerichtet" : "fehlt"
             }
-            SysLine {
+            BodyText {
                 Layout.fillWidth: true
                 text: hwItem.modelData.area + " – " + hwItem.modelData.name
                       + (hwItem.modelData.ok ? "" : ": " + hwItem.modelData.missing.join("; "))
@@ -121,7 +121,7 @@ SysSection {
         text: page.hardwareMissing.length === 1 ? "Einrichten" : "Alles einrichten (" + page.hardwareMissing.length + ")"
         onClicked: page.ask("hardware-einrichten", [])
     }
-    SysLine {
+    BodyText {
         visible: page.loaded && !page.hardware.rules
         color: Kirigami.Theme.neutralTextColor
         text: "Die Hardware-Regeln fehlen (/usr/lib/mikos-cockpit/hardware-regeln) – mikos-cockpit neu installieren."

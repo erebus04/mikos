@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-SysSection {
+PageSection {
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
     required property var page
 
@@ -22,7 +22,7 @@ SysSection {
         visible: page.appImageUpdates > 0
         spacing: Kirigami.Units.smallSpacing
 
-        SysLine {
+        BodyText {
             text: (page.appImageUpdates === 1 ? "Für 1 AppImage gibt es eine neuere Fassung" : "Für " + page.appImageUpdates + " AppImages gibt es neuere Fassungen")
                   + " – sie werden unter Software › AppImages eingespielt."
         }
@@ -33,7 +33,7 @@ SysSection {
         }
     }
 
-    SysLine {
+    BodyText {
         text: page.updates.lastUpgradeText.length > 0
             ? "Zuletzt vollständig aktualisiert am " + page.updates.lastUpgradeText + " Uhr"
               + (page.updates.lastUpgrade > 0 ? " – " + page.ago(page.updates.lastUpgrade) : "")
@@ -61,7 +61,7 @@ SysSection {
             Layout.fillWidth: true
         }
     }
-    SysLine {
+    BodyText {
         visible: page.backend.checked && !page.backend.checking
         font.weight: Font.DemiBold
         color: page.pending.length > 0 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
@@ -70,7 +70,7 @@ SysSection {
     Repeater {
         model: page.showAllPending ? page.pending : page.pending.slice(0, 8)
 
-        delegate: SysLine {
+        delegate: BodyText {
             required property var modelData
 
             // Paket: Name, alte → neue Fassung. Flatpak: Name der App, neue Fassung (wenn sie eine nennt), Art
@@ -88,7 +88,7 @@ SysSection {
         onClicked: page.showAllPending = !page.showAllPending
     }
     // --- Update-Ampel: Was sagt die Probe zu genau diesen Fassungen? (Text aus dem Netz, nur angezeigt) ---
-    SysLine {
+    BodyText {
         visible: (page.ampel.level ?? "").length > 0 && page.backend.checked && !page.backend.checking
         textFormat: Text.PlainText
         font.weight: Font.DemiBold
@@ -100,7 +100,7 @@ SysSection {
     Repeater {
         model: (page.ampel.level ?? "").length > 0 && page.backend.checked && !page.backend.checking ? (page.ampel.details ?? []) : []
 
-        delegate: SysLine {
+        delegate: BodyText {
             required property string modelData
 
             textFormat: Text.PlainText
@@ -108,7 +108,7 @@ SysSection {
             text: "•  " + modelData
         }
     }
-    SysMore {
+    MoreText {
         visible: (page.ampel.level ?? "").length > 0 && page.backend.checked && !page.backend.checking
         brief: "Probe " + page.dayTime(page.ampel.when ?? 0)
                + (page.ampel.level === "rot" && (page.ampel.goodWhen ?? 0) > 0 ? ", zuletzt bestanden " + page.dayTime(page.ampel.goodWhen) : "")
@@ -116,7 +116,7 @@ SysSection {
         details: "MikOS wird mehrmals am Tag mit dem aktuellen Stand von Arch Linux in eine VM installiert, gestartet und über die Tastatur "
                  + "angemeldet. Die Ampel ist eine Auskunft und sperrt nichts."
     }
-    SysLine {
+    BodyText {
         visible: (page.ampel.note ?? "").length > 0 && page.backend.checked && !page.backend.checking
         textFormat: Text.PlainText
         color: Kirigami.Theme.disabledTextColor
@@ -135,7 +135,7 @@ SysSection {
             Layout.fillWidth: true
             spacing: 0
 
-            SysLine {
+            BodyText {
                 textFormat: Text.PlainText
                 font.weight: Font.DemiBold
                 text: "Das bringt MikOS Cockpit " + coming.modelData.version + ": " + coming.modelData.title
@@ -143,7 +143,7 @@ SysSection {
             Repeater {
                 model: coming.modelData.points
 
-                delegate: SysLine {
+                delegate: BodyText {
                     required property string modelData
 
                     textFormat: Text.PlainText
@@ -153,7 +153,7 @@ SysSection {
             }
         }
     }
-    SysLine {
+    BodyText {
         visible: page.newsArch.length > 0
         font.weight: Font.DemiBold
         color: Kirigami.Theme.neutralTextColor
@@ -171,7 +171,7 @@ SysSection {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
-            SysLine {
+            BodyText {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
@@ -186,12 +186,12 @@ SysSection {
             }
         }
     }
-    SysMore {
+    MoreText {
         visible: page.newsArch.length > 0
         brief: "Steht dort „manual intervention“: erst lesen, dann aktualisieren."
         details: "Die Meldungen sind auf Englisch und öffnen sich im Browser (archlinux.org). Die meisten verlangen nichts."
     }
-    SysLine {
+    BodyText {
         visible: (page.news.note ?? "").length > 0 && page.backend.checked && !page.backend.checking
         textFormat: Text.PlainText
         color: Kirigami.Theme.disabledTextColor
@@ -204,7 +204,7 @@ SysSection {
         text: page.ampel.level === "rot" ? "Trotzdem aktualisieren" : "Jetzt aktualisieren"
         onClicked: page.ask("aktualisieren", page.pending.map(p => p.item))
     }
-    SysMore {
+    MoreText {
         brief: "Die Suche ändert nichts am System; „Jetzt aktualisieren“ legt vorher einen Snapshot an."
         details: "Die Suche lädt die Paketlisten in einen eigenen Ordner"
                  + (page.can.flatpak ? "; bei Flatpak fragt sie nur nach, was es Neues gibt. " : ". ")
@@ -219,7 +219,7 @@ SysSection {
         Layout.fillWidth: true
         visible: afterUpdate.visible
     }
-    SysLine {
+    BodyText {
         id: afterUpdate
 
         readonly property bool restart: page.kernels.reboot || page.followup.restart.length > 0
@@ -228,7 +228,7 @@ SysSection {
         font.weight: Font.DemiBold
         text: "Nach dem Update"
     }
-    SysLine {
+    BodyText {
         visible: afterUpdate.restart
         color: Kirigami.Theme.neutralTextColor
         text: (page.kernels.reboot ? "Neustart nötig: Der Kernel wurde aktualisiert"
@@ -241,7 +241,7 @@ SysSection {
         visible: page.followup.services.length > 0
         spacing: Kirigami.Units.smallSpacing
 
-        SysLine {
+        BodyText {
             text: (page.followup.services.length === 1 ? "1 Dienst läuft" : page.followup.services.length + " Dienste laufen")
                   + " noch in der Fassung von vor dem Update: " + page.followup.services.map(s => s.unit.replace(/\.service$/, "")).join(", ")
                   + (afterUpdate.restart ? ". Der Neustart des Rechners erledigt das mit." : ".")
@@ -254,7 +254,7 @@ SysSection {
             onClicked: page.ask("dienste-neustarten", page.followup.services.map(s => s.unit))
         }
     }
-    SysLine {
+    BodyText {
         visible: page.followup.leftovers.length > 0
         text: (page.followup.leftovers.length === 1 ? "pacman hat 1 Einstellungsdatei abgelegt" : "pacman hat " + page.followup.leftovers.length + " Einstellungsdateien abgelegt")
               + " – deine Dateien gelten weiter:"
@@ -262,57 +262,65 @@ SysSection {
     Repeater {
         model: page.followup.leftovers
 
-        delegate: RowLayout {
+        // schmales Fenster: die Knöpfe unter den Text (bis 0.45 blieb für ihn nur eine Spalte von wenigen Wörtern)
+        delegate: GridLayout {
             id: leftRow
 
             required property var modelData
 
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            columns: page.width >= Kirigami.Units.gridUnit * 46 ? 2 : 1
+            columnSpacing: Kirigami.Units.smallSpacing
+            rowSpacing: 0
 
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
 
-                SysLine {
+                BodyText {
                     textFormat: Text.PlainText
                     elide: Text.ElideMiddle
                     wrapMode: Text.NoWrap
                     text: leftRow.modelData.path + (leftRow.modelData.when > 0 ? "  ·  " + page.ago(leftRow.modelData.when) : "")
                 }
-                SysLine {
+                BodyText {
                     color: Kirigami.Theme.disabledTextColor
                     text: leftRow.modelData.hint
                 }
             }
-            PillButton {
-                flat: true
-                icon.name: "vcs-diff"
-                text: leftRow.modelData.kind === "pacsave" ? "Ansehen" : "Unterschied"
-                Accessible.name: (leftRow.modelData.kind === "pacsave" ? "Ansehen: " : "Unterschied zeigen: ") + leftRow.modelData.path
-                onClicked: page.showDiff(leftRow.modelData)
-            }
-            PillButton {
-                visible: page.can.change && leftRow.modelData.adoptable
-                enabled: page.changeable
-                flat: true
-                icon.name: "dialog-ok-apply"
-                text: "Übernehmen"
-                Accessible.name: "Neue Vorlage übernehmen: " + leftRow.modelData.path
-                onClicked: page.ask("vorlage-uebernehmen", [leftRow.modelData.path])
-            }
-            PillButton {
-                visible: page.can.change
-                enabled: page.changeable
-                flat: true
-                icon.name: "edit-delete"
-                text: leftRow.modelData.kind === "pacsave" ? "Entfernen" : "Verwerfen"
-                Accessible.name: (leftRow.modelData.kind === "pacsave" ? "Entfernen: " : "Neue Vorlage verwerfen: ") + leftRow.modelData.path
-                onClicked: page.ask("vorlage-verwerfen", [leftRow.modelData.path])
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                spacing: Kirigami.Units.smallSpacing
+
+                PillButton {
+                    flat: true
+                    icon.name: "vcs-diff"
+                    text: leftRow.modelData.kind === "pacsave" ? "Ansehen" : "Unterschied"
+                    Accessible.name: (leftRow.modelData.kind === "pacsave" ? "Ansehen: " : "Unterschied zeigen: ") + leftRow.modelData.path
+                    onClicked: page.showDiff(leftRow.modelData)
+                }
+                PillButton {
+                    visible: page.can.change && leftRow.modelData.adoptable
+                    enabled: page.changeable
+                    flat: true
+                    icon.name: "dialog-ok-apply"
+                    text: "Übernehmen"
+                    Accessible.name: "Neue Vorlage übernehmen: " + leftRow.modelData.path
+                    onClicked: page.ask("vorlage-uebernehmen", [leftRow.modelData.path])
+                }
+                PillButton {
+                    visible: page.can.change
+                    enabled: page.changeable
+                    flat: true
+                    icon.name: "edit-delete"
+                    text: leftRow.modelData.kind === "pacsave" ? "Entfernen" : "Verwerfen"
+                    Accessible.name: (leftRow.modelData.kind === "pacsave" ? "Entfernen: " : "Neue Vorlage verwerfen: ") + leftRow.modelData.path
+                    onClicked: page.ask("vorlage-verwerfen", [leftRow.modelData.path])
+                }
             }
         }
     }
-    SysMore {
+    MoreText {
         visible: page.followup.leftovers.length > 0
         brief: "Nichts davon ist dringend."
         details: "Eine „.pacnew“ ist die neue Vorlage eines Pakets neben einer Datei, die auf diesem Rechner angepasst wurde; eine „.pacsave“ "
@@ -324,7 +332,7 @@ SysSection {
         Layout.fillWidth: true
         visible: page.newsHistory.length > 0
     }
-    SysLine {
+    BodyText {
         visible: page.newsHistory.length > 0
         font.weight: Font.DemiBold
         text: "Verlauf"
@@ -348,10 +356,10 @@ SysSection {
                 Layout.fillWidth: true
                 spacing: 0
 
-                SysLine {
+                BodyText {
                     text: past.modelData.date + " Uhr  ·  " + (past.modelData.full ? "Update" : "Paketvorgang") + "  ·  " + past.parts.join(", ")
                 }
-                SysLine {
+                BodyText {
                     visible: past.modelData.notable.length > 0
                     textFormat: Text.PlainText
                     color: Kirigami.Theme.disabledTextColor
@@ -376,7 +384,7 @@ SysSection {
         text: page.showAllHistory ? "Weniger zeigen" : "Alle " + page.newsHistory.length + " zeigen"
         onClicked: page.showAllHistory = !page.showAllHistory
     }
-    SysLine {
+    BodyText {
         visible: page.newsHistory.length > 0
         color: Kirigami.Theme.disabledTextColor
         text: "Aus dem Protokoll von pacman. Steht ein Snapshot dabei, entstand er unmittelbar vor dem Vorgang; ältere räumt snapper mit der Zeit weg."
@@ -387,12 +395,12 @@ SysSection {
         Layout.fillWidth: true
         visible: page.can.firmware
     }
-    SysLine {
+    BodyText {
         visible: page.can.firmware
         font.weight: Font.DemiBold
         text: "Firmware"
     }
-    SysLine {
+    BodyText {
         visible: page.can.firmware
         color: page.firmware.length > 0 ? Kirigami.Theme.neutralTextColor
              : page.backend.firmwareMessage.length > 0 && !page.backend.firmwareChecked ? Kirigami.Theme.negativeTextColor
@@ -407,7 +415,7 @@ SysSection {
     Repeater {
         model: page.can.firmware ? page.firmware : []
 
-        delegate: SysLine {
+        delegate: BodyText {
             required property var modelData
 
             text: modelData.name + (modelData.vendor.length > 0 ? " (" + modelData.vendor + ")" : "") + "  "
@@ -424,7 +432,7 @@ SysSection {
         text: "Firmware einspielen"
         onClicked: page.firmwareDialog.open()
     }
-    SysMore {
+    MoreText {
         visible: page.can.firmware
         brief: "Firmware kommt vom Hersteller über fwupd; eingespielt wird nur nach Rückfrage."
         details: "Nicht jedes Gerät wird versorgt – steht hier nichts, bietet der Hersteller nichts an (Linux Vendor Firmware Service)."

@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-SysSection {
+PageSection {
     id: section
 
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
@@ -23,7 +23,7 @@ SysSection {
         Layout.fillWidth: true
         spacing: Kirigami.Units.smallSpacing
 
-        SysLine {
+        BodyText {
             font.weight: Font.DemiBold
             text: section.sleep.state === "an" ? "Eingerichtet" + (section.sleep.swapBytes > 0 ? " – Auslagerungsdatei mit " + page.human(section.sleep.swapBytes) : "")
                 : section.sleep.state === "aus" ? "Nicht eingerichtet"
@@ -45,12 +45,12 @@ SysSection {
             onClicked: page.ask("ruhezustand", ["aus"])
         }
     }
-    SysLine {
+    BodyText {
         visible: section.sleep.note.length > 0
         color: section.sleep.state === "nein" ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.neutralTextColor
         text: section.sleep.note
     }
-    SysMore {
+    MoreText {
         visible: section.sleep.state === "aus"
         brief: "Im Ruhezustand schreibt der Rechner die Sitzung auf die Platte und schaltet ganz aus; beim Einschalten ist alles wieder da."
         details: "Dafür legt MikOS Cockpit eine Auslagerungsdatei mit " + section.sleep.ramGib + " GiB an (so groß wie der Arbeitsspeicher). "
@@ -62,7 +62,7 @@ SysSection {
         visible: section.sleep.state === "an" || section.sleep.state === "fremd"
         spacing: Kirigami.Units.smallSpacing
 
-        SysMore {
+        MoreText {
             brief: "„Ruhezustand“ steht im Menü zum Ausschalten."
             details: "Ob das Notebook beim Zuklappen oder nach einer Weile im Standby von selbst in den Ruhezustand geht, stellst du in den "
                      + "Systemeinstellungen unter Energieverwaltung ein („Beim Schlafen: Standby, dann Ruhezustand“)."

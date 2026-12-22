@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-SysSection {
+PageSection {
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
     required property var page
 
@@ -36,7 +36,7 @@ SysSection {
                     text: "Akku" + (page.power.batteries.length > 1 ? " " + bat.modelData.name : "")
                           + (bat.modelData.percent >= 0 ? ": " + bat.modelData.percent + " %" : "")
                 }
-                SysChip {
+                Chip {
                     visible: bat.modelData.status.length > 0
                     text: bat.modelData.status
                     tone: Kirigami.Theme.disabledTextColor
@@ -45,7 +45,7 @@ SysSection {
                     Layout.fillWidth: true
                 }
             }
-            SysLine {
+            BodyText {
                 visible: text.length > 0
                 color: Kirigami.Theme.disabledTextColor
                 text: [bat.modelData.health >= 0 ? "Zustand " + bat.modelData.health + " % der Kapazität im Neuzustand"
@@ -67,7 +67,7 @@ SysSection {
                 font.weight: Font.DemiBold
                 text: "Energieverwaltung"
             }
-            SysChip {
+            Chip {
                 text: page.power.manager === "tlp" ? "TLP " + page.power.version
                       : page.power.manager === "standard" ? "Standard" : "keine"
                 tone: page.power.manager.length > 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
@@ -90,19 +90,19 @@ SysSection {
                 onClicked: page.ask("energie", ["standard"])
             }
         }
-        SysLine {
+        BodyText {
             text: page.power.manager === "tlp"
                 ? "TLP spart auch im Leerlauf und wechselt je nach Netz- oder Akkubetrieb selbst das Profil. Die Energieprofile stehen weiter im Akku-Icon."
                 : page.power.manager === "standard"
                   ? "Die Energieprofile von Plasma (power-profiles-daemon): Sparsam, Ausgeglichen, Leistung – im Akku-Icon."
                   : "Weder power-profiles-daemon noch TLP sind installiert – im Akku-Icon fehlt die Auswahl der Energieprofile."
         }
-        SysLine {
+        BodyText {
             visible: page.power.manager !== "tlp"
             color: Kirigami.Theme.disabledTextColor
             text: "Auf Wunsch: TLP. Es stellt mehr ein (auch USB und Geräte im Rechner) und kann die Ladegrenze setzen, wo das Gerät sie anbietet."
         }
-        SysLine {
+        BodyText {
             visible: page.power.switcherMissing
             color: Kirigami.Theme.neutralTextColor
             text: "TLP ist installiert, aber tlp-pd fehlt – im Akku-Icon gibt es keine Energieprofile."
@@ -119,7 +119,7 @@ SysSection {
                 font.weight: Font.DemiBold
                 text: "Ladegrenze"
             }
-            SysChip {
+            Chip {
                 readonly property int stop: page.power.batteries.length > 0 ? page.power.batteries[0].stop : -1
 
                 text: !page.power.limit ? "nicht möglich" : stop > 0 && stop < 100 ? "bis " + stop + " %" : "keine"
@@ -130,17 +130,17 @@ SysSection {
                 Layout.fillWidth: true
             }
         }
-        SysLine {
+        BodyText {
             visible: page.power.limitNote.length > 0
             text: page.power.limitNote
         }
-        SysLine {
+        BodyText {
             visible: page.power.firmwareSetting.length > 0
             color: Kirigami.Theme.disabledTextColor
             text: "Im BIOS: " + page.power.firmwareSetting
                   + (page.power.firmwareValue.length > 0 ? " = " + page.power.firmwareValue : "")
         }
-        SysLine {
+        BodyText {
             visible: page.power.limit && page.power.manager === "tlp"
             text: "Wer meist am Netz arbeitet, schont den Akku mit einer Grenze. Nicht jedes Gerät nimmt jeden Wert an."
         }

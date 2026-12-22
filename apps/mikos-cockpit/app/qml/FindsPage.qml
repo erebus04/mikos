@@ -1,6 +1,7 @@
 // Fundstücke (seit 0.45.0, Mike am 21.12.2026: eigener Reiter, „dann bleibt Software übersichtlicher“): Projekte, die
 // noch nicht fertig sind – nach Kategorien, Sammlungen zum Aufklappen. Die Liste kommt mit dem Programm
-// (core/data/fundstuecke.txt); beim Öffnen geht nichts ins Netz. „Aufnehmen“ übergibt die Adresse an Software ›
+// (core/data/fundstuecke.txt). Seit 0.46 steht dabei, von wann das neueste Release ist und was seit dem letzten Besuch neu
+// ist; dafür lädt die Seite höchstens einmal am Tag eine Datei aus dem Repo von MikOS (core/src/finds.rs). „Aufnehmen“ übergibt die Adresse an Software ›
 // AppImages – dort wird nachgeschlagen, die Prüfsumme verglichen und später aktualisiert; diese Seite selbst
 // installiert nichts. Links öffnen im Browser.
 import QtQuick
@@ -52,6 +53,12 @@ Kirigami.ScrollablePage {
     // Ohne Suche: die Kategorien mit Einträgen außerhalb von Sammlungen, in der Reihenfolge der Liste
     readonly property var sections: (data.categories ?? []).map(c => c[0])
                                         .filter(name => items.some(f => !f.collection && f.category === name))
+
+    // Sehr breites Fenster: zwei Einträge nebeneinander, damit Text und Knöpfe beieinander bleiben
+    readonly property int across: width >= Kirigami.Units.gridUnit * 96 ? 2 : 1
+    readonly property int freshCount: everything.filter(f => (f.fresh ?? "").length > 0).length
+
+    Component.onCompleted: backend.visit()
 
     // Gesehen am TT.MM.JJJJ
     function day(iso) {
@@ -133,7 +140,7 @@ Kirigami.ScrollablePage {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignRight
                 color: Kirigami.Theme.disabledTextColor
-                text: page.everything.length + " Einträge"
+                text: page.everything.length + " Einträge" + (page.freshCount > 0 ? ", " + page.freshCount + " mit Neuem seit dem letzten Besuch" : "")
             }
         }
 
@@ -187,9 +194,7 @@ Kirigami.ScrollablePage {
                 visible: page.results.length > 0
                 padding: 0
 
-                contentItem: ColumnLayout {
-                    spacing: 0
-
+                contentItem: FindGrid {
                     Repeater {
                         model: page.results
 
@@ -199,7 +204,7 @@ Kirigami.ScrollablePage {
 
                             Layout.fillWidth: true
                             find: modelData
-                            divider: index > 0
+                            divider: index >= page.across
                             showGroup: true
                         }
                     }
@@ -227,9 +232,7 @@ Kirigami.ScrollablePage {
                     Layout.fillWidth: true
                     padding: 0
 
-                    contentItem: ColumnLayout {
-                        spacing: 0
-
+                    contentItem: FindGrid {
                         Repeater {
                             model: page.items.filter(f => !f.collection && f.category === section.modelData)
 
@@ -239,7 +242,7 @@ Kirigami.ScrollablePage {
 
                                 Layout.fillWidth: true
                                 find: modelData
-                                divider: index > 0
+                                divider: index >= page.across
                             }
                         }
                     }
@@ -257,24 +260,25 @@ Kirigami.ScrollablePage {
                 property bool open: false
                 // zugeklappt: die ersten vier
                 readonly property var shown: open ? modelData.members : modelData.members.slice(0, 4)
+                readonly property int images: modelData.members.filter(m => m.appimage.length > 0).length
 
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
 
                 SectionHeading {
                     text: "Sammlung: " + group.modelData.name
-                    iconName: "folder-open"
+                    iconName: "view-grid"
                 }
                 Card {
                     Layout.fillWidth: true
                     padding: 0
 
-                    contentItem: ColumnLayout {
-                        spacing: 0
-
+                    contentItem: FindGrid {
                         FindRow {
                             Layout.fillWidth: true
+                            Layout.columnSpan: page.across
                             find: group.modelData
+                            count: "· " + group.modelData.members.length + " Programme, " + group.images + " mit AppImage"
                         }
                         Repeater {
                             model: group.shown
@@ -290,6 +294,7 @@ Kirigami.ScrollablePage {
                         }
                         PillButton {
                             Layout.margins: Kirigami.Units.smallSpacing
+                            Layout.columnSpan: page.across
                             visible: group.modelData.members.length > 4
                             flat: true
                             icon.name: group.open ? "go-up" : "go-down"
@@ -302,7 +307,15 @@ Kirigami.ScrollablePage {
         }
     }
 
-    // Eine Zeile: Icon, Name, Text, Stand und Lizenz, dahinter die Knöpfe.
+    // Die Einträge einer Karte: untereinander, im sehr breiten Fenster zu zweit nebeneinander
+    component FindGrid: GridLayout {
+        columns: page.across
+        rowSpacing: 0
+        columnSpacing: Kirigami.Units.gridUnit
+        uniformCellWidths: true
+    }
+
+    // Eine Zeile: Icon, Name, Text, Stand und Lizenz, dahinter ein Knopf und bis zu zwei kleine (Webseite, Quelltext).
     component FindRow: QQC2.Control {
         id: row
 
@@ -315,13 +328,20 @@ Kirigami.ScrollablePage {
         property bool showGroup: false
         readonly property bool hasImage: (find.appimage ?? "").length > 0
         readonly property bool done: hasImage && page.isTaken(find)
-        readonly property bool otherSource: (find.source ?? "").length > 0 && find.source !== find.website
+        // hinter dem Namen einer Sammlung
+        property string count: ""
+        readonly property string source: find.source ?? ""
+        // die Webseite ist das Repo selbst: Dann genügt der Knopf zum Quelltext
+        readonly property bool ownSite: (find.website ?? "").length > 0 && find.website !== source
+        readonly property string releaseText: (find.releaseDate ?? "").length > 0 ? "Release vom " + find.releaseDate + " (" + find.release + ")" : ""
 
         leftPadding: Kirigami.Units.largeSpacing * (inset ? 3 : 1.6)
         rightPadding: Kirigami.Units.largeSpacing * 1.6
         topPadding: Kirigami.Units.largeSpacing
         bottomPadding: Kirigami.Units.largeSpacing
         Accessible.name: (find.name ?? "") + ": " + (find.text ?? "")
+        Layout.alignment: Qt.AlignTop
+        Layout.preferredWidth: 0
 
         background: Rectangle {
             color: "transparent"
@@ -333,7 +353,7 @@ Kirigami.ScrollablePage {
                 anchors.right: parent.right
                 anchors.leftMargin: row.leftPadding
                 height: 1
-                color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.1)
+                color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.1))
             }
         }
 
@@ -366,12 +386,23 @@ Kirigami.ScrollablePage {
                         elide: Text.ElideRight
                         color: Kirigami.Theme.disabledTextColor
                         // in den Treffern: woher der Eintrag kommt (Sammlung oder Kategorie)
-                        text: row.find.collection ? "· " + row.find.members.length + " Programme"
+                        text: row.find.collection ? row.count
                             : !row.showGroup ? ""
                             : (row.find.group ?? "").length > 0 ? "· aus " + row.find.group : "· " + row.find.category
                     }
-                    StageChip {
-                        stage: row.find.stage ?? ""
+                    // seit dem letzten Besuch dazugekommen, oder ein neues Release
+                    Chip {
+                        small: true
+                        tone: Kirigami.Theme.highlightColor
+                        text: row.find.fresh === "neu" ? "neu" : row.find.fresh === "fassung" ? "neue Fassung" : ""
+                    }
+                    // wie das Projekt sich selbst einordnet; „Alpha“ und „früh“ in der Farbe für Hinweise
+                    Chip {
+                        readonly property bool early: row.find.stage === "Alpha" || row.find.stage === "früh"
+
+                        small: true
+                        tone: early ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
+                        text: row.find.stage ?? ""
                     }
                 }
                 QQC2.Label {
@@ -385,15 +416,15 @@ Kirigami.ScrollablePage {
                     font: Kirigami.Theme.smallFont
                     color: Kirigami.Theme.disabledTextColor
                     text: [(row.find.license ?? "").length > 0 ? "Lizenz: " + row.find.license : "",
-                           row.hasImage ? (row.done ? "als AppImage aufgenommen" : "AppImage im Release") : row.find.collection ? "" : "kein AppImage"]
+                           row.hasImage ? (row.done ? "als AppImage aufgenommen" : "AppImage im Release") : row.find.collection ? "" : "kein AppImage",
+                           row.releaseText]
                           .filter(s => s.length > 0).join(" · ")
                 }
             }
-            Flow {
+            RowLayout {
                 Layout.columnSpan: page.width >= Kirigami.Units.gridUnit * 40 ? 1 : 2
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 18
-                spacing: Kirigami.Units.smallSpacing
+                spacing: 0
 
                 PillButton {
                     visible: row.hasImage && !row.done
@@ -410,44 +441,46 @@ Kirigami.ScrollablePage {
                     tip: "Steht unter Software › AppImages."
                     onClicked: page.takeRequested("")
                 }
+                // kein AppImage: Die Webseite ist der Weg zum Programm
                 PillButton {
+                    visible: !row.hasImage
+                    icon.name: "internet-services"
+                    text: "Öffnen"
+                    tip: row.find.website ?? ""
+                    Accessible.name: "Webseite öffnen: " + (row.find.name ?? "")
+                    onClicked: Qt.openUrlExternally(row.find.website)
+                }
+                // Die beiden kleinen behalten ihren Platz, auch wenn einer fehlt: So stehen die Knöpfe aller Zeilen untereinander.
+                PillButton {
+                    readonly property bool wanted: row.hasImage && row.ownSite
+
+                    Layout.leftMargin: Kirigami.Units.smallSpacing
+                    enabled: wanted
+                    opacity: wanted ? 1 : 0
                     flat: true
                     icon.name: "internet-services"
+                    display: QQC2.AbstractButton.IconOnly
                     text: "Webseite"
-                    tip: row.find.website ?? ""
+                    tip: "Webseite: " + (row.find.website ?? "")
+                    Accessible.name: "Webseite: " + (row.find.name ?? "")
+                    Accessible.ignored: !wanted
                     onClicked: Qt.openUrlExternally(row.find.website)
                 }
                 PillButton {
-                    visible: row.otherSource
+                    readonly property bool wanted: row.source.length > 0 && (row.hasImage || row.ownSite)
+
+                    enabled: wanted
+                    opacity: wanted ? 1 : 0
                     flat: true
                     icon.name: "code-context"
+                    display: QQC2.AbstractButton.IconOnly
                     text: "Quelltext"
-                    tip: row.find.source ?? ""
-                    onClicked: Qt.openUrlExternally(row.find.source)
+                    tip: "Quelltext: " + row.source
+                    Accessible.name: "Quelltext: " + (row.find.name ?? "")
+                    Accessible.ignored: !wanted
+                    onClicked: Qt.openUrlExternally(row.source)
                 }
             }
-        }
-    }
-
-    // Wie das Projekt sich selbst einordnet: ruhige Marke, „Alpha“ und „früh“ in der Farbe für Hinweise.
-    component StageChip: Rectangle {
-        property string stage
-
-        readonly property bool early: stage === "Alpha" || stage === "früh"
-
-        visible: stage.length > 0
-        implicitWidth: stageLabel.implicitWidth + Kirigami.Units.largeSpacing * 1.2
-        implicitHeight: stageLabel.implicitHeight + Kirigami.Units.smallSpacing
-        radius: height / 2
-        color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, early ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor, 0.14)
-
-        QQC2.Label {
-            id: stageLabel
-
-            anchors.centerIn: parent
-            font: Kirigami.Theme.smallFont
-            color: parent.early ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
-            text: parent.stage
         }
     }
 }

@@ -145,7 +145,7 @@ Kirigami.ScrollablePage {
                     implicitWidth: Kirigami.Units.iconSizes.medium
                     implicitHeight: implicitWidth
                     radius: Kirigami.Units.cornerRadius * 1.5
-                    color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.10)
+                    color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.10))
 
                     Kirigami.Icon {
                         anchors.centerIn: parent
@@ -560,7 +560,7 @@ Kirigami.ScrollablePage {
                         panels: page.desk.panels
                         detailed: true
                         image: page.desk.wallpaperImage.length > 0 ? page.files.fileUrl(page.desk.wallpaperImage) : ""
-                        deskColor: Kirigami.ColorUtils.linearInterpolation(cWindow, cAccent, known ? 0.28 : 0.18)
+                        deskColor: Qt.tint(cWindow, Qt.alpha(cAccent, known ? 0.28 : 0.18))
                         windowColor: known ? c.view : Kirigami.Theme.backgroundColor
                         headerColor: known ? c.header : Kirigami.Theme.alternateBackgroundColor
                         textColor: known ? c.text : Kirigami.Theme.textColor
@@ -641,8 +641,10 @@ Kirigami.ScrollablePage {
                     }
                     Step {
                         heading: page.studio.allMatch ? "Aussehen wie die MikOS-Vorgabe"
+                               : page.studio.deviations === 0 ? "Aussehen: einiges ist nicht festgelegt"
                                : page.studio.deviations === 1 ? "Aussehen: 1 Abweichung von der Vorgabe" : "Aussehen: " + page.studio.deviations + " Abweichungen von der Vorgabe"
                         detail: page.studio.allMatch ? "Wallpaper, Layout und Theme entsprechen den Vorgaben."
+                              : page.studio.deviations === 0 ? "Dort gilt, was Plasma von sich aus nimmt. „Mein Desktop“ zeigt es und setzt auf Wunsch die Vorgabe."
                               : "Gewollt oder nicht – „Mein Desktop“ zeigt jede einzelne und den Weg zurück."
                         level: page.studio.allMatch ? 0 : 2
                         button: "Ansehen"

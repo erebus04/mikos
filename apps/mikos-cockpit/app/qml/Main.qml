@@ -1,6 +1,7 @@
 // Die App heißt seit 0.24 „MikOS Cockpit“ (sichtbarer Name und Symbol); Befehl, Paket und Ordner
 // heißen weiter mikos-cockpit.
-// Hauptfenster: Reiter oben (Start, Aussehen, System, Drucker, Vela, Info), darunter die Seite.
+// Hauptfenster: Reiter oben (Start, Aussehen, Software, Fundstücke, System, Drucker), darunter die Seite. „Info“ öffnet
+// das Logo links, Vela steht unter Aussehen, die Suche über alle Seiten öffnet Strg+K (alles seit 0.46).
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
@@ -28,8 +29,8 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // Tastenkürzel (seit 0.42): Strg+1 … Strg+9 die Reiter (seit 0.45.0 neun mit den Fundstücken und dem Installieren
-    // im Live-System), Strg+Tab und Strg+Umschalt+Tab die Unterreiter, F5 neu einlesen, Strg+Q beenden. Im Selbsttest
+    // Tastenkürzel (seit 0.42): Strg+1 … Strg+9 die Reiter, Strg+K die Suche (seit 0.46; Strg+F bleibt beim
+    // Suchfeld der Seite), Strg+Tab und Strg+Umschalt+Tab die Unterreiter, F5 neu einlesen, Strg+Q beenden. Im Selbsttest
     // nicht – dort bestimmt der Ablauf, was geschieht.
     Instantiator {
         model: 9
@@ -56,6 +57,11 @@ Kirigami.ApplicationWindow {
         sequences: ["F5", StandardKey.Refresh]
         enabled: !root.studio.selfTest
         onActivated: root.refreshNow()
+    }
+    Shortcut {
+        sequence: "Ctrl+K"
+        enabled: !root.studio.selfTest
+        onActivated: root.openSearch()
     }
     Shortcut {
         sequence: StandardKey.Quit
@@ -95,8 +101,9 @@ Kirigami.ApplicationWindow {
 
     // Eine Seite aus einem Aufruf öffnen („system/updates“). Vom Update-Hinweis gerufen: gleich nachsehen, was ansteht.
     function openArgument(text) {
-        const want = text.split("/")
-        if (!mainTabs.some(t => t.id === want[0])) {
+        // „vela“ war bis 0.45 ein eigener Reiter
+        const want = (text === "vela" ? "aussehen/vela" : text).split("/")
+        if (want[0] !== "info" && !mainTabs.some(t => t.id === want[0])) {
             return
         }
         const subs = subTabs[want[0]] ?? []
@@ -262,7 +269,35 @@ Kirigami.ApplicationWindow {
     // Ränder links und rechts: Der Inhalt wächst mit dem Fenster. Eine feste Höchstbreite ließ ihn
     // bei großem Fenster als schmale Spalte in der Mitte stehen (Mike am Ultrawide, 14.12.2026).
     // Bis zur gewohnten Fensterbreite ein kleiner Rand, darüber wächst er auf sechs Prozent der Breite.
-    readonly property real sideMargin: Math.max(Kirigami.Units.largeSpacing * 2, Math.round(width * 0.06))
+    // Schmale Fenster brauchen den Platz für den Inhalt: Dort bleibt ein fester kleiner Rand (seit 0.46).
+    readonly property real sideMargin: Math.max(Kirigami.Units.largeSpacing * 2,
+                                                Math.round(Math.min(width * 0.06, Kirigami.Units.largeSpacing * 2 + (width - minimumWidth) * 0.11)))
+
+    // --- Breite des Kopfs ----------------------------------------------------------------------------
+    // Was in die Zeile passt, wird gerechnet, nicht an festen Fensterbreiten festgemacht: Mit jedem weiteren Reiter lief
+    // die Zeile sonst über (0.45: „Updates“ stand bei schmalem Fenster außerhalb). Gemessen wird mit der kräftigeren
+    // Schrift, also eher zu breit. Ob es stimmt, prüft der Selbsttest an den wirklichen Elementen (headOverflow).
+    FontMetrics {
+        id: pillFont
+
+        font.weight: Font.DemiBold
+    }
+
+    // Breite eines Knopfs mit Text (PillButton.qml)
+    function pillWidth(text, withIcon) {
+        return Math.ceil(pillFont.advanceWidth(text)) + Kirigami.Units.largeSpacing * 3.2
+               + (withIcon ? Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing * 3 : Kirigami.Units.smallSpacing * 2) + 1
+    }
+    readonly property real iconPillWidth: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing * 6
+
+    // Für den Selbsttest: Um wie viele Pixel ragt der Inhalt der beiden Zeilen über den Rand (0: passt)?
+    function headOverflow() {
+        const used = row => {
+            const shown = Array.from(row.children).filter(c => c.visible && c.width > 0)
+            return shown.reduce((right, c) => Math.max(right, c.x + Math.max(c.width, c.Layout.fillWidth ? 0 : c.implicitWidth)), 0)
+        }
+        return Math.max(0, Math.round(Math.max(used(navRow) - navRow.width, used(contextRow) - contextRow.width)))
+    }
 
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
 
@@ -285,6 +320,44 @@ Kirigami.ApplicationWindow {
         readonly property var tabs: root.subTabs[root.mainTab] ?? []
         readonly property var pageActions: root.currentPage && root.currentPage.actions ? root.currentPage.actions : []
         readonly property int queueLength: root.currentPage && root.currentPage.queue !== undefined ? root.currentPage.queue.length : 0
+        readonly property string queueText: queueLength + " vorgemerkt · Installieren"
+
+        readonly property string statusText: sysIssues === 0 ? "In Ordnung" : sysIssues === 1 ? "1 Hinweis" : sysIssues + " Hinweise"
+        readonly property string updateText: pendingCount > 0 ? (pendingCount === 1 ? "1 Update" : pendingCount + " Updates")
+                                             : pendingCount === 0 ? "Aktuell" : "Updates"
+        readonly property real space: root.width - root.sideMargin * 2
+        readonly property real tabsWidth: root.mainTabs.reduce((sum, t) => sum + pillFont.advanceWidth(t.text) + Kirigami.Units.largeSpacing * 2.6 + 3, 0)
+        // Was nacheinander wegfällt, wenn es eng wird: 0 alles, 1 ohne Namen, 2 Zustand als Icon, 3 Updates als Icon,
+        // 4 Reiter enger, 5 ohne Zustand (er steht auch auf der Startseite)
+        readonly property int stage: {
+            for (let s = 0; s < 5; s++) {
+                if (navNeeds(s) <= space) {
+                    return s
+                }
+            }
+            return 5
+        }
+
+        function navNeeds(s) {
+            const gap = Kirigami.Units.largeSpacing
+            return Kirigami.Units.iconSizes.smallMedium + gap * 2 + (s < 1 ? pillFont.advanceWidth("MikOS Cockpit") + gap : 0)
+                   + gap + tabsWidth - (s < 4 ? 0 : root.mainTabs.length * Kirigami.Units.largeSpacing * 1.2)
+                   + gap // der freie Platz dazwischen
+                   + gap + Kirigami.Units.iconSizes.smallMedium // „Wird gelesen“
+                   + gap + root.iconPillWidth // Suche
+                   + (s < 5 && sysLoaded ? gap + (s < 2 ? root.pillWidth(statusText, true) : root.iconPillWidth) : 0)
+                   + gap + (s < 3 ? root.pillWidth(updateText, true) : root.iconPillWidth)
+        }
+
+        // Die Aktionen der Seite mit Text, wenn sie neben alle Unterreiter passen – sonst nur als Icons
+        readonly property bool actionsAsText: {
+            const small = Kirigami.Units.smallSpacing
+            const tabs = head.tabs.reduce((sum, t) => sum + pillFont.advanceWidth(t.text) + Kirigami.Units.largeSpacing * 2 + small, 0)
+            const queue = queueLength > 0 ? root.pillWidth(queueText, true) + small : 0
+            const actions = Array.from(pageActions).filter(a => a.visible)
+                                 .reduce((sum, a) => sum + root.pillWidth(a.text, a.icon.name.length > 0) + small, 0)
+            return tabs + queue + actions + small * 2 <= space
+        }
 
         spacing: 0
 
@@ -300,19 +373,48 @@ Kirigami.ApplicationWindow {
                 anchors.rightMargin: root.sideMargin
                 spacing: Kirigami.Units.largeSpacing
 
-                Kirigami.Icon {
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
-                    source: "mikos-cockpit"
-                    fallback: "mikos-logo"
-                }
-                QQC2.Label {
-                    visible: root.width >= Kirigami.Units.gridUnit * 56
-                    text: "MikOS Cockpit"
-                    font.weight: Font.Bold
+                // Logo und Name: öffnen die Info-Seite (bis 0.45 ein eigener Reiter)
+                QQC2.AbstractButton {
+                    id: brand
+
+                    Layout.leftMargin: -Kirigami.Units.largeSpacing
+                    leftPadding: Kirigami.Units.largeSpacing
+                    rightPadding: Kirigami.Units.largeSpacing
+                    topPadding: Kirigami.Units.smallSpacing
+                    bottomPadding: Kirigami.Units.smallSpacing
+                    text: "Info: MikOS Cockpit"
+                    Accessible.name: text
+                    Accessible.role: Accessible.PageTab
+                    onClicked: root.show("info", "")
+                    QQC2.ToolTip.text: "Über MikOS Cockpit: Fassung, Tastenkürzel, Bericht"
+                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+
+                    background: Rectangle {
+                        radius: height / 2
+                        color: root.mainTab === "info" ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.13))
+                             : brand.hovered || brand.visualFocus ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.07))
+                             : "transparent"
+                        border.width: brand.visualFocus ? 2 : 0
+                        border.color: Kirigami.Theme.focusColor
+                    }
+                    contentItem: RowLayout {
+                        spacing: Kirigami.Units.largeSpacing
+
+                        Kirigami.Icon {
+                            Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                            Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                            source: "mikos-cockpit"
+                            fallback: "mikos-logo"
+                        }
+                        QQC2.Label {
+                            visible: head.stage < 1
+                            text: "MikOS Cockpit"
+                            font.weight: Font.Bold
+                        }
+                    }
                 }
                 Row {
-                    Layout.leftMargin: Kirigami.Units.smallSpacing
                     spacing: 2
 
                     Repeater {
@@ -323,6 +425,7 @@ Kirigami.ApplicationWindow {
 
                             text: modelData.text
                             current: root.mainTab === modelData.id
+                            tight: head.stage >= 4
                             onClicked: root.show(modelData.id, "")
                         }
                     }
@@ -336,23 +439,32 @@ Kirigami.ApplicationWindow {
                     running: root.sys !== null && root.sys.backend.busy
                     visible: running
                 }
+                PillButton {
+                    flat: true
+                    icon.name: "search"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: "Suchen"
+                    tip: "Eine Einstellung oder Seite suchen (Strg+K)"
+                    onClicked: root.openSearch()
+                }
                 // der Zustand in einem Wort; führt zum ersten Hinweis (seit 0.42), sonst zur Startseite
                 PillButton {
-                    visible: head.sysLoaded && root.width >= Kirigami.Units.gridUnit * 48
+                    visible: head.sysLoaded && head.stage < 5
+                    display: head.stage < 2 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
                     flat: true
                     icon.name: head.sysIssues === 0 ? "emblem-ok-symbolic" : "emblem-important-symbolic"
                     tint: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor
                         : head.sysBad ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.neutralTextColor
-                    text: head.sysIssues === 0 ? "In Ordnung" : head.sysIssues === 1 ? "1 Hinweis" : head.sysIssues + " Hinweise"
-                    tip: head.issues.slice(0, 5).map(i => "• " + i.text).join("\n") + (head.issues.length > 5 ? "\n…" : "")
+                    text: head.statusText
+                    tip: (display === QQC2.AbstractButton.IconOnly ? head.statusText + "\n" : "") + head.issues.slice(0, 5).map(i => "• " + i.text).join("\n") + (head.issues.length > 5 ? "\n…" : "")
                     onClicked: head.sysIssues > 0 ? root.show(head.issues[0].main, head.issues[0].sub) : root.show("start", "")
                 }
                 PillButton {
                     highlighted: head.pendingCount > 0
                     icon.name: "system-software-update"
-                    text: head.pendingCount > 0 ? (head.pendingCount === 1 ? "1 Update" : head.pendingCount + " Updates")
-                        : head.pendingCount === 0 ? "Aktuell" : "Updates"
-                    display: root.width >= Kirigami.Units.gridUnit * 42 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+                    text: head.updateText
+                    tip: display === QQC2.AbstractButton.IconOnly ? head.updateText : ""
+                    display: head.stage < 3 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
                     // AppImages nur dann zuerst, wenn das System nichts hat
                     onClicked: head.systemPending <= 0 && root.appImages.updateCount > 0 ? root.show("software", "appimages")
                                                                                          : root.show("system", "updates")
@@ -372,26 +484,67 @@ Kirigami.ApplicationWindow {
                 anchors.rightMargin: root.sideMargin
                 spacing: Kirigami.Units.smallSpacing
 
-                Repeater {
-                    model: head.tabs
+                // Unterreiter: Passen sie nicht alle, lässt sich die Reihe schieben (Rad, Finger); der offene ist immer zu sehen.
+                Flickable {
+                    id: tabStrip
 
-                    delegate: SubTab {
-                        required property var modelData
+                    readonly property real hidden: Math.max(0, contentWidth - width)
 
-                        text: modelData.text
-                        current: root.subTab === modelData.id
-                        onClicked: root.show(root.mainTab, modelData.id)
+                    function reveal(item) {
+                        if (item.x < contentX + Kirigami.Units.gridUnit) {
+                            contentX = Math.max(0, item.x - Kirigami.Units.gridUnit)
+                        } else if (item.x + item.width > contentX + width - Kirigami.Units.gridUnit) {
+                            contentX = Math.max(0, Math.min(hidden, item.x + item.width - width + Kirigami.Units.gridUnit))
+                        }
                     }
-                }
-                Item {
+
                     Layout.fillWidth: true
+                    implicitHeight: tabRow.implicitHeight
+                    contentWidth: tabRow.implicitWidth
+                    contentHeight: height
+                    clip: hidden > 0
+                    interactive: hidden > 0
+                    boundsBehavior: Flickable.StopAtBounds
+                    flickableDirection: Flickable.HorizontalFlick
+                    onHiddenChanged: contentX = Math.min(contentX, hidden)
+
+                    Row {
+                        id: tabRow
+
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Repeater {
+                            model: head.tabs
+
+                            delegate: SubTab {
+                                required property var modelData
+
+                                text: modelData.text
+                                current: root.subTab === modelData.id
+                                onClicked: root.show(root.mainTab, modelData.id)
+                                onCurrentChanged: {
+                                    if (current) {
+                                        tabStrip.reveal(this)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    WheelHandler {
+                        enabled: tabStrip.hidden > 0
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onWheel: event => {
+                            const by = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
+                            tabStrip.contentX = Math.max(0, Math.min(tabStrip.hidden, tabStrip.contentX - by / 2))
+                        }
+                    }
                 }
                 // Reiter Software: die Warteschlange, immer im Blick
                 PillButton {
                     visible: head.queueLength > 0
                     highlighted: true
                     icon.name: "download"
-                    text: head.queueLength + " vorgemerkt · Installieren"
+                    text: head.queueText
                     onClicked: root.currentPage.reviewQueue()
                 }
                 // die Aktionen der Seite (Neu einlesen, Zurück …)
@@ -406,7 +559,7 @@ Kirigami.ApplicationWindow {
                         flat: true
                         icon.name: modelData.icon.name
                         text: modelData.text
-                        display: root.width >= Kirigami.Units.gridUnit * 50 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+                        display: head.actionsAsText ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
                         QQC2.ToolTip.visible: hovered && display === QQC2.AbstractButton.IconOnly
                         QQC2.ToolTip.text: modelData.text
                         onClicked: modelData.trigger()
@@ -436,9 +589,7 @@ Kirigami.ApplicationWindow {
         { id: "software", text: "Software" },
         { id: "fundstuecke", text: "Fundstücke" },
         { id: "system", text: "System" },
-        { id: "drucker", text: "Drucker" },
-        { id: "vela", text: "Vela" },
-        { id: "info", text: "Info" }
+        { id: "drucker", text: "Drucker" }
     ])
     readonly property var subTabs: ({
         "aussehen": [
@@ -446,7 +597,8 @@ Kirigami.ApplicationWindow {
             { id: "wallpaper", text: "Wallpaper" },
             { id: "layout", text: "Layout" },
             { id: "theme", text: "Theme" },
-            { id: "profile", text: "Profile" }
+            { id: "profile", text: "Profile" },
+            { id: "vela", text: "Vela" }
         ],
         "software": [
             { id: "discover", text: "Entdecken" },
@@ -518,7 +670,7 @@ Kirigami.ApplicationWindow {
         switch (main) {
         case "aussehen":
             openPage({ "desk": overviewPage, "wallpaper": wallpaperPage, "layout": layoutPage,
-                       "theme": themePage, "profile": profilePage }[chosen])
+                       "theme": themePage, "profile": profilePage, "vela": velaPage }[chosen])
             break
         case "software": {
             if (chosen === "appimages") {
@@ -547,9 +699,6 @@ Kirigami.ApplicationWindow {
         case "installieren":
             openPage(installer.available ? installPage : startPage)
             break
-        case "vela":
-            openPage(velaPage)
-            break
         case "info":
             openPage(infoPage)
             break
@@ -563,9 +712,93 @@ Kirigami.ApplicationWindow {
     function takeAppImage(address) {
         show("software", "appimages")
         const target = livePages.get(appImagePage)
-        if (address.length > 0 && target && target.idle && !appImages.busy) {
-            target.project = address
-            target.lookUp(address, "")
+        if (address.length > 0 && target) {
+            target.take(address)
+        }
+    }
+
+    // --- Suche über alle Seiten (seit 0.46) --------------------------------------------------------------
+    function openSearch() {
+        if (!searchPanel.active) {
+            searchPanel.active = true
+        }
+        searchPanel.item.open()
+    }
+
+    // Für den Selbsttest: suchen, springen, und ob der Abschnitt gefunden wurde
+    function selfTestSearch(query) {
+        openSearch()
+        return searchPanel.item.selfTestPick(query)
+    }
+
+    function selfTestJump() {
+        return jump.running ? "sucht" : jump.tries > 40 ? "Abschnitt nicht gefunden" : "Abschnitt gefunden"
+    }
+
+    // Zu einem Ziel der Suche: die Seite öffnen, zum Abschnitt blättern und ihn kurz hervorheben
+    function goTo(main, sub, section) {
+        show(main, sub)
+        jump.section = section
+        jump.tries = 0
+        if (section.length > 0) {
+            jump.restart()
+        }
+    }
+
+    function findSection(item, heading) {
+        if (!item || !item.visible) {
+            return null
+        }
+        if (item.heading === heading && typeof item.flash === "function") {
+            return item
+        }
+        for (const child of Array.from(item.children)) {
+            const hit = findSection(child, heading)
+            if (hit) {
+                return hit
+            }
+        }
+        return null
+    }
+
+    Loader {
+        id: searchPanel
+
+        active: false
+        sourceComponent: SearchPanel {
+            studio: root.studio
+            onChosen: (main, sub, section) => root.goTo(main, sub, section)
+            onSoftwareRequested: text => {
+                root.show("software", "discover")
+                const software = root.livePages.get(softwarePage)
+                if (software) {
+                    software.searchFor(text)
+                }
+            }
+        }
+    }
+
+    // Die Seite baut sich erst auf (oder liest noch): einige Male nachsehen, dann aufgeben
+    Timer {
+        id: jump
+
+        property string section
+        property int tries: 0
+
+        interval: 80
+        repeat: true
+        onTriggered: {
+            const page = root.pageStack.currentItem
+            const flick = page ? page.flickable : null
+            const target = flick ? root.findSection(flick.contentItem, section) : null
+            if (target && target.height > 0) {
+                stop()
+                const y = target.mapToItem(flick.contentItem, 0, 0).y - Kirigami.Units.gridUnit
+                flick.contentY = Math.max(flick.originY, Math.min(y, flick.originY + Math.max(0, flick.contentHeight - flick.height)))
+                target.flash()
+            } else if (++tries > 40) {
+                stop()
+            }
         }
     }
 
@@ -579,16 +812,18 @@ Kirigami.ApplicationWindow {
         id: pill
 
         property bool current: false
+        // enger, wenn die Zeile sonst nicht passt
+        property bool tight: false
 
-        implicitWidth: pillLabel.implicitWidth + Kirigami.Units.largeSpacing * 2.6
+        implicitWidth: pillLabel.implicitWidth + Kirigami.Units.largeSpacing * (tight ? 1.4 : 2.6)
         implicitHeight: pillLabel.implicitHeight + Kirigami.Units.smallSpacing * 3.2
         Accessible.name: text
         Accessible.role: Accessible.PageTab
 
         background: Rectangle {
             radius: height / 2
-            color: pill.current ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.13)
-                 : pill.hovered || pill.visualFocus ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.07)
+            color: pill.current ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.13))
+                 : pill.hovered || pill.visualFocus ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.07))
                  : "transparent"
             border.width: pill.visualFocus ? 2 : 0
             border.color: Kirigami.Theme.focusColor
@@ -617,8 +852,8 @@ Kirigami.ApplicationWindow {
 
         background: Rectangle {
             radius: Kirigami.Units.cornerRadius
-            color: tab.current ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.18)
-                 : tab.hovered || tab.visualFocus ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.07)
+            color: tab.current ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.18))
+                 : tab.hovered || tab.visualFocus ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.07))
                  : "transparent"
             border.width: tab.visualFocus ? 2 : 0
             border.color: Kirigami.Theme.focusColor
@@ -630,7 +865,7 @@ Kirigami.ApplicationWindow {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             font.weight: tab.current ? Font.DemiBold : Font.Normal
-            color: tab.current ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.highlightColor, Kirigami.Theme.textColor, 0.25) : Kirigami.Theme.textColor
+            color: tab.current ? Qt.tint(Kirigami.Theme.highlightColor, Qt.alpha(Kirigami.Theme.textColor, 0.25)) : Kirigami.Theme.textColor
             opacity: tab.current || tab.hovered ? 1 : 0.72
         }
     }

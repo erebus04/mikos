@@ -10,9 +10,15 @@ QQC2.ItemDelegate {
 
     // anklickbar: reagiert auf Zeiger und Tastatur
     property bool showClickFeedback: false
-    readonly property color surface: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.055)
+    readonly property color surface: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.055))
 
     padding: Kirigami.Units.largeSpacing * 2
+    // Der Stil von Plasma setzt für ein ItemDelegate unten einen eigenen, winzigen Innenabstand (vier Pixel statt der
+    // sechzehn von oben) und lässt „padding“ dort nicht gelten – bis 0.45 klebte der Inhalt jeder Karte am unteren Rand.
+    topPadding: padding
+    bottomPadding: padding
+    leftPadding: padding
+    rightPadding: padding
     // Der Stil von Plasma rückt die Fläche eines ItemDelegate ein; dann stünde die Karte nicht auf einer Kante mit
     // dem Text der Seite (seit 0.42: Fläche bis an den Rand des Elements)
     leftInset: 0
@@ -24,9 +30,9 @@ QQC2.ItemDelegate {
 
     background: Rectangle {
         radius: Kirigami.Units.gridUnit * 0.8
-        color: card.highlighted ? Kirigami.ColorUtils.linearInterpolation(card.surface, Kirigami.Theme.highlightColor, 0.22)
-             : card.showClickFeedback && card.down ? Kirigami.ColorUtils.linearInterpolation(card.surface, Kirigami.Theme.textColor, 0.10)
-             : card.showClickFeedback && card.hovered ? Kirigami.ColorUtils.linearInterpolation(card.surface, Kirigami.Theme.textColor, 0.05)
+        color: card.highlighted ? Qt.tint(card.surface, Qt.alpha(Kirigami.Theme.highlightColor, 0.22))
+             : card.showClickFeedback && card.down ? Qt.tint(card.surface, Qt.alpha(Kirigami.Theme.textColor, 0.10))
+             : card.showClickFeedback && card.hovered ? Qt.tint(card.surface, Qt.alpha(Kirigami.Theme.textColor, 0.05))
              : card.surface
         border.width: card.visualFocus ? 2 : 0
         border.color: Kirigami.Theme.focusColor

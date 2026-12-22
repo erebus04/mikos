@@ -62,6 +62,19 @@
   grep -qE '^Selbsttest Fundstücke: [1-9][0-9]* Einträge, davon [1-9][0-9]* in [1-9][0-9]* Sammlung(en)?, [1-9][0-9]* mit AppImage, Kategorien: .+, geprüft am [0-9]{2}\.[0-9]{2}\.[0-9]{4}$' "$out" \
     && grep -qE '^Selbsttest Fundstücke-Suche: kalender → [1-9][0-9]* \(.+\) \| 3D-Druck und CAD → [1-9][0-9]* \(.+\)$' "$out" \
     || { cat "$out"; echo "mikos-cockpit: Die Seite Fundstücke zeigt nicht, was in der Liste steht." >&2; return 1; }
+  # … die Releases dazu, und was seit dem letzten Besuch neu ist; „Aufnehmen“, während die Seite AppImages gerade liest
+  # (bis 0.45 ging die Adresse dabei verloren)
+  grep -qE '^Selbsttest Fundstücke-Stand: Flectar Mail v9\.9 vom 20\.12\.2026 fassung; neu: [1-9][0-9]*$' "$out" \
+    && grep -qxF 'Selbsttest Aufnehmen: Feld „https://github.com/beispiel/projekt“, nachgeschlagen' "$out" \
+    && grep -q '^curl .*https://api\.github\.com/repos/beispiel/projekt/' "$calls" \
+    || { grep 'Selbsttest Fundst\|Selbsttest Aufnehmen' "$out"; grep '^curl ' "$calls"; echo "mikos-cockpit: Fundstücke: Releases oder „Aufnehmen“ gehen nicht." >&2; return 1; }
+  # Suche über alle Seiten (seit 0.46): tippen, wählen, zum Abschnitt springen
+  grep -qxF 'Selbsttest Suche: „wartezeit“ → Wartezeit im Bootmenü (System › Kernel & Start, Abschnitt Start)' "$out" \
+    && grep -qxF 'Selbsttest Suche, Sprung: Abschnitt gefunden' "$out" \
+    || { grep 'Selbsttest Suche' "$out"; echo "mikos-cockpit: Die Suche (Strg+K) findet nicht, was sie soll." >&2; return 1; }
+  # Kopf mit Reitern: Nichts darf über den Rand ragen – vom kleinsten Fenster bis zum Ultrawide (hier samt „Installieren“)
+  grep -q '^Selbsttest Breiten: der Kopf passt bei 612, ' "$out" \
+    || { grep 'Selbsttest Breiten' "$out"; echo "mikos-cockpit: Der Kopf des Fensters passt nicht in jede Breite." >&2; return 1; }
   # QML meldet Fehler in einzelnen Ausdrücken nur als Warnung; aus den eigenen Dateien darf im
   # Selbsttest keine kommen. (Meldungen aus Kirigami selbst bleiben unbeachtet.)
   # Ausgenommen: der Hinweis, den Qt ausgibt, wenn Kirigami eine Seite erst anlegt und dann einhängt.

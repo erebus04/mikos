@@ -78,6 +78,11 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "userName"]
         fn user_name(self: &Studio) -> QString;
+
+        /// Die Suche über alle Seiten (Strg+K): Ziele als JSON-Liste (`core::search::Target`), das beste zuerst.
+        #[qinvokable]
+        #[cxx_name = "searchTargets"]
+        fn search_targets(self: &Studio, query: &QString) -> QString;
     }
 }
 
@@ -235,6 +240,11 @@ impl qobject::Studio {
     /// Die Meldung eines abgestürzten Hintergrundvorgangs (siehe `crate::crash`), einmal.
     pub fn crash(&self) -> QString {
         QString::from(&crate::crash::take().unwrap_or_default())
+    }
+
+    /// Siehe `mikos_cockpit_core::search`.
+    pub fn search_targets(&self, query: &QString) -> QString {
+        QString::from(&serde_json::to_string(&mikos_cockpit_core::search::find(&query.to_string())).unwrap_or_else(|_| "[]".into()))
     }
 
     /// Voller Name aus /etc/passwd (erstes Feld der Beschreibung), sonst der Anmeldename.

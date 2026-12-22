@@ -1,15 +1,23 @@
 name: Fundstücke prüfen
 
 # Die Seite Fundstücke in MikOS Cockpit (seit 0.45.0) nennt fremde Projekte; bei „AppImage | ja“ übergibt ihr
-# Knopf „Aufnehmen“ die Adresse an Software › AppImages. Dieser Ablauf sieht nach, ob die Repos noch da sind
-# und ob die neuesten Releases das AppImage noch haben – von Hand und montags früh. Scheitert er, stimmt ein
-# Eintrag in apps/mikos-cockpit/core/data/fundstuecke.txt nicht mehr; das Programm selbst ist davon nicht
-# betroffen (es fragt erst beim Aufnehmen nach).
+# Knopf „Aufnehmen“ die Adresse an Software › AppImages. Dieser Ablauf sieht jeden Morgen nach
+#   - ob die Repos noch da sind und ob die neuesten Releases das AppImage noch haben. Stimmt ein Eintrag in
+#     apps/mikos-cockpit/core/data/fundstuecke.txt nicht mehr, wird der Lauf rot – nur montags und von Hand, damit
+#     nicht jeden Tag dieselbe Mail kommt. Das Programm ist davon nicht betroffen (es fragt beim Aufnehmen nach).
+#   - welches Release das neueste ist. Das legt er als stand.json in den Zweig „fundstuecke-stand“; MikOS Cockpit liest
+#     die Datei höchstens einmal am Tag und zeigt daraus Fassung, Tag und die Marke „neue Fassung“ (seit 0.46).
+#
+# Der erste Job liest fremde Angaben und hat keine Schreibrechte; der zweite schreibt und führt nichts davon aus.
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 5 * * 1"
+    - cron: "17 5 * * *"
+
+concurrency:
+  group: fundstuecke
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -20,12 +28,66 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Quelltext
-        run: git clone -q --depth 1 --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}" mikos
+      - name: Quelltext und letzter Stand
+        run: |
+          git clone -q --depth 1 --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}" mikos
+          cd mikos
+          if git fetch -q --depth 1 origin fundstuecke-stand 2> /dev/null; then git show FETCH_HEAD:stand.json > ../alt.json 2> /dev/null || true; fi
       - name: Prüfen
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          cd mikos
-          python3 .github/pruefung/fundstuecke.py | tee -a "$GITHUB_STEP_SUMMARY"
+          rc=0
+          ( cd mikos && python3 .github/pruefung/fundstuecke.py --stand ../stand.json --alt ../alt.json ) | tee -a "$GITHUB_STEP_SUMMARY" || rc=$?
+          echo "$rc" > ergebnis.txt
+      - name: Stand übergeben
+        uses: actions/upload-artifact@v7
+        with:
+          name: stand
+          path: stand.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Stimmt die Liste noch?
+        shell: bash
+        run: |
+          rc=$(cat ergebnis.txt)
+          [[ $rc == 0 ]] && exit 0
+          echo "::warning::Ein Eintrag der Fundstücke stimmt nicht mehr – siehe die Tabelle."
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch || $(date +%u) == 1 ]]; then exit 1; fi
+
+  ablegen:
+    name: Stand ablegen
+    needs: pruefen
+    # auch wenn ein Eintrag nicht mehr stimmt: Die übrigen Angaben sind trotzdem richtig
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Artefakt holen
+        uses: actions/download-artifact@v8
+        with:
+          name: stand
+          path: neu
+      - name: In den Zweig „fundstuecke-stand“
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["format"]==1 and isinstance(d["releases"],dict) and d["releases"]' neu/stand.json
+          git init -q zweig && cd zweig
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          if git fetch -q --depth 1 origin fundstuecke-stand 2> /dev/null; then git checkout -q -b fundstuecke-stand FETCH_HEAD; else git checkout -q --orphan fundstuecke-stand; fi
+          # nur schreiben, wenn sich ein Release geändert hat (die Uhrzeit allein zählt nicht)
+          if [[ -f stand.json ]] && python3 -I -c 'import json,sys; a,b=(json.load(open(f))["releases"] for f in sys.argv[1:]); sys.exit(a!=b)' stand.json ../neu/stand.json; then
+            echo "    kein neues Release"; exit 0
+          fi
+          cp ../neu/stand.json stand.json
+          printf '%s\n' '# Stand der Fundstücke' '' 'Das neueste Release je Projekt, geschrieben vom Ablauf „Fundstücke prüfen“ im Zweig `main`.' 'MikOS Cockpit liest `stand.json` höchstens einmal am Tag. Nichts davon von Hand ändern.' > LIESMICH.md
+          git add stand.json LIESMICH.md
+          git -c user.name="MikOS Fundstücke" -c user.email="noreply@github.com" commit -q -m "Stand der Fundstücke"
+          git push -q origin fundstuecke-stand
+          echo "    abgelegt: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/fundstuecke-stand/stand.json"

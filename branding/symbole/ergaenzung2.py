@@ -242,6 +242,14 @@ ERGAENZUNG2 = [
  ("Verweise", "v32", "→ Programm starten", "verweis", "system-run", ["run-build", "dialog-scripts"]),
  ("Verweise", "v33", "→ Bildschirmtastatur", "verweis", "input-keyboard-virtual", ["input-keyboard-virtual-hide"]),
  ("Verweise", "v34", "→ Favorit", "verweis", "starred", ["rating"]),
+ # --- Zeichen in Anzeigen (22.12.2026) ------------------------------------------------------------------------
+ # Programme färben „…-symbolic“ in einer Farbe ein. Diese drei Namen zeigten auf die farbigen Embleme (Scheibe mit
+ # Zeichen) – eingefärbt blieb nur eine volle Scheibe, etwa beim Zustand oben in MikOS Cockpit.
+ ("Zeichen", "hinweis-linie", "Hinweis", "aktion",
+  [("p", "M32 9a5 5 0 0 1 4.4 2.6l20 36A5 5 0 0 1 52 55H12a5 5 0 0 1-4.4-7.4l20-36A5 5 0 0 1 32 9zM32 25v12"), ("d", (32, 45.5, 3.4))],
+  ["emblem-important-symbolic", "emblem-warning-symbolic"]),
+ ("Zeichen", "abgeglichen-linie", "Abgeglichen", "verweis", "dialog-ok-apply", ["emblem-default-symbolic"]),
+ ("Zeichen", "abgleich-linie", "Wird abgeglichen", "verweis", "view-refresh", ["emblem-synchronizing-symbolic"]),
 ]
 
 # Halber Stern (Bewertungen in Dolphin): Umriss in der Textfarbe, linke Hälfte gefüllt

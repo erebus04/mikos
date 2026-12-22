@@ -46,6 +46,11 @@ Kirigami.ScrollablePage {
         backend.run(askedKind)
     }
 
+    // Stufe einer Voraussetzung für StatusRow: erfüllt, nicht erfüllt, unbekannt
+    function grade(check) {
+        return check.ok ? "ok" : check.known ? "bad" : "info"
+    }
+
     function mib(bytes) {
         return (bytes / 1024 / 1024).toLocaleString(Qt.locale("de_DE"), "f", 1) + " MiB"
     }
@@ -108,108 +113,9 @@ Kirigami.ScrollablePage {
         }
     ]
 
-    // Ein Merkmal in einem abgerundeten Feld
-    component Chip: Rectangle {
-        id: chip
 
-        property alias text: chipLabel.text
-        property color tone: Kirigami.Theme.positiveTextColor
 
-        implicitWidth: chipLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
-        implicitHeight: chipLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
-        radius: height / 2
-        color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, tone, 0.18)
 
-        QQC2.Label {
-            id: chipLabel
-
-            anchors.centerIn: parent
-            color: chip.tone
-            font.weight: Font.DemiBold
-        }
-    }
-
-    // Ein Bereich: Überschrift mit Icon über der Karte (wie auf allen Seiten), darin der Inhalt
-    component Section: ColumnLayout {
-        id: section
-
-        property string heading
-        // ein einfarbiges Icon (wie auf allen Seiten, SectionHeading.qml)
-        property string iconName
-        property string iconFallback: "computer"
-        default property alias content: body.data
-
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.alignment: Qt.AlignTop
-        spacing: Kirigami.Units.smallSpacing
-
-        SectionHeading {
-            Layout.preferredWidth: 0
-            text: section.heading
-            iconName: section.iconName
-            iconFallback: section.iconFallback
-        }
-        Card {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.preferredWidth: 0
-
-            contentItem: ColumnLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                ColumnLayout {
-                    id: body
-
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-                }
-                Item {
-                    Layout.fillHeight: true
-                }
-            }
-        }
-    }
-
-    // Ein Text in voller Breite, der umbricht
-    component Line: QQC2.Label {
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-    }
-
-    // Eine Voraussetzung: Name links, Ergebnis rechts (grün, rot, oder grau, wenn unbekannt)
-    component Status: RowLayout {
-        id: status
-
-        property string label
-        property var check: page.none
-        // nur zur Auskunft (sperrt nicht): nicht rot, sondern neutral
-        property bool soft: false
-
-        Layout.fillWidth: true
-        spacing: Kirigami.Units.largeSpacing
-
-        Kirigami.Icon {
-            Layout.preferredWidth: Kirigami.Units.iconSizes.small
-            Layout.preferredHeight: Kirigami.Units.iconSizes.small
-            Layout.alignment: Qt.AlignTop
-            source: status.check.ok ? "dialog-ok-apply" : !status.check.known || status.soft ? "dialog-information" : "dialog-cancel"
-            color: status.check.ok ? Kirigami.Theme.positiveTextColor
-                 : !status.check.known || status.soft ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.negativeTextColor
-            isMask: true
-        }
-        QQC2.Label {
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-            Layout.alignment: Qt.AlignTop
-            text: status.label
-        }
-        QQC2.Label {
-            Layout.fillWidth: true
-            text: status.check.detail
-            wrapMode: Text.WordWrap
-            color: status.check.ok || status.soft || !status.check.known ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
-        }
-    }
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
@@ -289,7 +195,8 @@ Kirigami.ScrollablePage {
             uniformCellWidths: true
 
             // --- Vela: installiert oder nicht --------------------------------------------------------
-            Section {
+            PageSection {
+                fill: true
                 heading: "Vela"
                 iconName: "computer"
 
@@ -308,24 +215,24 @@ Kirigami.ScrollablePage {
                         text: "läuft gerade"
                     }
                 }
-                Line {
+                BodyText {
                     visible: page.installed
                     color: Kirigami.Theme.disabledTextColor
                     text: "Fassung " + (page.info.installed ?? "")
                           + ((page.info.stand ?? "").length > 0 ? "\nStand des Forks: " + page.info.stand : "")
                 }
-                Line {
+                BodyText {
                     visible: page.installed && (page.info.available ?? "").length > 0 && page.info.available !== page.info.installed
                     color: Kirigami.Theme.neutralTextColor
                     text: "In der Paketquelle liegt " + (page.info.available ?? "") + " – kommt mit dem nächsten Update."
                 }
-                Line {
+                BodyText {
                     visible: !page.installed && (page.info.available ?? "").length > 0
                     color: Kirigami.Theme.disabledTextColor
                     text: "In der MikOS-Paketquelle: " + (page.info.available ?? "")
                           + ((page.info.installedSize ?? "").length > 0 ? " (Installationsgröße " + page.info.installedSize + ")" : "")
                 }
-                Line {
+                BodyText {
                     visible: !page.installed && page.info.installable === true && (page.info.toInstall ?? []).length > 0
                     text: page.others.length > 0
                           ? "Dazu kämen " + page.others.length + (page.others.length === 1 ? " Paket" : " Pakete") + ": "
@@ -335,14 +242,14 @@ Kirigami.ScrollablePage {
                 Repeater {
                     model: !page.installed && page.info.installable !== true ? (page.info.blocked ?? []) : []
 
-                    delegate: Line {
+                    delegate: BodyText {
                         required property string modelData
 
                         color: Kirigami.Theme.negativeTextColor
                         text: modelData
                     }
                 }
-                Line {
+                BodyText {
                     visible: page.installed
                     text: page.info.running === true && page.info.session === "Vela"
                           ? "Du bist gerade in Vela angemeldet."
@@ -383,29 +290,42 @@ Kirigami.ScrollablePage {
             }
 
             // --- Voraussetzungen ---------------------------------------------------------------------
-            Section {
+            PageSection {
+                fill: true
                 heading: "Voraussetzungen"
                 iconName: "dialog-ok-apply"
                 iconFallback: "checkmark"
 
-                Status {
+                StatusRow {
                     label: "Prozessor"
-                    check: page.info.cpu ?? page.none
+                    readonly property var check: page.info.cpu ?? page.none
+                    value: check.detail
+                    level: page.grade(check)
+                    labelWidth: Kirigami.Units.gridUnit * 6
                 }
-                Status {
+                StatusRow {
                     label: "Grafik"
-                    check: page.info.gpu ?? page.none
+                    readonly property var check: page.info.gpu ?? page.none
+                    value: check.detail
+                    level: page.grade(check)
+                    labelWidth: Kirigami.Units.gridUnit * 6
                 }
-                Status {
+                StatusRow {
                     label: "Kernel"
-                    check: page.info.kernel ?? page.none
+                    readonly property var check: page.info.kernel ?? page.none
+                    value: check.detail
+                    level: page.grade(check)
+                    labelWidth: Kirigami.Units.gridUnit * 6
                 }
-                Status {
+                StatusRow {
                     label: "Ton"
-                    check: page.info.sound ?? page.none
-                    soft: true
+                    readonly property var check: page.info.sound ?? page.none
+                    value: check.detail
+                    // nur zur Auskunft: sperrt nicht
+                    level: check.ok ? "ok" : "info"
+                    labelWidth: Kirigami.Units.gridUnit * 6
                 }
-                Line {
+                BodyText {
                     Layout.topMargin: Kirigami.Units.smallSpacing
                     color: Kirigami.Theme.disabledTextColor
                     text: "Vela braucht einen Prozessor mit x86-64-v3 (etwa ab 2017), eine Grafikkarte mit Vulkan 1.4 "
@@ -415,20 +335,21 @@ Kirigami.ScrollablePage {
             }
 
             // --- Gut zu wissen -----------------------------------------------------------------------
-            Section {
+            PageSection {
+                fill: true
                 heading: "Gut zu wissen"
                 iconName: "help-about"
 
-                Line {
+                BodyText {
                     text: "• Updates kommen mit der MikOS-Paketquelle, wie alles andere (sudo pacman -Syu). Velas eigener Updater ist abgeschaltet."
                 }
-                Line {
+                BodyText {
                     text: "• Nach einem Qt-Update wird Vela neu gebaut; bis das neue Paket da ist, kann Vela kurz nicht starten – dann Plasma wählen."
                 }
-                Line {
+                BodyText {
                     text: "• Vor dem Installieren und Entfernen entsteht ein Snapshot; über das Bootmenü geht es zurück."
                 }
-                Line {
+                BodyText {
                     text: "• Deine Einstellungen von Vela liegen in ~/.config/vela und bleiben beim Entfernen."
                 }
             }

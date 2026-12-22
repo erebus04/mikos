@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-SysSection {
+PageSection {
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
     required property var page
 
@@ -16,7 +16,7 @@ SysSection {
     iconName: "list-add"
     iconFallback: "document-new"
 
-    SysLine {
+    BodyText {
         color: Kirigami.Theme.disabledTextColor
         text: "Vor einem größeren Umbau von Hand: Dieser Snapshot bleibt, bis du ihn löschst."
     }

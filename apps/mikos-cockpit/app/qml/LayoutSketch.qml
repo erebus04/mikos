@@ -18,9 +18,9 @@ Rectangle {
     property bool selected: false
 
     // Farben; ohne Angabe die des laufenden Programms
-    property color deskColor: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.18)
+    property color deskColor: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.18))
     property color windowColor: Kirigami.Theme.backgroundColor
-    property color headerColor: Kirigami.ColorUtils.linearInterpolation(windowColor, textColor, 0.12)
+    property color headerColor: Qt.tint(windowColor, Qt.alpha(textColor, 0.12))
     property color textColor: Kirigami.Theme.textColor
     property color accentColor: Kirigami.Theme.highlightColor
     // Leisten in der Fensterfarbe des Farbschemas (so zeichnet sie der Plasma-Stil von MikOS), ihr Inhalt in der Textfarbe
@@ -54,7 +54,7 @@ Rectangle {
     color: deskColor
     border.width: selected ? 3 : 1
     border.color: selected ? Kirigami.Theme.highlightColor
-                           : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
+                           : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.25))
     clip: true
 
     Image {
@@ -81,7 +81,7 @@ Rectangle {
         radius: 3
         color: sketch.windowColor
         border.width: 1
-        border.color: Kirigami.ColorUtils.linearInterpolation(sketch.windowColor, sketch.textColor, 0.3)
+        border.color: Qt.tint(sketch.windowColor, Qt.alpha(sketch.textColor, 0.3))
 
         // Titelleiste
         Rectangle {
@@ -152,7 +152,7 @@ Rectangle {
             color: sketch.panelColor
             // feine Kante: hebt die Leiste von einer Fläche in ähnlicher Farbe ab
             border.width: 1
-            border.color: Kirigami.ColorUtils.linearInterpolation(sketch.panelColor, sketch.itemColor, 0.3)
+            border.color: Qt.tint(sketch.panelColor, Qt.alpha(sketch.itemColor, 0.3))
             opacity: modelData.hiding === "none" ? 0.95 : 0.5
 
             Row {

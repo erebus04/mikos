@@ -38,7 +38,38 @@ Timer {
     property int printerTicks: 0
     property int velaState: 0 // Vela: 0 Einlesen, 1 Rückfrage, 2 Installieren, 3 Foto, 6 erledigt
     property int velaTicks: 0
-    property bool findsReported: false
+    property int findsState: 0 // Fundstücke: 0 Liste, 1 Releases abwarten, 2 Aufnehmen, 3 abwarten, 4 erledigt
+    property int findsTicks: 0
+    property int searchState: 0 // Suche (Strg+K): 0 offen, 1 gesprungen, 2 erledigt
+    property int searchTicks: 0
+    // Zum Schluss: Passt der Kopf in jede Breite? Jede Breite mit jeder dieser Seiten.
+    readonly property var widths: [612, 720, 864, 1008, 1280, 2560]
+    readonly property var wideRoutes: [["system", "hardware"], ["aussehen", "theme"], ["software", "discover"], ["fundstuecke", ""]]
+    property int measureAt: -1
+    property bool measured: false
+    property var tooWide: []
+
+    function measure() {
+        if (measureAt >= 0) {
+            const w = widths[Math.floor(measureAt / wideRoutes.length)]
+            const over = root.headOverflow()
+            if (over > 0) {
+                tooWide = tooWide.concat([w + " (Fenster " + root.width + "), " + wideRoutes[measureAt % wideRoutes.length].join("/") + ": " + over + " zu breit"])
+            }
+        }
+        measureAt++
+        if (measureAt >= widths.length * wideRoutes.length) {
+            measured = true
+            interval = 500
+            root.studio.report("Selbsttest Breiten: " + (tooWide.length === 0 ? "der Kopf passt bei " + widths.join(", ") : "FEHLER – " + tooWide.join("; ")))
+            advance()
+            return
+        }
+        interval = 120
+        root.width = widths[Math.floor(measureAt / wideRoutes.length)]
+        const route = wideRoutes[measureAt % wideRoutes.length]
+        root.show(route[0], route[1])
+    }
     // „Installieren“ gibt es nur im Live-System; der Selbsttest des Paketbaus stellt eines nach
     readonly property bool withInstaller: root.installer.available
     readonly property var pages: [root.pageComponents.startPage, root.pageComponents.overviewPage, root.pageComponents.wallpaperPage, root.pageComponents.layoutPage, root.pageComponents.themePage, root.pageComponents.profilePage, root.pageComponents.softwarePage, root.pageComponents.systemPage, root.pageComponents.printerPage, root.pageComponents.velaPage, root.pageComponents.infoPage, root.pageComponents.appImagePage, root.pageComponents.findsPage]
@@ -51,7 +82,7 @@ Timer {
     property int softwareTicks: 0
     // der Weg zu jeder Seite: Hauptreiter, Unterreiter
     readonly property var routes: [["start", ""], ["aussehen", "desk"], ["aussehen", "wallpaper"], ["aussehen", "layout"], ["aussehen", "theme"],
-                                   ["aussehen", "profile"], ["software", "discover"], ["system", "kernel"], ["drucker", ""], ["vela", ""], ["info", ""],
+                                   ["aussehen", "profile"], ["software", "discover"], ["system", "kernel"], ["drucker", ""], ["aussehen", "vela"], ["info", ""],
                                    ["software", "appimages"], ["fundstuecke", ""]].concat(withInstaller ? [["installieren", ""]] : [])
 
     function advance() {
@@ -60,6 +91,8 @@ Timer {
         if (step < pages.length) {
             root.show(routes[step][0], routes[step][1])
             step++
+        } else if (!measured) {
+            measure()
         } else {
             // Seiten bleiben bestehen: Ein zweiter Besuch zeigt dieselbe Seite, nicht eine neue.
             const before = root.livePages.get(root.pageComponents.systemPage)
@@ -124,6 +157,10 @@ Timer {
         }
         if (step === 0) {
             advance()
+            return
+        }
+        if (measureAt >= 0 && !measured) {
+            measure()
             return
         }
         const current = root.pageStack.currentItem
@@ -452,13 +489,56 @@ Timer {
             })
             return
         }
-        if (names[step - 1] === "fundstuecke" && current && current.everything && !findsReported) {
-            // was die Liste hergibt, dazu Suche und Kategorie wie mit der Hand (ohne Netz, ohne Aufnehmen)
-            findsReported = true
-            root.studio.report("Selbsttest Fundstücke: " + current.selfTestSummary())
-            root.studio.report("Selbsttest Fundstücke-Suche: kalender → " + current.selfTestFilter("kalender", "")
-                               + " | 3D-Druck und CAD → " + current.selfTestFilter("", "3D-Druck und CAD"))
-            settle = 0
+        if (names[step - 1] === "fundstuecke" && current && findsState < 4) {
+            // was die Liste hergibt, dazu Suche und Kategorie wie mit der Hand; die Releases (eine Attrappe antwortet);
+            // dann „Aufnehmen“, während Software › AppImages gerade liest – so, wie es beim zweiten Mal immer ist
+            if (findsState === 0) {
+                root.studio.report("Selbsttest Fundstücke: " + current.selfTestSummary())
+                root.studio.report("Selbsttest Fundstücke-Suche: kalender → " + current.selfTestFilter("kalender", "")
+                                   + " | 3D-Druck und CAD → " + current.selfTestFilter("", "3D-Druck und CAD"))
+                findsState = 1
+                settle = 0
+                return
+            }
+            if (findsState === 1) {
+                const dated = current.everything.filter(f => f.releaseDate.length > 0)
+                if (dated.length === 0 && ++findsTicks < 40) {
+                    return
+                }
+                root.studio.report("Selbsttest Fundstücke-Stand: " + dated.map(f => f.name + " " + f.release + " vom " + f.releaseDate + " " + f.fresh).join(", ")
+                                   + "; neu: " + current.everything.filter(f => f.fresh === "neu").length)
+                findsState = 2
+                findsTicks = 0
+                return
+            }
+            const target = root.livePages.get(root.pageComponents.appImagePage)
+            if (findsState === 2) {
+                root.appImages.refresh(true)
+                root.takeAppImage("https://github.com/beispiel/projekt")
+                findsState = 3
+                return
+            }
+            if (target.found === null && ++findsTicks < 40) {
+                return
+            }
+            root.studio.report("Selbsttest Aufnehmen: " + target.selfTestTaken())
+            findsState = 4
+            root.show("fundstuecke", "")
+            return
+        }
+        if (names[step - 1] === "info" && searchState < 2) {
+            // die Suche: tippen, den ersten Treffer wählen, zum Abschnitt springen
+            if (searchState === 0) {
+                root.studio.report("Selbsttest Suche: " + root.selfTestSearch("wartezeit"))
+                searchState = 1
+                return
+            }
+            if (root.selfTestJump() === "sucht" && ++searchTicks < 12) {
+                return
+            }
+            root.studio.report("Selbsttest Suche, Sprung: " + root.selfTestJump())
+            searchState = 2
+            root.show("info", "")
             return
         }
         if (names[step - 1] === "vela" && current && current.backend && velaState < 6) {

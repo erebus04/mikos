@@ -234,7 +234,7 @@ Kirigami.ScrollablePage {
                             aspect: page.screenAspect
                             selected: card.isSelected
                             image: card.modelData.wallpaper.length > 0 ? page.backend.fileUrl(card.modelData.wallpaper) : ""
-                            deskColor: Kirigami.ColorUtils.linearInterpolation(cWindow, cAccent, card.known ? 0.28 : 0.18)
+                            deskColor: Qt.tint(cWindow, Qt.alpha(cAccent, card.known ? 0.28 : 0.18))
                             windowColor: card.known ? card.c.view : Kirigami.Theme.backgroundColor
                             headerColor: card.known ? card.c.header : Kirigami.Theme.alternateBackgroundColor
                             textColor: card.known ? card.c.text : Kirigami.Theme.textColor
@@ -269,7 +269,7 @@ Kirigami.ScrollablePage {
                                 radius: width / 2
                                 color: card.modelData.accent.length > 0 ? card.modelData.accent : "transparent"
                                 border.width: 1
-                                border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.3)
+                                border.color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.3))
                             }
                             QQC2.Label {
                                 Layout.fillWidth: true

@@ -7,16 +7,16 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-SysSection {
+PageSection {
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
     required property var page
 
     visible: page.part === "sources"
     heading: "Paketquellen"
-    iconName: "folder-download"
+    iconName: "archive-insert"
     iconFallback: "package-x-generic"
 
-    SysLine {
+    BodyText {
         font.weight: Font.DemiBold
         text: page.sources.active.length === 0 ? "Keine Paketquellen gefunden" : "Woher pacman Pakete holt"
     }
@@ -29,7 +29,7 @@ SysSection {
         Repeater {
             model: page.sources.active
 
-            delegate: SysChip {
+            delegate: Chip {
                 required property string modelData
 
                 text: modelData
@@ -37,7 +37,7 @@ SysSection {
             }
         }
     }
-    SysLine {
+    BodyText {
         visible: page.sources.active.length > 1
         color: Kirigami.Theme.disabledTextColor
         text: "In dieser Reihenfolge: Gibt es ein Paket in mehreren Quellen, gilt die Fassung der vorderen."
@@ -46,7 +46,7 @@ SysSection {
         Layout.fillWidth: true
         visible: page.sources.offers.length > 0
     }
-    SysLine {
+    BodyText {
         visible: page.sources.offers.length > 0
         color: Kirigami.Theme.disabledTextColor
         text: "Zusätzliche Quellen (auf Wunsch):"
@@ -67,7 +67,7 @@ SysSection {
                     font.weight: Font.DemiBold
                     text: offer.modelData.name
                 }
-                SysChip {
+                Chip {
                     text: offer.modelData.enabled ? "eingebunden" : "aus"
                     tone: offer.modelData.enabled ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
                 }
@@ -89,10 +89,10 @@ SysSection {
                     onClicked: page.ask("quelle-entfernen", [offer.modelData.id])
                 }
             }
-            SysLine {
+            BodyText {
                 text: offer.modelData.about
             }
-            SysLine {
+            BodyText {
                 color: Kirigami.Theme.disabledTextColor
                 text: offer.modelData.enabled && !offer.modelData.ours
                     ? "Von Hand in /etc/pacman.conf eingetragen – das bleibt, wie es ist."

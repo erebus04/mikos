@@ -16,7 +16,7 @@ name: Prüfen
 on:
   push:
     # jeder Zweig; die von Dependabot kommen ohnehin als Pull Request
-    branches-ignore: ["dependabot/**"]
+    branches-ignore: ["dependabot/**", "fundstuecke-stand"]
   pull_request:
   workflow_dispatch:
     inputs:

@@ -7,7 +7,7 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-SysSection {
+PageSection {
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
     required property var page
 
@@ -16,7 +16,7 @@ SysSection {
     iconName: "document-open-recent"
     iconFallback: "view-history"
 
-    SysLine {
+    BodyText {
         font.weight: Font.DemiBold
         text: page.snaps.state === "ok" ? (page.snaps.count === 0 ? "Noch keine Snapshots"
                                           : page.snaps.count === 1 ? "1 Snapshot" : page.snaps.count + " Snapshots")
@@ -24,12 +24,12 @@ SysSection {
             : page.snaps.state === "denied" ? "Die Liste ist nur mit Verwalterrechten lesbar"
             : page.snaps.state === "" ? "" : "Die Liste ließ sich nicht lesen"
     }
-    SysMore {
+    MoreText {
         visible: page.snaps.state === "ok"
         brief: "Vor und nach jedem Paketvorgang entsteht von selbst ein Snapshot."
         details: "Er hält den Stand des Systems fest – Programme und Einstellungen des Systems, nicht /home. snapper räumt die ältesten wieder ab."
     }
-    SysLine {
+    BodyText {
         visible: page.snaps.state !== "ok"
         color: Kirigami.Theme.disabledTextColor
         text: page.snaps.state === "error" ? page.snaps.note
@@ -78,17 +78,17 @@ SysSection {
                     id: snapHover
                 }
             }
-            SysChip {
+            Chip {
                 visible: snapRow.modelData.booted
                 tone: Kirigami.Theme.neutralTextColor
                 text: "läuft gerade"
             }
-            SysChip {
+            Chip {
                 visible: snapRow.modelData.cleanup.length === 0
                 tone: Kirigami.Theme.linkColor
                 text: "bleibt"
             }
-            SysChip {
+            Chip {
                 visible: snapRow.modelData.inMenu
                 text: "im Bootmenü"
             }

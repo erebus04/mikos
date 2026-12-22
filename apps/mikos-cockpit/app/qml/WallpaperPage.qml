@@ -358,7 +358,7 @@ Kirigami.ScrollablePage {
 
         SectionHeading {
             text: "Auswahl"
-            iconName: "folder-pictures"
+            iconName: "view-preview"
             iconFallback: "image-x-generic"
         }
 

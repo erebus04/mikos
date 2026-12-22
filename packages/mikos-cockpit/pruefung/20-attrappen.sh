@@ -59,6 +59,9 @@ case "\$*" in
   # geprüft, mikos-cockpit gehört (hier) nicht zur Probe – das ergibt Gelb.
   *"-- https://raw.githubusercontent.com/erebus04/mikos-repo/ampel/stand.json")
     echo '{"format":1,"zeit":1797600000,"ergebnis":"bestanden","lauf":7,"pakete":{"mesa":"1:25.3.3-1","firefox":"146.0-1","linux":"7.3.9.arch1-1"}}' ;;
+  # Fundstücke (seit 0.46): das neueste Release eines Projekts
+  *"-- https://raw.githubusercontent.com/erebus04/mikos/fundstuecke-stand/stand.json")
+    echo '{"format":1,"zeit":1797900000,"releases":{"https://github.com/flectar/mail":{"fassung":"v9.9","datum":"2026-12-20","zeit":1797700000}}}' ;;
   *) echo "curl: unerwarteter Aufruf" >&2; exit 22 ;;
 esac
 STUB
@@ -138,3 +141,5 @@ JSON
   rm -f "$script" "$undo_script" "$slide_script"
   : > "$calls"
   install -Dm644 "$image" "$srcdir/home/Bilder/Mein Testbild.png"
+  # Fundstücke: der letzte Besuch liegt lange zurück, damals gab es nur einen Eintrag
+  install -Dm644 /dev/stdin "$srcdir/home/.local/share/mikos-cockpit/fundstuecke-besuch.json" <<< '{"besucht":1700000000,"namen":["Flectar Mail"]}'

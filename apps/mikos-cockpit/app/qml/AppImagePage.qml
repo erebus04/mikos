@@ -63,6 +63,42 @@ Kirigami.ScrollablePage {
         backend.lookup(text, target)
     }
 
+    // Eine Adresse von den Fundstücken nachschlagen, wie von Hand eingegeben. Liest die Seite gerade (beim Öffnen immer
+    // ein Augenblick), wartet die Adresse – bis 0.45 ging sie dann verloren, und das Feld blieb leer.
+    property string waiting: ""
+
+    function take(address) {
+        project = address
+        waiting = address
+        takeWaiting()
+    }
+
+    function takeWaiting() {
+        if (waiting.length === 0 || backend.busy) {
+            return
+        }
+        const address = waiting
+        waiting = ""
+        if (!idle) {
+            note = "Gerade läuft noch ein Download. Die Adresse steht im Feld – danach „Nachschlagen“ wählen."
+            return
+        }
+        lookUp(address, "")
+    }
+
+    Connections {
+        target: page.backend
+
+        function onBusyChanged() {
+            page.takeWaiting()
+        }
+    }
+
+    // Für den Selbsttest: was nach „Aufnehmen“ im Feld steht und ob nachgeschlagen wurde.
+    function selfTestTaken() {
+        return "Feld „" + project + "“, " + (waiting.length > 0 ? "wartet" : found !== null ? "nachgeschlagen" : backend.busy ? "fragt" : "nichts geschehen")
+    }
+
     function checkedText() {
         if (backend.checkedAt <= 0) {
             return "Bei den Quellen wurde noch nicht gefragt."
@@ -89,93 +125,9 @@ Kirigami.ScrollablePage {
 
     onFoundChanged: chosenAsset = found && !found.error ? found.chosen : ""
 
-    component Section: Card {
-        id: section
 
-        property string heading
-        default property alias content: body.data
-        property alias trailing: extra.data
 
-        Layout.fillWidth: true
-        // feste Wunschbreite: siehe SystemPage (Karte und Flow schaukeln sich sonst auf)
-        Layout.preferredWidth: Kirigami.Units.gridUnit * 20
 
-        contentItem: ColumnLayout {
-            spacing: Kirigami.Units.largeSpacing
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-
-                Kirigami.Heading {
-                    Layout.fillWidth: true
-                    level: 3
-                    text: section.heading
-                    elide: Text.ElideRight
-                }
-                RowLayout {
-                    id: extra
-
-                    spacing: Kirigami.Units.smallSpacing
-                }
-            }
-            ColumnLayout {
-                id: body
-
-                Layout.fillWidth: true
-                spacing: Kirigami.Units.largeSpacing
-            }
-        }
-    }
-
-    component Line: QQC2.Label {
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-    }
-
-    component Chip: Rectangle {
-        id: chip
-
-        property alias text: chipLabel.text
-        property color tone: Kirigami.Theme.positiveTextColor
-
-        implicitWidth: chipLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
-        implicitHeight: chipLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
-        radius: height / 2
-        color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, tone, 0.18)
-
-        QQC2.Label {
-            id: chipLabel
-
-            anchors.centerIn: parent
-            color: chip.tone
-            font.weight: Font.DemiBold
-        }
-    }
-
-    component AppIcon: Item {
-        property string file
-
-        implicitWidth: Kirigami.Units.iconSizes.large
-        implicitHeight: Kirigami.Units.iconSizes.large
-
-        Image {
-            id: picture
-
-            anchors.fill: parent
-            visible: status === Image.Ready
-            source: parent.file.length > 0 ? "file://" + encodeURI(parent.file) : ""
-            sourceSize: Qt.size(128, 128)
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            cache: false
-        }
-        Kirigami.Icon {
-            anchors.fill: parent
-            visible: !picture.visible
-            source: "application-x-executable"
-        }
-    }
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
@@ -184,7 +136,7 @@ Kirigami.ScrollablePage {
             Layout.fillWidth: true
             spacing: Kirigami.Units.largeSpacing
 
-            Line {
+            BodyText {
                 color: Kirigami.Theme.disabledTextColor
                 text: "AppImages sind einzelne Dateien, die ein Programm samt Zubehör enthalten. Hier kommen sie nach ~/Applications und ins Startmenü; "
                       + "mit einer Quelle bietet MikOS Cockpit neuere Fassungen an. Ein AppImage läuft ohne Sandbox mit den eigenen Rechten – "
@@ -233,8 +185,9 @@ Kirigami.ScrollablePage {
         }
 
         // --- Hinzufügen ---------------------------------------------------------------------------
-        Section {
+        PageSection {
             heading: "Hinzufügen"
+            iconName: "list-add"
 
             RowLayout {
                 Layout.fillWidth: true
@@ -280,9 +233,9 @@ Kirigami.ScrollablePage {
                 Layout.preferredHeight: Kirigami.Units.gridUnit * 2.5
                 visible: page.inspected === null && page.found === null
                 radius: Kirigami.Units.gridUnit * 0.5
-                color: dropZone.containsDrag ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.25) : "transparent"
+                color: dropZone.containsDrag ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.25)) : "transparent"
                 border.width: 1
-                border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, dropZone.containsDrag ? 0.5 : 0.2)
+                border.color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, dropZone.containsDrag ? 0.5 : 0.2))
 
                 QQC2.Label {
                     anchors.centerIn: parent
@@ -310,7 +263,7 @@ Kirigami.ScrollablePage {
                 Kirigami.Separator {
                     Layout.fillWidth: true
                 }
-                Line {
+                BodyText {
                     visible: page.inspected !== null && page.inspected.error !== undefined
                     color: Kirigami.Theme.negativeTextColor
                     text: page.inspected && page.inspected.error ? page.inspected.error : ""
@@ -323,6 +276,8 @@ Kirigami.ScrollablePage {
                     AppIcon {
                         Layout.alignment: Qt.AlignTop
                         file: page.inspected && page.inspected.icon ? page.inspected.icon : ""
+                        name: page.inspected && page.inspected.name ? page.inspected.name : ""
+                        changing: true
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -350,24 +305,24 @@ Kirigami.ScrollablePage {
                                 Layout.fillWidth: true
                             }
                         }
-                        Line {
+                        BodyText {
                             visible: text.length > 0
                             text: page.inspected ? (page.inspected.comment ?? "") : ""
                         }
-                        Line {
+                        BodyText {
                             color: Kirigami.Theme.disabledTextColor
                             text: !page.inspected || page.inspected.error !== undefined ? ""
                                 : (page.inspected.fileName + " · " + page.mib(page.inspected.size) + " · "
                                    + (page.inspected.read ? "Name und Icon aus der Datei gelesen, ohne sie zu starten"
                                                           : "Inhalt nicht lesbar – der Name stammt aus dem Dateinamen"))
                         }
-                        Line {
+                        BodyText {
                             text: !page.inspected || page.inspected.error !== undefined ? ""
                                 : page.inspected.source ? "Quelle für Updates (im AppImage eingetragen): " + page.inspected.source.label
                                 : page.inspected.sourceNote.length > 0 ? page.inspected.sourceNote + " Eine Quelle lässt sich nach dem Aufnehmen nachtragen."
                                 : "Das AppImage nennt keine Quelle – ohne gibt es keine Updates. Sie lässt sich nach dem Aufnehmen nachtragen."
                         }
-                        Line {
+                        BodyText {
                             readonly property string other: page.inspected && page.inspected.name ? page.alternative(page.inspected.name) : ""
 
                             visible: other.length > 0
@@ -404,7 +359,7 @@ Kirigami.ScrollablePage {
                 Kirigami.Separator {
                     Layout.fillWidth: true
                 }
-                Line {
+                BodyText {
                     visible: page.found !== null && page.found.error !== undefined
                     color: Kirigami.Theme.negativeTextColor
                     text: page.found && page.found.error ? page.found.error : ""
@@ -430,7 +385,7 @@ Kirigami.ScrollablePage {
                             Layout.fillWidth: true
                         }
                     }
-                    Line {
+                    BodyText {
                         visible: page.found !== null && (page.found.assets ?? []).length > 1
                         text: "Das Release enthält mehrere AppImage-Dateien für diesen Rechner – bitte eine wählen. MikOS Cockpit merkt sich die Wahl für Updates."
                     }
@@ -452,7 +407,7 @@ Kirigami.ScrollablePage {
                             }
                         }
                     }
-                    Line {
+                    BodyText {
                         readonly property var asset: page.found && page.found.assets ? page.found.assets.find(a => a.name === page.chosenAsset) : undefined
 
                         visible: asset !== undefined
@@ -463,7 +418,7 @@ Kirigami.ScrollablePage {
                             : asset.size > 0 ? page.found.source.service + " nennt für diese Datei keine Prüfsumme – geprüft wird nur die Größe."
                             : page.found.source.service + " nennt für diese Datei weder Größe noch Prüfsumme – sie wird ungeprüft geladen. Nur von Quellen laden, denen du traust."
                     }
-                    Line {
+                    BodyText {
                         readonly property string other: page.updateTarget.length === 0 && page.found && page.found.source ? page.alternative(page.found.source.repo.length > 0 ? page.found.source.repo : page.found.chosen) : ""
 
                         visible: other.length > 0
@@ -498,8 +453,9 @@ Kirigami.ScrollablePage {
         }
 
         // --- Aufgenommen ----------------------------------------------------------------------------
-        Section {
+        PageSection {
             heading: page.rows.length === 0 ? "Aufgenommen" : "Aufgenommen (" + page.rows.length + ")"
+            iconName: "view-list-icons"
             trailing: PillButton {
                 visible: page.backend.updateCount > 0
                 highlighted: true
@@ -509,7 +465,7 @@ Kirigami.ScrollablePage {
                 onClicked: page.backend.updateAll()
             }
 
-            Line {
+            BodyText {
                 visible: page.rows.length === 0
                 color: Kirigami.Theme.disabledTextColor
                 text: page.backend.loaded ? "Noch kein AppImage aufgenommen. Eine Datei wählen, auf die Seite ziehen oder eine Quelle nachschlagen (Projekt bei GitHub, GitLab, Codeberg – oder die Adresse der Datei)."
@@ -539,6 +495,8 @@ Kirigami.ScrollablePage {
                         AppIcon {
                             Layout.alignment: Qt.AlignTop
                             file: row.modelData.icon
+                            name: row.modelData.name ?? ""
+                            changing: true
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -575,13 +533,13 @@ Kirigami.ScrollablePage {
                                     Layout.fillWidth: true
                                 }
                             }
-                            Line {
+                            BodyText {
                                 visible: text.length > 0
                                 text: row.modelData.comment
                                 elide: Text.ElideRight
                                 maximumLineCount: 2
                             }
-                            Line {
+                            BodyText {
                                 color: Kirigami.Theme.disabledTextColor
                                 textFormat: Text.PlainText
                                 text: (row.modelData.sourceLabel.length > 0
@@ -590,7 +548,7 @@ Kirigami.ScrollablePage {
                                       + " · " + row.modelData.path.replace(/^\/home\/[^\/]+\//, "~/")
                                       + (row.modelData.size > 0 ? " · " + page.mib(row.modelData.size) : "")
                             }
-                            Line {
+                            BodyText {
                                 visible: row.modelData.error.length > 0
                                 color: Kirigami.Theme.neutralTextColor
                                 text: "Abfrage der Quelle: " + row.modelData.error
@@ -650,7 +608,7 @@ Kirigami.ScrollablePage {
                 }
             }
 
-            Line {
+            BodyText {
                 visible: page.rows.some(r => r.sourceLabel.length > 0)
                 color: Kirigami.Theme.disabledTextColor
                 text: page.checkedText()

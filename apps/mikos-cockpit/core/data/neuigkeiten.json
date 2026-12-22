@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.46.0",
+    "datum": "2026-12-22",
+    "titel": "Suche und aufgeräumte Oberfläche",
+    "punkte": [
+      "Strg+K sucht über alle Seiten: „Wartezeit“ oder „Hintergrund“ tippen, Enter springt zur Einstellung",
+      "Sechs Reiter statt acht: Vela steht unter Aussehen, die Info öffnet das Logo oben links – mit allen Tastenkürzeln",
+      "Behoben: „Aufnehmen“ bei den Fundstücken ging nur beim ersten Mal, danach blieb das Adressfeld leer",
+      "Fundstücke zeigen Fassung und Tag des neuesten Releases und was seit deinem letzten Besuch neu ist; dafür lädt die Seite höchstens einmal am Tag eine Datei aus dem Repo von MikOS",
+      "Der Kopf passt in jede Fensterbreite; Karten haben unten denselben Abstand wie oben; das Warnzeichen ist wieder eines; gelbe Marken stehen auf Gelb statt Türkis",
+      "Auf sehr breiten Bildschirmen stehen Einträge und Abschnitte zu zweit nebeneinander, gesperrte Knöpfe lassen sich besser lesen"
+    ]
+  },
+  {
     "version": "0.45.0",
     "datum": "2026-12-21",
     "titel": "Fundstücke",

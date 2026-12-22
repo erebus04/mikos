@@ -29,17 +29,17 @@ ColumnLayout {
     spacing: Kirigami.Units.largeSpacing
 
     // --- Überblick ---
-    SysSection {
+    PageSection {
         heading: "Zustand"
         iconName: "dialog-ok-apply"
         level: part.loaded ? part.health.level : ""
 
-        SysLine {
+        BodyText {
             visible: !part.loaded
             color: Kirigami.Theme.disabledTextColor
             text: "Wird gelesen …"
         }
-        SysLine {
+        BodyText {
             visible: part.loaded
             font.weight: Font.DemiBold
             color: part.tone(part.health.level)
@@ -51,7 +51,7 @@ ColumnLayout {
         Repeater {
             model: part.loaded ? part.health.findings : []
 
-            delegate: SysLine {
+            delegate: BodyText {
                 required property var modelData
 
                 textFormat: Text.PlainText
@@ -63,7 +63,7 @@ ColumnLayout {
         Repeater {
             model: part.loaded ? part.health.notes : []
 
-            delegate: SysLine {
+            delegate: BodyText {
                 required property string modelData
 
                 textFormat: Text.PlainText
@@ -75,7 +75,7 @@ ColumnLayout {
     }
 
     // --- Platten: was sie über sich selbst sagen (SMART, über UDisks) ---
-    SysSection {
+    PageSection {
         visible: part.loaded
         heading: "Platten"
         iconName: "drive-harddisk"
@@ -92,19 +92,19 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
 
-                SysLine {
+                BodyText {
                     textFormat: Text.PlainText
                     text: disk.modelData.name + "  ·  " + page.human(disk.modelData.size)
                           + (disk.modelData.details.length > 0 ? "  ·  " + disk.modelData.details.join("  ·  ") : "")
                 }
-                SysLine {
+                BodyText {
                     textFormat: Text.PlainText
                     color: part.tone(disk.modelData.level)
                     text: disk.modelData.summary
                 }
             }
         }
-        SysLine {
+        BodyText {
             visible: part.health.disks.length === 0
             color: Kirigami.Theme.disabledTextColor
             text: part.health.notes.length > 0 ? "Die Platten ließen sich nicht abfragen." : "Keine fest eingebaute Platte gefunden."
@@ -112,16 +112,16 @@ ColumnLayout {
     }
 
     // --- Dateisystem: Fehlerzähler von Btrfs und der Prüflauf ---
-    SysSection {
+    PageSection {
         visible: part.loaded && (part.health.filesystems.length > 0 || part.health.scrub.available)
         heading: "Dateisystem"
-        iconName: "folder-root"
+        iconName: "view-list-tree"
         level: part.areas.filesystem ?? ""
 
         Repeater {
             model: part.health.filesystems
 
-            delegate: SysLine {
+            delegate: BodyText {
                 required property var modelData
 
                 textFormat: Text.PlainText
@@ -136,7 +136,7 @@ ColumnLayout {
             visible: part.health.scrub.available
             spacing: Kirigami.Units.smallSpacing
 
-            SysLine {
+            BodyText {
                 readonly property var scrub: part.health.scrub
 
                 color: scrub.result === "errors" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
@@ -162,7 +162,7 @@ ColumnLayout {
                 onClicked: page.ask("pruefung-timer", [part.health.scrub.timer ? "aus" : "an"])
             }
         }
-        SysMore {
+        MoreText {
             visible: part.health.scrub.available
             brief: "Beim Prüflauf liest Btrfs alle Daten und vergleicht sie mit ihren Prüfsummen."
             details: "So fallen beschädigte Daten auf, bevor man sie braucht – reparieren kann er sie auf einer einzelnen Platte nicht. "
@@ -171,7 +171,7 @@ ColumnLayout {
     }
 
     // --- Platz: als Balken ---
-    SysSection {
+    PageSection {
         visible: part.loaded && part.health.space.length > 0
         heading: "Platz"
         iconName: "disk-quota"
@@ -194,7 +194,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
 
-                    SysLine {
+                    BodyText {
                         text: space.modelData.label + "  ·  " + space.modelData.mount
                     }
                     QQC2.Label {
@@ -207,7 +207,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     implicitHeight: Kirigami.Units.smallSpacing * 1.5
                     radius: height / 2
-                    color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
+                    color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.12))
                     Accessible.role: Accessible.ProgressBar
                     Accessible.name: space.modelData.label + ": " + Math.round(space.share * 100) + " % belegt"
 
@@ -218,7 +218,7 @@ ColumnLayout {
                         color: space.modelData.level === "ok" ? Kirigami.Theme.highlightColor : part.tone(space.modelData.level)
                     }
                 }
-                SysLine {
+                BodyText {
                     visible: space.modelData.hint.length > 0
                     color: part.tone(space.modelData.level)
                     text: space.modelData.hint
@@ -228,13 +228,13 @@ ColumnLayout {
     }
 
     // --- Gescheiterte Dienste ---
-    SysSection {
+    PageSection {
         visible: part.loaded
         heading: "Dienste"
         iconName: "system-run"
         level: part.areas.services ?? ""
 
-        SysLine {
+        BodyText {
             visible: part.health.failed.length === 0
             text: "Kein Dienst ist gescheitert."
         }
@@ -249,7 +249,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
 
-                SysLine {
+                BodyText {
                     textFormat: Text.PlainText
                     color: Kirigami.Theme.neutralTextColor
                     text: failedRow.modelData.unit + (failedRow.modelData.user ? " (deiner Sitzung)" : "")
@@ -264,7 +264,7 @@ ColumnLayout {
                 }
             }
         }
-        SysMore {
+        MoreText {
             visible: part.health.failed.length > 0
             brief: "Ein gescheiterter Dienst ist nicht immer ein Schaden."
             details: "Manche scheitern einmal beim Start und werden nicht gebraucht. Das Protokoll sagt, woran es lag; nach einem Neustart "
@@ -273,7 +273,7 @@ ColumnLayout {
     }
 
     // --- Sicherung der eigenen Daten (Kup) ---
-    SysSection {
+    PageSection {
         visible: part.loaded && part.health.backup.available
         heading: "Sicherung der eigenen Daten"
         iconName: "document-save"
@@ -283,7 +283,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
-            SysLine {
+            BodyText {
                 color: part.health.backup.level === "ok" ? Kirigami.Theme.textColor : Kirigami.Theme.neutralTextColor
                 text: part.health.backup.summary + (part.health.backup.configured
                         ? " (" + (part.health.backup.plans === 1 ? "1 Sicherungsplan" : part.health.backup.plans + " Sicherungspläne") + ")" : "")
@@ -299,7 +299,7 @@ ColumnLayout {
                 }
             }
         }
-        SysMore {
+        MoreText {
             brief: "Snapshots schützen das System, nicht deine Dateien vor einem Schaden an der Platte."
             details: "Snapshots liegen auf derselben Platte und ohne deine eigenen Dateien. Gegen einen Schaden an der Platte oder einen "
                      + "verlorenen Rechner hilft nur eine Sicherung auf einen anderen Datenträger. Kup (in den Systemeinstellungen) sichert "

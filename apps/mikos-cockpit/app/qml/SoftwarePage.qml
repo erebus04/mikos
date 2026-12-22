@@ -42,6 +42,14 @@ Kirigami.Page {
         const text = backend.home()
         return text.length > 0 ? JSON.parse(text) : null
     }
+    // Von der Suche über alle Seiten (Strg+K): hier weitersuchen
+    function searchFor(text) {
+        closeApp()
+        category = ""
+        query = text
+        searchField.text = text
+    }
+
     readonly property bool searching: query.trim().length > 0 || category.length > 0
     readonly property var results: {
         backend.revision
@@ -279,66 +287,7 @@ Kirigami.Page {
         }
     ]
 
-    // Herkunft einer App als Marke – dieselbe Form wie die Marken der System-Seite (SysChip: gefüllt, ohne Rahmen; seit
-    // 0.42), nur in kleiner Schrift für die Tabelle
-    component SourceChip: Rectangle {
-        id: chip
 
-        property string kind
-        property alias text: chipLabel.text
-        readonly property color tone: page.sourceTone(kind)
-
-        implicitWidth: chipLabel.implicitWidth + Kirigami.Units.largeSpacing
-        implicitHeight: chipLabel.implicitHeight + 2
-        radius: height / 2
-        color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, tone, 0.18)
-
-        QQC2.Label {
-            id: chipLabel
-
-            anchors.centerIn: parent
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
-            font.weight: Font.DemiBold
-            color: chip.tone
-        }
-    }
-
-    // Symbol einer App; fehlt es oder lässt es sich nicht laden, der Anfangsbuchstabe
-    component AppIcon: Item {
-        id: appIcon
-
-        property string file
-        property string name
-        property int size: Kirigami.Units.iconSizes.large
-
-        implicitWidth: size
-        implicitHeight: size
-
-        Rectangle {
-            anchors.fill: parent
-            visible: picture.status !== Image.Ready
-            radius: width / 4
-            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.35)
-
-            QQC2.Label {
-                anchors.centerIn: parent
-                text: appIcon.name.length > 0 ? appIcon.name[0].toUpperCase() : "?"
-                font.pixelSize: Math.round(appIcon.size / 2)
-                font.weight: Font.Bold
-            }
-        }
-        Image {
-            id: picture
-
-            anchors.fill: parent
-            source: appIcon.file.length > 0 ? "file://" + appIcon.file : ""
-            sourceSize.width: appIcon.size * 2
-            sourceSize.height: appIcon.size * 2
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            visible: status === Image.Ready
-        }
-    }
 
     // Kopf einer Spalte: Klick sortiert (auf, ab, aus)
     component HeadCell: QQC2.AbstractButton {
@@ -437,14 +386,14 @@ Kirigami.Page {
         onClicked: page.openApp(app.id)
 
         background: Rectangle {
-            color: row.hovered || row.visualFocus ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.09) : "transparent"
+            color: row.hovered || row.visualFocus ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.09)) : "transparent"
 
             Rectangle {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
                 height: 1
-                color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
+                color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.12))
             }
         }
         contentItem: RowLayout {
@@ -489,10 +438,11 @@ Kirigami.Page {
                 Repeater {
                     model: row.app.sources
 
-                    delegate: SourceChip {
+                    delegate: Chip {
                         required property var modelData
 
-                        kind: modelData.kind
+                        small: true
+                        tone: page.sourceTone(modelData.kind)
                         text: modelData.label
                     }
                 }
@@ -574,12 +524,6 @@ Kirigami.Page {
         }
     }
 
-    // Ein Text in voller Breite, der umbricht
-    component Line: QQC2.Label {
-        Layout.fillWidth: true
-        Layout.preferredWidth: 0
-        wrapMode: Text.WordWrap
-    }
 
     Item {
         anchors.fill: parent
@@ -594,6 +538,9 @@ Kirigami.Page {
             ColumnLayout {
                 width: scroll.availableWidth
                 spacing: 0
+                // Eine ScrollView nimmt die Farben für Listen; die Karten hier sollen aussehen wie auf den anderen Seiten
+                Kirigami.Theme.inherit: false
+                Kirigami.Theme.colorSet: Kirigami.Theme.Window
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -683,7 +630,8 @@ Kirigami.Page {
                         QQC2.BusyIndicator {
                             running: page.backend.busy
                         }
-                        Line {
+                        BodyText {
+                            Layout.preferredWidth: 0
                             color: Kirigami.Theme.disabledTextColor
                             text: "Die App-Daten von Arch Linux und Flathub werden gelesen …"
                         }
@@ -725,7 +673,8 @@ Kirigami.Page {
                                     wrapMode: Text.WordWrap
                                     text: detailView.app.name ?? ""
                                 }
-                                Line {
+                                BodyText {
+                                    Layout.preferredWidth: 0
                                     color: Kirigami.Theme.disabledTextColor
                                     text: detailView.app.summary ?? ""
                                 }
@@ -752,7 +701,7 @@ Kirigami.Page {
                                 radius: Kirigami.Units.cornerRadius
                                 color: Kirigami.Theme.alternateBackgroundColor
                                 border.width: 1
-                                border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.15)
+                                border.color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.15))
 
                                 Image {
                                     id: shotImage
@@ -778,9 +727,9 @@ Kirigami.Page {
                             columnSpacing: Kirigami.Units.gridUnit * 2
                             rowSpacing: Kirigami.Units.largeSpacing
 
-                            Line {
-                                Layout.alignment: Qt.AlignTop
+                            BodyText {
                                 Layout.preferredWidth: Kirigami.Units.gridUnit * 24
+                                Layout.alignment: Qt.AlignTop
                                 textFormat: Text.PlainText
                                 text: (detailView.app.description ?? "").length > 0 ? detailView.app.description : "Zu dieser App gibt es keine Beschreibung."
                             }
@@ -958,7 +907,8 @@ Kirigami.Page {
                             }
                         }
 
-                        Line {
+                        BodyText {
+                            Layout.preferredWidth: 0
                             visible: page.home !== null && !page.home.flathub
                             font: Kirigami.Theme.smallFont
                             color: Kirigami.Theme.disabledTextColor
@@ -1017,7 +967,8 @@ Kirigami.Page {
                                 onClicked: page.category = ""
                             }
                         }
-                        Line {
+                        BodyText {
+                            Layout.preferredWidth: 0
                             visible: page.searching && page.results.length === 0
                             color: Kirigami.Theme.disabledTextColor
                             text: "Nichts gefunden. Die Suche kennt Apps von Arch Linux, MikOS und Flathub"
@@ -1058,7 +1009,8 @@ Kirigami.Page {
                         visible: page.part === "installed" && page.detailId.length === 0 && page.backend.ready
                         spacing: Kirigami.Units.largeSpacing
 
-                        Line {
+                        BodyText {
+                            Layout.preferredWidth: 0
                             color: Kirigami.Theme.disabledTextColor
                             text: page.installedApps.length + " installierte Apps mit App-Daten. Bausteine des Systems und Programme ohne Fenster stehen hier nicht; "
                                 + "Updates laufen unter System › Updates."

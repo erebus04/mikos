@@ -498,7 +498,9 @@ Kirigami.ScrollablePage {
 
             Layout.fillWidth: true
             visible: page.loaded
-            columns: 1
+            // Sehr breites Fenster (Ultrawide): zwei Spalten, damit Text und Knopf einer Zeile beieinander bleiben. Nur auf
+            // Reitern mit mehreren Abschnitten – ein einzelner nimmt die ganze Breite.
+            columns: page.width >= Kirigami.Units.gridUnit * 110 && ["zustand", "kernel", "hardware", "snapshots"].includes(page.part) ? 2 : 1
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true
@@ -541,6 +543,7 @@ Kirigami.ScrollablePage {
             // --- Snapshots (seit 0.30) ------------------------------------------------------------
             Kirigami.InlineMessage {
                 Layout.fillWidth: true
+                Layout.columnSpan: grid.columns
                 // auf jedem Teil der Seite: In einer solchen Sitzung ändert MikOS Cockpit nichts am System
                 visible: page.snaps.booted > 0
                 type: Kirigami.MessageType.Warning

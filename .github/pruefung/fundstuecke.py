@@ -6,17 +6,23 @@ Für jeden Eintrag mit „AppImage | ja“: Hat das neueste Release (dasselbe, d
 /releases/latest, also ohne Vorabfassungen) ein AppImage für x86_64? Einträge mit „nein“ werden ebenfalls
 angesehen – findet sich dort inzwischen ein AppImage, meldet das Skript es als Hinweis.
 
-Aufruf: python3 .github/pruefung/fundstuecke.py [Datei]   (Token aus GITHUB_TOKEN, sonst ohne – dann gilt
-die Grenze von 60 Anfragen je Stunde). Ausgabe als Tabelle; Rückgabe 1, wenn ein „ja“ nicht (mehr) stimmt oder
-ein Repo fehlt. Netzfehler zählen nicht als Fehler, sondern als „nicht erreichbar“.
+Aufruf: python3 .github/pruefung/fundstuecke.py [--stand ZIEL [--alt ALT]] [Datei]   (Token aus GITHUB_TOKEN, sonst
+ohne – dann gilt die Grenze von 60 Anfragen je Stunde). Ausgabe als Tabelle; Rückgabe 1, wenn ein „ja“ nicht (mehr)
+stimmt oder ein Repo fehlt. Netzfehler zählen nicht als Fehler, sondern als „nicht erreichbar“.
+
+--stand schreibt das neueste Release je Projekt als JSON nach ZIEL. MikOS Cockpit liest diese Datei höchstens einmal
+am Tag (core/src/finds.rs, parse_state) und zeigt daraus Fassung und Tag. Ist ein Projekt gerade nicht erreichbar,
+bleibt sein Eintrag aus --alt stehen.
 """
 
 import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
+from datetime import datetime
 
 DATEI = "apps/mikos-cockpit/core/data/fundstuecke.txt"
 GITHUB = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/?$")
@@ -53,8 +59,29 @@ def eintraege(datei):
             yield felder
 
 
+def option(argumente, name):
+    if name not in argumente:
+        return ""
+    i = argumente.index(name)
+    wert = argumente[i + 1]
+    del argumente[i:i + 2]
+    return wert
+
+
+def alter_stand(datei):
+    try:
+        with open(datei, encoding="utf-8") as f:
+            stand = json.load(f)
+        return stand["releases"] if stand.get("format") == 1 else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
 def main():
-    datei = sys.argv[1] if len(sys.argv) > 1 else DATEI
+    argumente = sys.argv[1:]
+    ziel, alt = option(argumente, "--stand"), option(argumente, "--alt")
+    datei = argumente[0] if argumente else DATEI
+    bisher, releases = alter_stand(alt) if alt else {}, {}
     fehler = 0
     for felder in eintraege(datei):
         name, quelle, appimage = felder[1], felder[4], felder[5]
@@ -63,6 +90,8 @@ def main():
             print(f"{name}\t–\t(kein Repo bei GitHub angegeben: {quelle or 'leer'})")
             continue
         besitzer, repo = treffer.groups()
+        if quelle in bisher:
+            releases[quelle] = bisher[quelle]
         status, info = holen(f"/repos/{besitzer}/{repo}")
         if status == 0:
             print(f"{name}\t?\tnicht erreichbar")
@@ -79,7 +108,11 @@ def main():
         status, release = holen(f"/repos/{besitzer}/{repo}/releases/latest")
         if status == 200 and release:
             bilder = appimages(release)
-            datum = (release.get("published_at") or "")[:10]
+            zeit = release.get("published_at") or ""
+            datum = zeit[:10]
+            if datum:
+                sekunden = int(datetime.fromisoformat(zeit.replace("Z", "+00:00")).timestamp())
+                releases[quelle] = {"fassung": release.get("tag_name", "?"), "datum": datum, "zeit": sekunden}
             stand = f"{release.get('tag_name', '?')} vom {datum}, {len(release.get('assets', []))} Dateien"
             if appimage == "ja" and not bilder:
                 print(f"{name}\tFEHLER\t{stand} – kein AppImage für x86_64 · {lizenz}{archiv}")
@@ -89,6 +122,7 @@ def main():
             else:
                 print(f"{name}\tok\t{stand}{' – ' + bilder[0] if bilder else ''} · {lizenz}{archiv}")
         elif status == 404:
+            releases.pop(quelle, None)
             status, alle = holen(f"/repos/{besitzer}/{repo}/releases?per_page=3")
             vorab = [r.get("tag_name", "?") for r in (alle or []) if r.get("prerelease")]
             zusatz = f" (nur Vorabfassungen: {', '.join(vorab)})" if vorab else ""
@@ -101,6 +135,10 @@ def main():
             print(f"{name}\t?\tRelease: Antwort {status}")
         if archiv and appimage == "ja":
             fehler += 1
+    if ziel:
+        with open(ziel, "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "zeit": int(time.time()), "releases": releases}, f, ensure_ascii=False, indent=1, sort_keys=True)
+            f.write("\n")
     print(f"\n{fehler} Fehler" if fehler else "\nalles in Ordnung")
     return 1 if fehler else 0
 

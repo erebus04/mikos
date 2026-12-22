@@ -1,9 +1,13 @@
-// Info: Name und Fassung der App, Lizenz, Verweise; dazu der Bericht für die Fehlersuche. Aufbau und Beschriftungen kommen von Kirigami
-// (dieselbe Seite wie in anderen KDE-Programmen), die Angaben von hier.
+// Info (über das Logo oben links): Fassung, Tastenkürzel, Verweise, Lizenz und der Bericht für die Fehlersuche. Bis 0.45
+// die fertige Seite von Kirigami (AboutPage) – die zeigte die Tastenkürzel nicht an und sah anders aus als der Rest.
 import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 
-Kirigami.AboutPage {
+import io.github.erebus04.mikoscockpit
+
+Kirigami.ScrollablePage {
     id: page
 
     // Die Verbindung zur Programmlogik (app/src/backend.rs)
@@ -12,7 +16,19 @@ Kirigami.AboutPage {
     // Der Benutzer möchte den Bericht für die Fehlersuche in der Zwischenablage haben.
     signal copyRequested(string text)
 
-    title: "Über MikOS Cockpit"
+    readonly property string repo: "https://github.com/erebus04/mikos"
+    readonly property var keys: [
+        ["Strg + K", "Einstellung oder Seite suchen"],
+        ["Strg + 1 … 6", "die Reiter der Reihe nach"],
+        ["Strg + Tab", "nächster Unterreiter, mit Umschalt der vorige"],
+        ["Strg + F", "ins Suchfeld der Seite (Software, Fundstücke)"],
+        ["F5", "die offene Seite neu einlesen"],
+        ["Esc", "Dialog schließen, zurück aus einer App"],
+        ["Strg + Q", "MikOS Cockpit beenden"]
+    ]
+
+    title: "Info"
+
     actions: [
         Kirigami.Action {
             text: "Bericht kopieren"
@@ -21,40 +37,144 @@ Kirigami.AboutPage {
             onTriggered: page.copyRequested(page.studio.diagnosis())
         }
     ]
-    aboutData: ({
-        displayName: "MikOS Cockpit",
-        productName: "mikos-cockpit",
-        componentName: "mikos-cockpit",
-        programLogo: "preferences-desktop-theme-global",
-        shortDescription: "Aussehen, Software und System von MikOS verwalten.",
-        homepage: "https://github.com/erebus04/mikos",
-        bugAddress: "https://github.com/erebus04/mikos/issues",
-        version: page.studio.appVersion,
-        otherText: "Tastenkürzel: Strg+1 bis Strg+8 wechseln die Reiter, Strg+Tab und Strg+Umschalt+Tab die Unterreiter. "
-                   + "F5 liest die offene Seite neu ein, Strg+Q beendet.",
-        authors: [
-            { name: "erebus04 und Mitwirkende", task: "Teil von MikOS", emailAddress: "",
-              webAddress: "https://github.com/erebus04", ocsUsername: "" }
-        ],
-        credits: [],
-        translators: [],
-        components: [
-            { name: "cxx-qt (Verbindung von Rust und Qt)", version: "0.10" },
-            { name: page.studio.mikos ? "MikOS-Vorgaben, Fassung" : "MikOS-Vorgaben:",
-              version: page.studio.mikos ? page.studio.defaultsVersion : "nicht vorhanden (kein MikOS-System)" }
-        ],
-        licenses: [
-            {
-                name: "GNU General Public License, Version 3 oder neuer",
-                text: "MikOS Cockpit ist freie Software: Sie darf unter den Bedingungen der GNU General Public License, "
-                      + "Version 3 oder (nach Wahl) jeder neueren Version, weitergegeben und verändert werden. Sie kommt ohne "
-                      + "jede Gewährleistung.\n\nDer vollständige Text und die Lizenzen der eingebauten Rust-Bausteine liegen "
-                      + "auf diesem Rechner unter /usr/share/licenses/mikos-cockpit. Was in MikOS von wem stammt, "
-                      + "steht unter https://github.com/erebus04/mikos/blob/main/docs/LIZENZEN.md.",
-                spdx: "GPL-3.0-or-later"
+
+    ColumnLayout {
+        spacing: Kirigami.Units.largeSpacing
+
+        Card {
+            Layout.fillWidth: true
+
+            contentItem: GridLayout {
+                columns: page.width >= Kirigami.Units.gridUnit * 44 ? 3 : 2
+                columnSpacing: Kirigami.Units.gridUnit
+                rowSpacing: Kirigami.Units.largeSpacing
+
+                Kirigami.Icon {
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.huge
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.huge
+                    source: "mikos-cockpit"
+                    fallback: "mikos-logo"
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 1
+                        font.weight: Font.Bold
+                        text: "MikOS Cockpit " + page.studio.appVersion
+                    }
+                    BodyText {
+                        text: "Aussehen, Software und System von MikOS verwalten."
+                    }
+                    BodyText {
+                        color: Kirigami.Theme.disabledTextColor
+                        text: page.studio.systemName + (page.studio.mikos ? " · Vorgaben, Fassung " + page.studio.defaultsVersion : " · kein MikOS-System, deshalb ohne Vorgaben")
+                    }
+                }
+                Flow {
+                    Layout.columnSpan: page.width >= Kirigami.Units.gridUnit * 44 ? 1 : 2
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 20
+                    Layout.fillWidth: page.width < Kirigami.Units.gridUnit * 44
+                    layoutDirection: page.width >= Kirigami.Units.gridUnit * 44 ? Qt.RightToLeft : Qt.LeftToRight
+                    spacing: Kirigami.Units.smallSpacing
+
+                    PillButton {
+                        icon.name: "internet-services"
+                        text: "MikOS bei GitHub"
+                        tip: page.repo
+                        onClicked: Qt.openUrlExternally(page.repo)
+                    }
+                    PillButton {
+                        icon.name: "edit-comment"
+                        text: "Problem melden"
+                        tip: "Öffnet die Meldungen im Browser. Den Bericht („Bericht kopieren“ oben rechts) am besten mit einfügen."
+                        onClicked: Qt.openUrlExternally(page.repo + "/issues")
+                    }
+                }
             }
-        ],
-        copyrightStatement: "© 2026 erebus04 und Mitwirkende",
-        desktopFileName: "org.mikos.cockpit"
-    })
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: page.width >= Kirigami.Units.gridUnit * 46 ? 2 : 1
+            columnSpacing: Kirigami.Units.largeSpacing
+            rowSpacing: Kirigami.Units.largeSpacing
+            uniformCellWidths: true
+
+            PageSection {
+                heading: "Tastenkürzel"
+                iconName: "view-list-details"
+                fill: true
+
+                Repeater {
+                    model: page.keys
+
+                    delegate: RowLayout {
+                        id: keyRow
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.largeSpacing
+
+                        Item {
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+                            implicitHeight: keyCap.implicitHeight
+
+                            Rectangle {
+                                id: keyCap
+
+                                implicitWidth: keyLabel.implicitWidth + Kirigami.Units.largeSpacing * 1.5
+                                implicitHeight: keyLabel.implicitHeight + Kirigami.Units.smallSpacing
+                                radius: Kirigami.Units.cornerRadius
+                                color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.12))
+
+                                QQC2.Label {
+                                    id: keyLabel
+
+                                    anchors.centerIn: parent
+                                    font.weight: Font.DemiBold
+                                    text: keyRow.modelData[0]
+                                }
+                            }
+                        }
+                        BodyText {
+                            text: keyRow.modelData[1]
+                        }
+                    }
+                }
+            }
+            PageSection {
+                heading: "Bausteine und Lizenz"
+                iconName: "help-about"
+                fill: true
+
+                BodyText {
+                    text: "Freie Software unter der GNU General Public License, Version 3 oder neuer: Sie darf weitergegeben und verändert "
+                        + "werden und kommt ohne Gewährleistung."
+                }
+                BodyText {
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "© 2026 erebus04 und Mitwirkende"
+                }
+                BodyText {
+                    // was Kirigami über seine Umgebung weiß: KDE Frameworks, Qt, Fenstersystem
+                    text: "Gebaut mit " + Array.from(Kirigami.Settings.information).filter(t => /^(KDE|Qt)/.test(t)).map(t => t.replace(/ \(.*\)$/, "")).concat(["Rust", "cxx-qt"]).join(", ") + "."
+                }
+                BodyText {
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Der Lizenztext und die Lizenzen der eingebauten Bausteine liegen unter /usr/share/licenses/mikos-cockpit."
+                }
+                PillButton {
+                    flat: true
+                    icon.name: "internet-services"
+                    text: "Was in MikOS von wem stammt"
+                    tip: page.repo + "/blob/main/docs/LIZENZEN.md"
+                    onClicked: Qt.openUrlExternally(page.repo + "/blob/main/docs/LIZENZEN.md")
+                }
+            }
+        }
+    }
 }

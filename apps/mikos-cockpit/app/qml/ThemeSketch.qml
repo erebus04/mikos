@@ -21,10 +21,10 @@ Rectangle {
     implicitHeight: Math.round(width * 9 / 16)
     radius: Kirigami.Units.cornerRadius
     // die Arbeitsfläche: Fensterfarbe mit einem Schuss Akzent
-    color: Kirigami.ColorUtils.linearInterpolation(cWindow, cAccent, 0.28)
+    color: Qt.tint(cWindow, Qt.alpha(cAccent, 0.28))
     border.width: selected ? 3 : 1
     border.color: selected ? Kirigami.Theme.highlightColor
-                           : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.25)
+                           : Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.25))
     clip: true
 
     // Fenster
@@ -38,7 +38,7 @@ Rectangle {
         radius: 3
         color: sketch.cView
         border.width: 1
-        border.color: Kirigami.ColorUtils.linearInterpolation(sketch.cWindow, sketch.cText, 0.3)
+        border.color: Qt.tint(sketch.cWindow, Qt.alpha(sketch.cText, 0.3))
         clip: true
 
         Rectangle {

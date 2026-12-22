@@ -22,14 +22,14 @@ Rectangle {
     readonly property color cView: c ? c.view : Kirigami.Theme.alternateBackgroundColor
     readonly property color cText: c ? c.text : Kirigami.Theme.textColor
     readonly property color cAccent: c ? c.accent : Kirigami.Theme.highlightColor
-    readonly property color cHeader: c ? c.header : Kirigami.ColorUtils.linearInterpolation(cWindow, cText, 0.08)
+    readonly property color cHeader: c ? c.header : Qt.tint(cWindow, Qt.alpha(cText, 0.08))
     readonly property real u: height / 10
 
     implicitHeight: Kirigami.Units.gridUnit * 4
     radius: Kirigami.Units.cornerRadius
-    color: Kirigami.ColorUtils.linearInterpolation(cWindow, cAccent, 0.2)
+    color: Qt.tint(cWindow, Qt.alpha(cAccent, 0.2))
     border.width: 1
-    border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.2)
+    border.color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.2))
     clip: true
 
     // ein Fenster mit Kopfzeile, wie es mehrere Zeichnungen brauchen
@@ -41,7 +41,7 @@ Rectangle {
         radius: sketch.u * 0.5
         color: body
         border.width: 1
-        border.color: Kirigami.ColorUtils.linearInterpolation(body, sketch.cText, 0.25)
+        border.color: Qt.tint(body, Qt.alpha(sketch.cText, 0.25))
         clip: true
 
         Rectangle {
@@ -117,7 +117,7 @@ Rectangle {
             radius: sketch.u * 0.6
             color: sketch.cWindow
             border.width: 1
-            border.color: Kirigami.ColorUtils.linearInterpolation(sketch.cWindow, sketch.cText, 0.25)
+            border.color: Qt.tint(sketch.cWindow, Qt.alpha(sketch.cText, 0.25))
 
             Column {
                 x: sketch.u * 0.8; y: sketch.u * 0.8
@@ -137,7 +137,7 @@ Rectangle {
             radius: sketch.u * 0.5
             color: sketch.cWindow
             border.width: 1
-            border.color: Kirigami.ColorUtils.linearInterpolation(sketch.cWindow, sketch.cText, 0.25)
+            border.color: Qt.tint(sketch.cWindow, Qt.alpha(sketch.cText, 0.25))
 
             Row {
                 x: sketch.u * 0.5; anchors.verticalCenter: parent.verticalCenter
@@ -187,7 +187,7 @@ Rectangle {
                 width: parent.width * 0.55; height: sketch.u * 1.6; radius: sketch.u * 0.4
                 color: sketch.cHeader
                 border.width: 1
-                border.color: Kirigami.ColorUtils.linearInterpolation(sketch.cHeader, sketch.cText, 0.3)
+                border.color: Qt.tint(sketch.cHeader, Qt.alpha(sketch.cText, 0.3))
 
                 Line { anchors.centerIn: parent; width: parent.width * 0.5 }
             }
