@@ -452,23 +452,9 @@ Kirigami.ScrollablePage {
                 }
                 // Die beiden kleinen behalten ihren Platz, auch wenn einer fehlt: So stehen die Knöpfe aller Zeilen untereinander.
                 PillButton {
-                    readonly property bool wanted: row.hasImage && row.ownSite
-
-                    Layout.leftMargin: Kirigami.Units.smallSpacing
-                    enabled: wanted
-                    opacity: wanted ? 1 : 0
-                    flat: true
-                    icon.name: "internet-services"
-                    display: QQC2.AbstractButton.IconOnly
-                    text: "Webseite"
-                    tip: "Webseite: " + (row.find.website ?? "")
-                    Accessible.name: "Webseite: " + (row.find.name ?? "")
-                    Accessible.ignored: !wanted
-                    onClicked: Qt.openUrlExternally(row.find.website)
-                }
-                PillButton {
                     readonly property bool wanted: row.source.length > 0 && (row.hasImage || row.ownSite)
 
+                    Layout.leftMargin: Kirigami.Units.smallSpacing
                     enabled: wanted
                     opacity: wanted ? 1 : 0
                     flat: true
@@ -479,6 +465,20 @@ Kirigami.ScrollablePage {
                     Accessible.name: "Quelltext: " + (row.find.name ?? "")
                     Accessible.ignored: !wanted
                     onClicked: Qt.openUrlExternally(row.source)
+                }
+                PillButton {
+                    readonly property bool wanted: row.hasImage && row.ownSite
+
+                    enabled: wanted
+                    opacity: wanted ? 1 : 0
+                    flat: true
+                    icon.name: "internet-services"
+                    display: QQC2.AbstractButton.IconOnly
+                    text: "Webseite"
+                    tip: "Webseite: " + (row.find.website ?? "")
+                    Accessible.name: "Webseite: " + (row.find.name ?? "")
+                    Accessible.ignored: !wanted
+                    onClicked: Qt.openUrlExternally(row.find.website)
                 }
             }
         }

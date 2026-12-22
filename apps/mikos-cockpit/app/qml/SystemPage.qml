@@ -110,6 +110,8 @@ Kirigami.ScrollablePage {
 
     // Welcher Teil zu sehen ist – die Unterreiter des Hauptfensters setzen ihn:
     // "kernel", "hardware", "updates", "sources", "snapshots" oder "cleanup"
+    // breit genug für zwei Abschnitte nebeneinander
+    readonly property bool wide: width >= Kirigami.Units.gridUnit * 110
     property string part: "kernel"
 
     property bool showAllOrphans: false
@@ -500,7 +502,8 @@ Kirigami.ScrollablePage {
             visible: page.loaded
             // Sehr breites Fenster (Ultrawide): zwei Spalten, damit Text und Knopf einer Zeile beieinander bleiben. Nur auf
             // Reitern mit mehreren Abschnitten – ein einzelner nimmt die ganze Breite.
-            columns: page.width >= Kirigami.Units.gridUnit * 110 && ["zustand", "kernel", "hardware", "snapshots"].includes(page.part) ? 2 : 1
+            // (Zustand und Kernel & Start teilen sich selbst auf.)
+            columns: page.wide && ["hardware", "snapshots"].includes(page.part) ? 2 : 1
             rowSpacing: Kirigami.Units.largeSpacing
             columnSpacing: Kirigami.Units.largeSpacing
             uniformCellWidths: true

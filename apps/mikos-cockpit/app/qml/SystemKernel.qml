@@ -7,7 +7,8 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-ColumnLayout {
+// sehr breites Fenster: die Abschnitte zu zweit nebeneinander (SystemPage: wide)
+GridLayout {
     id: part
 
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
@@ -16,10 +17,14 @@ ColumnLayout {
     Layout.fillWidth: true
     Layout.alignment: Qt.AlignTop
     visible: page.part === "kernel"
-    spacing: Kirigami.Units.largeSpacing
+    columns: page.wide ? 2 : 1
+    rowSpacing: Kirigami.Units.largeSpacing
+    columnSpacing: Kirigami.Units.largeSpacing
+    uniformCellWidths: true
 
     // --- Kernel --------------------------------------------------------------------------------
     PageSection {
+        fill: part.columns > 1
         heading: "Kernel"
         iconName: "run-build"
         iconFallback: "system-run"
@@ -158,6 +163,7 @@ ColumnLayout {
 
     // --- Start: Bootmenü und Firmware ------------------------------------------------------------
     PageSection {
+        fill: part.columns > 1
         heading: "Start"
         iconName: "system-reboot"
 

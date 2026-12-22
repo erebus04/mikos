@@ -12,7 +12,11 @@ HIER="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export DISPLAY=:7
 W=""
 
-pacman -S --noconfirm --needed xorg-server-xvfb xdotool imagemagick inter-font openbox qt6-svg > /dev/null
+# Das Abbild von Docker lässt die Sprachdaten weg; für deutsche Texte und Daten hier wieder dazu
+sed -i '/^NoExtract/d' /etc/pacman.conf
+# plasma-integration und breeze: Farben, Schrift und Stil wie in einer Plasma-Sitzung
+pacman -S --noconfirm --needed xorg-server-xvfb xdotool imagemagick openbox qt6-svg plasma-integration breeze noto-fonts > /dev/null
+pacman -S --noconfirm glibc kirigami > /dev/null
 # Icons, Farbschemas, Wallpaper aus diesem Stand des Repos, nicht aus der Paketquelle
 python3 "$HIER/branding/symbole/erzeugen.py" /usr/share/icons > /dev/null
 install -Dm644 -t /usr/share/color-schemes "$HIER"/branding/color-schemes/*.colors

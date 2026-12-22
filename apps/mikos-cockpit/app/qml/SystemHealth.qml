@@ -9,7 +9,8 @@ import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
 
-ColumnLayout {
+// sehr breites Fenster: die Abschnitte zu zweit nebeneinander (SystemPage: wide)
+GridLayout {
     id: part
 
     // die System-Seite (SystemPage.qml): ihr Stand und ihre Funktionen
@@ -26,10 +27,14 @@ ColumnLayout {
     Layout.fillWidth: true
     Layout.alignment: Qt.AlignTop
     visible: page.part === "zustand"
-    spacing: Kirigami.Units.largeSpacing
+    columns: page.wide ? 2 : 1
+    rowSpacing: Kirigami.Units.largeSpacing
+    columnSpacing: Kirigami.Units.largeSpacing
+    uniformCellWidths: true
 
     // --- Überblick ---
     PageSection {
+        Layout.columnSpan: part.columns
         heading: "Zustand"
         iconName: "dialog-ok-apply"
         level: part.loaded ? part.health.level : ""
@@ -76,6 +81,7 @@ ColumnLayout {
 
     // --- Platten: was sie über sich selbst sagen (SMART, über UDisks) ---
     PageSection {
+        fill: part.columns > 1
         visible: part.loaded
         heading: "Platten"
         iconName: "drive-harddisk"
@@ -113,6 +119,7 @@ ColumnLayout {
 
     // --- Dateisystem: Fehlerzähler von Btrfs und der Prüflauf ---
     PageSection {
+        fill: part.columns > 1
         visible: part.loaded && (part.health.filesystems.length > 0 || part.health.scrub.available)
         heading: "Dateisystem"
         iconName: "view-list-tree"
@@ -172,6 +179,7 @@ ColumnLayout {
 
     // --- Platz: als Balken ---
     PageSection {
+        fill: part.columns > 1
         visible: part.loaded && part.health.space.length > 0
         heading: "Platz"
         iconName: "disk-quota"
@@ -229,6 +237,7 @@ ColumnLayout {
 
     // --- Gescheiterte Dienste ---
     PageSection {
+        fill: part.columns > 1
         visible: part.loaded
         heading: "Dienste"
         iconName: "system-run"
@@ -274,6 +283,7 @@ ColumnLayout {
 
     // --- Sicherung der eigenen Daten (Kup) ---
     PageSection {
+        fill: part.columns > 1
         visible: part.loaded && part.health.backup.available
         heading: "Sicherung der eigenen Daten"
         iconName: "document-save"

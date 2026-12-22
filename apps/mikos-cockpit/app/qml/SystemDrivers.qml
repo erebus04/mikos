@@ -13,7 +13,7 @@ PageSection {
 
     visible: page.part === "hardware"
     heading: "Hardware und Treiber"
-    iconName: "cs-drivers"
+    iconName: "computer"
     iconFallback: "video-display"
 
     BodyText {
