@@ -1,18 +1,29 @@
 name: Prüfen
 
 # Schnelle Prüfung bei jeder Änderung (seit der Gesamtprüfung vom 16.12.2026): Skripte, Erzeuger für Symbole
-# und Farbschemas, Tests und clippy für MikOS Cockpit, die QML-Seiten. Bei einem Pull Request und beim Start
-# von Hand wird zusätzlich die App gebaut (dauert einige Minuten länger). Ist alles in Ordnung, stößt der Lauf
-# den Paketbau in erebus04/mikos-repo an – dafür braucht er das Secret MIKOS_REPO_TOKEN (ein Token mit dem
+# und Farbschemas, Tests und clippy für MikOS Cockpit, die QML-Seiten.
+#
+# Auf einem Zweig, bei einem Pull Request und beim Start von Hand entsteht außerdem das Paket mikos-cockpit genau
+# wie im Paketbau, mit Selbsttest der Oberfläche und Prüfung der Lizenzen (Job „App“, seit dem 22.12.2026; vorher
+# fiel ein Fehler dort erst auf, wenn er schon in main war). Der Job macht auch Bilder aller Seiten: im Lauf unten
+# unter „Artifacts“. Auf main entfällt er, dort baut der Paketbau gleich danach dasselbe.
+#
+# Ist auf main alles in Ordnung, stößt der Lauf den Paketbau in erebus04/mikos-repo an – dafür braucht er das Secret MIKOS_REPO_TOKEN (ein Token mit dem
 # Recht „Actions: Read and write“ für mikos-repo). Fehlt es, bemerkt der Paketbau die Änderung bei seinem
 # nächsten Lauf nach Zeitplan (alle 6 Stunden) oder wenn man ihn von Hand startet.
 # Keine fremden Bausteine außer actions/cache von GitHub selbst.
 
 on:
   push:
-    branches: [main]
+    # jeder Zweig; die von Dependabot kommen ohnehin als Pull Request
+    branches-ignore: ["dependabot/**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      bilder_ins_protokoll:
+        description: "Bilder auch ins Protokoll schreiben (Base64) – wenn sich Artefakte nicht laden lassen"
+        type: boolean
+        default: false
 
 concurrency:
   group: pruefen-${{ github.ref }}
@@ -53,6 +64,8 @@ jobs:
           shellcheck -S warning -e SC1111 "${skripte[@]}"
           shellcheck -S warning -e SC1111 -s bash iso/overlay/airootfs/root/.mikos-frage.sh
           for f in packages/*/PKGBUILD packages/*/*.install; do bash -n "$f"; done
+          # die Prüfungen des Paketbaus, die check() einliest (Dateien ohne Kopfzeile)
+          shellcheck -S warning -e SC1111 -s bash packages/mikos-cockpit/pruefung/*.sh
       - name: Erzeuger für Symbole und Farbschemas
         run: |
           cd /mikos
@@ -77,33 +90,14 @@ jobs:
           cd /mikos/apps/mikos-cockpit
           cargo test --locked -p mikos-cockpit-core
           cargo clippy --locked -p mikos-cockpit-core --all-targets -- -D warnings
-      - name: MikOS Cockpit – App bauen, linken und clippy (Pull Request, Handstart)
-        # Tests und clippy oben prüfen nur die Logik (core). Ob sich die Oberfläche mit den Bausteinen aus
-        # Cargo.lock noch übersetzen und zu einem Programm binden lässt, zeigt erst der Bau der App – und der
-        # lief bis zum 17.12.2026 nur im Paketbau, also erst nach dem Zusammenführen. Anlass: ein Pull Request
-        # von Dependabot mit cxx 1.0.206 neben cxx-gen 0.7.205; die Tests waren in Ordnung, das Linken nicht.
-        # Bei Änderungen an main entfällt der Schritt: Dort baut der Paketbau die App ohnehin gleich danach.
-        if: github.event_name != 'push'
-        shell: bash
+      - name: MikOS Cockpit – clippy für die Oberfläche
+        # Auf main entfällt der Schritt: Er lief schon auf dem Zweig, und der Paketbau übersetzt die App gleich danach.
+        if: github.ref != 'refs/heads/main'
         env:
           CARGO_HOME: /cargo
           CARGO_TARGET_DIR: /ziel
         run: |
-          cd /mikos
-          # Bei einem Pull Request steht hier der Stand nach dem Zusammenführen: erster Vorgänger main, zweiter
-          # der Pull Request. Ändert der nichts an der App (etwa nur einen Baustein der Abläufe), gibt es
-          # nichts zu bauen. Lässt sich das nicht sicher feststellen, wird gebaut.
-          if [[ $GITHUB_EVENT_NAME == pull_request ]] \
-             && git -c safe.directory=/mikos rev-parse -q --verify 'HEAD^2' > /dev/null \
-             && git -c safe.directory=/mikos diff --quiet 'HEAD^1' HEAD -- apps/mikos-cockpit; then
-            echo "Der Pull Request ändert nichts unter apps/mikos-cockpit – die App wird nicht gebaut."
-            exit 0
-          fi
-          cd apps/mikos-cockpit
-          cargo build --locked -p mikos-cockpit
-          # Startet das Programm (findet es seine Bibliotheken)? --version braucht keine Oberfläche.
-          /ziel/debug/mikos-cockpit --version
-          # clippy auch für den App-Teil (seit 0.42; nutzt, was der Bau eben übersetzt hat)
+          cd /mikos/apps/mikos-cockpit
           cargo clippy --locked -p mikos-cockpit -- -D warnings
       - name: Paketversionen
         run: |
@@ -129,7 +123,7 @@ jobs:
           python3 .github/pruefung/qml-pruefen.py --selbsttest
           python3 .github/pruefung/qml-pruefen.py apps/mikos-cockpit/app/qml/*.qml
       - name: Paketbau anstoßen
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         env:
           TOKEN: ${{ secrets.MIKOS_REPO_TOKEN }}
@@ -160,3 +154,79 @@ jobs:
           # die Antwort von GitHub zum Nachlesen (enthält kein Token)
           head -c 600 /tmp/antwort.txt 2> /dev/null || true
           exit 1
+
+  # Das Paket, wie es der Paketbau baut (makepkg: Bau, check(), Lizenzen), und Bilder des Ergebnisses.
+  # Veröffentlicht wird hier nichts.
+  app:
+    name: App (Paket, Selbsttest, Bilder)
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: archlinux:base-devel
+    steps:
+      - name: Quelltext, und ob es etwas zu bauen gibt
+        id: stand
+        shell: bash
+        run: |
+          pacman -Syu --noconfirm --needed git > /dev/null
+          git clone -q "https://github.com/${GITHUB_REPOSITORY}" /mikos
+          git -C /mikos fetch -q origin "${GITHUB_REF}"
+          git -C /mikos -c advice.detachedHead=false checkout -q "${GITHUB_SHA}"
+          cp /mikos/apps/mikos-cockpit/Cargo.lock "$GITHUB_WORKSPACE/Cargo.lock"
+          # Verglichen wird mit dem Punkt, an dem der Zweig von main abging. Ändert er nichts, was im Paket oder auf
+          # den Bildern zu sehen ist, gibt es nichts zu bauen. Von Hand gestartet: immer.
+          cd /mikos
+          basis=$(git merge-base origin/main HEAD || true)
+          if [[ $GITHUB_EVENT_NAME != workflow_dispatch && -n $basis ]] \
+             && git diff --quiet "$basis" HEAD -- apps/mikos-cockpit packages/mikos-cockpit branding .github/bilder .github/workflows/pruefen.yml; then
+            echo "bauen=nein" >> "$GITHUB_OUTPUT"; echo "=> nichts an der App geändert"
+          else
+            echo "bauen=ja" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Zwischenspeicher für Cargo
+        if: steps.stand.outputs.bauen == 'ja'
+        uses: actions/cache@v6
+        with:
+          path: /cargo-speicher
+          key: app-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            app-${{ hashFiles('Cargo.lock') }}-
+            app-
+      - name: Paket bauen und prüfen
+        if: steps.stand.outputs.bauen == 'ja'
+        shell: bash
+        run: |
+          cd /mikos/packages/mikos-cockpit
+          mapfile -t brauchen < <(bash -c 'startdir=$PWD; . ./PKGBUILD; printf "%s\n" "${depends[@]}" "${makedepends[@]}" file')
+          pacman -S --noconfirm --needed "${brauchen[@]}" > /dev/null
+          # für jeden Rechner bauen, nie für den Prozessor des Bau-Rechners (wie lib-arch.sh in mikos-repo)
+          install -d /etc/makepkg.conf.d
+          cat > /etc/makepkg.conf.d/zz-mikos.conf <<'CONF'
+          CFLAGS="${CFLAGS//-march=native/-march=x86-64 -mtune=generic}"
+          CXXFLAGS="${CXXFLAGS//-march=native/-march=x86-64 -mtune=generic}"
+          RUSTFLAGS="${RUSTFLAGS//-C target-cpu=native/}"
+          OPTIONS+=('!debug')
+          CONF
+          useradd -m bau
+          install -d -o bau /paket /cargo-speicher
+          chown -R bau /mikos /cargo-speicher
+          runuser -u bau -- env PKGDEST=/paket MIKOS_CARGO_SPEICHER=/cargo-speicher MAKEFLAGS="-j$(nproc)" makepkg --noconfirm
+          ls -l /paket
+      - name: Bilder aller Seiten
+        if: steps.stand.outputs.bauen == 'ja'
+        shell: bash
+        run: |
+          pacman -U --noconfirm /paket/mikos-cockpit-*.pkg.tar.* > /dev/null
+          bash /mikos/.github/bilder/aufnehmen.sh "$GITHUB_WORKSPACE/bilder"
+      - name: Bilder ablegen
+        if: steps.stand.outputs.bauen == 'ja'
+        uses: actions/upload-artifact@v7
+        with:
+          name: bilder
+          path: bilder
+          retention-days: 14
+      - name: Bilder ins Protokoll
+        if: steps.stand.outputs.bauen == 'ja' && inputs.bilder_ins_protokoll
+        shell: bash
+        run: |
+          for f in bilder/*.jpg; do n=$(basename "$f" .jpg); echo "-----BEGIN $n-----"; base64 -w 0 "$f"; echo; echo "-----END $n-----"; done
