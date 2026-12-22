@@ -50,6 +50,13 @@ impl Places {
         Self { root: root.to_path_buf() }
     }
 
+    /// Läuft das Live-System des ISO (seit 0.46.2)? Dort sagen Platz, Dienste, Kernel und Hardware-Einrichtung nichts
+    /// über einen Rechner aus. Erkannt an den Ordnern, die archiso beim Start anlegt – `/run/archiso` allein genügt
+    /// nicht: Den haben auch die Beispieldaten des Selbsttests, die einen Rechner *und* die Seite „Installieren“ zeigen.
+    pub fn live(&self) -> bool {
+        ["airootfs", "cowspace", "bootmnt"].iter().any(|d| self.at(crate::installer::LIVE_MARK).join(d).is_dir())
+    }
+
     pub(crate) fn at(&self, absolute: &str) -> PathBuf {
         self.root.join(absolute.trim_start_matches('/'))
     }
@@ -367,6 +374,8 @@ pub struct Sources {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct State {
+    /// das Live-System des ISO, kein eingerichteter Rechner (seit 0.46.2)
+    pub live: bool,
     /// Kernel
     pub kernels: Kernels,
     /// Bootmenü
@@ -534,7 +543,7 @@ pub fn read(runner: &mut dyn Runner, places: &Places, tools: &Tools) -> State {
     let firewall = crate::firewall::read(places, &installed);
     let followup = crate::followup::read(runner, places, &installed, crate::firmware::booted_at(places));
     let hibernate = crate::hibernate::state(places);
-    let mut state = State { kernels, boot, drivers, hardware, cleanup, sources, power, updates, firewall, followup, hibernate, notes, can, installed };
+    let mut state = State { live: places.live(), kernels, boot, drivers, hardware, cleanup, sources, power, updates, firewall, followup, hibernate, notes, can, installed };
     offers(&mut state);
     state
 }

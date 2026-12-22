@@ -76,7 +76,7 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.46.1)
+## MikOS Cockpit – was es kann (0.46.2)
 
 | Reiter | Inhalt |
 |---|---|
@@ -85,6 +85,12 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Software | Entdecken (Arch, Flathub), Installiert, AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
 | Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › AppImages; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), Hardware (Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+
+**0.46.2 (22.12.) – Live-System ohne falschen Alarm** (aus den Bildern der ISO-Prüfung 51030626194): Im Live-System steht oben
+„Live-System“ statt „4 Hinweise“; gezählt werden dort nur Befunde von Platten und Dateisystemen (`Places::live`, erkannt an den
+Ordnern von archiso, nicht an `/run/archiso` allein – den haben auch die Beispieldaten). Die Leiste kommt jetzt auch im
+Live-System aus dem Global Theme (`home/liveuser/.config/kdeglobals`); vorher legte Plasma seine eigene an, mit einem angehefteten
+Discover als Fragezeichen. Die ISO-Probe prüft beides (`leiste`, `urteil`). Wirkt ab dem nächsten ISO.
 
 **0.46.1 (22.12.) – FreeCAD und Orca Slicer nur noch auf Wunsch** (Mike: „nicht mehr automatisch installieren“): aus
 `mikos-desktop` und `mikos-apply` heraus, im Installer jetzt anwählbar statt „schon dabei“ (`installer::INCLUDED`), weiter in der
@@ -399,7 +405,7 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
 - **ISO vom 22.12., veröffentlicht** (`mikos-2026.12.22-x86_64.iso`, 1829 MiB, Lauf 51030626194, SHA-256 `746bca3c…2afc24`): gebaut
   auf Mikes Wort aus deccb31 mit MikOS Cockpit 0.46.1; ohne FreeCAD und Orca Slicer; erstmals mit „Dateien behalten“ samt zweiter
   Platte. Beide Start-Proben und alle 28 Prüfungen bestanden, die Installation hat 822 Pakete. **Aufgefallen, nur im Live-System
-  (offen):** in der Leiste ein Fragezeichen-Icon (angeheftetes Programm, das es dort nicht gibt), und MikOS Cockpit zählt oben rot
+  (behoben für das nächste ISO, siehe 0.46.2):** in der Leiste ein Fragezeichen-Icon (angeheftetes Programm, das es dort nicht gibt), und MikOS Cockpit zählt oben rot
   „4 Hinweise“, obwohl sie für ein Live-System nichts bedeuten.
 - **ISO vom 17.12., abends** (ersetzt) (`mikos-2026.12.17-x86_64.iso`, 1832 MiB, Lauf 50108475171, SHA-256 `d60d81ef…8d9a3609`): gebaut auf Mikes Wort aus dem Stand mit MikOS Cockpit 0.38.2 und `mikos-settings` r74. Es ersetzt das ISO vom Vormittag (gleicher Dateiname). Beide Start-Proben und **alle 28 Prüfungen** der ISO-Prüfung bestanden – zwei neue (Live-System öffnet die Seite „Installieren“; der Installer nennt eine Platte), und **die Installation lief erstmals über die Seite „Installieren“**: von der Prüfung über die Tastatur ausgefüllt, installiert, über „Neu starten“ neu gestartet, erster Start von der Platte, Bestand vollständig (882 Pakete). Neu gegenüber dem Vormittag: Seite „Installieren“ (Begrüßung öffnet sie, Textmodus als zweites Icon), „Was ist neu“, Farbtöne Mitternacht und Fjord, fünf Wallpaper mit „Gipfel (hell und dunkel)“ als Standard, Sprachprüfung im Installer, `tesseract-data-deu`/`-eng` statt Afrikaans. Ein erster Bau am selben Abend (Lauf 50092743007) wurde **nicht** veröffentlicht: Die ISO-Prüfung tippte noch ins Terminal der alten Begrüßung. **Von Mike noch zu testen** (Checkliste „ISO-Test“, Punkte ab 0.36). Zwei kleine Schönheitsfehler dieser Seite (längster Schrittname ragt über die Karte; Knopf bei 1280 × 800 am unteren Rand) sind mit 0.38.3 behoben – im ISO erst mit dem nächsten Bau.
 - **Davor: ISO vom 17.12., vormittags** (ersetzt) (`mikos-2026.12.17-x86_64.iso`, 1826 MiB, Lauf 49970820599, SHA-256 `c92e8368…6ad721`): gebaut aus Commit 9ff7631, auf Mikes Wort. Das erste ISO, das vor dem Veröffentlichen geprüft wurde: beide Start-Proben (mit Snapshot-Start, auch verschlüsselt) und alle 26 Prüfungen der ISO-Prüfung im ersten Anlauf bestanden. Neu gegenüber dem ISO vom 15.12.: Live-System wie das installierte (MikOS-Pakete für Aussehen und Cockpit), kein Signalton im Bootmenü, Cockpit 0.35.1, Start aus einem Snapshot mit beschreibbarer Schicht, Installer bietet keine Geräte im Arbeitsspeicher mehr als Platte an. **Von Mike noch zu testen** (Checkliste „ISO-Test“).

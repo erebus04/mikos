@@ -144,6 +144,8 @@ pub struct Areas {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Health {
+    /// das Live-System des ISO: Dort zählt nur, was Platten und Dateisysteme melden (seit 0.46.2)
+    pub live: bool,
     pub disks: Vec<Disk>,
     pub filesystems: Vec<Filesystem>,
     pub scrub: Scrub,
@@ -687,10 +689,13 @@ fn judge(health: &mut Health) {
     if health.scrub.result == "errors" {
         note("bad", "dateisystem", format!("Der letzte Prüflauf des Dateisystems hat Fehler gefunden ({}).", health.scrub.detail));
     }
+    // Im Live-System liegt „/“ im Arbeitsspeicher, und gescheiterte Dienste (etwa für das virtuelle CD-Laufwerk einer
+    // VM) betreffen den Rechner nicht. Eine Platte, die ausfällt, ist dagegen gerade vor dem Installieren wichtig.
     for s in &health.space {
         note(&s.level, "platz", format!("{}: {}", s.label, s.hint));
     }
     match health.failed.len() {
+        _ if health.live => {}
         0 => {}
         1 => note("warn", "dienste", format!("Ein Dienst ist gescheitert: {}.", health.failed[0].unit)),
         n => note("warn", "dienste", format!("{n} Dienste sind gescheitert: {}.", health.failed.iter().take(4).map(|f| f.unit.as_str()).collect::<Vec<_>>().join(", "))),
@@ -708,7 +713,7 @@ fn judge(health: &mut Health) {
         "ok".into()
     };
     health.areas.space = worst_of(health.space.iter().map(|s| s.level.as_str()));
-    health.areas.services = if health.failed.is_empty() { "ok".into() } else { "warn".into() };
+    health.areas.services = if health.failed.is_empty() { "ok".into() } else if health.live { "unknown".into() } else { "warn".into() };
     health.areas.backup = match health.backup.level.as_str() {
         _ if !health.backup.available => String::new(),
         "none" => "unknown".into(),
@@ -717,8 +722,9 @@ fn judge(health: &mut Health) {
     let worst = findings.first().map_or(0, |f| f.0);
     // Nichts fällt auf, aber etwas ließ sich nicht lesen: Dann ist „In Ordnung“ nicht belegt.
     let unread = !health.notes.is_empty();
-    health.level = if worst == 0 && unread { "unknown".into() } else { ["ok", "warn", "bad"][worst as usize].to_string() };
+    health.level = if worst == 0 && (unread || health.live) { "unknown".into() } else { ["ok", "warn", "bad"][worst as usize].to_string() };
     health.summary = match (worst, findings.len()) {
+        (0, _) if health.live => "Live-System".into(),
         (0, _) if unread => "Nicht alles lesbar".into(),
         (0, _) => "In Ordnung".into(),
         (2, _) => "Handeln nötig".into(),
@@ -735,11 +741,13 @@ fn judge(health: &mut Health) {
 /// Einstellungen des Benutzers (`~/.config`).
 pub fn read(runner: &mut dyn Runner, places: &Places, esp: &str, config: &Path, now: u64) -> Health {
     let mut notes = Vec::new();
+    let live = places.live();
     let mut health = Health {
+        live,
         disks: read_disks(runner, &mut notes),
         filesystems: read_filesystems(places),
         scrub: read_scrub(runner, places),
-        space: read_space(runner, esp),
+        space: if live { Vec::new() } else { read_space(runner, esp) },
         failed: read_failed(runner),
         backup: read_backup(places, config, now),
         ..Health::default()
@@ -1018,6 +1026,22 @@ mod tests {
         assert!(runner.1.iter().all(|c| !c.starts_with("pkexec")));
         let text = h.text();
         assert!(text.contains("Zustand:         In Ordnung") && text.contains("Prüflauf:        kein Zeitplan, zuletzt ohne Fehler") && text.contains("Dienste:         keiner gescheitert"), "{text}");
+        // im Live-System des ISO: kein Urteil über Platz und Dienste; `/run/archiso` allein macht noch keines
+        std::fs::create_dir_all(root.join("run/archiso")).unwrap();
+        assert!(!places.live());
+        std::fs::create_dir_all(root.join("run/archiso/cowspace")).unwrap();
+        let mut runner = answers();
+        runner.0.retain(|(start, _, _)| *start != "systemctl list-units --failed");
+        runner.0.push(("systemctl list-units --failed", 0, r#"[{"unit":"systemd-loop@sr0.service","description":"Loop"}]"#.to_string()));
+        let h = read(&mut runner, &places, "/", &config, 1_797_613_404);
+        assert_eq!((h.live, h.level.as_str(), h.summary.as_str(), h.areas.services.as_str()), (true, "unknown", "Live-System", "unknown"));
+        assert!(h.findings.is_empty() && h.space.is_empty() && h.failed.len() == 1);
+        assert!(runner.1.iter().all(|c| !c.starts_with("df ")));
+        // eine Platte mit Fehlern meldet sich auch dort
+        let mut sick = Health { live: true, disks: vec![Disk { name: "Alt".into(), level: "bad".into(), summary: "Ausfall droht".into(), ..Disk::default() }], ..Health::default() };
+        judge(&mut sick);
+        assert_eq!((sick.level.as_str(), sick.findings.len()), ("bad", 1));
+        std::fs::remove_dir_all(root.join("run/archiso")).unwrap();
         // Fehler im Dateisystem, volle EFI-Partition, ein gescheiterter Dienst: das Schlimmste zuerst
         write(&root, &format!("sys/fs/btrfs/{uuid}/devinfo/1/error_stats"), "write_errs 0\nread_errs 1\nflush_errs 0\ncorruption_errs 2\ngeneration_errs 0\n");
         let mut runner = answers();

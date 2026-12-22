@@ -15,6 +15,17 @@
   grep -q '^Firewall:        ' <<< "$printed" \
     && [[ $(MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --firmware) == 'Firmware: fwupdmgr ist nicht installiert (Paket fwupd).' ]] \
     || { echo "$printed"; echo "mikos-cockpit: Firewall-Zeile oder --firmware sehen nicht aus wie erwartet." >&2; return 1; }
+  # Das Live-System des ISO (seit 0.46.2) wird nicht beurteilt wie ein eingerichteter Rechner: derselbe gescheiterte
+  # Dienst, einmal ein Hinweis, im Live-System keiner. Erkannt wird es an den Ordnern von archiso (in einer Kopie der
+  # Beispieldaten, damit die übrigen Prüfungen weiter einen Rechner sehen).
+  local zustand live
+  zustand() { MIKOS_COCKPIT_SYSTEM_ROOT="$1" PATH="$sysdemo/stubs:$PATH" "$app" --zustand; }
+  cp -a "$sysdemo/root" "$srcdir/system-live"
+  install -d "$srcdir/system-live/run/archiso/cowspace"
+  printed=$(zustand "$sysdemo/root")
+  live=$(zustand "$srcdir/system-live")
+  grep -qxE 'Zustand: +1 Hinweis' <<< "$printed" && grep -qxE 'Zustand: +Live-System' <<< "$live" && ! grep -q '^Platz:' <<< "$live" \
+    || { echo "$printed"; echo "$live"; echo "mikos-cockpit: Der Zustand im Live-System sieht nicht aus wie erwartet." >&2; return 1; }
   # Ladezeiten: Seiten, die im Vordergrund einlesen, dürfen das Fenster nicht aufhalten. Die Grenze ist
   # weit gesteckt (die Bauumgebung schwankt) – sie fängt grobe Rückschritte ab, etwa ein Programm, das
   # beim Einlesen gestartet wird. Der zweite Lauf zählt (der erste wärmt den Dateipuffer an).

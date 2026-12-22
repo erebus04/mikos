@@ -120,6 +120,8 @@ grep -qxE '[[:space:]]*mikos-settings[[:space:]]*(#.*)?' "$mikos/iso/live-pakete
 install -Dm644 "$mikos/system/first-login.desktop" "$out/airootfs/home/liveuser/.config/autostart/mikos-first-login.desktop"
 grep -qx 'Exec=mikos-look --first-login' "$out/airootfs/home/liveuser/.config/autostart/mikos-first-login.desktop" \
   || die "system/first-login.desktop ruft mikos-look nicht wie erwartet auf."
+grep -qx "LookAndFeelPackage=$(sed -nE 's/^LOOK_AND_FEEL="([^"]+)"$/\1/p' "$mikos/branding/defaults.conf")" "$out/airootfs/home/liveuser/.config/kdeglobals" \
+  || die "home/liveuser/.config/kdeglobals nennt nicht das Global Theme von MikOS – die Leiste käme von Plasma."
 for f in home/liveuser/.config/powerdevilrc home/liveuser/Desktop/mikos-installieren.desktop home/liveuser/.config/autostart/mikos-willkommen.desktop \
          etc/plasmalogin.conf etc/sudoers.d/liveuser etc/group etc/gshadow etc/locale.gen \
          etc/pacman.d/hooks/40-mikos-locale-gen.hook usr/local/bin/mikos-live-willkommen; do

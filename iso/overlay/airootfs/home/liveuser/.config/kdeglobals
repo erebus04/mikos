@@ -1,0 +1,5 @@
+# Das Global Theme von MikOS schon vor dem ersten Start der Arbeitsfläche: Aus ihm kommt die Leiste. Im installierten
+# System schreibt mikos-apply diese Angabe nach /etc/xdg/kdeglobals; ohne sie legt Plasma im Live-System seine eigene
+# Leiste an, mit einem angehefteten Discover, das es bei MikOS nicht gibt (Fragezeichen in der Leiste, bis 22.12.2026).
+[KDE]
+LookAndFeelPackage=org.mikos.desktop

@@ -35,6 +35,8 @@ Kirigami.ScrollablePage {
     readonly property var health: sys !== null && sys.backend.healthJson.length > 0 ? sys.health : null
     // Hinweise, an einer Stelle gezählt (mikos_cockpit_core::issues, seit 0.42): dieselbe Liste wie oben im Fenster
     readonly property var systemIssues: loaded ? sys.issues.filter(i => i.area === "system") : []
+    // das Live-System des ISO (seit 0.46.2): kein eingerichteter Rechner, also auch kein Urteil über ihn
+    readonly property bool live: loaded && sys.info.live === true
     // die Stufe einer Kachel: 0 gut, 1 Hinweis, 2 neutral, 3 schlecht
     function levelOf(list) {
         return list.some(i => i.level === "bad") ? 3 : list.length > 0 ? 1 : 0
@@ -402,13 +404,14 @@ Kirigami.ScrollablePage {
             Tile {
                 label: "Kernel & Hardware"
                 iconName: "computer-symbolic"
-                value: !page.loaded ? "Wird gelesen …" : page.systemIssues.length === 0 ? "In Ordnung"
+                value: !page.loaded ? "Wird gelesen …" : page.live ? "Live-System" : page.systemIssues.length === 0 ? "In Ordnung"
                      : page.systemIssues.length === 1 ? "1 Hinweis" : page.systemIssues.length + " Hinweise"
                 detail: !page.loaded ? "Kernel, Hardware, Bootmenü"
+                      : page.live ? "richtet der Installer ein"
                       : page.systemIssues.length > 0 ? page.systemIssues[0].text
                       : page.kernels.installed.length + " Kernel · " + page.hardwareItems.length
                         + (page.hardwareItems.length === 1 ? " Gerätegruppe" : " Gerätegruppen") + " eingerichtet"
-                level: !page.loaded ? 2 : page.levelOf(page.systemIssues)
+                level: !page.loaded || page.live ? 2 : page.levelOf(page.systemIssues)
                 main: "system"
                 sub: page.systemIssues.length > 0 ? page.systemIssues[0].sub : "kernel"
             }
@@ -421,6 +424,7 @@ Kirigami.ScrollablePage {
                 value: page.health === null ? "…" : page.health.summary
                 detail: page.health === null ? "Platten, Dateisystem, Platz, Dienste"
                       : page.health.findings.length > 0 ? page.health.findings[0].text
+                      : page.health.live ? "gilt erst nach der Installation"
                       : page.health.notes.length > 0 ? page.health.notes[0]
                       : checkedDisks === 0 ? "Dateisystem und Dienste ohne Befund"
                       : (checkedDisks === 1 ? "1 Platte" : checkedDisks + " Platten") + ", Dateisystem und Dienste ohne Befund"
@@ -466,7 +470,7 @@ Kirigami.ScrollablePage {
                 detail: !page.loaded ? "Sicherung vor Änderungen"
                       : snaps && snaps.state === "ok" ? (snaps.count > 0 ? "jüngster: " + snaps.newest : "noch keiner angelegt")
                       : snaps && snaps.state === "missing" ? "snapper ist nicht installiert" : "Stand ließ sich nicht lesen"
-                level: !page.loaded ? 2 : snaps && snaps.state === "ok" && snaps.count > 0 ? 0 : 1
+                level: !page.loaded || page.live ? 2 : snaps && snaps.state === "ok" && snaps.count > 0 ? 0 : 1
                 main: "system"
                 sub: "snapshots"
             }
@@ -477,7 +481,7 @@ Kirigami.ScrollablePage {
                      : page.cleanup.orphans.length === 1 ? "1 Paket verwaist" : page.cleanup.orphans.length + " Pakete verwaist"
                 detail: !page.loaded ? "Verwaiste Pakete, Zwischenspeicher"
                       : page.cleanup.orphans.length === 0 ? "keine verwaisten Pakete" : "lassen sich entfernen"
-                level: !page.loaded ? 2 : page.cleanup.orphans.length === 0 ? 0 : 1
+                level: !page.loaded || page.live ? 2 : page.cleanup.orphans.length === 0 ? 0 : 1
                 main: "system"
                 sub: "cleanup"
             }
@@ -504,7 +508,7 @@ Kirigami.ScrollablePage {
                      : page.firewall.state === "half" ? "Unvollständig" : "Keine"
                 detail: !page.loaded ? "Schutz vor Zugriffen aus dem Netz"
                       : (page.firewall.name.length > 0 ? page.firewall.name + ": " : "") + page.firewall.detail
-                level: !page.loaded ? 2 : page.firewall.state === "on" ? 0 : 1
+                level: !page.loaded || page.live ? 2 : page.firewall.state === "on" ? 0 : 1
                 // kein Reiter in MikOS Cockpit: Bedient wird die Firewall in den Systemeinstellungen
                 onActivated: {
                     if (!page.studio.openFirewall()) {

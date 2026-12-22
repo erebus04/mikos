@@ -49,6 +49,7 @@ GridLayout {
             font.weight: Font.DemiBold
             color: part.tone(part.health.level)
             text: part.health.level === "ok" ? "Alles in Ordnung – Platten, Dateisystem, Platz und Dienste zeigen nichts Auffälliges."
+                : part.health.level === "unknown" && part.health.live ? "Live-System: Hier zählt nur, was die Platten melden – alles andere gilt erst nach der Installation."
                 : part.health.level === "unknown" ? "Nichts Auffälliges – aber nicht alles ließ sich lesen:"
                 : part.health.level === "bad" ? "Hier ist Handeln nötig:"
                 : (part.health.findings.length === 1 ? "Ein Hinweis:" : part.health.findings.length + " Hinweise:")

@@ -327,7 +327,9 @@ Kirigami.ApplicationWindow {
         readonly property int queueLength: root.currentPage && root.currentPage.queue !== undefined ? root.currentPage.queue.length : 0
         readonly property string queueText: queueLength + " vorgemerkt · Installieren"
 
-        readonly property string statusText: sysIssues === 0 ? "In Ordnung" : sysIssues === 1 ? "1 Hinweis" : sysIssues + " Hinweise"
+        // im Live-System des ISO gibt es keinen Rechner zu beurteilen (Platten melden sich trotzdem)
+        readonly property bool live: sysLoaded && root.sys.info.live === true
+        readonly property string statusText: sysIssues === 0 ? (live ? "Live-System" : "In Ordnung") : sysIssues === 1 ? "1 Hinweis" : sysIssues + " Hinweise"
         readonly property string updateText: pendingCount > 0 ? (pendingCount === 1 ? "1 Update" : pendingCount + " Updates")
                                              : pendingCount === 0 ? "Aktuell" : "Updates"
         readonly property real space: root.width - root.sideMargin * 2
@@ -459,8 +461,8 @@ Kirigami.ApplicationWindow {
                     visible: head.sysLoaded && head.stage < 5
                     display: head.stage < 2 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
                     flat: true
-                    icon.name: head.sysIssues === 0 ? "emblem-ok-symbolic" : "emblem-important-symbolic"
-                    tint: head.sysIssues === 0 ? Kirigami.Theme.positiveTextColor
+                    icon.name: head.sysIssues === 0 ? (head.live ? "computer-symbolic" : "emblem-ok-symbolic") : "emblem-important-symbolic"
+                    tint: head.sysIssues === 0 ? (head.live ? "transparent" : Kirigami.Theme.positiveTextColor)
                         : head.sysBad ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.neutralTextColor
                     text: head.statusText
                     tip: (display === QQC2.AbstractButton.IconOnly ? head.statusText + "\n" : "") + head.issues.slice(0, 5).map(i => "• " + i.text).join("\n") + (head.issues.length > 5 ? "\n…" : "")

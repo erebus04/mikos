@@ -28,6 +28,10 @@ fn issue(area: &str, level: &str, text: String, sub: &str) -> Issue {
 /// Die Hinweise, das Schwerste zuerst. `health` fehlt, solange der Zustand noch nicht gelesen ist.
 pub fn collect(state: &State, health: Option<&Health>) -> Vec<Issue> {
     let mut list = Vec::new();
+    // Live-System des ISO (seit 0.46.2): nur was die Platten melden – der Rest gilt erst nach der Installation
+    if state.live {
+        return health.iter().flat_map(|h| &h.findings).map(|f| issue("zustand", &f.level, f.text.clone(), "zustand")).collect();
+    }
     if state.kernels.reboot {
         list.push(issue("system", "warn", "Neustart nötig: Der Kernel wurde aktualisiert.".into(), "kernel"));
     } else if !state.followup.restart.is_empty() {
@@ -87,6 +91,11 @@ mod tests {
         let list = collect(&state, None);
         assert_eq!(list.iter().filter(|i| i.text.starts_with("Neustart")).count(), 1);
         assert!(to_json(&list).starts_with("[{\"area\":\"system\",\"level\":\"warn\""));
+        // Live-System des ISO: nur die Befunde der Platten, nichts über Kernel, Hardware und Gelesenes
+        state.live = true;
+        let disk = Health { live: true, findings: vec![health.findings[1].clone()], notes: health.notes.clone(), ..Health::default() };
+        assert_eq!(collect(&state, Some(&disk)).iter().map(|i| i.text.as_str()).collect::<Vec<_>>(), ["Platte: Ausfall droht"]);
+        assert!(collect(&state, None).is_empty());
         // die Taskleiste meldet Platten, Dateisystem und Platz – keine Dienste
         assert_eq!(health.alarm().map(|f| f.text.as_str()), Some("Platte: Ausfall droht"));
         let only_service = Health { findings: vec![health.findings[0].clone()], ..Health::default() };
