@@ -6,7 +6,7 @@ Die Probe schreibt ihre Bilder ins Protokoll des Laufs; von dort sind sie unver�
 
 | Bild | Zeigt | Lauf in `mikos-repo` | Stand |
 |---|---|---|---|
-| `arbeitsflaeche.png` | Arbeitsfläche mit MikOS Cockpit (Startseite) | „Installation prüfen“ [50040759884](https://github.com/erebus04/mikos-repo/actions/runs/50040759884), Schalter „Arbeitsfläche“ | MikOS Cockpit 0.35.5, `mikos-symbole` r13, Pakete vom 17.12.2026 |
+| `arbeitsflaeche.png` | Arbeitsfläche mit MikOS Cockpit (Startseite) | „Installation prüfen“ [51007699125](https://github.com/erebus04/mikos-repo/actions/runs/51007699125), Schalter „Arbeitsfläche“ | MikOS Cockpit 0.46.0, `mikos-symbole` r19, Pakete vom 22.12.2026 |
 | `startmenue.png` | Leiste und Startmenü | derselbe | |
 | `dateien.png` | Dolphin mit den eigenen Ordner-Icons | derselbe | |
 | `cockpit-start.png`, `cockpit-aussehen.png`, `cockpit-theme.png`, `cockpit-system.png`, `cockpit-updates.png` | MikOS Cockpit, Fenster maximiert, je eine Seite | derselbe | |
@@ -29,12 +29,15 @@ entsteht bei jedem Lauf mit (`c4-cockpit-software`).
 
 *Actions → Installation prüfen → Run workflow* in
 [mikos-repo](https://github.com/erebus04/mikos-repo), Haken „Anmelden und die Arbeitsfläche
-fotografieren“. Der Lauf dauert rund 40 Minuten und veröffentlicht nichts. Die Bilder stehen als
+fotografieren“. Der Lauf dauert knapp eine Stunde und veröffentlicht nichts. Die Bilder stehen als
 Base64 zwischen `-----BEGIN <Name>-----` und `-----END <Name>-----` im Protokoll des Schritts
 (`scripts/test-installation.sh`, Funktion `shot`); die Namen dort: `7b-cockpit`, `5-startmenue`,
 `6-dolphin`, `c1-cockpit-start` bis `c7-cockpit-drucker`, für die helle Darstellung `8-helle-darstellung`
 bis `8d-hell-cockpit`. Ohne den Haken entstehen `2-anmeldung`
 (Sperrbild) und `2b-anmeldung-eingabe`, mit „Snapshot-Probe“ die Bilder des Bootmenüs.
+
+Zum schnellen Ansehen einer Änderung an der App braucht es diesen Lauf nicht: „Prüfen“ in diesem Repo legt auf jedem
+Zweig 47 Bilder aller Seiten ab (Artefakt `bilder`, mit Beispieldaten) – die sind aber nicht für diese Seite gedacht.
 
 ## Lizenz
 

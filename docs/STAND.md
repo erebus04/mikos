@@ -96,7 +96,9 @@ Plasma-Stil setzt `bottomPadding` eigens, `Card.qml`); `emblem-important-symboli
 `StatusRow`, `AppIcon`, `MoreText` gelten für alle Seiten (die `Sys…`-Fassungen und die Kopien in den Seiten sind weg).
 Sehr breites Fenster: zwei Spalten bei Fundstücken und auf den System-Reitern mit mehreren Abschnitten. Der rechte
 Rand rechnet die Bildlaufleiste ab (`Main.qml`, `rightMargin`), gesperrte Knöpfe sind lesbar (`PillButton`). *Paketbau:* Die
-Prüfungen aus `check()` liegen in `packages/mikos-cockpit/pruefung/`.
+Prüfungen aus `check()` liegen in `packages/mikos-cockpit/pruefung/`. *Veröffentlicht* am 22.12. als
+`mikos-cockpit 0.46.0.r188-1` und `mikos-symbole r19-1` (Paketbau 51004798355, Start-Probe zu Recht übersprungen;
+„Prüfen“ 51004509378); Bilder aus einer Installation: 51007699125. Kein neues ISO.
 
 **0.45.0 (21.12.) – Fundstücke:** Eigener Reiter oben (Mike: „Dann bleibt Software übersichtlicher“; Name von ihm
 gewählt). Erste Einträge: Flectar Mail, Aerion, satchel.email (private Mail bei Infomaniak, IMAP/CalDAV/CardDAV);
