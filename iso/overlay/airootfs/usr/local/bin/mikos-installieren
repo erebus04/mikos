@@ -18,7 +18,9 @@
 #   frei      in den größten freien Bereich einer GPT-Platte (etwa neben Windows); die übrigen Partitionen bleiben
 #             unberührt. MikOS legt dort eine eigene EFI-Partition an (die von Windows ist für die Kernel zu klein).
 #   behalten  ein vorhandenes MikOS neu installieren und /home (Subvolume @home) behalten. Davor wird ein
-#             Snapshot von @home angelegt; die übrigen Subvolumes und die EFI-Partition werden neu angelegt.
+#             Snapshot von @home angelegt; die übrigen Subvolumes und die EFI-Partition werden neu angelegt. War im
+#             bisherigen MikOS eine zweite Platte eingerichtet (/home oder /daten), kommt sie wieder dazu, ohne dass
+#             etwas darauf gelöscht wird (seit dem 22.12.2026).
 # Windows (auch auf einer anderen Platte) kommt ins Bootmenü. Dazu auf Wunsch: Wiederherstellungsschlüssel für
 # die verschlüsselte Platte, eine zweite Platte (als /home, als Datenplatte oder vorhandene Daten einbinden),
 # zusätzliche Programme und das Aussehen nach der ersten Anmeldung.
@@ -95,7 +97,7 @@ while (($#)); do
     --ohne-uefi) NO_UEFI=1 ;;
     --konsole) CONSOLE="${2:?}"; shift ;;
     --alle-treiber) ALL_DRIVERS=1 ;;
-    -h|--help) sed -n '2,52p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,51p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 1 ;;
   esac
   shift
@@ -144,6 +146,17 @@ wait_parts() {  # <Gerät> …
     sleep 1
   done
   return 1
+}
+
+# Die Partition mit dieser UUID (Dateisystem oder verschlüsselter Behälter), auf welcher Platte auch immer
+part_by_uuid() {  # <UUID>
+  local f d
+  for f in /sys/class/block/*/partition; do
+    [[ -e $f ]] || continue
+    d=/dev/$(basename "$(dirname "$f")")
+    if [[ $(probe "$d" UUID) == "$1" ]]; then echo "$d"; return 0; fi
+  done
+  return 0
 }
 
 ESP_TYPE=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
@@ -580,6 +593,8 @@ cleanup_secrets() { [[ -z $pass_file ]] || rm -f "$pass_file"; [[ -z ${second_ke
 trap cleanup_secrets EXIT
 
 luks_uuid=""
+# Zweite Platte: ihr verschlüsselter Behälter und die Schlüsseldatei; beim Behalten die bisherigen Angaben
+second_luks=""; second_key=""; second_dev=""; sdev=""; second_kept=0; data_line=""
 case "$mode" in
   ganz)
     note "$TOUCH_MARK"
@@ -642,20 +657,66 @@ if ((encrypt)); then
 fi
 
 if [[ $mode == behalten ]]; then
-  # Erst prüfen, dann ändern: @home und der Benutzer müssen da sein
+  # Erst prüfen, dann ändern: @home und der Benutzer müssen da sein. Was von einer zweiten Platte im bisherigen
+  # System eingetragen ist (/etc/fstab, /etc/crypttab, Schlüsseldatei), wird vorher gelesen – danach ist es weg.
   mount -o subvolid=5 "$root" "$TARGET"
-  [[ -d $TARGET/@home ]] || { umount "$TARGET"; die "Im bisherigen MikOS fehlt das Subvolume @home – nichts geändert."; }
-  if [[ ! -d $TARGET/@home/$user ]]; then
-    found=$(find "$TARGET/@home" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2> /dev/null)
-    umount "$TARGET"
-    die "Im bisherigen MikOS gibt es keinen Benutzer „$user“ (gefunden: ${found:-keiner}) – nichts geändert."
+  home_top="$TARGET"
+  # vor der ersten Änderung abbrechen: alles wieder aushängen und schließen
+  stop_early() {
+    [[ $home_top == "$TARGET" ]] || { umount "$home_top" 2> /dev/null || true; rmdir "$home_top" 2> /dev/null || true; }
+    umount "$TARGET" 2> /dev/null || true
+    [[ ! -e /dev/mapper/$CRYPT_SECOND ]] || cryptsetup close "$CRYPT_SECOND" 2> /dev/null || true
+    [[ ! -e /dev/mapper/$CRYPT_NAME ]] || cryptsetup close "$CRYPT_NAME" 2> /dev/null || true
+    die "$*"
+  }
+  old_etc="$TARGET/@/etc"
+  old_line() { awk -v m="$1" '$1 ~ /^UUID=[0-9A-Za-z-]+$/ && $2 == m { print; exit }' "$old_etc/fstab" 2> /dev/null || true; }
+  uuid_of() { local u=${1%%[[:space:]]*}; printf '%s' "${u#UUID=}"; }
+  home_line=$(old_line /home); data_line=$(old_line /daten)
+  [[ -n $home_line && $(uuid_of "$home_line") != "$(blkid -s UUID -o value "$root")" ]] || home_line=""
+  # eine jetzt gewählte zweite Platte ersetzt die bisherige Datenplatte
+  if [[ -n $second && -n $data_line ]]; then
+    note "Hinweis: Die bisherige Datenplatte wird nicht wieder eingebunden – gewählt ist $second."
+    data_line=""
   fi
-  home_uid=$(stat -c %u "$TARGET/@home/$user"); home_gid=$(stat -c %g "$TARGET/@home/$user")
-  (( home_uid >= 1000 && home_uid < 60000 )) || { umount "$TARGET"; die "Der Ordner /home/$user gehört keinem gewöhnlichen Benutzer (UID $home_uid)."; }
+  if [[ -n $home_line || -n $data_line ]]; then
+    # verschlüsselt: der Behälter und seine Schlüsseldatei, die auf der ersten Platte liegt
+    second_luks=$(awk -v n="$CRYPT_SECOND" '$1 == n && $2 ~ /^UUID=/ { print substr($2, 6); exit }' "$old_etc/crypttab" 2> /dev/null || true)
+    if [[ -n $second_luks ]]; then
+      [[ $second_luks =~ ^[0-9a-f-]{36}$ && -s $old_etc/cryptsetup-keys.d/$CRYPT_SECOND.key ]] \
+        || stop_early "Die zweite Platte des bisherigen MikOS ist verschlüsselt, ihre Schlüsseldatei fehlt aber – nichts geändert."
+      second_key=$(mktemp /run/mikos-zweite.XXXXXX)
+      chmod 600 "$second_key"
+      cat "$old_etc/cryptsetup-keys.d/$CRYPT_SECOND.key" > "$second_key"
+    fi
+  fi
+  if [[ -n $home_line ]]; then
+    # /home liegt auf der zweiten Platte: Sie muss jetzt da sein
+    [[ -z $second ]] || stop_early "/home liegt im bisherigen MikOS auf einer zweiten Platte. Eine weitere bitte erst nach der Installation einrichten – nichts geändert."
+    second_dev=$(part_by_uuid "${second_luks:-$(uuid_of "$home_line")}")
+    [[ -n $second_dev ]] || stop_early "/home liegt im bisherigen MikOS auf einer zweiten Platte, und die ist nicht angeschlossen – nichts geändert."
+    sdev=$second_dev
+    if [[ -n $second_luks ]]; then
+      cryptsetup open --key-file "$second_key" "$second_dev" "$CRYPT_SECOND" || stop_early "Die zweite Platte ($second_dev) lässt sich mit ihrer Schlüsseldatei nicht öffnen – nichts geändert."
+      sdev=/dev/mapper/$CRYPT_SECOND
+    fi
+    home_top=$(mktemp -d /run/mikos-zweite-top.XXXXXX)
+    mount -o subvolid=5 "$sdev" "$home_top" || stop_early "Die zweite Platte ($second_dev) lässt sich nicht einhängen – nichts geändert."
+    second_kind=home; second_kept=1
+    note "/home liegt auf der zweiten Platte ($second_dev) und bleibt dort"
+  fi
+  [[ -d $home_top/@home ]] || stop_early "Im bisherigen MikOS fehlt das Subvolume @home – nichts geändert."
+  if [[ ! -d $home_top/@home/$user ]]; then
+    found=$(find "$home_top/@home" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2> /dev/null)
+    stop_early "Im bisherigen MikOS gibt es keinen Benutzer „$user“ (gefunden: ${found:-keiner}) – nichts geändert."
+  fi
+  home_uid=$(stat -c %u "$home_top/@home/$user"); home_gid=$(stat -c %g "$home_top/@home/$user")
+  (( home_uid >= 1000 && home_uid < 60000 )) || stop_early "Der Ordner /home/$user gehört keinem gewöhnlichen Benutzer (UID $home_uid)."
   note "$TOUCH_MARK"
   stamp=$(date +%Y%m%d-%H%M)
-  btrfs -q subvolume snapshot -r "$TARGET/@home" "$TARGET/@home-vor-neuinstallation-$stamp"
+  btrfs -q subvolume snapshot -r "$home_top/@home" "$home_top/@home-vor-neuinstallation-$stamp"
   note "Snapshot von /home: @home-vor-neuinstallation-$stamp"
+  [[ $home_top == "$TARGET" ]] || { umount "$home_top"; rmdir "$home_top"; }
   for sv in "${SUBVOLS[@]}"; do
     name=${sv%%:*}
     [[ $name == @home ]] && continue
@@ -668,6 +729,7 @@ if [[ $mode == behalten ]]; then
   done
   umount "$TARGET"
   note "Neu angelegt: ${renewed[*]} (@home bleibt)"
+  [[ -z $data_line ]] || note "Die Datenplatte unter /daten wird wieder eingebunden (nichts darauf wird geändert)"
 else
   mkfs.btrfs -q -f -L MikOS "$root"
   mount "$root" "$TARGET"
@@ -692,8 +754,10 @@ note "EFI: $esp (2 GiB, /boot) · Btrfs: $root (UUID $root_uuid), Subvolumes ${S
 
 # Zweite Platte: gelöscht als /home oder Datenplatte (Btrfs; verschlüsselt, wenn die erste es ist – entsperrt
 # beim Start mit einer Schlüsseldatei, die auf der verschlüsselten ersten Platte liegt), oder unverändert eingebunden
-second_luks=""; second_key=""
-if [[ -n $second && $second_kind != einbinden ]]; then
+if ((second_kept)); then
+  install -d "$TARGET/home"
+  mount -o "$MOUNT_OPTS,subvol=@home" "$sdev" "$TARGET/home"
+elif [[ -n $second && $second_kind != einbinden ]]; then
   wipefs -a -q "$second"
   sgdisk -Z "$second" > /dev/null
   label=$([[ $second_kind == home ]] && echo MikOS-Home || echo MikOS-Daten)
@@ -766,12 +830,18 @@ if [[ $second_kind == daten ]]; then
   sed -i -E 's#^(UUID=[^[:space:]]+[[:space:]]+/daten[[:space:]]+[^[:space:]]+[[:space:]]+)([^[:space:]]+)#\1\2,nofail,x-systemd.device-timeout=20s#' "$TARGET/etc/fstab"
   grep -qE '[[:space:]]/daten[[:space:]].*nofail' "$TARGET/etc/fstab" || die "/etc/fstab: Die Datenplatte ist nicht eingetragen."
 fi
+if [[ -n $data_line ]]; then
+  # „behalten“: die Zeile der bisherigen Datenplatte, wie sie war (mit nofail)
+  install -d "$TARGET/daten"
+  printf '# MikOS (mikos-installieren): die Datenplatte des bisherigen Systems\n%s\n' "$data_line" >> "$TARGET/etc/fstab"
+  note "fstab: Datenplatte wieder unter /daten"
+fi
 if [[ -n $second_luks ]]; then
   install -d -m 700 "$TARGET/etc/cryptsetup-keys.d"
   install -m 400 "$second_key" "$TARGET/etc/cryptsetup-keys.d/$CRYPT_SECOND.key"
   rm -f "$second_key"; second_key=""
   printf '# MikOS (mikos-installieren): zweite Platte, entsperrt mit der Schlüsseldatei auf der ersten (verschlüsselten)\n%s UUID=%s /etc/cryptsetup-keys.d/%s.key luks,discard%s\n' \
-    "$CRYPT_SECOND" "$second_luks" "$CRYPT_SECOND" "$([[ $second_kind == daten ]] && echo ",nofail")" >> "$TARGET/etc/crypttab"
+    "$CRYPT_SECOND" "$second_luks" "$CRYPT_SECOND" "$([[ $second_kind == daten || -n $data_line ]] && echo ",nofail")" >> "$TARGET/etc/crypttab"
   note "crypttab: $CRYPT_SECOND (zweite Platte, Schlüsseldatei)"
 fi
 note "fstab: $(grep -cE '^UUID=' "$TARGET/etc/fstab") Einträge über UUID"
@@ -1045,6 +1115,9 @@ note "Tastatur $kb_console/$kb_layout${kb_variant:+ ($kb_variant)}, Zeitzone $ti
 if [[ $mode == behalten ]]; then
   [[ $(stat -c %u "$TARGET/home/$user") == "$(in_target id -u "$user")" ]] || die "Der Persönliche Ordner gehört nicht dem Benutzer $user."
   note "Behalten: /home/$user gehört $user, wie vorher"
+  if ((second_kept)); then
+    grep -qE '^UUID=[^[:space:]]+[[:space:]]+/home[[:space:]]' "$TARGET/etc/fstab" || die "/etc/fstab: /home auf der zweiten Platte ist nicht eingetragen."
+  fi
 fi
 [[ -f $TARGET/boot/EFI/BOOT/BOOTX64.EFI ]] || die "Limine liegt nicht auf dem Standardpfad der EFI-Partition."
 note "Bootmenü: $(grep -cE 'kernel-id=' "$conf_file") Einträge unter MikOS"

@@ -526,9 +526,16 @@ Kirigami.ScrollablePage {
                         level: 3
                         text: "Zweite Platte"
                     }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: page.keep
+                        wrapMode: Text.WordWrap
+                        color: Kirigami.Theme.disabledTextColor
+                        text: "Hatte das bisherige MikOS schon eine zweite Platte (Datenplatte oder /home), kommt sie von selbst wieder dazu – hier nichts wählen. Darauf wird nichts gelöscht."
+                    }
                     QQC2.ComboBox {
                         Layout.fillWidth: true
-                        model: [{ path: "", label: "Keine – nur die Platte für MikOS" }].concat(page.otherDisks.map(d => ({ path: d.path, label: d.path + " · " + d.size + (d.model.length > 0 ? " · " + d.model : "") })))
+                        model: [{ path: "", label: page.keep ? "Keine neue" : "Keine – nur die Platte für MikOS" }].concat(page.otherDisks.map(d => ({ path: d.path, label: d.path + " · " + d.size + (d.model.length > 0 ? " · " + d.model : "") })))
                         textRole: "label"
                         valueRole: "path"
                         currentIndex: Math.max(0, model.findIndex(o => o.path === page.second))

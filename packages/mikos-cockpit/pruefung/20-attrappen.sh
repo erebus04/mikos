@@ -48,7 +48,7 @@ STUB
   # (die zweite liegt über dem, was das Update bringt, und darf nicht erscheinen).
   cat > "$srcdir/stubs/curl" <<STUB
 #!/bin/sh
-echo "curl \$*" >> "$calls"
+printf '%s' "curl \$*" | tr '\\n' ' ' >> "$calls"; echo >> "$calls"   # eine Angabe (-w) enthält einen Zeilenumbruch
 case "\$*" in
   *"-- https://archlinux.org/feeds/news/")
     echo "<rss><channel><item><title>Probe: manual intervention &amp; more</title><link>https://archlinux.org/news/probe-meldung/</link><pubDate>\$(LC_ALL=C date -u -R)</pubDate></item>"
