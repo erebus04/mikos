@@ -42,9 +42,11 @@ depends=(
   # Firewall (mikos-apply schaltet sie einmal ein; Bedienung: Systemeinstellungen › Firewall),
   # Firmware-Updates (fwupdmgr), 7z-Archive in Ark
   'ufw' 'fwupd' '7zip'
-  # Anwendungen. OnlyOffice und Orca Slicer kommen von Flathub (mikos-apply, beim ersten Start);
+  # Anwendungen. OnlyOffice kommt von Flathub (mikos-apply, beim ersten Start);
   # Helium baut mikos-repo selbst aus dem signierten Archiv des Herstellers (pakete/).
-  'helium-browser-bin' 'freecad' 'flatpak'
+  # FreeCAD und Orca Slicer kommen seit dem 22.12.2026 nicht mehr von selbst mit (Mike): wählbar beim
+  # Installieren und in MikOS Cockpit › Software.
+  'helium-browser-bin' 'flatpak'
   # Drucken: Druckdienst, Drucker ohne Treiber im Netz und am USB-Kabel (ipp-usb), Namen im Netz
   # (….local) auflösen (nss-mdns; eingetragen von mikos-apply), die Druckereinstellungen von KDE samt
   # Treiber-Empfehlung. Treiberpakete bewusst nicht – die meisten Drucker brauchen keinen; MikOS

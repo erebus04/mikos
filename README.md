@@ -95,7 +95,7 @@ es eine [Checkliste zum Abhaken](https://github.com/erebus04/mikos/issues/new?te
 | Desktop | KDE Plasma (Wayland), Anmeldung über den Plasma Login Manager – ohne X-Server |
 | Start | Limine als Bootmanager, Startbild mit dem Gipfel-Logo |
 | Dateisystem | Btrfs mit Subvolumes, auf Wunsch verschlüsselt (LUKS2); Snapper, `snap-pac`, Snapshots im Bootmenü |
-| Software | Helium (Browser) und FreeCAD als Pakete; OnlyOffice und Orca Slicer von Flathub beim ersten Start; alles Weitere über MikOS Cockpit › Software |
+| Software | Helium (Browser) als Paket, OnlyOffice von Flathub beim ersten Start; alles Weitere (etwa FreeCAD und Orca Slicer) beim Installieren wählbar oder später über MikOS Cockpit › Software |
 | Paketquellen | Arch Linux und `[mikos]`; multilib und Chaotic-AUR lassen sich in MikOS Cockpit zuschalten, die Quelle von Liquorix kommt mit dessen Kernel |
 | Drucken | CUPS und ipp-usb – die meisten Drucker laufen ohne Treiber; MikOS Cockpit richtet sie ein |
 | Sicherheit | Firewall (ufw) eingeschaltet, root gesperrt, Firmware-Updates über fwupd |

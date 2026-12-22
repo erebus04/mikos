@@ -12,7 +12,8 @@ Btrfs mit Snapper (Snapshots im Bootmenü), eigenes Theme (eigene Farbschemas, P
 Gipfel-Logo), Anmeldung über den Plasma Login Manager von KDE (Wayland, kein X-Server im System; bis 18.12.2026 SDDM mit eigenem Theme), Kernel `linux` und `linux-lts`. Dazu die App **MikOS Cockpit**
 (Befehl `mikos-cockpit`) für Aussehen, Software, System, Drucker und Vela. Keine Pakete aus dem AUR:
 Was Arch nicht hat (Helium, die Limine-Werkzeuge), baut `mikos-repo` aus eigenen Bauanleitungen;
-OnlyOffice und Orca Slicer kommen als Flatpak.
+OnlyOffice kommt als Flatpak. FreeCAD und Orca Slicer kommen seit dem 22.12.2026 nicht mehr von selbst mit (Mike) – beim
+Installieren und unter Software wählbar.
 
 ## Repos und Zweige
 
@@ -75,7 +76,7 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.46.0)
+## MikOS Cockpit – was es kann (0.46.1)
 
 | Reiter | Inhalt |
 |---|---|
@@ -84,6 +85,11 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Software | Entdecken (Arch, Flathub), Installiert, AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
 | Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › AppImages; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), Hardware (Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+
+**0.46.1 (22.12.) – FreeCAD und Orca Slicer nur noch auf Wunsch** (Mike: „nicht mehr automatisch installieren“): aus
+`mikos-desktop` und `mikos-apply` heraus, im Installer jetzt anwählbar statt „schon dabei“ (`installer::INCLUDED`), weiter in der
+Empfehlungsliste; die eigenen Icons bleiben. Auf bestehenden Installationen bleibt beides liegen; FreeCAD gilt nach dem Update
+als verwaist (System › Aufräumen), Orca Slicer lässt sich unter Software › Installiert entfernen.
 
 **0.46.0 (22.12.) – Suche und aufgeräumte Oberfläche** (Durchsicht vom 22.12., Mike: „Bitte setzt alle deine vorschläge um“):
 *Neu:* Suche mit Strg+K; sechs Reiter (Vela unter Aussehen, Info am Logo); Fundstücke mit Fassung, Tag und „neu“ seit dem

@@ -20,7 +20,7 @@ wartet auf die Bestätigung.*
 | Bootmanager | Limine mit `limine-mkinitcpio-hook` und `limine-snapper-sync`: Eintrag „MikOS“ mit den Kerneln und den letzten 5 Snapshots |
 | Kernel | `linux` (Standard) und `linux-lts` (Reserve); Liquorix später über MikOS Cockpit |
 | Desktop | KDE Plasma (die Pakete von `plasma-meta` ohne Discover und ohne den Begrüßungsassistenten) mit Konsole, Dolphin, Kate, Ark, Spectacle, Gwenview, Okular u. a.; Anmeldung über den Plasma Login Manager (Wayland, ohne X-Server) |
-| MikOS | `mikos-desktop`, `mikos-boot` (Design, Helium, FreeCAD, Flatpak, Drucken, MikOS Cockpit; OnlyOffice und Orca Slicer von Flathub beim ersten Start), danach `mikos-apply --anmeldung` |
+| MikOS | `mikos-desktop`, `mikos-boot` (Design, Helium, Flatpak, Drucken, MikOS Cockpit; OnlyOffice von Flathub beim ersten Start), danach `mikos-apply --anmeldung` |
 | Hardware | `mikos-apply` richtet nach den Hardware-Regeln ein, was fehlt (Grafik, Ton, Bluetooth, Fingerabdruck …) |
 | Sprache | Deutsch; Tastatur (Deutschland, Österreich, Schweiz) und Zeitzone wählbar – Vorgabe: deutsch ohne Tottasten, Europe/Berlin |
 | Dazu | Programme aus der Empfehlungsliste der Seite Software und das Aussehen (hell/dunkel, Farbton, Icons, Wallpaper) gleich beim Installieren |
@@ -105,7 +105,7 @@ im BIOS), sieht der Kernel sie trotzdem (Modul `vmd`).
 ## Nach der Installation
 
 - **Erster Start:** `mikos-firstboot` holt im Hintergrund nach, was in der Installation nicht ging
-  (Flatpak-Apps wie Orca Slicer, Abgleich der Snapshots im Bootmenü) und schaltet sich danach ab.
+  (Flatpak-Apps wie OnlyOffice, Abgleich der Snapshots im Bootmenü) und schaltet sich danach ab.
 - **Erstes Anmelden:** `mikos-look` richtet einmalig GTK- und Flatpak-Programme auf das Design ein.
 - **Updates:** Die Paketquelle `[mikos]` (`x86_64`) ist eingetragen. MikOS-Pakete kommen mit
   jedem gewöhnlichen Update (MikOS Cockpit › System › Updates, `mikos-update` oder `sudo pacman -Syu`).

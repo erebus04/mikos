@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Läuft nach einer Installation vom MikOS-ISO beim ersten Start (mikos-firstboot.service).
-# Holt nach, was in der Installationsumgebung nicht möglich war: Flatpak-Apps (Orca Slicer),
+# Holt nach, was in der Installationsumgebung nicht möglich war: Flatpak-Apps (OnlyOffice),
 # Abgleich der Snapshots im Bootmenü, Grafiktreiber des tatsächlichen Rechners.
 # Gelingt alles, schaltet sich der Dienst selbst ab; sonst versucht er es bei den nächsten
 # Starts erneut, höchstens fünfmal.

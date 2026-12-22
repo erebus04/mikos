@@ -80,9 +80,9 @@ pub const DEFAULT_TIMEZONE: &str = "Europe/Berlin";
 pub const MOUNTABLE: [&str; 6] = ["ntfs", "ext4", "btrfs", "xfs", "exfat", "vfat"];
 /// Programme aus der Empfehlungsliste, die MikOS ohnehin mitbringt (Installer, mikos-desktop, mikos-apply).
 /// Ein Test prüft die Liste an diesen Dateien.
-pub const INCLUDED: [&str; 8] = [
+pub const INCLUDED: [&str; 6] = [
     "paket:okular", "paket:kate", "paket:filelight", "paket:partitionmanager", "paket:helium-browser-bin",
-    "paket:freecad", "flatpak:org.onlyoffice.desktopeditors", "flatpak:com.orcaslicer.OrcaSlicer",
+    "flatpak:org.onlyoffice.desktopeditors",
 ];
 
 /// Gibt es die Seite? Nur im Live-System, und nur mit einem Installer, dem zu trauen ist.

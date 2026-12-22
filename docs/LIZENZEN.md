@@ -158,9 +158,9 @@ Nicht alles im ISO ist freie Software. Für die Unterstützung von Hardware enth
 ISO von Arch unter anderem: `linux-firmware` (Firmware verschiedener Hersteller unter deren
 Weitergabe-Lizenzen), `intel-ucode` und `amd-ucode` (Prozessor-Microcode) und `sof-firmware`.
 
-Programme, die MikOS bei der Installation mitbringt, lädt der Installer aus den Paketquellen von
-Arch Linux (FreeCAD und andere) und aus der Paketquelle von MikOS (Helium); OnlyOffice und Orca
-Slicer kommen beim ersten Start von Flathub – diese beiden verteilt MikOS nicht selbst.
+Programme, die MikOS bei der Installation mitbringt oder die dort gewählt werden, lädt der Installer aus den Paketquellen von
+Arch Linux und aus der Paketquelle von MikOS (Helium); OnlyOffice und gewählte Flatpaks (etwa Orca
+Slicer) kommen beim ersten Start von Flathub – diese verteilt MikOS nicht selbst.
 
 ## Marken
 

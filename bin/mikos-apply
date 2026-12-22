@@ -423,21 +423,19 @@ fi
 # ---------------------------------------------------------------------------
 step "Flatpak-Apps"
 if ((IN_CHROOT)); then
-  ok "folgt beim ersten Start (OnlyOffice und Orca Slicer werden dann im Hintergrund geladen)"
+  ok "folgt beim ersten Start (OnlyOffice wird dann im Hintergrund geladen)"
 elif have flatpak; then
   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
     || warn "Flathub ließ sich nicht einbinden (Netzwerk?)"
   # OnlyOffice kommt von Flathub (dort vom Hersteller selbst, bestätigt) – seit dem 14.12.2026
-  # nicht mehr als eigenes Paket; Orca Slicer gibt es für Arch nur so.
-  for app in "org.onlyoffice.desktopeditors:OnlyOffice" "com.orcaslicer.OrcaSlicer:Orca Slicer"; do
-    if flatpak info --system "${app%%:*}" > /dev/null 2>&1; then
-      ok "${app#*:} ist installiert"
-    elif flatpak install -y --noninteractive --system flathub "${app%%:*}" > /dev/null 2>&1; then
-      ok "${app#*:} installiert"
-    else
-      warn "${app#*:} konnte nicht installiert werden (Netzwerk?) – später: MikOS Cockpit › Software"
-    fi
-  done
+  # nicht mehr als eigenes Paket. Orca Slicer gehört seit dem 22.12.2026 nicht mehr dazu (wählbar).
+  if flatpak info --system org.onlyoffice.desktopeditors > /dev/null 2>&1; then
+    ok "OnlyOffice ist installiert"
+  elif flatpak install -y --noninteractive --system flathub org.onlyoffice.desktopeditors > /dev/null 2>&1; then
+    ok "OnlyOffice installiert"
+  else
+    warn "OnlyOffice konnte nicht installiert werden (Netzwerk?) – später: MikOS Cockpit › Software"
+  fi
   # Beim Installieren gewählte Flatpaks (Seite „Installieren“, seit dem 20.12.2026): je Zeile eine Kennung. Die Liste
   # verschwindet, sobald alle da sind; sonst versucht es der nächste Lauf (mikos-firstboot) noch einmal.
   chosen=/var/lib/mikos/flatpaks-erststart

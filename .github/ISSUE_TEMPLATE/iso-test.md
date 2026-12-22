@@ -59,7 +59,7 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] Notebook: WLAN und Bluetooth gehen; Ton aus den Lautsprechern; Helligkeitstasten; Zuklappen und Aufwachen
 - [ ] Notebook: Fingerabdruck in den Systemeinstellungen (Benutzer) angelernt; `sudo -k; sudo true` nimmt den Finger an
 - [ ] Notebook: Mobilfunk-Modem wird angeboten (unsicher – wenn nicht, bitte `mmcli -L` dazuschreiben)
-- [ ] Helium und FreeCAD im Startmenü; OnlyOffice und Orca Slicer (beide von Flathub) einige Minuten nach dem ersten Start
+- [ ] Helium im Startmenü; OnlyOffice (von Flathub) einige Minuten nach dem ersten Start; FreeCAD und Orca Slicer nur, wenn beim Installieren gewählt
 - [ ] OnlyOffice öffnet eine Datei aus dem eigenen Ordner (Dokumente) und speichert sie wieder
 - [ ] `mikos-info` zeigt Systemkennung MikOS und „Snapshots im Bootmenü 5“
 - [ ] Nach einem Update (`sudo pacman -Syu`) und Neustart: im Limine-Menü Snapshot-Einträge
