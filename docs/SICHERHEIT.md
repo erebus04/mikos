@@ -82,7 +82,7 @@ Jede Regel nennt genau ein Programm mit festem Pfad. Die Befehle von `system-aen
 feste Liste (Stand 0.35.1): `verwaiste`, `zwischenspeicher`, `aufraeumen-timer`,
 `kernel-installieren`, `kernel-entfernen`, `standard-kernel`, `bootmenue-eintragen`,
 `liquorix-einbinden`, `liquorix-entfernen`, `quelle-einbinden`, `quelle-entfernen`,
-`software-installieren`, `software-entfernen`, `hardware-einrichten`, `drucken-einrichten`,
+`software-installieren`, `software-datei`, `software-entfernen`, `hardware-einrichten`, `drucken-einrichten`,
 `drucker-einrichten`, `drucker-entfernen`, `vela-installieren`, `vela-entfernen`, `energie`,
 `ladegrenze`, `vollladen`, `aktualisieren`, `snapshot-anlegen`, `snapshots-loeschen`,
 `snapshots-aufraeumen`. Alles andere lehnt das Werkzeug ab; zu jedem Befehl prüft es Zahl und Form
@@ -185,9 +185,16 @@ mit einer Zeile „Teilweise: …“; die Seite zeigt das Update dann als Warnun
   Werkzeug nimmt ausschließlich `paket:NAME` und `flatpak:KENNUNG` an, prüft die Schreibweise,
   verlangt, dass ein Paket in einer eingebundenen Paketquelle steht, und installiert Flatpaks nur
   von der Quelle `flathub` des Systems. Vor Paketen entsteht ein Snapshot.
+- **Flatpaks aus einer Datei (0.47):** Zum Ansehen liest MikOS Cockpit die Datei selbst, ohne Verwalterrechte und ohne sie
+  zu installieren (`core/src/flatpak_file.rs`): nur das Verzeichnis am Anfang, jede Länge gegen die Dateigröße geprüft; ein
+  Test füttert den Leser mit abgeschnittenen und veränderten Dateien. Die Rückfrage nennt die Rechte außerhalb der Sandbox,
+  das Weitreichendste zuerst, dazu die Quelle für Updates und ob sie signiert ist. Das Werkzeug (`software-datei PFAD
+  PRÜFSUMME KENNUNG`) kopiert die Datei in einen Ordner, den nur root lesen kann, vergleicht die SHA-256-Prüfsumme mit der
+  aus der Rückfrage und installiert die Kopie – wer die Datei dazwischen austauscht, bekommt eine Ablehnung. Verweise
+  (`.flatpakref`) nur mit `https://`. **Bewusst so:** Woher eine Datei stammt, prüft niemand; die Rückfrage sagt das.
 - **Entfernen:** Nähme `pacman -Rs` ein Paket aus der Schutzliste mit (Kernel, Grundsystem,
   Plasma-Kern, alles `mikos-*`), lehnt das Werkzeug ab.
-- **Nicht dabei:** AUR (Bauanleitungen von Nutzern als root bauen), Installieren von GitHub.
+- **Nicht dabei:** AUR (Bauanleitungen von Nutzern als root bauen), Installieren von GitHub (außer AppImages, siehe dort).
   Chaotic-AUR erscheint nur, wenn es unter Paketquellen eingebunden wurde, und ist als inoffiziell
   markiert – auch im Plan vor dem Installieren.
 

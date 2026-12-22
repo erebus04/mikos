@@ -13,7 +13,7 @@ gut() { echo "    $*"; }
 pacman -S --noconfirm --needed flatpak > /dev/null
 flatpak --version
 
-mkdir -p laufzeit/usr/bin
+mkdir -p laufzeit/usr/bin laufzeit/files
 printf '[Runtime]\nname=%s\nruntime=%s/x86_64/1\nsdk=%s/x86_64/1\n' "$LAUFZEIT" "$LAUFZEIT" "$LAUFZEIT" > laufzeit/metadata
 echo x > laufzeit/usr/bin/x
 flatpak build-export --runtime --disable-sandbox repo laufzeit 1 > /dev/null

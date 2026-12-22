@@ -110,7 +110,7 @@ es eine [Checkliste zum Abhaken](https://github.com/erebus04/mikos/issues/new?te
 |---|---|
 | **Start** | Überblick: System, Zustand, Updates, Firmware, Snapshots, Sicherung, Aufräumen, Firewall |
 | **Aussehen** | Mein Desktop, Wallpaper, Layout, Theme (hell/dunkel, Akzentfarbe), Profile; die zweite Desktop-Umgebung Vela zum Ausprobieren |
-| **Software** | Apps suchen, installieren, entfernen; AppImages mit Quelle für Updates |
+| **Software** | Apps suchen, installieren, entfernen; Flatpaks aus einer Datei; AppImages mit Quelle für Updates |
 | **Fundstücke** | Projekte, die noch nicht fertig sind, zum Ausprobieren – Mailprogramme, CAD von Tangency Labs, die Programme von ArtCraft |
 | **System** | Zustand (Platten, Dateisystem, Dienste, Sicherung), Kernel & Start, Hardware (mit Ruhezustand), Updates (Pakete, Flatpak, Firmware; mit Update-Ampel), Paketquellen, Snapshots, Aufräumen |
 | **Drucker** | Drucker suchen und einrichten |

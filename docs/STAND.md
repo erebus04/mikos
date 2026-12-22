@@ -76,15 +76,27 @@ Installation über die Tastatur, erster Start, Bestand; bei einem Fehlschlag ein
 Veröffentlichen. Schalter beim Start: „veröffentlichen“ aus = Probe-ISO; „trotzdem veröffentlichen“ (wird im
 Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). Einzelheiten: README von `mikos-repo`.
 
-## MikOS Cockpit – was es kann (0.46.2)
+## MikOS Cockpit – was es kann (0.47.0)
 
 | Reiter | Inhalt |
 |---|---|
 | Start | Überblick in acht Kacheln (System, **Zustand**, Updates, Firmware, Snapshots, **Sicherung**, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Einrichten-Liste |
 | Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile, **Vela** (bis 0.45 ein eigener Reiter) |
-| Software | Entdecken (Arch, Flathub), Installiert, AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
+| Software | Entdecken (Arch, Flathub), Installiert (auch Flatpaks, die Flathub nicht kennt), **Flatpak-Datei …** (`.flatpak`, `.flatpakref`; auch Ziehen und Doppelklick in Dolphin), AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
 | Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › AppImages; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), Hardware (Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+
+**0.47.0 (22.12.) – Flatpaks aus einer Datei** (Mike: „flatpaks aus lokaler quelle installieren“): Knopf „Flatpak-Datei …“ auf
+der Seite Software, Ziehen auf die Seite (auch auf AppImages – die Seiten reichen einander weiter), Doppelklick in Dolphin
+(`MimeType` in der Desktop-Datei; `mikos-cockpit DATEI`, ein offenes Fenster bekommt sie über den Socket). *Ansehen:*
+`core/src/flatpak_file.rs` liest das Verzeichnis der Datei selbst (GVariant): Name, Fassung, Icon, Laufzeit, Rechte, Quelle,
+Commit. *Rückfrage:* `FlatpakDialog.qml`, mit den Rechten außerhalb der Sandbox in Worten. *Installieren:* für alle Benutzer,
+`system-aendern software-datei PFAD PRÜFSUMME KENNUNG` – die Kopie muss die Prüfsumme der angesehenen Datei haben.
+*So verhält sich flatpak 1.18* (Probe 51061672000 u. f.): Eine neuere oder ältere Datei ersetzt die installierte App ohne
+Zusatz, dieselbe wird abgelehnt; stammt die App von Flathub, bleibt Flathub ihre Quelle, und das nächste Update holt wieder
+dessen Fassung; ohne Quelle in der Datei gibt es keine Updates (`…-origin`, verborgen). „Installiert“ zeigt jetzt auch
+Flatpaks, die nicht von Flathub kommen. Prüfung mit dem echten flatpak: `.github/pruefung/flatpak-datei.sh` (Job „App“).
+Beispieldateien der Tests: `testdata/flatpak/`. Weiterhin nicht gebaut: Flatpaks über GitHub nachschlagen (siehe unten).
 
 **0.46.2 (22.12.) – Live-System ohne falschen Alarm** (aus den Bildern der ISO-Prüfung 51030626194): Im Live-System steht oben
 „Live-System“ statt „4 Hinweise“; gezählt werden dort nur Befunde von Platten und Dateisystemen (`Places::live`, erkannt an den
@@ -379,7 +391,7 @@ Checkliste zum Abhaken: Issue-Vorlage „ISO-Test“ (`.github/ISSUE_TEMPLATE/is
     nirgends, scheitert es, bis Flathub auch Quelle des Benutzers ist – die Laufzeit landet dann im Benutzerordner
     (2,1 GB). Für alle (`--system`) als gewöhnlicher Benutzer ließ sich im Container nicht prüfen (kein Systembus).
   - Entfernen nimmt unbenutzte Laufzeiten mit; die verborgene Quelle `…-origin` verschwindet.
-  **Entscheidung von Mike (17.12.): wird nicht gebaut** – „dann lassen wir es wie es ist“. Flatpak-Apps kommen
+  **Entscheidung von Mike (17.12.): wird nicht gebaut** (nur das Nachschlagen über GitHub; Dateien vom Rechner seit 0.47.0) – „dann lassen wir es wie es ist“. Flatpak-Apps kommen
   weiter über die Seite Software von Flathub, AppImages über die AppImage-Seite. Nicht erneut vorschlagen.
 - **Vier Vorhaben vom 17.12. (von Mike freigegeben), Stand:** (1) *Paketquelle ausfallsicher* – in Betrieb: Beim
   Veröffentlichen von 0.35.6 blieb 0.35.5 liegen (`aufgehoben.txt`). (2) *„Was ist neu“* (0.36.0) und (3) *Farbtöne

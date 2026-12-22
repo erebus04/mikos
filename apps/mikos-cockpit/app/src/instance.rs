@@ -111,7 +111,7 @@ pub fn forward_or_claim(page: &str) -> bool {
 
 impl qobject::Instance {
     pub fn start_file(&self) -> QString {
-        START_FILE.get().map(|f| QString::from(f)).unwrap_or_default()
+        START_FILE.get().map(QString::from).unwrap_or_default()
     }
 
     pub fn listen(self: Pin<&mut Self>) {
