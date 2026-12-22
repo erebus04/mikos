@@ -22,9 +22,10 @@
   zustand() { MIKOS_COCKPIT_SYSTEM_ROOT="$1" PATH="$sysdemo/stubs:$PATH" "$app" --zustand; }
   cp -a "$sysdemo/root" "$srcdir/system-live"
   install -d "$srcdir/system-live/run/archiso/cowspace"
-  printed=$(zustand "$sysdemo/root")
-  live=$(zustand "$srcdir/system-live")
-  grep -qxE 'Zustand: +1 Hinweis' <<< "$printed" && grep -qxE 'Zustand: +Live-System' <<< "$live" && ! grep -q '^Platz:' <<< "$live" \
+  local zustand_rc=0 live_rc=0   # 1: ein Hinweis, 0: keiner
+  printed=$(zustand "$sysdemo/root") || zustand_rc=$?
+  live=$(zustand "$srcdir/system-live") || live_rc=$?
+  [[ $zustand_rc == 1 && $live_rc == 0 ]] && grep -qxE 'Zustand: +1 Hinweis' <<< "$printed" && grep -qxE 'Zustand: +Live-System' <<< "$live" && ! grep -q '^Platz:' <<< "$live" \
     || { echo "$printed"; echo "$live"; echo "mikos-cockpit: Der Zustand im Live-System sieht nicht aus wie erwartet." >&2; return 1; }
   # Ladezeiten: Seiten, die im Vordergrund einlesen, dürfen das Fenster nicht aufhalten. Die Grenze ist
   # weit gesteckt (die Bauumgebung schwankt) – sie fängt grobe Rückschritte ab, etwa ein Programm, das
