@@ -212,11 +212,16 @@ jobs:
           chown -R bau /mikos /cargo-speicher
           runuser -u bau -- env PKGDEST=/paket MIKOS_CARGO_SPEICHER=/cargo-speicher MAKEFLAGS="-j$(nproc)" makepkg --noconfirm
           ls -l /paket
-      - name: Bilder aller Seiten
+      - name: Flatpaks aus einer Datei (mit dem echten flatpak)
         if: steps.stand.outputs.bauen == 'ja'
         shell: bash
         run: |
           pacman -U --noconfirm /paket/mikos-cockpit-*.pkg.tar.* > /dev/null
+          bash /mikos/.github/pruefung/flatpak-datei.sh
+      - name: Bilder aller Seiten
+        if: steps.stand.outputs.bauen == 'ja'
+        shell: bash
+        run: |
           bash /mikos/.github/bilder/aufnehmen.sh "$GITHUB_WORKSPACE/bilder"
       - name: Bilder ablegen
         if: steps.stand.outputs.bauen == 'ja'

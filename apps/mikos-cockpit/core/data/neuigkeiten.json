@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.47.0",
+    "datum": "2026-12-22",
+    "titel": "Flatpaks aus einer Datei",
+    "punkte": [
+      "Software › „Flatpak-Datei …“ installiert .flatpak- und .flatpakref-Dateien, die du heruntergeladen hast – auch per Ziehen auf die Seite oder Doppelklick in Dolphin",
+      "Vorher zeigt MikOS Cockpit, was darin steckt: Name, Fassung, welche Rechte die App außerhalb der Sandbox hat und ob sie Updates bekommt; erst dann kommt die Passwortabfrage",
+      "Eine Prüfsumme stellt sicher, dass genau die angesehene Datei installiert wird",
+      "Unter „Installiert“ stehen jetzt auch Flatpaks, die nicht von Flathub stammen – mit Entfernen"
+    ]
+  },
+  {
     "version": "0.46.2",
     "datum": "2026-12-22",
     "titel": "Live-System ohne falschen Alarm",

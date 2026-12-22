@@ -21,6 +21,7 @@ pub mod env;
 pub mod firewall;
 pub mod firmware;
 pub mod finds;
+pub mod flatpak_file;
 pub mod followup;
 pub mod hardware;
 pub mod health;

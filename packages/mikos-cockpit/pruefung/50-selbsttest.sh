@@ -38,7 +38,7 @@
        MIKOS_COCKPIT_SELFTEST_LAYOUT=fokus MIKOS_COCKPIT_SELFTEST_RESET=widget-style MIKOS_COCKPIT_SELFTEST_INSTALL=1 \
        MIKOS_COCKPIT_SELFTEST_PROFILE=abend MIKOS_COCKPIT_SELFTEST_MISSING=saved:fehlt \
        MIKOS_COCKPIT_SELFTEST_THEME="$exported" MIKOS_COCKPIT_CHANGE_ICONS="$srcdir/stubs/plasma-changeicons" \
-       timeout 180 "$app" --selftest > "$out" 2>&1; then
+       timeout 180 "$app" --selftest "$_app/testdata/flatpak/probe.flatpak" > "$out" 2>&1; then
     cat "$out"
     echo "mikos-cockpit: Die Oberfläche lässt sich nicht laden (siehe oben)." >&2
     return 1

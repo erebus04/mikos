@@ -17,6 +17,7 @@ Freier Platz | system/zustand | Platz | speicher speicherplatz voll belegt platt
 Gescheiterte Dienste | system/zustand | Dienste | systemd service dienst fehlgeschlagen journal protokoll
 *Sicherung einrichten | system/zustand | Sicherung der eigenen Daten | backup kup datensicherung externe platte
 Kernel installieren oder entfernen | system/kernel | Kernel | lts liquorix linux kern
+*Flatpak-Datei installieren | software/discover | | flatpak flatpakref lokal datei bundle download herunterladen paket öffnen
 Standard-Kernel | system/kernel | Start | bootmenü limine startet
 *Snapshots | system/snapshots | Snapshots | snapper wiederherstellungspunkt stand löschen
 *Wartezeit im Bootmenü | system/kernel | Start | limine timeout sekunden boot starten hochfahren

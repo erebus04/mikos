@@ -13,6 +13,8 @@
 #   system-aendern liquorix-entfernen             … und wieder austragen (nur, wenn linux-lqx fehlt)
 #   system-aendern software-installieren paket:NAME|flatpak:KENNUNG …   Apps installieren (Reiter Software)
 #   system-aendern software-entfernen paket:NAME|flatpak:KENNUNG       eine App entfernen
+#   system-aendern software-datei PFAD PRÜFSUMME KENNUNG   ein Flatpak aus einer Datei installieren (.flatpak oder
+#                                                 .flatpakref) – nur, wenn die Datei noch die angesehene ist (SHA-256)
 #   system-aendern quelle-einbinden <Kennung>     zusätzliche Paketquelle samt Schlüssel eintragen
 #   system-aendern quelle-entfernen <Kennung>     … und wieder austragen (nur, wenn hier eingetragen)
 #   system-aendern hardware-einrichten REGEL…     Hardware-Regeln einrichten (Pakete, Dienste, feste
@@ -392,6 +394,41 @@ software_installieren() {
     flatpak install --system --noninteractive -y flathub -- "${SW_FLATPAKS[@]}" \
       || fail "Die Flatpak-Apps ließen sich nicht installieren${SW_PAKETE[*]:+ (die Pakete sind installiert)}."
   fi
+  echo "Installiert."
+}
+
+# Ein Flatpak aus einer Datei (seit 0.47). Die Datei gehört dem Benutzer und kann sich jederzeit ändern: Deshalb legt
+# das Werkzeug zuerst eine eigene Kopie an, vergleicht deren Prüfsumme mit der, die MikOS Cockpit in der Rückfrage
+# gezeigt hat, und installiert die Kopie. Auf Btrfs teilt sie sich den Platz mit dem Original.
+SW_KOPIE=""
+kopie_weg() { [[ -z $SW_KOPIE ]] || rm -rf -- "$SW_KOPIE"; }
+
+software_datei() {
+  local datei=$1 summe=$2 id=$3 endung quelle ist
+  case $datei in
+    /*.flatpak | /*.FLATPAK) endung=flatpak ;;
+    /*.flatpakref | /*.FLATPAKREF) endung=flatpakref ;;
+    *) fail "Erwartet den vollen Pfad einer .flatpak- oder .flatpakref-Datei." ;;
+  esac
+  [[ $summe =~ ^[0-9a-f]{64}$ ]] || fail "Keine gültige Prüfsumme (SHA-256)."
+  [[ $id =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+$ ]] || fail "Keine gültige Flatpak-Kennung: $id"
+  command -v flatpak > /dev/null || fail "flatpak ist nicht installiert."
+  [[ -f $datei ]] || fail "Die Datei gibt es nicht (mehr): $datei"
+  SW_KOPIE=$(mktemp -d /var/tmp/mikos-flatpak.XXXXXX) || fail "Kein Platz für eine Kopie der Datei (/var/tmp)."
+  trap kopie_weg EXIT
+  cp --reflink=auto -- "$datei" "$SW_KOPIE/app.$endung" || fail "Die Datei ließ sich nicht lesen: $datei"
+  ist=$(sha256sum -- "$SW_KOPIE/app.$endung")
+  [[ ${ist%% *} == "$summe" ]] || fail "Die Datei hat sich seit dem Ansehen geändert – nichts installiert. Bitte noch einmal wählen."
+  if [[ $endung == flatpakref ]]; then
+    quelle=$(sed -nE 's/^[[:space:]]*Url[[:space:]]*=[[:space:]]*//p' "$SW_KOPIE/app.$endung" | head -n 1)
+    [[ $quelle == https://* ]] || fail "Die Quelle in der .flatpakref-Datei ist keine https-Adresse."
+    echo "==> Flatpak $id aus der Quelle $quelle"
+    flatpak install --system --noninteractive -y --from "$SW_KOPIE/app.$endung" || fail "$id ließ sich nicht installieren."
+  else
+    echo "==> Flatpak $id aus ${datei##*/}"
+    flatpak install --system --noninteractive -y --bundle "$SW_KOPIE/app.$endung" || fail "$id ließ sich nicht installieren."
+  fi
+  flatpak info --system "$id" > /dev/null 2>&1 || fail "flatpak meldet keinen Fehler, aber $id ist nicht installiert."
   echo "Installiert."
 }
 
@@ -1506,6 +1543,7 @@ case $command in
   liquorix-einbinden) (( $# == 0 )) || fail "liquorix-einbinden nimmt keine Argumente."; liquorix_einbinden ;;
   liquorix-entfernen) (( $# == 0 )) || fail "liquorix-entfernen nimmt keine Argumente."; liquorix_entfernen ;;
   software-installieren) software_installieren "$@" ;;
+  software-datei) (( $# == 3 )) || fail "software-datei PFAD PRÜFSUMME KENNUNG"; software_datei "$@" ;;
   software-entfernen) software_entfernen "$@" ;;
   quelle-einbinden) (( $# == 1 )) || fail "quelle-einbinden chaotic-aur|multilib"; quelle einbinden "$1" ;;
   quelle-entfernen) (( $# == 1 )) || fail "quelle-entfernen chaotic-aur|multilib"; quelle entfernen "$1" ;;

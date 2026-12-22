@@ -1634,7 +1634,7 @@ pub fn lookup_source(runner: &mut dyn Runner, source: Source) -> Result<Lookup, 
     Ok(Lookup { page: source.page(), tag: release.tag, published: release.published, assets: release.assets, chosen, source, note: String::new() })
 }
 
-fn sha256(runner: &mut dyn Runner, file: &Path) -> Option<String> {
+pub(crate) fn sha256(runner: &mut dyn Runner, file: &Path) -> Option<String> {
     checksum(runner, "sha256sum", 64, file)
 }
 

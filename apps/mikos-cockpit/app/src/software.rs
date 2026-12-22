@@ -22,6 +22,8 @@ pub mod qobject {
         #[qproperty(QString, result_text, cxx_name = "resultText")]
         #[qproperty(bool, result_ok, cxx_name = "resultOk")]
         #[qproperty(QString, log_text, cxx_name = "logText")]
+        #[qproperty(QString, file_info, cxx_name = "fileInfo")]
+        #[qproperty(bool, inspecting)]
         type Software = super::SoftwareRust;
 
         /// App-Daten und Stand einlesen (im Hintergrund). Danach steigt `revision`.
@@ -45,7 +47,7 @@ pub mod qobject {
         fn app(self: &Self, id: &QString) -> QString;
 
         /// Was ein Eingriff tun würde (JSON wie `system::plan_json`). `kind`: `installieren`
-        /// (Einträge als JSON-Liste) oder `entfernen` (ein Eintrag).
+        /// (Einträge als JSON-Liste), `entfernen` (ein Eintrag) oder `datei` (die angesehene Flatpak-Datei).
         #[qinvokable]
         #[cxx_name = "planFor"]
         fn plan_for(self: &Self, kind: &QString, items: &QString) -> QString;
@@ -53,6 +55,12 @@ pub mod qobject {
         /// Einen Eingriff ausführen (im Hintergrund), danach neu einlesen.
         #[qinvokable]
         fn run(self: Pin<&mut Self>, kind: &QString, items: &QString);
+
+        /// Eine Flatpak-Datei ansehen (im Hintergrund, installiert nichts). Das Ergebnis steht in `fileInfo` als JSON:
+        /// `core::flatpak_file::FlatpakFile` mit `updates`, `plan` und `planError`, oder `{"error": …}`.
+        #[qinvokable]
+        #[cxx_name = "inspectFile"]
+        fn inspect_file(self: Pin<&mut Self>, path: &QString);
 
         /// Die Meldung zum letzten Eingriff schließen.
         #[qinvokable]
@@ -69,6 +77,7 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use mikos_cockpit_core::defaults::Defaults;
 use mikos_cockpit_core::env::Env;
+use mikos_cockpit_core::flatpak_file::{self, FlatpakFile};
 use mikos_cockpit_core::run::{trace, SystemRunner};
 use mikos_cockpit_core::software::{self, Catalog};
 use mikos_cockpit_core::system::{self, Places, Plan, Tools};
@@ -90,8 +99,24 @@ pub struct SoftwareRust {
     result_ok: bool,
     /// Was das Werkzeug geschrieben hat (die letzten Zeilen)
     log_text: QString,
+    /// die angesehene Flatpak-Datei als JSON (leer: keine)
+    file_info: QString,
+    /// Wird gerade eine Datei angesehen?
+    inspecting: bool,
+    file: Option<FlatpakFile>,
     log_lines: Vec<String>,
     catalog: Option<Catalog>,
+}
+
+/// Die angesehene Datei für die Oberfläche.
+fn file_json(found: &FlatpakFile) -> String {
+    let mut value = serde_json::to_value(found).unwrap_or_default();
+    value["updates"] = found.updates().into();
+    match found.plan() {
+        Ok(plan) => value["plan"] = serde_json::to_value(&plan).unwrap_or_default(),
+        Err(e) => value["planError"] = e.into(),
+    }
+    value.to_string()
 }
 
 fn tools() -> Tools {
@@ -113,6 +138,7 @@ impl qobject::Software {
             trace(&format!("Software: {} Apps gelesen", catalog.len()));
             let _ = qt_thread.queue(move |mut this| {
                 this.as_mut().rust_mut().catalog = Some(catalog);
+                this.as_mut().complete_file();
                 this.as_mut().set_ready(true);
                 this.as_mut().set_busy(false);
                 let next = this.revision().wrapping_add(1);
@@ -146,7 +172,52 @@ impl qobject::Software {
         }
     }
 
+    pub fn inspect_file(mut self: Pin<&mut Self>, path: &QString) {
+        if *self.inspecting() || *self.working() {
+            return;
+        }
+        let path = std::path::PathBuf::from(path.to_string());
+        self.as_mut().rust_mut().file = None;
+        self.as_mut().set_file_info(QString::default());
+        self.as_mut().set_inspecting(true);
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let found = flatpak_file::inspect(&mut SystemRunner, &path, flatpak_file::cache_dir().as_deref());
+            let _ = qt_thread.queue(move |mut this| {
+                let json = match found {
+                    Ok(mut found) => {
+                        found.flathub = this.rust().catalog.as_ref().is_some_and(|c| c.on_flathub(&found.id));
+                        let json = file_json(&found);
+                        this.as_mut().rust_mut().file = Some(found);
+                        json
+                    }
+                    Err(e) => serde_json::json!({ "error": e }).to_string(),
+                };
+                this.as_mut().set_inspecting(false);
+                this.as_mut().set_file_info(QString::from(&json));
+            });
+        });
+    }
+
+    /// Bei einem Start mit einer Datei ist sie meist vor den App-Daten gelesen: nachtragen, ob es die App bei Flathub gibt.
+    fn complete_file(mut self: Pin<&mut Self>) {
+        let state = self.rust();
+        let Some(mut found) = state.file.clone() else { return };
+        let flathub = state.catalog.as_ref().is_some_and(|c| c.on_flathub(&found.id));
+        if found.flathub == flathub {
+            return;
+        }
+        found.flathub = flathub;
+        let json = file_json(&found);
+        self.as_mut().rust_mut().file = Some(found);
+        self.as_mut().set_file_info(QString::from(&json));
+    }
+
     fn plan(&self, kind: &str, items: &str) -> Result<Plan, String> {
+        // eine Datei braucht die App-Daten nicht
+        if kind == "datei" {
+            return self.rust().file.as_ref().ok_or("Es ist keine Datei gewählt.")?.plan();
+        }
         let catalog = self.rust().catalog.as_ref().ok_or("Die App-Daten sind noch nicht eingelesen.")?;
         let items = system::items_from_json(items);
         match kind {

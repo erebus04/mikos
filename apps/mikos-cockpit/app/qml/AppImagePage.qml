@@ -44,7 +44,14 @@ Kirigami.ScrollablePage {
         return text.startsWith("file://") ? decodeURIComponent(text.substring(7)) : ""
     }
 
+    // eine Flatpak-Datei gehört auf die Seite Software (seit 0.47)
+    signal flatpakGiven(string path)
+
     function look(path) {
+        if (/\.flatpak(ref)?$/i.test(path)) {
+            flatpakGiven(path)
+            return
+        }
         note = ""
         updateTarget = ""
         if (path.length === 0) {
@@ -240,7 +247,7 @@ Kirigami.ScrollablePage {
                 QQC2.Label {
                     anchors.centerIn: parent
                     color: Kirigami.Theme.disabledTextColor
-                    text: "… oder eine AppImage-Datei hierher ziehen"
+                    text: "… oder eine AppImage- oder Flatpak-Datei hierher ziehen"
                 }
                 DropArea {
                     id: dropZone
@@ -620,7 +627,7 @@ Kirigami.ScrollablePage {
         id: fileDialog
 
         title: "AppImage wählen"
-        nameFilters: ["AppImages (*.AppImage *.appimage)", "Alle Dateien (*)"]
+        nameFilters: ["AppImages (*.AppImage *.appimage)", "Flatpaks (*.flatpak *.flatpakref)", "Alle Dateien (*)"]
         onAccepted: page.look(page.localPath(selectedFile))
     }
 

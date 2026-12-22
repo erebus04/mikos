@@ -101,6 +101,10 @@ Kirigami.ApplicationWindow {
 
     // Eine Seite aus einem Aufruf öffnen („system/updates“). Vom Update-Hinweis gerufen: gleich nachsehen, was ansteht.
     function openArgument(text) {
+        if (text.startsWith("datei:")) {
+            openFile(text.substring(6))
+            return
+        }
         // „vela“ war bis 0.45 ein eigener Reiter
         const want = (text === "vela" ? "aussehen/vela" : text).split("/")
         if (want[0] !== "info" && !mainTabs.some(t => t.id === want[0])) {
@@ -142,6 +146,10 @@ Kirigami.ApplicationWindow {
         const at = args.indexOf("--seite")
         if (at >= 0 && at + 1 < args.length) {
             openArgument(String(args[at + 1]))
+        }
+        const file = instance.startFile()
+        if (file.length > 0 && !studio.selfTest) {
+            openArgument(file)
         }
         // weitere Starts geben ihre Seite an dieses Fenster weiter (nur ein Fenster je Sitzung, seit 0.42)
         instance.listen()
@@ -684,6 +692,15 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Eine Flatpak-Datei ansehen und auf Wunsch installieren (seit 0.47) – vom Doppelklick in Dolphin oder von AppImages
+    function openFile(path) {
+        show("software", subChoice["software"] === "installed" ? "installed" : "discover")
+        const target = livePages.get(softwarePage)
+        if (target) {
+            target.lookAtFile(path)
+        }
+    }
+
     // Von den Fundstücken (seit 0.45.0): eine Projektadresse unter Software › AppImages nachschlagen lassen – dort
     // geht es weiter wie nach dem Einfügen von Hand (Datei wählen, Prüfsumme, bestätigen). Leer: nur die Seite öffnen.
     function takeAppImage(address) {
@@ -929,13 +946,22 @@ Kirigami.ApplicationWindow {
     }
     Component {
         id: softwarePage
-        SoftwarePage {}
+        SoftwarePage {
+            onAppImageGiven: path => {
+                root.show("software", "appimages")
+                const target = root.livePages.get(appImagePage)
+                if (target) {
+                    target.look(path)
+                }
+            }
+        }
     }
     Component {
         id: appImagePage
         AppImagePage {
             backend: root.appImages
             alternative: root.packagedAlternative
+            onFlatpakGiven: path => root.openFile(path)
         }
     }
     Component {

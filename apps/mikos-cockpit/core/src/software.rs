@@ -497,6 +497,52 @@ fn read_gz(file: &Path) -> Result<(String, Vec<Raw>), String> {
     parse_catalog(std::io::BufReader::with_capacity(1 << 16, gz)).map_err(|e| format!("{}: {e}", file.display()))
 }
 
+/// Was die App-Daten in einer Flatpak-Datei über sie sagen (gepacktes AppStream-XML, höchstens 8 MiB entpackt).
+pub(crate) struct AppData {
+    pub name: String,
+    pub summary: String,
+    pub version: String,
+    pub license: String,
+}
+
+pub(crate) fn appdata(gz: &[u8]) -> Option<AppData> {
+    use std::io::Read as _;
+    let xml = std::io::BufReader::new(flate2::read::MultiGzDecoder::new(gz).take(8 * 1024 * 1024));
+    let raw = parse_catalog(xml).ok()?.1.into_iter().next()?;
+    let pick = |german: String, other: String| if german.is_empty() { other } else { german };
+    Some(AppData { name: pick(raw.name_de, raw.name), summary: pick(raw.summary_de, raw.summary), version: raw.version, license: raw.license })
+}
+
+/// Eine App, die flatpak installiert hat.
+struct Flat {
+    name: String,
+    version: String,
+    origin: String,
+}
+
+/// `flatpak list` mit den Spalten Kennung, Name, Fassung und Quelle.
+fn parse_flatpaks(text: &str) -> BTreeMap<String, Flat> {
+    text.lines()
+        .filter_map(|line| {
+            let f: Vec<&str> = line.split('\t').map(str::trim).collect();
+            let id = f.first().filter(|l| l.contains('.') && !l.contains(' '))?;
+            let at = |i: usize| f.get(i).map(|s| crate::news::tidy(s, 80)).unwrap_or_default();
+            Some(((*id).to_string(), Flat { name: at(1), version: at(2), origin: at(3) }))
+        })
+        .collect()
+}
+
+/// Icon einer installierten Flatpak-App: das, das flatpak für das Startmenü ablegt.
+fn flatpak_icon(places: &Places, id: &str) -> String {
+    let root = places.at("/var/lib/flatpak/exports/share/icons/hicolor");
+    [("128x128", "png"), ("scalable", "svg"), ("256x256", "png"), ("64x64", "png"), ("512x512", "png")]
+        .iter()
+        .map(|(size, ext)| root.join(size).join("apps").join(format!("{id}.{ext}")))
+        .find(|f| f.is_file())
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 fn page_categories(raw: &[String]) -> Vec<String> {
     CATEGORIES.iter().filter(|(_, _, _, list)| raw.iter().any(|c| list.contains(&c.as_str()))).map(|(id, ..)| id.to_string()).collect()
 }
@@ -623,9 +669,9 @@ impl Catalog {
                 BTreeMap::new()
             }
         };
-        let flatpaks: HashSet<String> = match runner.run("flatpak", &["list".into(), "--app".into(), "--system".into(), "--columns=application".into()]) {
-            Ok(out) if out.code == 0 => out.text.lines().map(|l| l.trim().to_string()).filter(|l| l.contains('.') && !l.contains(' ')).collect(),
-            _ => HashSet::new(),
+        let flatpaks = match runner.run("flatpak", &["list".into(), "--app".into(), "--system".into(), "--columns=application,name,version,origin".into()]) {
+            Ok(out) if out.code == 0 => parse_flatpaks(&out.text),
+            _ => BTreeMap::new(),
         };
 
         // Arch: alle Sammlungen im Ordner
@@ -718,15 +764,18 @@ impl Catalog {
         for raw in flat_apps {
             // die Flatpak-Kennung: aus <bundle> „app/KENNUNG/x86_64/stable“, sonst die App-Kennung
             let flat_id = raw.bundle.split('/').nth(1).filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_else(|| raw.id.strip_suffix(".desktop").unwrap_or(&raw.id).to_string());
+            // aus einer Datei installiert (seit 0.47): dieselbe App, aber Updates kommen nicht von Flathub
+            let present = flatpaks.get(&flat_id);
+            let foreign = present.filter(|f| !f.origin.is_empty() && f.origin != "flathub");
             let source = Source {
                 kind: "flathub".into(),
                 label: "Flathub".into(),
                 item: format!("flatpak:{flat_id}"),
                 package: flat_id.clone(),
-                version: raw.version.clone(),
+                version: foreign.filter(|f| !f.version.is_empty()).map_or_else(|| raw.version.clone(), |f| f.version.clone()),
                 available: true,
-                installed: flatpaks.contains(&flat_id),
-                note: String::new(),
+                installed: present.is_some(),
+                note: foreign.map(|_| "Aus einer Datei oder anderen Quelle installiert – Updates kommen nicht von Flathub.".to_string()).unwrap_or_default(),
             };
             let key = normal_id(&raw.id);
             if let Some(&i) = by_id.get(&key) {
@@ -811,6 +860,34 @@ impl Catalog {
             });
         }
 
+        // Installierte Flatpaks, die Flathub nicht kennt (aus einer Datei oder einer anderen Quelle, seit 0.47): Sie
+        // stehen unter „Installiert“ und lassen sich dort entfernen
+        for (id, flat) in &flatpaks {
+            if by_package.contains_key(id) {
+                continue;
+            }
+            let from_file = flat.origin.ends_with("-origin");
+            by_package.insert(id.clone(), apps.len());
+            apps.push(App {
+                id: format!("flatpak:{id}"),
+                name: if flat.name.is_empty() { id.clone() } else { flat.name.clone() },
+                summary: format!("Flatpak {id}"),
+                icon: flatpak_icon(places, id),
+                version: flat.version.clone(),
+                sources: vec![Source {
+                    kind: "datei".into(),
+                    label: if from_file || flat.origin.is_empty() { "Datei".into() } else { flat.origin.clone() },
+                    item: format!("flatpak:{id}"),
+                    package: id.clone(),
+                    version: flat.version.clone(),
+                    available: false,
+                    installed: true,
+                    note: if from_file { "Aus einer Flatpak-Datei installiert.".into() } else { format!("Abgeschottetes Flatpak aus der Quelle „{}“ ({id})", flat.origin) },
+                }],
+                ..App::default()
+            });
+        }
+
         // Pakete der Quellen ohne App-Daten: nur über den Namen zu finden
         let plain: BTreeMap<String, (String, bool, String)> =
             sync.iter().filter(|(name, (repo, ..))| matches!(repo.as_str(), "mikos" | "chaotic-aur") && !by_package.contains_key(*name)).map(|(n, v)| (n.clone(), v.clone())).collect();
@@ -834,6 +911,11 @@ impl Catalog {
 
     pub fn app(&self, id: &str) -> Option<&App> {
         self.apps.iter().find(|a| a.id == id)
+    }
+
+    /// Gibt es diese Flatpak-Kennung bei Flathub?
+    pub fn on_flathub(&self, id: &str) -> bool {
+        self.by_package.get(id).is_some_and(|&i| self.apps[i].has_kind("flathub"))
     }
 
     /// Startansicht.
@@ -1050,7 +1132,7 @@ impl Catalog {
         if !source.installed {
             return Err(format!("{name} ist nicht installiert."));
         }
-        let flat = source.kind == "flathub";
+        let flat = item.starts_with("flatpak:");
         Ok(Plan {
             title: format!("{name} entfernen?"),
             lines: if flat {
@@ -1182,6 +1264,33 @@ mod tests {
         let mut fake = Fake { sync, flatpaks: "com.usebottles.bottles\n".into() };
         let catalog = Catalog::read(&mut fake, &Places::under(&root));
         (root, catalog)
+    }
+
+    #[test]
+    fn flatpaks_aus_dateien() {
+        let (root, _) = sample("ausdatei", false);
+        let icon = root.join("var/lib/flatpak/exports/share/icons/hicolor/128x128/apps");
+        std::fs::create_dir_all(&icon).unwrap();
+        std::fs::write(icon.join("org.mikos.Probe.png"), b"x").unwrap();
+        let mut fake = Fake {
+            sync: String::new(),
+            flatpaks: "org.mikos.Probe\tProbe-App\t1.0\tprobe-origin\norg.fremd.App\t\t\tfremd\norg.kde.kdenlive\tKdenlive\t25.0\tkdenlive-origin\n".into(),
+        };
+        let c = Catalog::read(&mut fake, &Places::under(&root));
+        let own = c.app("flatpak:org.mikos.Probe").unwrap();
+        assert_eq!((own.name.as_str(), own.sources[0].label.as_str(), own.sources[0].installed, own.sources[0].available), ("Probe-App", "Datei", true, false));
+        assert!(own.icon.ends_with("org.mikos.Probe.png"));
+        let other = c.app("flatpak:org.fremd.App").unwrap();
+        assert_eq!((other.name.as_str(), other.sources[0].label.as_str()), ("org.fremd.App", "fremd"));
+        // bei Flathub bekannt, aber aus einer Datei: Fassung der Installation, und es steht dabei
+        let known = c.app("org.kde.kdenlive").unwrap().sources.iter().find(|s| s.kind == "flathub").unwrap().clone();
+        assert!(known.installed && known.version == "25.0" && known.note.contains("nicht von Flathub"));
+        assert!(c.on_flathub("org.kde.kdenlive") && !c.on_flathub("org.mikos.Probe"));
+        assert_eq!(c.installed().len(), 3);
+        let plan = c.plan_remove("flatpak:org.mikos.Probe").unwrap();
+        assert_eq!((plan.args, plan.lines), (vec!["software-entfernen".to_string(), "flatpak:org.mikos.Probe".into()], vec!["Flatpak org.mikos.Probe entfernen (für alle Benutzer)".to_string()]));
+        assert!(c.plan_install(&["flatpak:org.mikos.Probe".into()]).is_err());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

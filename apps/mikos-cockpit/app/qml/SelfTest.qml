@@ -96,7 +96,7 @@ Timer {
                                  .concat(withInstaller ? ["installieren"] : [])
     property int installState: 0 // Installieren: 0 Platten abwarten, 1 Foto der Angaben, 2 Lauf abwarten, 3 Foto, 6 erledigt
     property int installTicks: 0
-    property int softwareState: 0 // Software: 0 Einlesen, 1 Foto der Startansicht, 2 App-Seite mit Warteschlange, 3 erledigt
+    property int softwareState: 0 // Software: 0 Einlesen, 1 Foto der Startansicht, 2 App-Seite mit Warteschlange, 3 Flatpak-Datei, 4 angesehen, 5 installiert, 6 erledigt
     property int softwareTicks: 0
     // der Weg zu jeder Seite: Hauptreiter, Unterreiter
     readonly property var routes: [["start", ""], ["aussehen", "desk"], ["aussehen", "wallpaper"], ["aussehen", "layout"], ["aussehen", "theme"],
@@ -313,7 +313,7 @@ Timer {
                 return
             }
         }
-        if (names[step - 1] === "software" && current && current.backend && softwareState < 3) {
+        if (names[step - 1] === "software" && current && current.backend && softwareState < 6) {
             if (softwareState === 0) {
                 // die App-Daten werden im Hintergrund gelesen
                 if (!current.backend.ready && ++softwareTicks < 120) {
@@ -338,7 +338,37 @@ Timer {
                 })
                 return
             }
-            softwareState = 3
+            if (softwareState === 2) {
+                softwareState = 3
+                return
+            }
+            // eine Flatpak-Datei (mikos-cockpit --selftest DATEI): ansehen, die Rückfrage melden, installieren (pkexec ist
+            // im Paketbau eine Attrappe)
+            if (softwareState === 3) {
+                const file = root.instance.startFile().substring(6)
+                softwareState = file.length > 0 ? 4 : 6
+                softwareTicks = 0
+                if (file.length > 0) {
+                    current.closeApp()
+                    current.lookAtFile(file)
+                }
+                return
+            }
+            if (softwareState === 4) {
+                if ((current.backend.inspecting || current.backend.fileInfo.length === 0) && ++softwareTicks < 120) {
+                    return
+                }
+                root.studio.report("Selbsttest Flatpak-Datei: " + current.selfTestFile())
+                current.backend.run("datei", "[]")
+                softwareState = 5
+                return
+            }
+            if (current.backend.working && ++softwareTicks < 240) {
+                return
+            }
+            root.studio.report("Selbsttest Flatpak-Datei installieren: " + (current.backend.resultOk ? "geklappt – " : "Fehler – ") + current.backend.resultText)
+            current.backend.dismissResult()
+            softwareState = 6
             settle = 2
             return
         }

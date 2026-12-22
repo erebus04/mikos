@@ -47,6 +47,17 @@ seite() { app --seite "$1" > /dev/null 2>&1; sleep "${2:-2}"; }
 foto() { import -window "$W" -quality 82 "$ZIEL/$1.jpg" || echo "kein Bild: $1"; }
 reihe() { local vor=$1 s; shift; for s in "$@"; do seite "$s"; foto "$vor-${s//\//-}"; done; }
 
+# Flatpak-Datei (seit 0.47): eine Attrappe für flatpak nennt eine App aus einer Datei; angesehen wird die echte Beispieldatei
+cat > /tmp/demo/stubs/flatpak <<'STUB'
+#!/bin/sh
+case "$*" in
+  *columns=application,name,*) printf 'org.mikos.Beispiel\tNotizen\t1.4\tbeispiel-origin\n' ;;
+  *columns=application,branch,*) printf 'org.mikos.Probe\tstable\t0.9\tprobe-origin\t000000000000\n' ;;
+esac
+STUB
+chmod 755 /tmp/demo/stubs/flatpak
+install -Dm644 "$HIER/apps/mikos-cockpit/testdata/flatpak/probe.flatpak" /tmp/downloads/Probe-Anwendung-1.0.flatpak
+
 Xvfb "$DISPLAY" -screen 0 3840x1500x24 > /dev/null 2>&1 & sleep 2
 openbox > /dev/null 2>&1 & sleep 1
 
@@ -55,17 +66,24 @@ groesse 1280 860
 reihe dunkel start aussehen/desk aussehen/wallpaper aussehen/layout aussehen/theme aussehen/profile aussehen/vela \
   software/discover software/installed software/appimages fundstuecke system/zustand system/kernel system/hardware \
   system/updates system/sources system/snapshots system/cleanup drucker info
+# eine Flatpak-Datei, wie per Doppelklick in Dolphin
+app /tmp/downloads/Probe-Anwendung-1.0.flatpak > /dev/null 2>&1; sleep 4; foto dunkel-flatpak-datei
+xdotool windowactivate "$W" 2> /dev/null; xdotool key --window "$W" Escape; sleep 1
 # die Suche (Strg+K)
 seite start; xdotool windowactivate "$W" 2> /dev/null; xdotool key --window "$W" ctrl+k; sleep 1; xdotool type --window "$W" "warte"; sleep 1; foto dunkel-suche
 xdotool key --window "$W" Escape
 for b in 612 720 864 1008; do groesse "$b" 700; seite system/hardware; foto "breite-$b"; done
 groesse 640 760
+app /tmp/downloads/Probe-Anwendung-1.0.flatpak > /dev/null 2>&1; sleep 4; foto schmal-flatpak-datei
+xdotool key --window "$W" Escape; sleep 1
 reihe schmal start fundstuecke software/appimages system/updates system/zustand aussehen/theme aussehen/vela info
 groesse 3600 1300
 reihe breit start fundstuecke software/discover system/zustand system/hardware aussehen/theme
 beenden
 sort /tmp/gui.txt | uniq -c | sort -rn | head -n 20
 farben Light; starten; groesse 1280 860
+app /tmp/downloads/Probe-Anwendung-1.0.flatpak > /dev/null 2>&1; sleep 4; foto hell-flatpak-datei
+xdotool key --window "$W" Escape; sleep 1
 reihe hell start fundstuecke system/updates system/hardware software/discover aussehen/theme info
 beenden
 # das Live-System mit der Seite „Installieren“

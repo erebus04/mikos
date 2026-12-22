@@ -6,6 +6,14 @@
   # Reiter Software: App-Daten gelesen, Suche nach Aufgabe, Plan für die erste freie Empfehlung
   grep -qxF 'Selbsttest Software: 5 Apps, 5 empfohlen, 3 installiert; Arch-Daten: ja, Flathub: nein; Suche „videoschnitt“: Kdenlive; Plan: VLC media player installieren?' "$out" \
     || { grep 'Selbsttest Software' "$out"; echo "mikos-cockpit: Der Reiter Software im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
+  # Eine Flatpak-Datei (seit 0.47): angesehen ohne zu installieren, die Rückfrage nennt Rechte und Updates; das Werkzeug
+  # bekommt Pfad, Prüfsumme und Kennung (pkexec ist eine Attrappe)
+  local flatdatei="$_app/testdata/flatpak/probe.flatpak" flatsumme
+  flatsumme=$(sha256sum "$flatdatei" | cut -d' ' -f1)
+  grep -qxF 'Selbsttest Flatpak-Datei: Probe-Anwendung installieren? org.mikos.Probe 1.0; Rechte: warn Liest und ändert deinen ganzen persönlichen Ordner, ok Liest: Downloads, ok Internet und lokales Netz, ok Ton und Mikrofon; Keine Updates: Die Datei nennt keine Quelle. Eine neuere Fassung installierst du wieder aus einer Datei.' "$out" \
+    && grep -qxF 'Selbsttest Flatpak-Datei installieren: geklappt – Probe-Anwendung ist installiert.' "$out" \
+    && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern software-datei $flatdatei $flatsumme org.mikos.Probe" "$calls" \
+    || { grep 'Selbsttest Flatpak' "$out"; grep 'software-datei' "$calls"; echo "mikos-cockpit: Die Flatpak-Datei im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Updates fand die zwei Pakete und das Flatpak der Attrappen
   grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
     && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-lts ist schon installiert. | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-lts entfernen? | kernel-entfernen standard: linux läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | hardware-einrichten: Hardware einrichten (2 Punkte)? | standard-kernel lts: linux-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-lts steht schon im Bootmenü. | aktualisieren mesa: System aktualisieren?' "$out" \
@@ -48,7 +56,8 @@
   # 16 für das Profil und 3 für dessen Rücknahme, 2 für den Anmeldebildschirm, 3 für die Suche nach Updates
   # (checkupdates und seit 0.35.3 zwei Abfragen bei Flatpak: für alle Benutzer, nur für diesen),
   # 1 für das Entfernen eines verwaisten Pakets, 1 für den Standard-Kernel, 1 für das Einrichten eines
-  # Druckers, 1 für Vela, 1 für die installierten Flatpak-Apps (Reiter Software, nur lesend)
+  # Druckers, 1 für Vela, 1 für die installierten Flatpak-Apps (Reiter Software, nur lesend), 3 für die Flatpak-Datei
+  # (beim Ansehen und nach dem Installieren lesen, dazwischen pkexec)
   # Was ist neu: ungelesen ist der Eintrag der laufenden Fassung; das Update bringt 99.0.0 (nicht 100.0.0); von
   # Arch Linux die eine Meldung mit Verweis auf archlinux.org; der Verlauf aus dem Protokoll von pacman; nach
   # „Gelesen“ ist nichts mehr ungelesen, und der Merkzettel nennt die laufende Fassung.
@@ -94,4 +103,4 @@
   # Seit 0.46 fragen die Fundstücke nach (Stand der Releases, „Aufnehmen“ bei GitHub) – geprüft in 50-selbsttest.sh, hier nicht gezählt.
   local gezaehlt
   gezaehlt=$(grep -vc '^curl .*\(api\.github\.com\|fundstuecke-stand\)' "$calls")
-  [[ $gezaehlt == 67 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($gezaehlt statt 67)." >&2; return 1; }
+  [[ $gezaehlt == 70 ]] || { cat "$calls"; echo "mikos-cockpit: unerwartete Aufrufe im Selbsttest ($gezaehlt statt 70)." >&2; return 1; }

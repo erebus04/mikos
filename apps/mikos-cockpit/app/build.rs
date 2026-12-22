@@ -51,6 +51,7 @@ fn main() {
             "qml/VelaPage.qml",
             "qml/InstallPage.qml",
             "qml/FindsPage.qml",
+            "qml/FlatpakDialog.qml",
         ]),
     )
     .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/software.rs", "src/appimages.rs", "src/hinweis.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs", "src/installer.rs", "src/instance.rs", "src/finds.rs"])

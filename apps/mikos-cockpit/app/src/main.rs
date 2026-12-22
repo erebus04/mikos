@@ -7,6 +7,7 @@
 //! `mikos-cockpit --drucker`   gibt den Stand der Drucker aus (Druckdienst, eingerichtet, gefunden)
 //! `mikos-cockpit --software [SUCHE]`  Apps: Zahlen und Empfehlungen oder die Treffer einer Suche
 //! `mikos-cockpit --vela`      gibt aus, ob Vela installiert ist und ob der Rechner es tragen kann
+//! `mikos-cockpit DATEI`       sieht eine Flatpak-Datei an (.flatpak, .flatpakref) und fragt, ob sie installiert werden soll
 //! `mikos-cockpit --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
 
@@ -38,9 +39,10 @@ const HINWEIS_QML: &str = "qrc:/qt/qml/io/github/erebus04/mikoscockpit/qml/Hinwe
 
 const HELP: &str = "MikOS Cockpit – Aussehen, Software und System von MikOS verwalten
 
-Aufruf: mikos-cockpit [Option]
+Aufruf: mikos-cockpit [Option | DATEI]
 
   (ohne Option)   Oberfläche öffnen
+  DATEI           eine Flatpak-Datei (.flatpak, .flatpakref) ansehen und auf Wunsch installieren
   --uebersicht    Übersicht als Text ausgeben (früher --print; geht weiter)
   --bericht       Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht;
                   früher --report; geht weiter)
@@ -54,6 +56,9 @@ Aufruf: mikos-cockpit [Option]
   --software [SUCHE]
                   Apps von Arch Linux, MikOS und Flathub: Zahlen und Empfehlungen, oder die
                   Treffer einer Suche (nur lesend)
+  --flatpak-datei DATEI
+                  eine Flatpak-Datei ansehen, ohne sie zu installieren: Name, Fassung, Rechte
+                  außerhalb der Sandbox, woher Updates kommen
   --seite SEITE[/TEIL]
                   die Oberfläche gleich bei einer Seite öffnen, etwa system/updates oder
                   software/appimages
@@ -419,6 +424,21 @@ fn main() {
         });
     }
 
+    if let Some(pos) = args.iter().position(|a| a == "--flatpak-datei") {
+        let Some(path) = args.get(pos + 1).and_then(|p| std::path::absolute(p).ok()) else {
+            eprintln!("Aufruf: mikos-cockpit --flatpak-datei DATEI");
+            std::process::exit(2);
+        };
+        match mikos_cockpit_core::flatpak_file::inspect(&mut mikos_cockpit_core::run::SystemRunner, &path, None) {
+            Ok(found) => println!("{}", found.text()),
+            Err(e) => {
+                eprintln!("mikos-cockpit: {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+
     if has("--firmware") {
         let found = mikos_cockpit_core::firmware::check(&mut mikos_cockpit_core::run::SystemRunner, &mikos_cockpit_core::system::Places::system());
         println!("{}", mikos_cockpit_core::firmware::text(&found));
@@ -498,13 +518,15 @@ fn main() {
         // Ohne Terminal schreibt Qt seine Meldungen ins Systemprotokoll. Im Selbsttest sollen
         // Warnungen aus QML in der Ausgabe stehen, damit der Paketbau sie sieht.
         std::env::set_var("QT_ASSUME_STDERR_HAS_CONSOLE", "1");
+        // „--selftest DATEI“: mit dieser Flatpak-Datei auch das Ansehen und Installieren durchspielen
+        instance::remember_file(&args[1..]);
     }
 
     // Nur ein Fenster je Sitzung (seit 0.42): Ist schon eines offen, bekommt es die gewünschte Seite, und dieser Start
     // endet. Nicht für den Update-Hinweis (eigenes Programm in der Taskleiste) und nicht im Selbsttest.
     if !hinweis && !has("--selftest") {
-        let page = args.iter().position(|a| a == "--seite").and_then(|p| args.get(p + 1)).map(String::as_str).unwrap_or("");
-        if instance::forward_or_claim(page) {
+        let page = args.iter().position(|a| a == "--seite").and_then(|p| args.get(p + 1)).cloned().or_else(|| instance::file_request(&args)).unwrap_or_default();
+        if instance::forward_or_claim(&page) {
             println!("MikOS Cockpit ist schon geöffnet – das Fenster kommt nach vorn.");
             return;
         }

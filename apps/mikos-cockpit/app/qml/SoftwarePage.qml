@@ -3,9 +3,12 @@
 // Apps werden vorgemerkt und zusammen installiert: Die Warteschlange zeigt, was geschieht, dann
 // fragt das Werkzeug system-aendern einmal nach dem Passwort eines Verwalters. Gelesen und geplant
 // wird in app/src/software.rs bzw. mikos_cockpit_core::software.
+// Seit 0.47 auch aus einer Datei: .flatpak und .flatpakref – über den Knopf oben, auf die Seite gezogen oder per
+// Doppelklick in Dolphin (Main.qml, openFile). FlatpakDialog zeigt vorher, was darin steckt.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
@@ -36,6 +39,39 @@ Kirigami.Page {
     property var askedItems: []
     property var askedPlan: ({})
     property string planError: ""
+
+    // Eine Datei ansehen (Pfad auf diesem Rechner); danach öffnet sich FlatpakDialog
+    property bool fileAsked: false
+
+    function lookAtFile(path) {
+        backend.dismissResult()
+        planError = ""
+        if (backend.working) {
+            planError = "Gerade läuft noch ein Vorgang. Die Datei danach noch einmal wählen."
+            return
+        }
+        fileAsked = true
+        backend.inspectFile(path)
+    }
+
+    function localPath(url) {
+        const text = String(url)
+        return text.startsWith("file://") ? decodeURIComponent(text.substring(7)) : ""
+    }
+
+    // eine AppImage-Datei wurde hierher gezogen: weiter an Software › AppImages
+    signal appImageGiven(string path)
+
+    function dropped(url) {
+        const path = localPath(url)
+        if (/\.appimage$/i.test(path)) {
+            appImageGiven(path)
+        } else if (path.length > 0) {
+            lookAtFile(path)
+        } else {
+            planError = "Das ist keine Datei auf diesem Rechner."
+        }
+    }
 
     readonly property var home: {
         backend.revision
@@ -97,6 +133,7 @@ Kirigami.Page {
 
     function sourceTone(kind) {
         return kind === "mikos" ? Kirigami.Theme.positiveTextColor
+             : kind === "datei" ? Kirigami.Theme.disabledTextColor
              : kind === "chaotic" ? Kirigami.Theme.neutralTextColor
              // Arch: die Schriftfarbe für Hervorgehobenes – lesbar in jedem Farbschema (die Auswahlfarbe ist es
              // als Schrift nicht immer, etwa bei einer dunklen Akzentfarbe)
@@ -238,6 +275,16 @@ Kirigami.Page {
              + "Suche „videoschnitt“: " + (hits.length > 0 ? hits.map(h => h.name).slice(0, 3).join(", ") : "nichts") + "; Plan: " + plan
     }
 
+    // Für den Selbsttest: was die Rückfrage zu einer Flatpak-Datei zeigt.
+    function selfTestFile() {
+        const info = backend.fileInfo.length > 0 ? JSON.parse(backend.fileInfo) : { error: "nichts angesehen" }
+        const text = info.error !== undefined ? "Fehler – " + info.error
+                   : (info.plan ? info.plan.title : info.planError) + " " + info.id + " " + info.version + "; Rechte: "
+                     + info.rights.map(r => r.level + " " + r.text).join(", ") + "; " + info.updates
+        flatpakDialog.close()
+        return text
+    }
+
     // Für den Selbsttest: eine App öffnen und vormerken, damit App-Seite und Warteschlange im Bild sind.
     function selfTestOpen() {
         const first = home ? home.recommended.find(a => !a.installed && a.sources.some(s => s.available)) : undefined
@@ -261,6 +308,24 @@ Kirigami.Page {
     Connections {
         target: page.backend
 
+        function onFileInfoChanged() {
+            if (page.backend.fileInfo.length === 0) {
+                return
+            }
+            const info = JSON.parse(page.backend.fileInfo)
+            if (info.error !== undefined) {
+                page.fileAsked = false
+                page.planError = info.error
+                return
+            }
+            // Die Angabe kommt noch einmal, sobald die App-Daten von Flathub gelesen sind – dann nur nachtragen
+            flatpakDialog.file = info
+            if (page.fileAsked) {
+                page.fileAsked = false
+                flatpakDialog.open()
+            }
+        }
+
         function onWorkingChanged() {
             // nach einem gelungenen Installieren ist die Warteschlange erledigt
             if (!page.backend.working && page.backend.resultOk && page.askedKind === "installieren") {
@@ -278,6 +343,13 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.KeepVisible
             shortcut: page.detailId.length > 0 ? "Esc" : ""
             onTriggered: page.closeApp()
+        },
+        Kirigami.Action {
+            text: "Flatpak-Datei …"
+            icon.name: "document-open"
+            visible: page.detailId.length === 0
+            enabled: !page.backend.inspecting && !page.backend.working
+            onTriggered: fileDialog.open()
         },
         Kirigami.Action {
             text: "Neu einlesen"
@@ -781,7 +853,7 @@ Kirigami.Page {
                                                 font: Kirigami.Theme.smallFont
                                                 color: Kirigami.Theme.disabledTextColor
                                                 text: sourceChoice.modelData.note.length > 0 ? sourceChoice.modelData.note
-                                                    : sourceChoice.modelData.kind === "flathub" ? "Abgeschottetes Flatpak mit eigenen Updates (" + sourceChoice.modelData.package + ")"
+                                                    : sourceChoice.modelData.item.startsWith("flatpak:") ? "Abgeschottetes Flatpak mit eigenen Updates (" + sourceChoice.modelData.package + ")"
                                                     : "Paket „" + sourceChoice.modelData.package + "“, wird mit dem System aktualisiert"
                                             }
                                         }
@@ -1014,7 +1086,7 @@ Kirigami.Page {
                         BodyText {
                             Layout.preferredWidth: 0
                             color: Kirigami.Theme.disabledTextColor
-                            text: page.installedApps.length + " installierte Apps mit App-Daten. Bausteine des Systems und Programme ohne Fenster stehen hier nicht; "
+                            text: page.installedApps.length + " installierte Apps, auch Flatpaks aus Dateien. Bausteine des Systems und Programme ohne Fenster stehen hier nicht; "
                                 + "Updates laufen unter System › Updates."
                         }
                         Card {
@@ -1041,6 +1113,62 @@ Kirigami.Page {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // Dateien auf die Seite ziehen
+    DropArea {
+        id: dropZone
+
+        anchors.fill: parent
+        onDropped: drop => {
+            if (drop.hasUrls && drop.urls.length > 0) {
+                page.dropped(drop.urls[0])
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: Kirigami.Units.largeSpacing
+            visible: dropZone.containsDrag
+            radius: Kirigami.Units.gridUnit * 0.5
+            color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.25))
+            opacity: 0.94
+            border.width: 2
+            border.color: Kirigami.Theme.highlightColor
+
+            Kirigami.Heading {
+                anchors.centerIn: parent
+                level: 2
+                text: "Flatpak- oder AppImage-Datei hier ablegen"
+            }
+        }
+    }
+
+    FileDialog {
+        id: fileDialog
+
+        title: "Flatpak-Datei wählen"
+        nameFilters: ["Flatpaks (*.flatpak *.flatpakref)", "Alle Dateien (*)"]
+        onAccepted: page.lookAtFile(page.localPath(selectedFile))
+    }
+
+    FlatpakDialog {
+        id: flatpakDialog
+
+        onConfirmed: {
+            page.askedFromQueue = false
+            page.askedKind = "datei"
+            page.askedItems = []
+            page.askedPlan = flatpakDialog.file.plan
+            page.backend.run("datei", "[]")
+        }
+        onFlathubRequested: id => {
+            if (JSON.parse(page.backend.app(id)).id !== undefined) {
+                page.openApp(id)
+            } else {
+                page.searchFor(id)
             }
         }
     }
