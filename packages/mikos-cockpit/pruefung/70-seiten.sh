@@ -12,9 +12,9 @@
   flatsumme=$(sha256sum "$flatdatei" | cut -d' ' -f1)
   grep -qxF 'Selbsttest Flatpak-Datei: Probe-Anwendung installieren? org.mikos.Probe 1.0; Rechte: warn Liest und ändert deinen ganzen persönlichen Ordner, ok Liest: Downloads, ok Internet und lokales Netz, ok Ton und Mikrofon; Keine Updates: Die Datei nennt keine Quelle. Eine neuere Fassung installierst du wieder aus einer Datei.' "$out" \
     && grep -qxF 'Selbsttest Flatpak-Datei installieren: geklappt – Probe-Anwendung ist installiert.' "$out" \
-    && grep -qxF 'Selbsttest Windows-Programm: windows Firefox: Firefox' "$out" \
+    && grep -qxF 'Selbsttest Windows-Programm: windows VLC: VLC media player' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern software-datei $flatdatei $flatsumme org.mikos.Probe" "$calls" \
-    || { grep 'Selbsttest Flatpak' "$out"; grep 'software-datei' "$calls"; echo "mikos-cockpit: Die Flatpak-Datei im Selbsttest hat nicht geklappt." >&2; return 1; }
+    || { grep 'Selbsttest Flatpak\|Selbsttest Windows' "$out"; grep 'software-datei' "$calls"; echo "mikos-cockpit: Die Flatpak-Datei im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Updates fand die zwei Pakete und das Flatpak der Attrappen
   grep -qF 'Selbsttest System: 2 Kernel, 1 Grafikkarte(n) (AMD/amdgpu), 2 verwaiste Pakete, Snapshots: ok' "$out" \
     && grep -qF 'Selbsttest Rückfragen: zwischenspeicher: Paket-Zwischenspeicher aufräumen? | timer an: Wöchentlich aufräumen einschalten? | kernel-installieren lts: linux-lts ist schon installiert. | kernel-installieren lqx: Liquorix-Kernel installieren? | kernel-entfernen lts: linux-lts entfernen? | kernel-entfernen standard: linux läuft gerade und bleibt. | liquorix-entfernen: Die Paketquelle von Liquorix ist nicht eingetragen. | hardware-einrichten: Hardware einrichten (2 Punkte)? | standard-kernel lts: linux-lts als Standard-Kernel? | bootmenue-eintragen lts: linux-lts steht schon im Bootmenü. | aktualisieren mesa: System aktualisieren?' "$out" \

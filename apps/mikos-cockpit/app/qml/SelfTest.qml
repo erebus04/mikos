@@ -372,7 +372,7 @@ Timer {
                 root.studio.report("Selbsttest Flatpak-Datei installieren: " + (root.software.resultOk ? "geklappt – " : "Fehler – ") + root.software.resultText)
                 root.software.dismissResult()
                 // ein Windows-Programm (seit 0.49): Was nimmt man stattdessen?
-                filePage.look(root.instance.startFile().substring(6).replace(/flatpak\/[^\/]+$/, "windows/Firefox-Setup.exe"))
+                filePage.look(root.instance.startFile().substring(6).replace(/flatpak\/[^\/]+$/, "windows/vlc-3.0.21-win64.exe"))
                 softwareState = 6
                 softwareTicks = 0
                 return

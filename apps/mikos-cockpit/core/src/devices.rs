@@ -664,7 +664,7 @@ pub fn loudness(pcm: &[u8]) -> f64 {
     if n == 0 {
         return 0.0;
     }
-    let sum: f64 = pcm.chunks_exact(2).map(|b| f64::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0).map(|v| v * v).sum();
+    let sum: f64 = pcm.as_chunks::<2>().0.iter().map(|b| f64::from(i16::from_le_bytes(*b)) / 32768.0).map(|v| v * v).sum();
     let db = 10.0 * (sum / n as f64).max(1e-12).log10();
     ((db + 60.0) / 60.0).clamp(0.0, 1.0)
 }

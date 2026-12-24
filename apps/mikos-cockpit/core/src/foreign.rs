@@ -125,7 +125,7 @@ fn product_name(file: &mut File) -> Option<String> {
     file.take(size.min(MAX_RESOURCES)).read_to_end(&mut data).ok()?;
     let key: Vec<u8> = "ProductName\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
     let from = data.windows(key.len()).position(|w| w == key)? + key.len();
-    let units: Vec<u16> = data[from..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).skip_while(|u| *u == 0).take_while(|u| *u != 0).take(80).collect();
+    let units: Vec<u16> = data[from..].as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).skip_while(|u| *u == 0).take_while(|u| *u != 0).take(80).collect();
     let name: String = String::from_utf16_lossy(&units).chars().filter(|c| !c.is_control()).collect();
     let name = name.trim().to_string();
     (!name.is_empty()).then_some(name)
