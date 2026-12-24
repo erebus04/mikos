@@ -1,0 +1,10 @@
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/lib/mikos/rettung/rettung.efi
+
+[Action]
+Description = MikOS Rettung auf die Startpartition legen und ins Bootmenü eintragen...
+When = PostTransaction
+Exec = /usr/lib/mikos/rettung-einrichten

@@ -1,0 +1,9 @@
+[Trigger]
+Type = Path
+Operation = Remove
+Target = usr/lib/mikos/rettung/rettung.efi
+
+[Action]
+Description = MikOS Rettung aus dem Bootmenü nehmen...
+When = PreTransaction
+Exec = /usr/lib/mikos/rettung-einrichten entfernen

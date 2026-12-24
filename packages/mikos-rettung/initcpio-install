@@ -1,0 +1,31 @@
+#!/bin/bash
+# mkinitcpio: was die MikOS Rettung zusätzlich braucht (Aufruf beim Paketbau, siehe PKGBUILD)
+
+build() {
+  local b
+  # Die richtigen Werkzeuge in einem eigenen Ordner, der im Pfad vorn steht – die gleichnamigen von busybox können weniger.
+  # Fehlt eines, bricht der Bau ab.
+  for b in bash btrfs cryptsetup lsblk findmnt blkid mount umount setsid chattr loadkeys setfont tar gzip chroot efibootmgr stty \
+           awk basename cat cp cut date df dirname find grep head ls mkdir mv rm rmdir sed sleep sort stat sync tail tee tr uname dmesg; do
+    command -v "$b" > /dev/null || { error "mikosrettung: $b fehlt"; return 1; }
+    add_binary "$b" "/usr/lib/rettung/$b"
+  done
+  add_binary "$MIKOS_RETTUNG_PROGRAMM" /usr/bin/mikos-rettung 755
+  printf '%s\n' "$MIKOS_RETTUNG_FASSUNG" > "$BUILDROOT/etc/mikos-rettung-fassung"
+  # Tastaturen (alle, die der Installer anbietet, liegen unter i386) und zwei Schriften mit Umlauten: für gewöhnliche und
+  # für sehr feine Bildschirme
+  add_full_dir /usr/share/kbd/keymaps/i386
+  add_full_dir /usr/share/kbd/keymaps/include
+  add_file /usr/share/kbd/consolefonts/ter-v16b.psf.gz
+  add_file /usr/share/kbd/consolefonts/ter-v32b.psf.gz
+  add_dir /usr/share/terminfo/l
+  add_file /usr/share/terminfo/l/linux
+  add_file /usr/share/terminfo/v/vt100
+  # fürs Entsperren (Argon2 beendet seine Fäden darüber)
+  add_file /usr/lib/libgcc_s.so.1
+  add_runscript
+}
+
+help() {
+  echo "MikOS Rettung: startet statt des Systems das Textmenü mikos-rettung."
+}

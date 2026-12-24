@@ -1,0 +1,444 @@
+#!/usr/lib/rettung/bash
+# MikOS Rettung – das Textmenü des Notfallsystems (siehe PKGBUILD). Läuft in der Initramfs der Rettung, als root, ohne dass
+# das installierte System startet.
+#
+#   1 Snapshot zurückholen     setzt das System (@) auf einen Snapshot zurück; /home bleibt; der jetzige Stand wird aufgehoben
+#   2 Start reparieren         baut Bootmenü, Kernel und Initramfs neu – mit den Werkzeugen des installierten Systems (chroot)
+#   3 Protokolle sichern       Journal und Einstellungen des Starts in ein Archiv auf USB-Stick oder Startpartition
+#   4 Eingabeaufforderung      für alles andere
+#
+# Grundsatz wie in MikOS Cockpit: erst zeigen, dann tun. Gelöscht wird nichts.
+set -u
+export PATH=/usr/lib/rettung:/usr/bin LC_ALL=C.UTF-8
+readonly TOP=/top NEU=/neu EFI=/efi LOG=/tmp/rettung.log
+FASSUNG=$(cat /etc/mikos-rettung-fassung 2> /dev/null || echo "?")
+KEYMAP=de-latin1 WURZEL="" LUKS="" RECHNER=""
+esp_dev="" root_dev="" gewarnt=0
+
+# --- Anzeige ---------------------------------------------------------------------------------------
+if [[ -t 1 ]]; then
+  F0=$'\e[0m' FETT=$'\e[1m' BLAU=$'\e[1;36m' GRUEN=$'\e[32m' ROT=$'\e[1;31m' GELB=$'\e[33m' GRAU=$'\e[37m'
+else
+  F0="" FETT="" BLAU="" GRUEN="" ROT="" GELB="" GRAU=""
+fi
+sag()    { printf '  %s\n' "$*"; }
+gut()    { printf '  %s✓%s %s\n' "$GRUEN" "$F0" "$*"; echo "gut: $*" >> "$LOG"; }
+warn()   { printf '  %s!%s %s\n' "$GELB" "$F0" "$*"; echo "hinweis: $*" >> "$LOG"; }
+fehler() { printf '  %s✗ %s%s\n' "$ROT" "$*" "$F0"; echo "FEHLER: $*" >> "$LOG"; }
+kopf() {
+  printf '\e[2J\e[H\n  %sMikOS Rettung%s  %s%s%s\n' "$BLAU" "$F0" "$GRAU" "${RECHNER:+$RECHNER · }$FASSUNG" "$F0"
+  printf '  %s────────────────────────────────────────────────────────────%s\n\n' "$BLAU" "$F0"
+  [[ -z ${1:-} ]] || printf '  %s%s%s\n\n' "$FETT" "$1" "$F0"
+}
+weiter() { printf '\n  Weiter mit der Eingabetaste '; read -r _ || true; }
+ja() {  # <Frage>: nur „ja“ zählt
+  local a
+  printf '\n  %s %s[ja/nein]%s ' "$1" "$GRAU" "$F0"
+  read -r a || return 1
+  [[ ${a,,} == ja || ${a,,} == j ]]
+}
+# Einen Befehl ausführen; die Ausgabe steht im Protokoll und läuft gedämpft mit
+lauf() {
+  local rc
+  echo "+ $*" >> "$LOG"
+  "$@" 2>&1 | tee -a "$LOG" | sed -u -E 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/^/    /' | cut -c1-110
+  rc=${PIPESTATUS[0]}
+  echo "= $rc" >> "$LOG"
+  return "$rc"
+}
+still() { echo "+ $*" >> "$LOG"; "$@" >> "$LOG" 2>&1; }
+
+bildschirm() {
+  local breite tty
+  tty=$(sed 's/.* //' /sys/class/tty/console/active 2> /dev/null || true)
+  [[ $tty == tty* && $tty != ttyS* ]] || return 0
+  # die Farben von MikOS auf der Textkonsole
+  printf '\e]P0242932\e]P1e08a92\e]P2a3be8c\e]P3ebcb8b\e]P66cb4ee\e]P7b9c2d0\e]PEa0d2f6\e]PFeceff4\e[37m\e[2J'
+  breite=$(stty size 2> /dev/null | cut -d' ' -f2)
+  # sehr feine und sehr breite Bildschirme: große Schrift
+  if [[ ${breite:-80} -gt 250 ]]; then setfont /usr/share/kbd/consolefonts/ter-v32b.psf.gz 2> /dev/null
+  else setfont /usr/share/kbd/consolefonts/ter-v16b.psf.gz 2> /dev/null; fi || true
+  # Meldungen des Kernels gehören nicht zwischen das Menü
+  echo 1 > /proc/sys/kernel/printk 2> /dev/null || true
+}
+
+# --- Partitionen -----------------------------------------------------------------------------------
+finde_efi() {
+  local d
+  mkdir -p "$EFI"
+  while read -r d; do
+    if still mount -o ro "$d" "$EFI"; then
+      if [[ -f $EFI/EFI/MikOS/rettung.efi || -f $EFI/limine.conf ]]; then
+        esp_dev=$d
+        if [[ -f $EFI/EFI/MikOS/rettung.conf ]]; then
+          KEYMAP=$(sed -nE 's/^KEYMAP=([A-Za-z0-9_.-]+)$/\1/p' "$EFI/EFI/MikOS/rettung.conf" | tail -n 1)
+          WURZEL=$(sed -nE 's/^WURZEL=([0-9a-f-]{36})$/\1/p' "$EFI/EFI/MikOS/rettung.conf" | tail -n 1)
+          LUKS=$(sed -nE 's/^LUKS=([0-9a-f-]{36})$/\1/p' "$EFI/EFI/MikOS/rettung.conf" | tail -n 1)
+          RECHNER=$(sed -nE 's/^RECHNER=([A-Za-z0-9-]+)$/\1/p' "$EFI/EFI/MikOS/rettung.conf" | tail -n 1)
+        fi
+        still umount "$EFI"
+        [[ -n $WURZEL ]] && return 0
+      else
+        still umount "$EFI"
+      fi
+    fi
+  done < <(blkid -t TYPE=vfat -o device 2> /dev/null | sort)
+  [[ -n $esp_dev ]]
+}
+
+# Der letzte Eintrag im Bootmenü ist jetzt die Rettung. Limine merkt ihn sich und schlüge sie beim nächsten Start wieder vor.
+vergiss_auswahl() {
+  local v
+  mkdir -p /sys/firmware/efi/efivars
+  findmnt -n /sys/firmware/efi/efivars > /dev/null || still mount -t efivarfs efivarfs /sys/firmware/efi/efivars || return 0
+  ls /sys/firmware/efi/efivars 2> /dev/null | grep -i limine >> "$LOG" || true
+  for v in /sys/firmware/efi/efivars/LimineLastBootedEntry-*; do
+    [[ -e $v ]] || continue
+    chattr -i "$v" 2> /dev/null || true
+    rm -f "$v" && echo "gemerkte Auswahl von Limine gelöscht: $v" >> "$LOG"
+  done
+}
+
+# Das Dateisystem von MikOS finden und, wenn nötig, entsperren: setzt root_dev
+oeffne() {
+  local d kandidaten=() wort i
+  [[ -z $root_dev ]] || return 0
+  udevadm settle -t 10 2> /dev/null || true
+  # bekannt aus rettung.conf, sonst alles, was passt
+  if [[ -n $WURZEL && -z $LUKS ]]; then d=$(blkid -U "$WURZEL" 2> /dev/null) && [[ -n $d ]] && root_dev=$d; fi
+  if [[ -z $root_dev ]]; then
+    if [[ -n $LUKS ]] && d=$(blkid -U "$LUKS" 2> /dev/null) && [[ -n $d ]]; then kandidaten=("$d")
+    else mapfile -t kandidaten < <(blkid -t TYPE=crypto_LUKS -o device 2> /dev/null | sort); fi
+    for d in "${kandidaten[@]}"; do
+      kopf "Verschlüsselte Platte"
+      sag "Die Platte $d ist verschlüsselt. Gib das Kennwort ein, das du sonst beim Start"
+      sag "eingibst, oder den Wiederherstellungsschlüssel. (Tastatur: $KEYMAP)"
+      for i in 1 2 3 4 5; do
+        printf '\n  Kennwort (leer: überspringen): '
+        read -rs wort || wort=""; echo
+        [[ -n $wort ]] || break
+        sag "Wird geprüft …"
+        if printf '%s' "$wort" | still cryptsetup open --key-file - "$d" mikos; then
+          wort=""; udevadm settle -t 10 2> /dev/null || true
+          if [[ $(blkid -o value -s TYPE /dev/mapper/mikos 2> /dev/null) == btrfs ]] && ist_mikos /dev/mapper/mikos; then root_dev=/dev/mapper/mikos; return 0; fi
+          still cryptsetup close mikos
+          warn "Darin ist kein MikOS."; break
+        fi
+        wort=""; fehler "Das stimmt nicht. Achte auf die Feststelltaste."
+      done
+    done
+    while read -r d; do
+      if ist_mikos "$d"; then root_dev=$d; break; fi
+    done < <(blkid -t TYPE=btrfs -o device 2> /dev/null | sort)
+  fi
+  [[ -n $root_dev ]] && return 0
+  fehler "Auf diesem Rechner ist kein MikOS zu finden."
+  sag "Erkannte Partitionen:"; lsblk -o NAME,SIZE,FSTYPE,LABEL 2> /dev/null | sed 's/^/    /'
+  return 1
+}
+ist_mikos() {  # <Gerät>
+  local r=1
+  mkdir -p "$TOP"
+  still mount -o ro,subvolid=5 "$1" "$TOP" || return 1
+  [[ -d $TOP/@/etc && -d $TOP/@/usr ]] && r=0
+  still umount "$TOP"
+  return "$r"
+}
+
+oben_auf() {  # das Dateisystem von ganz oben
+  oeffne || return 1
+  findmnt -n "$TOP" > /dev/null && return 0
+  mkdir -p "$TOP"
+  still mount -o subvolid=5,noatime "$root_dev" "$TOP" || { fehler "Das Dateisystem lässt sich nicht einhängen."; tail -n 3 "$LOG" | sed 's/^/    /'; return 1; }
+}
+oben_zu() { findmnt -n "$TOP" > /dev/null && { sync; still umount "$TOP"; }; return 0; }
+
+# Das installierte System unter /neu, so weit, dass seine Werkzeuge darin laufen (chroot)
+system_auf() {
+  local p opts was
+  oeffne || return 1
+  mkdir -p "$NEU"
+  still mount -o noatime,subvol=@ "$root_dev" "$NEU" || { fehler "Das System (@) lässt sich nicht einhängen."; return 1; }
+  # /var/log, /var/cache und /var/tmp haben eigene Subvolumes; /home und zweite Platten braucht hier niemand
+  while read -r p opts; do
+    was=$(sed -nE 's/.*subvol=\/?(@[A-Za-z0-9_-]+).*/\1/p' <<< "$opts")
+    [[ -n $was ]] && still mount -o "noatime,subvol=$was" "$root_dev" "$NEU$p"
+  done < <(awk '$1 !~ /^#/ && $3 == "btrfs" && $2 ~ /^\/var\// { print $2, $4 }' "$NEU/etc/fstab" 2> /dev/null)
+  if [[ -n $esp_dev ]]; then
+    still mount -o umask=0077 "$esp_dev" "$NEU/boot" || { fehler "Die Startpartition $esp_dev lässt sich nicht einhängen."; system_zu; return 1; }
+  else
+    fehler "Die Startpartition von MikOS fehlt."; system_zu; return 1
+  fi
+  for p in proc sys dev run; do mkdir -p "$NEU/$p"; still mount --rbind "/$p" "$NEU/$p"; done
+  return 0
+}
+system_zu() {
+  sync
+  for p in run dev sys proc; do findmnt -n "$NEU/$p" > /dev/null && { still mount --make-rslave "$NEU/$p"; still umount -R "$NEU/$p" || still umount -Rl "$NEU/$p"; }; done
+  findmnt -n "$NEU" > /dev/null && { still umount -R "$NEU" || still umount -Rl "$NEU"; }
+  return 0
+}
+
+# Schläft das System (Ruhezustand)? Dann hält es sein Dateisystem für unverändert – jede Änderung hier zerstörte es beim
+# Aufwachen. Wer trotzdem weitermacht, gibt die schlafende Sitzung auf.
+schlaeft_nicht() {
+  local v
+  for v in /sys/firmware/efi/efivars/HibernateLocation-*; do
+    [[ -e $v ]] || return 0
+    (( gewarnt )) && return 0
+    kopf "Der Rechner ist im Ruhezustand"
+    sag "Darin liegt eine offene Sitzung. Änderst du hier etwas, geht sie verloren –"
+    sag "mit allem, was darin nicht gespeichert war."
+    ja "Die schlafende Sitzung aufgeben und weitermachen?" || return 1
+    chattr -i "$v" 2> /dev/null || true
+    rm -f "$v" || { fehler "Der Ruhezustand ließ sich nicht aufheben."; weiter; return 1; }
+    gewarnt=1
+  done
+  return 0
+}
+
+# --- 1: Snapshot zurückholen -----------------------------------------------------------------------
+snapshots() {  # je Zeile: Nummer <Tab> Datum (UTC) <Tab> Beschreibung, neueste zuerst
+  local d nr datum text
+  for d in "$TOP"/@/.snapshots/*/; do
+    nr=$(basename "$d")
+    [[ $nr =~ ^[0-9]+$ && -d $d/snapshot/etc && -d $d/snapshot/usr ]] || continue
+    datum=$(sed -nE 's/.*<date>([0-9: -]+)<\/date>.*/\1/p' "$d/info.xml" 2> /dev/null | head -n 1)
+    text=$(sed -nE 's/.*<description>(.*)<\/description>.*/\1/p' "$d/info.xml" 2> /dev/null | head -n 1 | sed 's/&lt;/</g; s/&gt;/>/g; s/&quot;/"/g; s/&amp;/\&/g' | tr -cd '[:print:]äöüÄÖÜß–„“')
+    printf '%s\t%s\t%s\n' "$nr" "${datum:-?}" "${text:-ohne Beschreibung}"
+  done | sort -rn
+}
+ortszeit() {  # <Datum in UTC>
+  local t
+  t=$(TZ=UTC date -d "$1" +%s 2> /dev/null) || { echo "$1 UTC"; return; }
+  if [[ -x $TOP/@/usr/bin/date && -e $TOP/@/etc/localtime ]]; then
+    t=$(chroot "$TOP/@" /usr/bin/date -d "@$t" '+%d.%m.%Y %H:%M' 2> /dev/null) && { echo "$t"; return; }
+  fi
+  echo "$1 UTC"
+}
+
+snapshot_zurueck() {
+  local liste=() zeile nr datum text i=0 wahl stand quelle alt v rest seite=12
+  schlaeft_nicht || return 0
+  kopf "Snapshot zurückholen"
+  oben_auf || { weiter; return 0; }
+  mapfile -t liste < <(snapshots)
+  # der Stand, den eine frühere Rettung abgelöst hat
+  alt=$(cd "$TOP" && ls -d @vor-rettung-* 2> /dev/null | sort | tail -n 1)
+  if (( ${#liste[@]} == 0 )) && [[ -z $alt ]]; then
+    warn "Es gibt keine Snapshots."; oben_zu; weiter; return 0
+  fi
+  while true; do
+    kopf "Snapshot zurückholen"
+    sag "Setzt das System auf einen früheren Stand zurück: Programme, Kernel, Einstellungen"
+    sag "unter /etc. Deine Dateien in /home bleiben, wie sie sind."
+    echo
+    for (( i = 0; i < ${#liste[@]} && i < seite; i++ )); do
+      IFS=$'\t' read -r nr datum text <<< "${liste[i]}"
+      printf '  %s%3d%s  %s  %s%s%s\n' "$BLAU" "$((i + 1))" "$F0" "$(ortszeit "$datum")" "$GRAU" "${text:0:52}" "$F0"
+    done
+    (( ${#liste[@]} <= seite )) || printf '    %sm  ältere zeigen%s\n' "$GRAU" "$F0"
+    [[ -z $alt ]] || printf '\n  %s  v%s  Stand vor der letzten Rettung %s(%s)%s\n' "$BLAU" "$F0" "$GRAU" "${alt#@vor-rettung-}" "$F0"
+    printf '\n  Nummer (leer: zurück): '
+    read -r wahl || wahl=""
+    [[ -n $wahl ]] || { oben_zu; return 0; }
+    if [[ $wahl == m ]]; then seite=$((seite + 12)); continue; fi
+    if [[ $wahl == v && -n $alt ]]; then quelle="$TOP/$alt"; zeile="den Stand vor der letzten Rettung"; break; fi
+    if [[ $wahl =~ ^[0-9]{1,3}$ ]] && (( 10#$wahl >= 1 && 10#$wahl <= ${#liste[@]} )); then
+      IFS=$'\t' read -r nr datum text <<< "${liste[10#$wahl - 1]}"
+      quelle="$TOP/@/.snapshots/$nr/snapshot"; zeile="Snapshot $nr vom $(ortszeit "$datum")"; break
+    fi
+  done
+  kopf "Snapshot zurückholen"
+  sag "Zurück auf $zeile."
+  echo
+  sag "• Der jetzige Stand bleibt aufgehoben und lässt sich hier zurückholen."
+  sag "• Danach werden Kernel und Bootmenü passend dazu neu gebaut (einige Minuten)."
+  sag "• /home, Protokolle und Snapshots ändern sich nicht."
+  ja "Jetzt zurückholen?" || { oben_zu; return 0; }
+  echo
+  stand="@vor-rettung-$(date +%Y%m%d-%H%M%S)"
+  # 1. Kopie unter vorläufigem Namen: Scheitert sie, ist nichts geschehen
+  [[ ! -e $TOP/@neu ]] || still btrfs subvolume delete "$TOP/@neu"
+  still btrfs subvolume snapshot "$quelle" "$TOP/@neu" || { fehler "Die Kopie des Snapshots ist nicht entstanden – nichts geändert."; oben_zu; weiter; return 0; }
+  # 2. tauschen
+  if ! still mv "$TOP/@" "$TOP/$stand"; then
+    still btrfs subvolume delete "$TOP/@neu"; fehler "Der jetzige Stand ließ sich nicht beiseitelegen – nichts geändert."; oben_zu; weiter; return 0
+  fi
+  if ! still mv "$TOP/@neu" "$TOP/@"; then
+    still mv "$TOP/$stand" "$TOP/@"; fehler "Der Wechsel ist gescheitert – der bisherige Stand ist wieder an seinem Platz."; oben_zu; weiter; return 0
+  fi
+  # 3. was als eigenes Subvolume im System steckt (die Snapshots selbst, /var/lib/machines …), zieht mit um
+  while read -r v; do
+    rest=${v#"$stand"/}
+    [[ $v == "$stand"/* && $rest != */*/snapshot && $rest != .snapshots/* ]] || continue
+    [[ -d $TOP/$stand/$rest ]] || continue
+    # im neuen Stand liegt dort höchstens ein leerer Ordner
+    if [[ -e $TOP/@/$rest ]] && ! rmdir "$TOP/@/$rest" 2> /dev/null; then warn "$rest bleibt beim alten Stand."; continue; fi
+    mkdir -p "$(dirname "$TOP/@/$rest")"
+    still mv "$TOP/$stand/$rest" "$TOP/@/$rest" || fehler "$rest ließ sich nicht umziehen."
+  done < <(btrfs subvolume list "$TOP" 2>> "$LOG" | sed -E 's/^.* path //' | awk '{ print length($0) "\t" $0 }' | sort -n | cut -f2-)
+  # Die Nummer des alten Subvolumes in /etc/fstab gilt nicht mehr (genfstab schreibt sie neben den Namen)
+  sed -i -E '/subvol=/s/subvolid=[0-9]+,//; /subvol=/s/,subvolid=[0-9]+//' "$TOP/@/etc/fstab" 2>> "$LOG" || true
+  gut "Das System steht auf $zeile."
+  sag "${GRAU}Der bisherige Stand liegt unter $stand.${F0}"
+  oben_zu
+  starteintraege || warn "Das System ist zurückgeholt, aber der Start ist noch nicht repariert: Wähle danach „Start reparieren“."
+  weiter
+}
+
+# --- 2: Start reparieren ---------------------------------------------------------------------------
+# Kernel, Initramfs und Bootmenü mit den Werkzeugen des installierten Systems neu bauen
+starteintraege() {
+  local ok=1 k
+  echo; sag "${FETT}Kernel und Bootmenü werden neu gebaut …${F0}"
+  system_auf || return 1
+  if [[ ! -x $NEU/usr/bin/limine-mkinitcpio || ! -x $NEU/usr/bin/limine-install ]]; then
+    fehler "Im System fehlen die Werkzeuge für das Bootmenü (limine-mkinitcpio-hook). Hol zuerst einen Snapshot zurück."; system_zu; return 1
+  fi
+  if ! compgen -G "$NEU/usr/lib/modules/*/vmlinuz" > /dev/null; then
+    fehler "Im System ist kein vollständiger Kernel. Hol zuerst einen Snapshot zurück."; system_zu; return 1
+  fi
+  # Ein abgebrochenes Update hinterlässt seine Sperre; hier läuft kein pacman, sie ist also verwaist
+  if [[ -e $NEU/var/lib/pacman/db.lck ]]; then rm -f "$NEU/var/lib/pacman/db.lck"; gut "Sperre eines abgebrochenen Updates entfernt"; fi
+  lauf chroot "$NEU" /usr/bin/limine-install --fallback || { warn "limine-install meldet einen Fehler – es geht weiter."; ok=0; }
+  lauf chroot "$NEU" /usr/bin/limine-mkinitcpio || ok=0
+  # Eintrag der Rettung und der Snapshots; beides darf scheitern, ohne dass der Start leidet
+  [[ ! -x $NEU/usr/lib/mikos/rettung-einrichten ]] || still chroot "$NEU" /usr/lib/mikos/rettung-einrichten
+  [[ ! -x $NEU/usr/bin/limine-snapper-sync ]] || still chroot "$NEU" /usr/bin/limine-snapper-sync < /dev/null || true
+  # Das zählt: Steht ein Kernel im Bootmenü, und liegen seine Dateien da?
+  if pruefe_menue; then
+    for k in "$NEU"/usr/lib/modules/*/pkgbase; do [[ -f $k ]] && gut "Kernel im Bootmenü: $(< "$k") ($(basename "$(dirname "$k")"))"; done
+    (( ok )) || warn "Eines der Werkzeuge meldete einen Fehler (siehe Protokoll), das Bootmenü ist aber vollständig."
+    ok=1
+  else
+    ok=0; fehler "Das Bootmenü ist nicht vollständig."
+  fi
+  system_zu
+  (( ok ))
+}
+pruefe_menue() {
+  local conf="$NEU/boot/limine.conf" k n=0
+  [[ -s $conf && -f $NEU/boot/EFI/BOOT/BOOTX64.EFI ]] || return 1
+  for k in "$NEU"/usr/lib/modules/*/pkgbase; do
+    [[ -f $k ]] || continue
+    grep -qE "kernel-id=$(< "$k")([[:space:]]|\$)" "$conf" || return 1
+    n=$((n + 1))
+  done
+  (( n > 0 ))
+}
+start_reparieren() {
+  schlaeft_nicht || return 0
+  kopf "Start reparieren"
+  sag "Hilft, wenn MikOS nach einem Update oder nach Arbeiten an der Platte nicht mehr"
+  sag "startet, das Bootmenü leer ist oder ein anderes System sich vorgedrängt hat."
+  echo
+  sag "• Limine wird neu auf die Startpartition gelegt und bei der Firmware eingetragen."
+  sag "• Alle installierten Kernel und ihre Startdateien werden neu gebaut."
+  sag "• An Programmen, Einstellungen und Dateien ändert sich nichts."
+  ja "Jetzt reparieren?" || return 0
+  if starteintraege; then echo; gut "Fertig. Starte jetzt neu."
+  else echo; sag "Hilft ein früherer Stand? „Snapshot zurückholen“ setzt das ganze System zurück."; fi
+  weiter
+}
+
+# --- 3: Protokolle sichern -------------------------------------------------------------------------
+protokolle() {
+  local ziele=() d typ groesse name art wahl ziel datei ordner i
+  kopf "Protokolle sichern"
+  sag "Sammelt, was bei der Fehlersuche hilft: das Journal der letzten drei Starts, den"
+  sag "Verlauf der Updates, Bootmenü, Partitionen und das Protokoll dieser Rettung."
+  sag "Passwörter stehen nicht darin; Namen von Programmen, Geräten und Netzen schon."
+  echo
+  # USB-Sticks zuerst, zuletzt die Startpartition (die ist immer da)
+  while read -r name typ groesse art; do
+    d=/dev/$name
+    [[ $d != "$esp_dev" && $typ =~ ^(vfat|exfat|ntfs|ext4)$ && $art == usb ]] && ziele+=("$d|USB-Laufwerk $d ($typ, $groesse)")
+  done < <(lsblk -rno NAME,FSTYPE,SIZE,PKNAME 2> /dev/null | while read -r n t g p; do
+    [[ -n $p ]] || continue
+    echo "$n $t $g $(lsblk -dno TRAN "/dev/$p" 2> /dev/null)"; done)
+  [[ -z $esp_dev ]] || ziele+=("$esp_dev|Startpartition von MikOS (im laufenden System unter /boot)")
+  if (( ${#ziele[@]} == 0 )); then fehler "Es gibt kein Ziel. Stecke einen USB-Stick an und versuche es noch einmal."; weiter; return 0; fi
+  for i in "${!ziele[@]}"; do printf '  %s%3d%s  %s\n' "$BLAU" "$((i + 1))" "$F0" "${ziele[i]#*|}"; done
+  sag "${GRAU}Stick gerade erst angesteckt? Zurück und noch einmal öffnen.${F0}"
+  printf '\n  Wohin? (leer: zurück): '
+  read -r wahl || wahl=""
+  [[ $wahl =~ ^[0-9]{1,2}$ ]] && (( 10#$wahl >= 1 && 10#$wahl <= ${#ziele[@]} )) || return 0
+  ziel=${ziele[10#$wahl - 1]%%|*}
+  oeffne || { weiter; return 0; }
+  echo; sag "Wird gesammelt …"
+  ordner="/tmp/MikOS-Protokoll-$(date +%Y%m%d-%H%M)"; rm -rf "$ordner"; mkdir -p "$ordner"
+  if system_auf; then
+    for i in 0 1 2; do
+      chroot "$NEU" /usr/bin/journalctl --directory=/var/log/journal -b "-$i" --no-pager -o short-precise 2>> "$LOG" | tail -n 20000 > "$ordner/journal-start-$i.txt"
+    done
+    chroot "$NEU" /usr/bin/journalctl --directory=/var/log/journal --list-boots --no-pager > "$ordner/starts.txt" 2>&1
+    tail -n 3000 "$NEU/var/log/pacman.log" > "$ordner/pacman.log" 2>> "$LOG"
+    chroot "$NEU" /usr/bin/pacman -Q > "$ordner/pakete.txt" 2>&1
+    cp "$NEU/boot/limine.conf" "$NEU/etc/fstab" "$NEU/etc/default/limine" "$NEU/etc/kernel/cmdline" "$NEU/var/log/mikos-installieren.log" "$ordner/" 2>> "$LOG"
+    find "$NEU/boot" -type f -exec ls -l {} + > "$ordner/startpartition.txt" 2>&1
+    system_zu
+  fi
+  { lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID,TRAN,MODEL; echo; efibootmgr 2>&1; echo; cat /proc/cmdline; uname -a; } > "$ordner/rechner.txt" 2>&1
+  dmesg > "$ordner/kernel-der-rettung.txt" 2>&1
+  cp "$LOG" "$ordner/rettung.log"
+  mkdir -p /ziel
+  still mount "$ziel" /ziel || { fehler "$ziel lässt sich nicht einhängen."; weiter; return 0; }
+  datei="$(basename "$ordner").tar.gz"
+  if still tar -czf "/ziel/$datei" -C /tmp "$(basename "$ordner")" && sync && [[ -s /ziel/$datei ]]; then
+    gut "Gesichert: $datei ($(( $(stat -c %s "/ziel/$datei") / 1024 )) KB) auf ${ziele[10#$wahl - 1]#*|}"
+  else
+    rm -f "/ziel/$datei"; fehler "Das Archiv ließ sich nicht schreiben – ist das Ziel voll oder schreibgeschützt?"
+  fi
+  still umount /ziel
+  weiter
+}
+
+# --- Ende ------------------------------------------------------------------------------------------
+aufraeumen() {
+  system_zu; oben_zu
+  [[ ! -e /dev/mapper/mikos ]] || still cryptsetup close mikos
+  sync
+}
+eingabe() {
+  kopf "Eingabeaufforderung"
+  sag "Du arbeitest als root im Notfallsystem. ${FETT}exit${F0} führt zurück zum Menü."
+  if oeffne; then
+    sag "Das System einhängen: ${FETT}mount -o subvol=@ $root_dev /neu${F0}"
+  fi
+  echo
+  PS1='  Rettung \w # ' setsid -c bash --norc -i <> "$(konsole)" >&0 2>&1 || PS1='  Rettung \w # ' bash --norc -i
+}
+konsole() {
+  local t; t=$(sed 's/.* //' /sys/class/tty/console/active 2> /dev/null || echo tty0)
+  [[ $t != tty0 ]] || t=$(cat /sys/class/tty/tty0/active 2> /dev/null || echo tty1)
+  echo "/dev/$t"
+}
+
+: >> "$LOG"
+finde_efi || true
+still loadkeys "$KEYMAP" || still loadkeys de-latin1 || true
+bildschirm
+vergiss_auswahl
+while true; do
+  kopf
+  sag "Dein MikOS startet nicht oder nicht richtig? Hier bekommst du es wieder in Gang."
+  echo
+  printf '  %s  1%s  Snapshot zurückholen    %sdas System auf einen früheren Stand setzen%s\n' "$BLAU" "$F0" "$GRAU" "$F0"
+  printf '  %s  2%s  Start reparieren        %sBootmenü und Kernel neu bauen%s\n' "$BLAU" "$F0" "$GRAU" "$F0"
+  printf '  %s  3%s  Protokolle sichern      %sfür die Fehlersuche, auf einen USB-Stick%s\n' "$BLAU" "$F0" "$GRAU" "$F0"
+  printf '  %s  4%s  Eingabeaufforderung     %sfür alles andere%s\n\n' "$BLAU" "$F0" "$GRAU" "$F0"
+  printf '  %s  5%s  Neu starten\n  %s  6%s  Ausschalten\n\n' "$BLAU" "$F0" "$BLAU" "$F0"
+  sag "${GRAU}Von selbst wird hier nichts geändert; vor jedem Eingriff kommt eine Frage.${F0}"
+  printf '\n  Nummer und Eingabetaste: '
+  # Endet die Eingabe (Konsole weg), nicht im Kreis laufen
+  read -r auswahl || { sleep 5; continue; }
+  case "$auswahl" in
+    1) snapshot_zurueck ;;
+    2) start_reparieren ;;
+    3) protokolle ;;
+    4) eingabe ;;
+    5) kopf "Neustart …"; aufraeumen; reboot -f ;;
+    6) kopf "Der Rechner schaltet sich aus …"; aufraeumen; poweroff -f ;;
+  esac
+done

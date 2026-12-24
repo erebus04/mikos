@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# MikOS Rettung einrichten: die Startdatei auf die EFI-Partition kopieren und ins Bootmenü (Limine) eintragen.
+#
+#   rettung-einrichten             einrichten oder erneuern (ruft der pacman-Hook)
+#   rettung-einrichten entfernen   Eintrag und Dateien entfernen
+#
+# Scheitert etwas, bleibt das bisherige Bootmenü, wie es ist, und der Rückgabewert ist trotzdem 0: Ein Notfallsystem, das
+# nicht auf die Partition passt, darf kein Update aufhalten.
+set -euo pipefail
+export PATH=/usr/bin LC_ALL=C
+QUELLE=/usr/lib/mikos/rettung/rettung.efi
+NAME="MikOS Rettung"
+hinweis() { echo "MikOS Rettung: $*"; }
+(( EUID == 0 )) || { echo "Bitte als root starten." >&2; exit 1; }
+
+# die EFI-Partition, wie sie die Limine-Werkzeuge kennen
+esp=$(sed -nE 's/^ESP_PATH="?([^"]*)"?$/\1/p' /etc/default/limine 2> /dev/null | tail -n 1)
+esp=${esp:-/boot}
+[[ $esp == /* ]] || { hinweis "Unerwartete Angabe ESP_PATH in /etc/default/limine – nichts getan."; exit 0; }
+if [[ $(findmnt -no FSTYPE -M "$esp" 2> /dev/null) != vfat ]]; then
+  hinweis "$esp ist keine eingehängte EFI-Partition – nicht eingerichtet."; exit 0
+fi
+[[ -f $esp/limine.conf ]] || { hinweis "Kein Bootmenü von Limine unter $esp – nicht eingerichtet."; exit 0; }
+ziel="$esp/EFI/MikOS"
+
+if [[ ${1:-} == entfernen ]]; then
+  limine-entry-tool --remove-efi-path "$ziel/rettung.efi" --quiet || true
+  rm -f "$ziel/rettung.efi" "$ziel/rettung.conf"
+  rmdir "$ziel" 2> /dev/null || true
+  hinweis "aus dem Bootmenü entfernt."
+  exit 0
+fi
+
+[[ -s $QUELLE ]] || { hinweis "$QUELLE fehlt."; exit 0; }
+# Platz: die Datei selbst (sie entsteht neben der alten) und etwas Luft für den nächsten Kernel
+braucht=$(( $(stat -c %s "$QUELLE") / 1024 + 150 * 1024 ))
+frei=$(df -k --output=avail "$esp" | tail -n 1)
+if (( frei < braucht )); then
+  hinweis "Auf $esp ist zu wenig Platz ($((frei / 1024)) MB frei, nötig $((braucht / 1024)) MB) – nicht eingerichtet."; exit 0
+fi
+install -d -m 700 "$ziel"
+if ! cmp -s "$QUELLE" "$ziel/rettung.efi"; then
+  cp "$QUELLE" "$ziel/rettung.efi.neu"
+  sync -f "$ziel/rettung.efi.neu"
+  cmp -s "$QUELLE" "$ziel/rettung.efi.neu" || { rm -f "$ziel/rettung.efi.neu"; hinweis "Die Datei kam nicht richtig auf $esp an – nicht eingerichtet."; exit 0; }
+  mv -f "$ziel/rettung.efi.neu" "$ziel/rettung.efi"
+fi
+
+# Was die Rettung wissen muss, bevor sie die (vielleicht verschlüsselte) Platte öffnen kann: Tastatur und Kennungen.
+# Nichts davon ist geheim.
+wurzel=$(findmnt -no UUID -M / 2> /dev/null || true)
+quelle_dev=$(findmnt -no SOURCE -M / 2> /dev/null | sed 's/\[.*//' || true)
+luks=""
+if [[ $quelle_dev == /dev/mapper/* ]]; then
+  # der Behälter darunter
+  luks=$(lsblk -nsro UUID,FSTYPE "$quelle_dev" 2> /dev/null | awk '$2 == "crypto_LUKS" { print $1; exit }' || true)
+fi
+# im Installer (chroot, ohne laufendes udev) kennt lsblk die Kennung nicht immer – dann steht sie in der Kernel-Zeile
+[[ -n $luks ]] || luks=$(sed -nE 's/.*rd\.luks\.name=([0-9a-f-]{36})=.*/\1/p' /etc/kernel/cmdline 2> /dev/null | head -n 1 || true)
+[[ -n $wurzel ]] || wurzel=$(sed -nE 's/.*root=UUID=([0-9a-f-]{36}).*/\1/p' /etc/kernel/cmdline 2> /dev/null | head -n 1 || true)
+keymap=$(sed -nE 's/^KEYMAP="?([A-Za-z0-9_.-]+)"?$/\1/p' /etc/vconsole.conf 2> /dev/null | tail -n 1 || true)
+{
+  echo "# MikOS Rettung (rettung-einrichten) – Tastatur und Kennungen der Partitionen"
+  echo "KEYMAP=${keymap:-de-latin1}"
+  echo "WURZEL=$wurzel"
+  echo "LUKS=$luks"
+  echo "RECHNER=$(head -c 64 /etc/hostname 2> /dev/null | tr -cd 'A-Za-z0-9-' || true)"
+} > "$ziel/rettung.conf"
+
+# zuunterst im Bootmenü
+if limine-entry-tool --add-efi "$NAME" "$ziel/rettung.efi" --comment "Snapshot zurückholen, Start reparieren, Protokolle sichern" --priority 5 --overwrite --quiet \
+   && grep -qF "$NAME" "$esp/limine.conf"; then
+  hinweis "eingerichtet – Eintrag „$NAME“ im Bootmenü."
+else
+  hinweis "Der Eintrag im Bootmenü ließ sich nicht anlegen; die Datei liegt bereit: $ziel/rettung.efi"
+fi
+sync -f "$ziel"
+exit 0

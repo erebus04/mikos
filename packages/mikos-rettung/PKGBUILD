@@ -1,0 +1,74 @@
+# MikOS Rettung: ein kleines Notfallsystem auf der Startpartition, mit eigenem Eintrag im Bootmenü. Es holt einen Snapshot
+# zurück, repariert den Start und sichert die Protokolle – auch wenn das installierte System nicht mehr startet.
+#
+# Das Paket enthält eine einzige Startdatei (Unified Kernel Image): Kernel linux-lts, eine Initramfs mit allen Treibern für
+# Platten und Tastaturen und das Programm „mikos-rettung“ (Textmenü). Sie entsteht hier beim Bau, nicht auf dem
+# Rechner: So startet überall genau das, was die Start-Probe geprüft hat. Auf die Startpartition kopiert und ins Bootmenü
+# eingetragen wird sie von „rettung-einrichten“ (pacman-Hook).
+#
+# Eine neue Fassung entsteht nur, wenn sich hier etwas ändert – nicht mit jedem neuen Kernel. Der Kernel der Rettung muss
+# alt und bewährt sein, nicht neu; und niemand soll jede Woche 60 MB dafür laden.
+pkgname=mikos-rettung
+pkgver=1
+pkgrel=1
+pkgdesc="MikOS Rettung – Notfallsystem im Bootmenü: Snapshot zurückholen, Start reparieren, Protokolle sichern"
+arch=('x86_64')
+url="https://github.com/erebus04/mikos"
+# das Programm: GPL-3.0-or-later; in der Startdatei dazu Kernel, systemd-Stub, busybox und Werkzeuge von Arch Linux
+license=('GPL-3.0-or-later' 'GPL-2.0-only' 'GPL-2.0-or-later' 'LGPL-2.1-or-later')
+options=('!debug' '!strip')
+# findmnt, blkid, lsblk (util-linux) und die Limine-Werkzeuge für den Eintrag im Bootmenü
+depends=('bash' 'util-linux' 'limine-mkinitcpio-hook')
+makedepends=('git' 'gawk' 'linux-lts' 'mkinitcpio' 'mkinitcpio-busybox' 'systemd' 'systemd-ukify' 'btrfs-progs' 'cryptsetup' 'dosfstools'
+             'e2fsprogs' 'efibootmgr' 'kbd' 'terminus-font' 'zstd')
+_root="$startdir/../.."
+
+pkgver() {
+  # Gezählt wird jeder Pfad, aus dem das Paket Dateien nimmt – auch LICENSE. Das prüft
+  # .github/pruefung/paketversionen.py; die Zählung darf nie sinken (keinen Pfad herausnehmen).
+  printf '1.r%s' "$(git -C "$_root" rev-list --count HEAD -- packages/mikos-rettung LICENSE)"
+}
+
+build() {
+  local kver
+  kver=$(basename "$(dirname "$(grep -lx linux-lts /usr/lib/modules/*/pkgbase | head -n 1)")")
+  [[ -f /usr/lib/modules/$kver/vmlinuz ]] || { echo "mikos-rettung: Der Kernel linux-lts fehlt." >&2; return 1; }
+  # die Hooks von mkinitcpio und der eigene (mikosrettung), die Einstellungen aus diesem Ordner – nichts vom Bau-Rechner
+  rm -rf "$srcdir/initcpio"
+  install -Dm644 "$startdir/initcpio-install" "$srcdir/initcpio/install/mikosrettung"
+  install -Dm644 "$startdir/initcpio-hook" "$srcdir/initcpio/hooks/mikosrettung"
+  install -Dm755 "$startdir/mikos-rettung" "$srcdir/initcpio/mikos-rettung"
+  export MIKOS_RETTUNG_PROGRAMM="$srcdir/initcpio/mikos-rettung" MIKOS_RETTUNG_FASSUNG="$pkgver"
+  mkinitcpio -c "$startdir/mkinitcpio.conf" -D "$srcdir/initcpio" -D /usr/lib/initcpio -k "$kver" -g "$srcdir/initramfs.img" 2>&1 | grep -v 'Possibly missing firmware' | tail -n 30
+  [[ -s $srcdir/initramfs.img ]] || { echo "mikos-rettung: Die Initramfs ist nicht entstanden." >&2; return 1; }
+  printf 'NAME="MikOS Rettung"\nID=mikos-rettung\nPRETTY_NAME="MikOS Rettung %s"\nVERSION_ID="%s"\n' "$pkgver" "$pkgver" > "$srcdir/os-release"
+  ukify build --linux="/usr/lib/modules/$kver/vmlinuz" --initrd="$srcdir/initramfs.img" --uname="$kver" --os-release="@$srcdir/os-release" \
+    --cmdline='quiet loglevel=3 systemd.show_status=0' --output="$srcdir/rettung.efi"
+  echo "$kver" > "$srcdir/kernel"
+}
+
+check() {
+  local liste want groesse
+  liste=$(lsinitcpio "$srcdir/initramfs.img")
+  for want in usr/bin/mikos-rettung usr/lib/rettung/bash usr/lib/rettung/btrfs usr/lib/rettung/cryptsetup usr/lib/rettung/loadkeys usr/lib/rettung/awk \
+              usr/lib/libgcc_s.so.1 hooks/mikosrettung usr/share/kbd/keymaps/i386/qwertz/de-latin1.map.gz; do
+    grep -qxF "$want" <<< "$liste" || { echo "mikos-rettung: In der Initramfs fehlt $want." >&2; return 1; }
+  done
+  for want in btrfs dm-crypt nvme vfat exfat ntfs3 usb-storage usbhid xhci-pci vmd; do
+    grep -qE "/$want\.ko(\.[a-z]+)?$" <<< "$liste" || grep -qE "/$want\.ko$" "/usr/lib/modules/$(< "$srcdir/kernel")/modules.builtin" \
+      || { echo "mikos-rettung: Der Treiber $want fehlt." >&2; return 1; }
+  done
+  groesse=$(( $(stat -c %s "$srcdir/rettung.efi") / 1000000 ))
+  echo "MikOS Rettung: $groesse MB, Kernel $(< "$srcdir/kernel")"
+  # Die Startpartition hat 2 GB und trägt auch die Kernel der Snapshots
+  (( groesse <= 130 )) || { echo "mikos-rettung: zu groß ($groesse MB)." >&2; return 1; }
+}
+
+package() {
+  install -Dm644 "$srcdir/rettung.efi" "$pkgdir/usr/lib/mikos/rettung/rettung.efi"
+  install -Dm644 "$srcdir/kernel" "$pkgdir/usr/lib/mikos/rettung/kernel"
+  install -Dm755 "$startdir/rettung-einrichten" "$pkgdir/usr/lib/mikos/rettung-einrichten"
+  install -Dm644 "$startdir/95-mikos-rettung.hook" -t "$pkgdir/usr/share/libalpm/hooks/"
+  install -Dm644 "$startdir/40-mikos-rettung-entfernen.hook" -t "$pkgdir/usr/share/libalpm/hooks/"
+  install -Dm644 "$_root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

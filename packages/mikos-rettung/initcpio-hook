@@ -1,0 +1,19 @@
+#!/usr/bin/ash
+# MikOS Rettung: nach den Treibern übernimmt das Textmenü – ein System wird hier nie gestartet.
+
+run_hook() {
+    export LANG=C.UTF-8 TERM=linux HOME=/root PATH=/usr/lib/rettung:/usr/bin
+    mkdir -p /root /run /tmp
+    # Endet das Menü unerwartet, kommt es wieder; nach drei Abstürzen bleibt eine Eingabeaufforderung.
+    n=0
+    while [ "$n" -lt 3 ]; do
+        /usr/bin/mikos-rettung < /dev/console > /dev/console 2>&1
+        n=$((n + 1))
+        echo "Das Rettungsmenue ist beendet ($n)." > /dev/console
+        sleep 2
+    done
+    echo "Eingabeaufforderung – neu starten mit: reboot -f" > /dev/console
+    while true; do
+        setsid cttyhack /usr/lib/rettung/bash < /dev/console > /dev/console 2>&1 || sleep 5
+    done
+}

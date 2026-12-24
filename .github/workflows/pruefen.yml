@@ -235,3 +235,34 @@ jobs:
         shell: bash
         run: |
           for f in bilder/*.jpg; do n=$(basename "$f" .jpg); echo "-----BEGIN $n-----"; base64 -w 0 "$f"; echo; echo "-----END $n-----"; done
+
+  # Die Rettung (packages/mikos-rettung, seit dem 24.12.2026): das Paket bauen und in QEMU durchspielen, offen und
+  # verschlüsselt. Nur, wenn sich daran etwas geändert hat; den ganzen Weg prüft „Installation prüfen“ in mikos-repo.
+  rettung:
+    name: Rettung (Paket, Start in QEMU)
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: archlinux:base-devel
+      options: --privileged
+    steps:
+      - name: Quelltext, und ob es etwas zu prüfen gibt
+        id: stand
+        shell: bash
+        run: |
+          pacman -Syu --noconfirm --needed git > /dev/null
+          git clone -q "https://github.com/${GITHUB_REPOSITORY}" /mikos
+          git -C /mikos fetch -q origin "${GITHUB_REF}"
+          git -C /mikos -c advice.detachedHead=false checkout -q "${GITHUB_SHA}"
+          cd /mikos
+          basis=$(git merge-base origin/main HEAD || true)
+          if [[ -n $basis ]] && git diff --quiet "$basis" HEAD -- packages/mikos-rettung .github/pruefung/rettung.sh; then
+            echo "bauen=nein" >> "$GITHUB_OUTPUT"; echo "=> nichts an der Rettung geändert"
+          else
+            echo "bauen=ja" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Bauen und durchspielen
+        if: steps.stand.outputs.bauen == 'ja'
+        shell: bash
+        run: bash /mikos/.github/pruefung/rettung.sh
