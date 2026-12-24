@@ -63,7 +63,7 @@ const HINTS: &[(&str, &str, &str, f64)] = &[
     ("archlinux", "archwave", "schwarz, Neon-Gitter", 0.0),
 ];
 
-fn is_image(path: &Path) -> bool {
+pub(crate) fn is_image(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str())
         .is_some_and(|e| IMAGE_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
 }

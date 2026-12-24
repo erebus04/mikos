@@ -22,12 +22,12 @@ pub const PREFIX: &str = "own:";
 /// Fassung der Beschreibungsdatei
 const FORMAT: u32 = 1;
 /// Die Beschreibungsdatei im Ordner eines eigenen Layouts
-const META: &str = "layout.json";
+pub(crate) const META: &str = "layout.json";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Meta {
+pub(crate) struct Meta {
     format: u32,
-    name: String,
+    pub name: String,
     #[serde(default)]
     created: u64,
 }
@@ -59,7 +59,7 @@ fn entry_dir(env: &Env, slug: &str) -> Option<PathBuf> {
     store::valid_slug(slug).then(|| dir(env).join(slug)).filter(|d| d.join(META).is_file())
 }
 
-fn read_meta(path: &Path) -> Option<Meta> {
+pub(crate) fn read_meta(path: &Path) -> Option<Meta> {
     store::read_json::<Meta>(&path.join(META)).filter(|m| m.format == FORMAT && store::clean_name(&m.name, "").is_ok())
 }
 

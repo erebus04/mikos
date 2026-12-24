@@ -20,6 +20,8 @@ Kernel installieren oder entfernen | system/kernel | Kernel | lts liquorix linux
 Windows-Programme | software/appimages | | exe msi deb rpm windows ersatz alternative setup
 *App aus einer Datei installieren | software/appimages | | flatpak flatpakref appimage lokal datei bundle download herunterladen paket öffnen
 Standard-Kernel | system/kernel | Start | bootmenü limine startet
+*Umzug auf einen anderen Rechner | system/umzug | Diesen Rechner sichern | neuinstallation mitnehmen übertragen umziehen exportieren sichern apps drucker aussehen
+Umzugsdatei öffnen | system/umzug | Aus einer Umzugsdatei zurückholen | wiederherstellen importieren neuinstallation
 *Snapshots | system/snapshots | Snapshots | snapper wiederherstellungspunkt stand löschen
 *Wartezeit im Bootmenü | system/kernel | Start | limine timeout sekunden boot starten hochfahren
 Snapshots im Bootmenü | system/kernel | Start | limine anzahl boot

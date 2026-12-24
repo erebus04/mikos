@@ -145,6 +145,7 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] Mauszeiger auf dem Icon nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Updates
 - [ ] Rechtsklick: „Jetzt nachsehen“ und „Bis zur nächsten Anmeldung ausblenden“ funktionieren; das Menü zu schließen blendet das Icon nicht aus
 - [ ] nach dem Einspielen der Updates verliert das Icon innerhalb weniger Minuten von selbst seinen Punkt
+- [ ] (ab 0.50) System › Umzug: „Sichern …“ schreibt eine Datei; auf einem frisch installierten MikOS geöffnet, zeigt sie, was fehlt; nach „Zurückholen“ sind die Apps da, Leisten, Farben und Hintergrundbild wie vorher und der Drucker eingerichtet
 - [ ] (ab 0.49) System › Geräte: jede Zeile im Geräte-Check stimmt; „Testton“ klingt erst links, dann rechts; „Pegel testen“ schlägt beim Sprechen aus; „Bild zeigen“ zeigt die Kamera, und nach dem Schließen geht ihre Lampe aus
 - [ ] (ab 0.49) System › Geräte › USB-Geräte: nach einem Standby neu einlesen; hat sich ein Gerät abgemeldet, steht es oben mit Verlauf; „Neu verbinden“ beim Empfänger der Maus (Tastatur des Notebooks bereithalten) bringt sie zurück
 - [ ] (ab 0.49) eine heruntergeladene .exe-Datei doppelklicken: MikOS Cockpit nennt die App, die man unter MikOS nimmt; „Ansehen“ öffnet sie unter Entdecken

@@ -80,6 +80,9 @@ xdotool windowactivate "$W" 2> /dev/null; xdotool key --window "$W" Escape; slee
 # ein Windows-Programm (seit 0.49): was man stattdessen nimmt
 printf 'MZ' > "/tmp/downloads/Photoshop_Set-Up.exe"
 app /tmp/downloads/Photoshop_Set-Up.exe > /dev/null 2>&1; sleep 4; foto dunkel-windows-programm
+# eine Umzugsdatei von einem anderen Rechner (seit 0.50)
+bash "$HIER/apps/mikos-cockpit/testdata/umzug-beispiel.sh" /tmp/downloads/MikOS-Umzug-werkstatt.tar.gz; chmod 644 /tmp/downloads/MikOS-Umzug-werkstatt.tar.gz
+app /tmp/downloads/MikOS-Umzug-werkstatt.tar.gz > /dev/null 2>&1; sleep 7; foto dunkel-umzug-datei
 # die Suche (Strg+K)
 seite start; xdotool windowactivate "$W" 2> /dev/null; xdotool key --window "$W" ctrl+k; sleep 1; xdotool type --window "$W" "warte"; sleep 1; foto dunkel-suche
 xdotool key --window "$W" Escape
@@ -87,6 +90,7 @@ for b in 612 720 864 1008; do groesse "$b" 700; seite system/hardware; foto "bre
 groesse 640 760
 app /tmp/downloads/Probe-Anwendung-1.0.flatpak > /dev/null 2>&1; sleep 4; foto schmal-flatpak-datei
 xdotool key --window "$W" Escape; sleep 1
+app /tmp/downloads/MikOS-Umzug-werkstatt.tar.gz > /dev/null 2>&1; sleep 7; foto schmal-umzug-datei
 reihe schmal start fundstuecke software/discover software/appimages system/updates system/zustand aussehen/theme aussehen/vela info
 groesse 3600 1300
 reihe breit start fundstuecke software/discover software/appimages system/zustand system/hardware aussehen/theme
@@ -95,6 +99,7 @@ sort /tmp/gui.txt | uniq -c | sort -rn | head -n 20
 farben Light; starten; groesse 1280 860
 app /tmp/downloads/Probe-Anwendung-1.0.flatpak > /dev/null 2>&1; sleep 4; foto hell-flatpak-datei
 xdotool key --window "$W" Escape; sleep 1
+app /tmp/downloads/MikOS-Umzug-werkstatt.tar.gz > /dev/null 2>&1; sleep 7; foto hell-umzug-datei
 reihe hell start fundstuecke system/updates system/hardware software/discover software/appimages aussehen/theme info
 beenden
 # das Live-System mit der Seite „Installieren“

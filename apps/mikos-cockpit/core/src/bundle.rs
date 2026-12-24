@@ -47,7 +47,7 @@ pub fn is_bundle(path: &Path) -> bool {
 
 /// Die Orte im Archiv und wohin sie beim Import kommen. `per_file`: Einzelne Dateien sind die
 /// Einheit (bis 0.32 bei Kvantum; derzeit nirgends), sonst die Einträge der ersten Ebene.
-fn places(env: &Env) -> Vec<(&'static str, PathBuf, bool)> {
+pub(crate) fn places(env: &Env) -> Vec<(&'static str, PathBuf, bool)> {
     let data = &env.data_home;
     vec![
         ("share/color-schemes", data.join("color-schemes"), false),
@@ -125,7 +125,7 @@ fn lexical(path: &Path) -> PathBuf {
 /// die hinauszeigen oder absolut sind, werden durch ihren Inhalt ersetzt – aber nur, wenn ihr Ziel
 /// in `allowed` liegt (dem Ordner, in dem der Bestandteil liegt, etwa `/usr/share/icons`). So
 /// gerät über eine Verknüpfung nichts anderes aus dem Benutzerordner ins Archiv.
-fn copy_part(from: &Path, to: &Path, root: &Path, allowed: &Path, depth: usize, seen: &mut HashSet<PathBuf>,
+pub(crate) fn copy_part(from: &Path, to: &Path, root: &Path, allowed: &Path, depth: usize, seen: &mut HashSet<PathBuf>,
              stats: &mut (u64, usize)) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", from.display());
     if depth > MAX_DEPTH || stats.0 > MAX_BYTES || stats.1 > MAX_ENTRIES {
@@ -164,7 +164,7 @@ fn copy_part(from: &Path, to: &Path, root: &Path, allowed: &Path, depth: usize, 
     Ok(())
 }
 
-fn size_text(bytes: u64) -> String {
+pub(crate) fn size_text(bytes: u64) -> String {
     match bytes {
         b if b >= 1_000_000 => format!("{:.1} MB", b as f64 / 1_000_000.0).replace('.', ","),
         b => format!("{} KB", b.div_ceil(1000)),
@@ -221,8 +221,19 @@ pub fn export(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, i
     result
 }
 
+/// Was ein Archiv außer den Bestandteilen eines Themes noch enthalten darf (Umzugsdatei, `moving.rs`).
+#[derive(Clone, Copy)]
+pub(crate) struct Extra {
+    /// Namen ganz oben: Dateien oder Ordner samt Inhalt
+    pub names: &'static [&'static str],
+    /// wozu das Archiv gehört („einem Theme“)
+    pub what: &'static str,
+}
+
+const THEME_ONLY: Extra = Extra { names: &[], what: "einem Theme" };
+
 /// Ist ein Name im Archiv erlaubt? (`./` vorne ist schon entfernt.)
-fn allowed_name(name: &str, env: &Env) -> bool {
+fn allowed_name(name: &str, env: &Env, extra: Extra) -> bool {
     let path = Path::new(name);
     if name.is_empty() || name == "." || path.is_absolute() || path.components().any(|c| !matches!(c, Component::Normal(_))) {
         return name.is_empty() || name == ".";
@@ -231,6 +242,9 @@ fn allowed_name(name: &str, env: &Env) -> bool {
         return true;
     }
     let trimmed = name.trim_end_matches('/');
+    if extra.names.contains(&trimmed.split('/').next().unwrap_or("")) {
+        return true;
+    }
     places(env).iter().any(|(prefix, _, _)| {
         trimmed == *prefix || trimmed.starts_with(&format!("{prefix}/")) || prefix.starts_with(&format!("{trimmed}/"))
     })
@@ -250,7 +264,7 @@ fn link_ok(rel: &str, target: &Path, env: &Env) -> bool {
 
 /// Prüft das Verzeichnis eines Archivs (`tar -tvzf`, Schreibweise von GNU tar). Gibt die Zahl der
 /// Einträge und die Größe entpackt zurück.
-fn check_listing(text: &str, env: &Env) -> Result<(usize, u64), String> {
+pub(crate) fn check_listing(text: &str, env: &Env, extra: Extra) -> Result<(usize, u64), String> {
     let (mut entries, mut bytes) = (0usize, 0u64);
     for line in text.lines().filter(|l| !l.trim().is_empty()) {
         // Felder: Rechte, Besitzer, Größe, Datum, Uhrzeit, dann der Name (darf Leerzeichen enthalten)
@@ -275,11 +289,11 @@ fn check_listing(text: &str, env: &Env) -> Result<(usize, u64), String> {
                 None => return Err("Das Archiv lässt sich nicht lesen.".to_string()),
             },
             '-' | 'd' => (raw, None),
-            _ => return Err("Das Archiv enthält Einträge, die kein Theme braucht (Gerätedateien oder feste Verknüpfungen).".to_string()),
+            _ => return Err("Das Archiv enthält Gerätedateien oder feste Verknüpfungen, die dort nichts zu suchen haben.".to_string()),
         };
         let name = name.strip_prefix("./").unwrap_or(name);
-        if !allowed_name(name, env) {
-            return Err(format!("Das Archiv enthält „{name}“ – das gehört nicht zu einem Theme von MikOS Cockpit."));
+        if !allowed_name(name, env, extra) {
+            return Err(format!("Das Archiv enthält „{name}“ – das gehört nicht zu {} von MikOS Cockpit.", extra.what));
         }
         if let Some(target) = link {
             if !link_ok(name, Path::new(target), env) {
@@ -297,12 +311,12 @@ fn check_listing(text: &str, env: &Env) -> Result<(usize, u64), String> {
 
 /// Prüft den entpackten Inhalt: nur erlaubte Orte, nur Dateien, Ordner und Verknüpfungen, die in
 /// ihrem Bestandteil bleiben.
-fn check_tree(root: &Path, dir: &Path, env: &Env) -> Result<(), String> {
+pub(crate) fn check_tree(root: &Path, dir: &Path, env: &Env, extra: Extra) -> Result<(), String> {
     for entry in std::fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
         let path = entry.path();
         let rel = path.strip_prefix(root).map_err(|e| e.to_string())?.to_string_lossy().into_owned();
-        if !allowed_name(&rel, env) {
-            return Err(format!("Das Archiv enthält „{rel}“ – das gehört nicht zu einem Theme von MikOS Cockpit."));
+        if !allowed_name(&rel, env, extra) {
+            return Err(format!("Das Archiv enthält „{rel}“ – das gehört nicht zu {} von MikOS Cockpit.", extra.what));
         }
         let kind = entry.file_type().map_err(|e| e.to_string())?;
         if kind.is_symlink() {
@@ -311,7 +325,7 @@ fn check_tree(root: &Path, dir: &Path, env: &Env) -> Result<(), String> {
                 return Err(format!("Das Archiv enthält eine Verknüpfung, die aus ihrem Bestandteil hinauszeigt („{rel}“)."));
             }
         } else if kind.is_dir() {
-            check_tree(root, &path, env)?;
+            check_tree(root, &path, env, extra)?;
         } else if !kind.is_file() {
             return Err(format!("Das Archiv enthält „{rel}“, das keine gewöhnliche Datei ist."));
         }
@@ -321,7 +335,7 @@ fn check_tree(root: &Path, dir: &Path, env: &Env) -> Result<(), String> {
 
 /// Rechte im entpackten Inhalt vereinheitlichen: Ordner `rwxr-xr-x`, Dateien `rw-r--r--` (ein Theme
 /// braucht keine ausführbaren Dateien und keine Schreibrechte für andere). Verknüpfungen bleiben.
-fn normalize_permissions(dir: &Path) -> Result<(), String> {
+pub(crate) fn normalize_permissions(dir: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
     for entry in std::fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
         let kind = entry.file_type().map_err(|e| e.to_string())?;
@@ -338,10 +352,48 @@ fn normalize_permissions(dir: &Path) -> Result<(), String> {
 }
 
 /// `tar` mit Zeitgrenze (Archive, die sich beim Entpacken aufblähen, sollen nicht ewig laufen).
-fn tar(runner: &mut dyn Runner, args: &[&str]) -> Result<crate::run::Output, String> {
+pub(crate) fn tar(runner: &mut dyn Runner, args: &[&str]) -> Result<crate::run::Output, String> {
     let mut call = vec![TAR_SECONDS.to_string(), "tar".to_string()];
     call.extend(args.iter().map(|a| (*a).to_string()));
     runner.run("timeout", &call)
+}
+
+/// Richtet die Bestandteile aus einem entpackten Archiv ein. Gibt zurück, was eingerichtet wurde und was es schon gab.
+pub(crate) fn place(staging: &Path, env: &Env) -> Result<(Vec<String>, Vec<String>), String> {
+    let (mut added, mut kept) = (Vec::new(), Vec::new());
+    for (prefix, dest_root, per_file) in places(env) {
+        let base = staging.join(prefix);
+        if !base.is_dir() {
+            continue;
+        }
+        let mut units: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for item in std::fs::read_dir(&base).map_err(|e| e.to_string())?.flatten() {
+            if per_file && item.path().is_dir() {
+                for f in std::fs::read_dir(item.path()).map_err(|e| e.to_string())?.flatten() {
+                    units.push((f.path(), dest_root.join(item.file_name()).join(f.file_name())));
+                }
+            } else {
+                units.push((item.path(), dest_root.join(item.file_name())));
+            }
+        }
+        units.sort();
+        for (from, to) in units {
+            let shown = to.strip_prefix(&env.home).map(|p| format!("~/{}", p.display())).unwrap_or_else(|_| to.display().to_string());
+            if std::fs::symlink_metadata(&to).is_ok() {
+                kept.push(shown);
+                continue;
+            }
+            if let Some(dir) = to.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            }
+            std::fs::rename(&from, &to).or_else(|_| {
+                let mut seen = HashSet::new();
+                copy_part(&from, &to, &from, &from, 0, &mut seen, &mut (0, 0))
+            })?;
+            added.push(shown);
+        }
+    }
+    Ok((added, kept))
 }
 
 /// Importiert ein Archiv samt Dateien. Gibt Kennung und Namen des Themes und eine Zusammenfassung zurück.
@@ -356,7 +408,7 @@ pub fn import(runner: &mut dyn Runner, env: &Env, source: &Path, now: u64) -> Re
         Ok(out) if out.code != 0 => return Err("Das ist kein Archiv eines Themes (tar kann es nicht lesen).".to_string()),
         Ok(out) => out.text,
     };
-    check_listing(&listing, env)?;
+    check_listing(&listing, env, THEME_ONLY)?;
     let staging = env.app_data().join(format!(".import-{}-{now}", std::process::id()));
     let _ = std::fs::remove_dir_all(&staging);
     let result = (|| {
@@ -365,7 +417,7 @@ pub fn import(runner: &mut dyn Runner, env: &Env, source: &Path, now: u64) -> Re
             Ok(out) if out.code == 0 => {}
             _ => return Err("Das Archiv ließ sich nicht entpacken.".to_string()),
         }
-        check_tree(&staging, &staging, env)?;
+        check_tree(&staging, &staging, env, THEME_ONLY)?;
         normalize_permissions(&staging)?;
         if !staging.join(THEME_JSON).is_file() {
             return Err("Im Archiv fehlt die Theme-Datei (theme.json).".to_string());
@@ -374,39 +426,7 @@ pub fn import(runner: &mut dyn Runner, env: &Env, source: &Path, now: u64) -> Re
         let file: theme::ThemeFile = serde_json::from_str(&std::fs::read_to_string(staging.join(THEME_JSON)).map_err(|e| e.to_string())?)
             .map_err(|_| "Die Theme-Datei im Archiv ist unbrauchbar.".to_string())?;
         theme::validate(file)?;
-        let (mut added, mut kept) = (Vec::new(), Vec::new());
-        for (prefix, dest_root, per_file) in places(env) {
-            let base = staging.join(prefix);
-            if !base.is_dir() {
-                continue;
-            }
-            let mut units: Vec<(PathBuf, PathBuf)> = Vec::new();
-            for item in std::fs::read_dir(&base).map_err(|e| e.to_string())?.flatten() {
-                if per_file && item.path().is_dir() {
-                    for f in std::fs::read_dir(item.path()).map_err(|e| e.to_string())?.flatten() {
-                        units.push((f.path(), dest_root.join(item.file_name()).join(f.file_name())));
-                    }
-                } else {
-                    units.push((item.path(), dest_root.join(item.file_name())));
-                }
-            }
-            units.sort();
-            for (from, to) in units {
-                let shown = to.strip_prefix(&env.home).map(|p| format!("~/{}", p.display())).unwrap_or_else(|_| to.display().to_string());
-                if std::fs::symlink_metadata(&to).is_ok() {
-                    kept.push(shown);
-                    continue;
-                }
-                if let Some(dir) = to.parent() {
-                    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-                }
-                std::fs::rename(&from, &to).or_else(|_| {
-                    let mut seen = HashSet::new();
-                    copy_part(&from, &to, &from, &from, 0, &mut seen, &mut (0, 0))
-                })?;
-                added.push(shown);
-            }
-        }
+        let (added, kept) = place(&staging, env)?;
         let (id, name) = theme::import(env, &staging.join(THEME_JSON), now)?;
         let mut text = format!("„{name}“ ist importiert und steht unter den eigenen Themes.");
         if !added.is_empty() {
@@ -553,20 +573,20 @@ mod tests {
     fn namen_im_archiv() {
         let env = Env::with_dirs(PathBuf::from("/h/.config"), Vec::new(), PathBuf::from("/d"), PathBuf::from("/o"));
         for ok in ["theme.json", "share", "share/plasma", "share/icons/X/a.svg", "share/aurorae/themes/A/x"] {
-            assert!(allowed_name(ok, &env), "{ok}");
+            assert!(allowed_name(ok, &env, THEME_ONLY), "{ok}");
         }
         for bad in ["/etc/passwd", "share/../x", "share/applications/x.desktop", "config/autostart/x", "config/Kvantum/D/X.svg", "other.json", "share/iconsX/y"] {
-            assert!(!allowed_name(bad, &env), "{bad}");
+            assert!(!allowed_name(bad, &env, THEME_ONLY), "{bad}");
         }
         let listing = "drwxr-xr-x a/b 0 2026-12-10 10:00 ./\n-rw-r--r-- a/b 12 2026-12-10 10:00 ./theme.json\n\
                        lrwxrwxrwx a/b 0 2026-12-10 10:00 ./share/icons/X/l -> a b\n-rw-r--r-- a/b 5 2026-12-10 10:00 ./share/icons/X/mit leer.svg\n";
-        assert_eq!(check_listing(listing, &env), Ok((4, 17)));
-        assert!(check_listing("hrw-r--r-- a/b 0 2026-12-10 10:00 ./theme.json link to x\n", &env).is_err());
-        assert!(check_listing("crw-r--r-- a/b 0 2026-12-10 10:00 ./share/icons/x\n", &env).is_err());
-        assert!(check_listing("lrwxrwxrwx a/b 0 2026-12-10 10:00 ./share/icons/X/a -> ../../Y/b\n", &env).unwrap_err().contains("hinauszeigt"));
-        assert!(check_listing("lrwxrwxrwx a/b 0 2026-12-10 10:00 ./share/icons/X/a -> /etc/passwd\n", &env).is_err());
-        assert!(check_listing("lrwxrwxrwx a/b 0 2026-12-10 10:00 ./share/icons/X -> Y\n", &env).is_err(), "der Bestandteil selbst keine Verknüpfung");
-        assert!(check_listing("lrwxrwxrwx a/b 0 2026-12-10 10:00 ./share/icons/X/apps@2x -> apps\n", &env).is_ok());
-        assert!(check_listing("-rw-r--r-- a/b 2000000000 2026-12-10 10:00 ./theme.json\n", &env).unwrap_err().contains("zu groß"));
+        assert_eq!(check_listing(listing, &env, THEME_ONLY), Ok((4, 17)));
+        assert!(check_listing("hrw-r--r-- a/b 0 2026-12-10 10:00 ./theme.json link to x\n", &env, THEME_ONLY).is_err());
+        assert!(check_listing("crw-r--r-- a/b 0 2026-12-10 10:00 ./share/icons/x\n", &env, THEME_ONLY).is_err());
+        assert!(check_listing("lrwxrwxrwx a/b 0 2026-12-10 10:00 ./share/icons/X/a -> ../../Y/b\n", &env, THEME_ONLY).unwrap_err().contains("hinauszeigt"));
+        assert!(check_listing("lrwxrwxrwx a/b 0 2026-12-10 10:00 ./share/icons/X/a -> /etc/passwd\n", &env, THEME_ONLY).is_err());
+        assert!(check_listing("lrwxrwxrwx a/b 0 2026-12-10 10:00 ./share/icons/X -> Y\n", &env, THEME_ONLY).is_err(), "der Bestandteil selbst keine Verknüpfung");
+        assert!(check_listing("lrwxrwxrwx a/b 0 2026-12-10 10:00 ./share/icons/X/apps@2x -> apps\n", &env, THEME_ONLY).is_ok());
+        assert!(check_listing("-rw-r--r-- a/b 2000000000 2026-12-10 10:00 ./theme.json\n", &env, THEME_ONLY).unwrap_err().contains("zu groß"));
     }
 }

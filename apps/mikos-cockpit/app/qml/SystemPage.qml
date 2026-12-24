@@ -109,7 +109,7 @@ Kirigami.ScrollablePage {
     readonly property var pending: JSON.parse(backend.updatesJson.length > 0 ? backend.updatesJson : "[]")
 
     // Welcher Teil zu sehen ist – die Unterreiter des Hauptfensters setzen ihn:
-    // "kernel", "hardware", "updates", "sources", "snapshots" oder "cleanup"
+    // "zustand", "kernel", "hardware", "updates", "sources", "snapshots", "cleanup" oder "umzug"
     // breit genug für zwei Abschnitte nebeneinander
     readonly property bool wide: width >= Kirigami.Units.gridUnit * 110
     property string part: "kernel"
@@ -131,6 +131,12 @@ Kirigami.ScrollablePage {
     // Geräte-Check (seit 0.49): eine eigene Abfrage, die erst läuft, wenn der Reiter Geräte aufgeht
     readonly property DeviceCheck devices: DeviceCheck {}
     onPartChanged: loadDevices()
+    // MikOS-Umzug (seit 0.50); nach dem Zurückholen kann anderes installiert sein
+    readonly property Mover mover: movePart.mover
+    signal softwareChanged()
+    function selfTestMove() {
+        return movePart.selfTestText()
+    }
     function loadDevices() {
         if (part === "hardware") {
             devices.load()
@@ -595,6 +601,14 @@ Kirigami.ScrollablePage {
             // --- Aufräumen ----------------------------------------------------------------------
             SystemCleanup {
                 page: grid.owner
+            }
+
+            // --- Umzug (seit 0.50) --------------------------------------------------------------
+            SystemMove {
+                id: movePart
+
+                page: grid.owner
+                onRestored: page.softwareChanged()
             }
         }
     }

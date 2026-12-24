@@ -33,7 +33,7 @@ const PREVIOUS_NAME: &str = "Stand vor dem letzten Profilwechsel";
 /// Fassung der Beschreibungsdatei
 pub const FORMAT: u32 = 1;
 /// Die Beschreibungsdatei im Ordner eines Profils
-const META: &str = "profil.json";
+pub(crate) const META: &str = "profil.json";
 /// Längste zulässige Werte für den Sperrbildschirm und den Merkzettel des Layouts
 const MAX_VALUE_CHARS: usize = 2000;
 
@@ -142,7 +142,7 @@ fn load(env: &Env, slug: &str) -> Option<(PathBuf, ProfileFile)> {
 }
 
 /// Hält den jetzigen Stand in einem Ordner fest (ein vorhandener wird ersetzt).
-fn capture(env: &Env, target: &Path, name: &str, now: u64) -> Result<(), String> {
+pub(crate) fn capture(env: &Env, target: &Path, name: &str, now: u64) -> Result<(), String> {
     let file = validate(ProfileFile {
         format: FORMAT,
         name: name.to_string(),

@@ -103,6 +103,10 @@
   # Geräte-Check (seit 0.49): das Notebook am Dock aus testdata/system-beispiel.sh, der Empfänger mit seinen zwei Abmeldungen
   grep -qxF 'Selbsttest Geräte: WLAN gut, Netzwerkkabel gut, Bluetooth gut, Lautsprecher gut, Mikrofon hinweis, Kamera gut, Bildschirme gut; USB: Logitech-Empfänger (Bolt) hinweis (2/2, Verlauf 6), HP DeskJet 2700 series gut (0/0, Verlauf 0), Logitech-Empfänger (Unifying) gut (0/0, Verlauf 0), Realtek USB 10/100/1000 LAN gut (0/0, Verlauf 0), Samsung Electronics ML-2160 Series gut (0/0, Verlauf 0); Logitech-Empfänger (Bolt) neu verbinden? / Stromsparen für Logitech-Empfänger (Bolt) ausschalten?' "$out" \
     || { grep 'Selbsttest Geräte' "$out"; echo "mikos-cockpit: Der Geräte-Check im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
+  # Umzug (seit 0.50): eine Datei vom Rechner „werkstatt“, verglichen mit den Beispieldaten; vorgeschlagen sind die fehlenden
+  # Apps, der Drucker im Netz und das Aussehen, nicht die einzelnen Pakete
+  grep -qxF 'Selbsttest Umzug: werkstatt; Apps: GIMP da, VLC media player fehlt, Kdenlive fehlt, Altes Werkzeug unbekannt; Pakete: htop da, nodejs fehlt; Drucker: Brother_Buero gefunden, HP_DeskJet_2700 da, Werkstatt weg, Plotter treiber; Aussehen: dein Desktop: Leisten, Farben, Icons, Hintergrund und Sperrbildschirm, 2 eigene Profile, 1 eigenes Hintergrundbild; Plan: Von „werkstatt“ zurückholen? Snapshot anlegen / 2 Apps und Pakete installieren: VLC media player, Kdenlive / Drucker einrichten: Brother_Buero (Brother MFC-L8690CDW series) / Aussehen übernehmen: dein Desktop: Leisten, Farben, Icons, Hintergrund und Sperrbildschirm, 2 eigene Profile, 1 eigenes Hintergrundbild' "$out" \
+    || { grep 'Selbsttest Umzug' "$out"; echo "mikos-cockpit: Der Umzug im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
   # (66 seit 0.40: dazu kam der Abruf der Update-Ampel; 67 seit 0.44: Die Platten liest die Seite über sudo)
   # Seit 0.46 fragen die Fundstücke nach (Stand der Releases, „Aufnehmen“ bei GitHub) – geprüft in 50-selbsttest.sh, hier nicht gezählt.
   local gezaehlt

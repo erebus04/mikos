@@ -79,11 +79,12 @@ pub fn valid_page(page: &str) -> bool {
     page.len() <= 40 && page.split('/').count() <= 2 && page.split('/').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_lowercase()))
 }
 
-/// Eine Seite oder eine Datei (Flatpak, seit 0.49 auch .exe, .msi, .deb und .rpm) mit vollem Pfad. Ob es sie gibt und was darin steckt, prüft erst das Ansehen.
+/// Eine Seite oder eine Datei (Flatpak, seit 0.49 auch .exe, .msi, .deb und .rpm, seit 0.50 eine Umzugsdatei) mit vollem Pfad. Ob es sie gibt und was darin steckt, prüft erst das Ansehen.
 pub fn valid_request(text: &str) -> bool {
     match text.strip_prefix("datei:") {
         Some(path) => path.len() <= 4096 && path.starts_with('/') && !path.chars().any(char::is_control)
-            && (mikos_cockpit_core::flatpak_file::is_flatpak_file(std::path::Path::new(path)) || mikos_cockpit_core::foreign::is_foreign_file(std::path::Path::new(path))),
+            && (mikos_cockpit_core::flatpak_file::is_flatpak_file(std::path::Path::new(path)) || mikos_cockpit_core::foreign::is_foreign_file(std::path::Path::new(path))
+                || mikos_cockpit_core::moving::is_move_file(std::path::Path::new(path))),
         None => valid_page(text),
     }
 }
@@ -156,7 +157,7 @@ mod tests {
 
     #[test]
     fn flatpak_dateien_werden_weitergegeben() {
-        for ok in ["datei:/home/mike/Downloads/App 1.flatpak", "datei:/tmp/ä.flatpakref", "datei:/tmp/Setup.EXE", "system/updates"] {
+        for ok in ["datei:/home/mike/Downloads/App 1.flatpak", "datei:/tmp/ä.flatpakref", "datei:/tmp/Setup.EXE", "datei:/tmp/MikOS-Umzug-pc.tar.gz", "system/updates"] {
             assert!(valid_request(ok), "{ok}");
         }
         for bad in ["datei:", "datei:App.flatpak", "datei:/etc/passwd", "datei:/a\n.flatpak", "/tmp/a.flatpak"] {

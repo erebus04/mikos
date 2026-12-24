@@ -8,7 +8,7 @@
 #
 # Danach: MIKOS_COCKPIT_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH mikos-cockpit --system
 #    bzw. MIKOS_COCKPIT_SYSTEM_ROOT=ZIEL/root PATH=ZIEL/stubs:$PATH mikos-cockpit --drucker
-# Die Attrappe für pacman beantwortet nur -Q, -Qdtq, -Qi, -Si mikos-vela, -Sp und -Rsp; alles andere
+# Die Attrappe für pacman beantwortet nur -Q, -Qq, -Qqe, -Qqm, -Qdtq, -Qi, -Si mikos-vela, -Slq, -Sp und -Rsp; alles andere
 # geht an das echte pacman.
 set -euo pipefail
 dest="${1:?Aufruf: system-beispiel.sh ZIEL}"
@@ -18,6 +18,7 @@ install -d "$root/proc/sys/kernel" "$root/usr/share/hwdata" "$root/etc" "$root/v
 
 # Kernel: der laufende und ein LTS-Kernel als Reserve
 echo "6.18.1-arch1-2" > "$root/proc/sys/kernel/osrelease"
+echo notebook > "$root/etc/hostname"
 for k in "6.18.1-arch1-2 linux" "6.12.60-1-lts linux-lts"; do
   read -r release base <<< "$k"
   install -d "$root/usr/lib/modules/$release"
@@ -195,6 +196,11 @@ case "$1" in
   -Sp) printf '%s\n' 'mikos-vela 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1 10286694' 'wlroots0.20 0.20.1-1 1048576' \
          'xdg-desktop-portal-wlr 0.8.1-1 52428'; exit 0 ;;
   -Rsp) printf '%s\n' 'mikos-vela 0.3.0.r20261211.1238.g27a4f2f.qt6.12.1.m10-1' 'wlroots0.20 0.20.1-1'; exit 0 ;;
+  # Umzug (seit 0.50): von Hand installiert, davon eines aus keiner Paketquelle
+  -Qqe) printf '%s\n' gimp htop linux linux-lts mikos-desktop nodejs paru-bin; exit 0 ;;
+  -Qqm) echo paru-bin; exit 0 ;;
+  -Qq) printf '%s\n' gimp htop linux linux-lts mikos-desktop; exit 0 ;;
+  -Slq) printf '%s\n' gimp htop nodejs vlc kdenlive linux linux-lts; exit 0 ;;
   -Qdtq) printf 'python-alt\nqt5-alt\n'; exit 0 ;;
   -Qi) printf 'Name            : python-alt\nVersion         : 3.1-2\nDescription     : Eine Bibliothek, die keiner mehr braucht\nInstalled Size  : 4.20 MiB\n\nName            : qt5-alt\nVersion         : 5.15.17-1\nDescription     : Überbleibsel einer älteren Anwendung\nInstalled Size  : 38.50 MiB\n\n'; exit 0 ;;
 esac

@@ -23,6 +23,7 @@ mod installer;
 mod instance;
 mod open;
 mod layouts;
+mod moving;
 mod printers;
 mod profiles;
 mod software;
@@ -44,7 +45,7 @@ const HELP: &str = "MikOS Cockpit – Aussehen, Software und System von MikOS ve
 Aufruf: mikos-cockpit [Option | DATEI]
 
   (ohne Option)   Oberfläche öffnen
-  DATEI           eine Flatpak-Datei (.flatpak, .flatpakref) ansehen und auf Wunsch installieren;
+  DATEI           eine Umzugsdatei (MikOS-Umzug-….tar.gz) ansehen; oder eine Flatpak-Datei (.flatpak, .flatpakref) ansehen und auf Wunsch installieren;
                   bei .exe, .msi, .deb und .rpm: welche App man unter MikOS stattdessen nimmt
   --uebersicht    Übersicht als Text ausgeben (früher --print; geht weiter)
   --bericht       Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht;
@@ -74,6 +75,9 @@ Aufruf: mikos-cockpit [Option | DATEI]
                   ein Wallpaper von MikOS (etwa MikOS-Nordlicht) für Desktop und Sperrbildschirm setzen
                   (braucht eine laufende Plasma-Sitzung)
   --geraete       Geräte-Check: Netz, Ton, Kamera, Bildschirme und USB-Geräte mit ihren Abmeldungen (nur lesend)
+  --umzug-sichern DATEI
+                  Apps, Aussehen und Drucker in eine Umzugsdatei sichern (ohne Passwörter und Dokumente)
+  --umzug DATEI   eine Umzugsdatei ansehen und mit diesem Rechner vergleichen (nur lesend)
   --firmware      nach Firmware-Updates suchen (fwupd; braucht das Netz, ändert nichts)
   --hinweis       Update-Hinweis: läuft ohne Fenster und zeigt ein Icon in der Taskleiste, wenn
                   Updates anstehen (startet mit der Anmeldung von selbst)
@@ -222,6 +226,12 @@ fn appimage_command(args: &[String]) -> Option<i32> {
         let state = if mode == "prüfen" { appimage::check(&mut SystemRunner, &paths, true) } else { appimage::read_state(&paths) };
         print!("{}", appimage::text(&appimage::rows(&paths, &state)));
         return Some(0);
+    }
+    if let Some(file) = value("--umzug-sichern") {
+        return done(if file.is_empty() { Err("Aufruf: mikos-cockpit --umzug-sichern DATEI".into()) } else { moving::save_to(std::path::Path::new(&file)).map(|(_, text)| text) });
+    }
+    if let Some(file) = value("--umzug") {
+        return done(moving::look_at(std::path::Path::new(&file)).map(|o| o.text().trim_end().to_string()));
     }
     if let Some(file) = value("--appimage") {
         return done(appimage::inspect(&mut SystemRunner, &paths, std::path::Path::new(&file)).map(|s| {

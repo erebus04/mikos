@@ -33,6 +33,7 @@ pub mod installer;
 pub mod issues;
 pub mod layout;
 pub mod login;
+pub mod moving;
 pub mod news;
 pub mod notice;
 pub mod overview;

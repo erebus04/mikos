@@ -92,6 +92,22 @@
     || { echo "$printed"; echo "mikos-cockpit: Die Ausgabe der Drucker-Seite sieht nicht aus wie erwartet." >&2; return 1; }
   timeout 60 "$app" --drucker > "$srcdir/drucker-bau.txt" 2>&1 \
     || { cat "$srcdir/drucker-bau.txt"; echo "mikos-cockpit: mikos-cockpit --drucker schlägt in der Bauumgebung fehl." >&2; return 1; }
+  # Umzug (0.50): sichern und wieder ansehen – Kernel und MikOS bleiben draußen, die Datei liest nur ihr Besitzer; eine
+  # Datei von einem anderen Rechner, verglichen mit den Beispieldaten (die liest später auch der Selbsttest)
+  install -d "$srcdir/umzug-home/.config"
+  umzug() { HOME="$srcdir/umzug-home" MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" "$@"; }
+  bash "$_app/testdata/umzug-beispiel.sh" "$srcdir/home/MikOS-Umzug-werkstatt.tar.gz"
+  printed=$(umzug --umzug-sichern "$srcdir/umzug-home/MikOS-Umzug-notebook.tar.gz")
+  grep -q ': 1 App, 2 Drucker und dein Aussehen\.$' <<< "$printed" \
+    && [[ $(stat -c %a "$srcdir/umzug-home/MikOS-Umzug-notebook.tar.gz") == 600 ]] \
+    && ! tar -xzOf "$srcdir/umzug-home/MikOS-Umzug-notebook.tar.gz" ./umzug.json | grep -q 'linux\|mikos-desktop\|192\.168' \
+    && printed=$(umzug --umzug "$srcdir/home/MikOS-Umzug-werkstatt.tar.gz") \
+    && grep -qxF '  [da] GIMP (paket:gimp)' <<< "$printed" \
+    && grep -qxF '  [fehlt] Kdenlive (paket:kdenlive)' <<< "$printed" \
+    && grep -qxF '  [unbekannt] Altes Werkzeug (paket:altes-werkzeug)' <<< "$printed" \
+    && grep -qxF '  [gefunden] Brother_Buero (Brother MFC-L8690CDW series), Standard' <<< "$printed" \
+    && ! umzug --umzug "$_app/testdata/flatpak/probe.flatpak" > /dev/null 2>&1 \
+    || { echo "$printed"; echo "mikos-cockpit: Der Umzug sieht nicht aus wie erwartet." >&2; return 1; }
   # Vela (nur lesend): mit denselben Beispieldaten, und mit dem, was die Bauumgebung hergibt
   printed=$(MIKOS_COCKPIT_SYSTEM_ROOT="$sysdemo/root" PATH="$sysdemo/stubs:$PATH" "$app" --vela)
   grep -qxF 'Installiert:     nein' <<< "$printed" \

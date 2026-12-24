@@ -27,7 +27,7 @@ QQC2.Popup {
         const subs = { "desk": "Mein Desktop", "wallpaper": "Wallpaper", "layout": "Layout", "theme": "Theme", "profile": "Profile", "vela": "Vela",
                        "discover": "Entdecken", "installed": "Installiert", "appimages": "Aus Datei",
                        "zustand": "Zustand", "kernel": "Kernel & Start", "hardware": "Geräte", "updates": "Updates",
-                       "sources": "Paketquellen", "snapshots": "Snapshots", "cleanup": "Aufräumen" }
+                       "sources": "Paketquellen", "snapshots": "Snapshots", "cleanup": "Aufräumen", "umzug": "Umzug" }
         return hit.main.length === 0 ? "Programme" : mains[hit.main] + (hit.sub.length > 0 ? " › " + subs[hit.sub] : "")
     }
 

@@ -2,6 +2,7 @@
 // Seite nicht laden, meldet QML das als Fehler und der Paketbau bemerkt es. Ist ein Ordner für
 // Bildschirmfotos genannt (MIKOS_COCKPIT_SHOTS), wird jede Seite vor dem Weiterblättern
 // festgehalten, am Ende auch der Kopf mit den Reitern.
+import QtCore
 import QtQuick
 
 Timer {
@@ -493,6 +494,21 @@ Timer {
                 root.studio.report("Selbsttest Geräte: " + current.selfTestDevices())
                 settle = 0
                 shoot(root.pageStack, step + "-system-geraete", function () {
+                    // Umzug (seit 0.50): die Datei hat der Paketbau vorher gesichert
+                    current.part = "umzug"
+                    systemTicks = 0
+                    current.mover.look(String(StandardPaths.writableLocation(StandardPaths.HomeLocation)).replace("file://", "") + "/MikOS-Umzug-werkstatt.tar.gz")
+                })
+                return
+            }
+            if (systemState === 9 && current.part === "umzug") {
+                if (current.mover.busy && ++systemTicks < 240) {
+                    return
+                }
+                root.studio.report("Selbsttest Umzug: " + current.selfTestMove())
+                settle = 0
+                shoot(root.pageStack, step + "-system-umzug", function () {
+                    current.mover.forget()
                     current.part = "snapshots"
                 })
                 return

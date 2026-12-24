@@ -193,6 +193,12 @@ mit einer Zeile „Teilweise: …“; die Seite zeigt das Update dann als Warnun
   PRÜFSUMME KENNUNG`) kopiert die Datei in einen Ordner, den nur root lesen kann, vergleicht die SHA-256-Prüfsumme mit der
   aus der Rückfrage und installiert die Kopie – wer die Datei dazwischen austauscht, bekommt eine Ablehnung. Verweise
   (`.flatpakref`) nur mit `https://`. **Bewusst so:** Woher eine Datei stammt, prüft niemand; die Rückfrage sagt das.
+- **Umzugsdatei (0.50):** enthält keine Passwörter, WLAN-Zugänge, App-Einstellungen oder Dokumente; von Druckern stehen nur Name,
+  Modell und Kennung darin (eine Adresse könnte Zugangsdaten enthalten). Sie entsteht mit den Rechten 600. Beim Öffnen gilt sie als
+  fremd: Das Verzeichnis des Archivs wird vor dem Auspacken geprüft (nur bekannte Orte, keine Verknüpfungen nach außen, höchstens
+  1 GB), Paketnamen, Kennungen und Druckernamen nach festem Muster, Kernel- und Treiberpakete fallen heraus. Installiert wird nur
+  über `system-aendern software-installieren` und `drucker-einrichten`; die Adresse eines Druckers kommt aus der Suche im Netz, nicht
+  aus der Datei. **Bewusst so:** Leisten und Widgets aus der Datei gelten danach auf dem Desktop – nur eigene Umzugsdateien öffnen.
 - **Windows-Programme und fremde Pakete (0.49):** `.exe`, `.msi`, `.deb` und `.rpm` werden nur gelesen (`core/src/foreign.rs`): der
   Anfang der Datei und bei `.exe` der Produktname aus den Ressourcen, höchstens 8 MiB. Gestartet oder installiert wird davon
   nichts; die Seite führt zu einer App unter Entdecken.

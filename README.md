@@ -112,7 +112,7 @@ es eine [Checkliste zum Abhaken](https://github.com/erebus04/mikos/issues/new?te
 | **Aussehen** | Mein Desktop, Wallpaper, Layout, Theme (hell/dunkel, Akzentfarbe), Profile; die zweite Desktop-Umgebung Vela zum Ausprobieren |
 | **Software** | Apps suchen, installieren, entfernen; Flatpaks und AppImages aus einer Datei, AppImages mit Quelle für Updates; Ersatz für Windows-Programme |
 | **Fundstücke** | Projekte, die noch nicht fertig sind, zum Ausprobieren – Mailprogramme, CAD von Tangency Labs, die Programme von ArtCraft |
-| **System** | Zustand (Platten, Dateisystem, Dienste, Sicherung), Kernel & Start, Geräte (Geräte-Check, Treiber, Akku, Ruhezustand), Updates (Pakete, Flatpak, Firmware; mit Update-Ampel), Paketquellen, Snapshots, Aufräumen |
+| **System** | Zustand (Platten, Dateisystem, Dienste, Sicherung), Kernel & Start, Geräte (Geräte-Check, Treiber, Akku, Ruhezustand), Updates (Pakete, Flatpak, Firmware; mit Update-Ampel), Paketquellen, Snapshots, Aufräumen, Umzug auf einen anderen Rechner |
 | **Drucker** | Drucker suchen und einrichten |
 
 **Strg+K** sucht über alle Seiten: „Wartezeit“ oder „Hintergrund“ tippen, Enter springt zur Einstellung.

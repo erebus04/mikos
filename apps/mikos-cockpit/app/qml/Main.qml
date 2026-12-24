@@ -589,7 +589,8 @@ Kirigami.ApplicationWindow {
             { id: "updates", text: "Updates" },
             { id: "sources", text: "Paketquellen" },
             { id: "snapshots", text: "Snapshots" },
-            { id: "cleanup", text: "Aufräumen" }
+            { id: "cleanup", text: "Aufräumen" },
+            { id: "umzug", text: "Umzug" }
         ]
     })
     property string mainTab: "start"
@@ -697,6 +698,11 @@ Kirigami.ApplicationWindow {
     // Eine Datei (Flatpak oder AppImage) ansehen und auf Wunsch installieren – vom Doppelklick in Dolphin oder von der
     // Seite Software (Knopf neben der Suche, Ziehen)
     function openFile(path) {
+        if (/^mikos-umzug.*\.(tar\.gz|tgz)$/i.test(path.split("/").pop())) {
+            show("system", "umzug")
+            livePages.get(systemPage)?.mover.look(path)
+            return
+        }
         show("software", "appimages")
         const target = livePages.get(appImagePage)
         if (target) {
@@ -975,6 +981,12 @@ Kirigami.ApplicationWindow {
             appImageUpdates: root.appImages.updateCount
             onOpenAppImages: root.show("software", "appimages")
             onOpenPart: part => root.show("system", part)
+            // Nach einem Umzug ist anderes installiert
+            onSoftwareChanged: {
+                if (root.software.ready) {
+                    root.software.load()
+                }
+            }
         }
     }
     Component {

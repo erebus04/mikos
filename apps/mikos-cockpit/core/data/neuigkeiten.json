@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.50.0",
+    "datum": "2026-12-24",
+    "titel": "Umzug auf einen anderen Rechner",
+    "punkte": [
+      "System › „Umzug“ sichert deine Apps, das Aussehen des Desktops und deine Drucker in eine Datei – für einen neuen Rechner oder vor einer Neuinstallation",
+      "Beim Zurückholen siehst du zuerst, was in der Datei steckt und was davon hier fehlt, und wählst aus; dein jetziges Aussehen bleibt als Profil erhalten",
+      "Nicht in der Datei: Passwörter, WLAN-Zugänge, Einstellungen und Daten von Apps und deine Dokumente",
+      "Was sich nicht von selbst holen lässt, etwa AppImages, steht als Liste dabei"
+    ]
+  },
+  {
     "version": "0.49.0",
     "datum": "2026-12-24",
     "titel": "Geräte-Check und Hilfe bei Windows-Programmen",
