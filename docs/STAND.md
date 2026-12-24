@@ -92,6 +92,8 @@ gemeinsamen Liste (`Catalog::file_flatpaks`: Flatpaks, deren Quelle auf `-origin
 „Datei installieren …“ neben der Suche. Dateien gehen immer über `Main.qml`, `openFile` dorthin, auch beim Ziehen auf
 Entdecken und beim Doppelklick. Die Kennung des Reiters bleibt `software/appimages`, die Datei `AppImagePage.qml`. Es gibt nur
 noch ein Objekt `Software` fürs ganze Fenster (`root.software`); `workPlace` sagt, auf welcher Seite das Ergebnis steht.
+*Veröffentlicht* am 24.12. als `mikos-cockpit 0.48.0.r196-1` (Paketbau 51512776227). *Nicht geprüft:* das Ziehen mit der Maus und die
+Dateiauswahl in einer echten Plasma-Sitzung.
 
 **0.47.0 (22.12.) – Flatpaks aus einer Datei** (Mike: „flatpaks aus lokaler quelle installieren“): Knopf „Flatpak-Datei …“ auf
 der Seite Software, Ziehen auf die Seite (auch auf AppImages – die Seiten reichen einander weiter), Doppelklick in Dolphin
