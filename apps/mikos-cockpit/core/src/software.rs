@@ -524,7 +524,7 @@ struct Flat {
 
 impl Flat {
     /// Aus einer Datei installiert? flatpak legt dafür eine eigene Quelle „…-origin“ an.
-    fn from_file(&self) -> bool {
+    fn is_from_file(&self) -> bool {
         self.origin.ends_with("-origin")
     }
 }
@@ -787,7 +787,7 @@ impl Catalog {
                 available: true,
                 installed: present.is_some(),
                 note: foreign.map(|_| "Aus einer Datei oder anderen Quelle installiert – Updates kommen nicht von Flathub.".to_string()).unwrap_or_default(),
-                from_file: present.is_some_and(Flat::from_file),
+                from_file: present.is_some_and(Flat::is_from_file),
             };
             let key = normal_id(&raw.id);
             if let Some(&i) = by_id.get(&key) {
@@ -878,7 +878,7 @@ impl Catalog {
             if by_package.contains_key(id) {
                 continue;
             }
-            let from_file = flat.from_file();
+            let from_file = flat.is_from_file();
             by_package.insert(id.clone(), apps.len());
             apps.push(App {
                 id: format!("flatpak:{id}"),
