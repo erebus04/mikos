@@ -322,10 +322,17 @@ ColumnLayout {
 
                     QQC2.CheckBox {
                         Layout.fillWidth: true
-                        enabled: part.idle && printer.modelData.state === "gefunden"
+                        visible: printer.modelData.state === "gefunden"
+                        enabled: part.idle
                         text: printer.modelData.name + (printer.modelData.default ? " (Standard)" : "")
                         checked: part.chosen["drucker:" + printer.modelData.name] === true
                         onToggled: part.choose("drucker:" + printer.modelData.name, checked)
+                    }
+                    // nichts zu wählen: nur der Name, gut lesbar
+                    BodyText {
+                        Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
+                        visible: printer.modelData.state !== "gefunden"
+                        text: printer.modelData.name + (printer.modelData.default ? " (Standard)" : "")
                     }
                     BodyText {
                         Layout.leftMargin: Kirigami.Units.gridUnit * 1.5
