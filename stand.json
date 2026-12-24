@@ -97,9 +97,9 @@
    "zeit": 1797858878
   },
   "https://github.com/storytold/wordcraft": {
-   "datum": "2026-12-09",
-   "fassung": "v0.21.0",
-   "zeit": 1796827063
+   "datum": "2026-12-23",
+   "fassung": "v0.22.0",
+   "zeit": 1798049167
   },
   "https://github.com/tangency-labs/fieldcraft": {
    "datum": "2026-12-16",
@@ -112,10 +112,10 @@
    "zeit": 1797558153
   },
   "https://github.com/tangency-labs/solidcraft": {
-   "datum": "2026-12-23",
-   "fassung": "v0.70.0",
-   "zeit": 1797988474
+   "datum": "2026-12-24",
+   "fassung": "v0.71.0",
+   "zeit": 1798088114
   }
  },
- "zeit": 1798028635
+ "zeit": 1798115610
 }
