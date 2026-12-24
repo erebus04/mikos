@@ -353,6 +353,17 @@ Dass der Start aus einem Snapshot wirklich funktioniert, prüft die Start-Probe 
 Änderung an den Boot-Paketen und vor jedem ISO: zwei Snapshots, dazwischen eine erkennbare
 Änderung, Start aus dem älteren über das Bootmenü, danach wieder ein gewöhnlicher Start.
 
+## MikOS Rettung (seit dem 24.12.2026)
+
+Das Notfallsystem auf der Startpartition (`packages/mikos-rettung`) läuft als root und fragt nach keinem Anmeldepasswort.
+**Bewusst so:** Wer vor dem Rechner sitzt, kann ihn ebenso von einem USB-Stick starten; die Rettung gibt ihm nichts dazu. Vor
+fremden Augen schützt die Verschlüsselung der Platte – ohne ihr Kennwort (oder den Wiederherstellungsschlüssel) kommt auch
+die Rettung nicht an das System. Das Kennwort wird nur an `cryptsetup` weitergereicht, nie auf die Platte und nie ins
+Protokoll geschrieben (das prüft die Probe). Auf der unverschlüsselten Startpartition liegt `rettung.conf` mit Tastatur,
+Kennungen der Partitionen und dem Rechnernamen, nichts Geheimes. Die gesicherten Protokolle nennen Programme, Geräte und Netze; wer
+sie auf die Startpartition legt, legt sie unverschlüsselt ab – das Menü sagt vorher, was darin steht. Einen Rechner im
+Ruhezustand ändert die Rettung nur nach einer eigenen Warnung, weil die schlafende Sitzung sonst das Dateisystem zerstörte.
+
 ## Zustand, Ruhezustand, Start-Einstellungen (0.41)
 
 ### Zustand: nur lesen

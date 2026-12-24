@@ -54,6 +54,9 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] `sudo pacman -Syu` geht mit dem eigenen Passwort
 
 ### E. MikOS
+- [ ] Bootmenü: ganz unten steht „MikOS Rettung“; gewählt, erscheint nach wenigen Sekunden ein deutsches Textmenü in lesbarer Größe; die Tastatur ist deutsch (y und z), „5“ startet neu, und danach schlägt das Bootmenü wieder MikOS vor
+- [ ] Rettung › 3 „Protokolle sichern“ auf einen USB-Stick; das Archiv lässt sich danach unter MikOS öffnen
+- [ ] (nur auf einem Testgerät) Rettung › 1: einen Snapshot zurückholen; danach startet MikOS auf dem älteren Stand, die Dateien in /home sind noch da
 - [ ] MikOS Cockpit startet; Seite System: Kernel linux (läuft) und linux-lts (LTS), Bootmenü gelesen
 - [ ] Seite System, Karte „Treiber und Firmware“: nichts rot (in der VM: „VMware: Gastwerkzeuge“ eingerichtet)
 - [ ] Notebook: WLAN und Bluetooth gehen; Ton aus den Lautsprechern; Helligkeitstasten; Zuklappen und Aufwachen

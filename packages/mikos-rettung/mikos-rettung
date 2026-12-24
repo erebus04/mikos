@@ -7,7 +7,7 @@
 #   3 Protokolle sichern       Journal und Einstellungen des Starts in ein Archiv auf USB-Stick oder Startpartition
 #   4 Eingabeaufforderung      für alles andere
 #
-# Grundsatz wie in MikOS Cockpit: erst zeigen, dann tun. Gelöscht wird nichts.
+# Grundsatz wie in MikOS Cockpit: erst zeigen, dann tun. Gelöscht wird nichts ohne Frage.
 set -u
 export PATH=/usr/lib/rettung:/usr/bin LC_ALL=C.UTF-8
 readonly TOP=/top NEU=/neu EFI=/efi LOG=/tmp/rettung.log
@@ -37,11 +37,12 @@ ja() {  # <Frage>: nur „ja“ zählt
   read -r a || return 1
   [[ ${a,,} == ja || ${a,,} == j ]]
 }
-# Einen Befehl ausführen; die Ausgabe steht im Protokoll und läuft gedämpft mit
+# Einen Befehl ausführen: Die ganze Ausgabe steht im Protokoll; am Bildschirm läuft mit, was etwas sagt – die Hinweise von
+# mkinitcpio auf Firmware für Geräte, die es hier nicht gibt, sähen dort wie Fehler aus
 lauf() {
   local rc
   echo "+ $*" >> "$LOG"
-  "$@" 2>&1 | tee -a "$LOG" | sed -u -E 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/^/    /' | cut -c1-110
+  "$@" 2>&1 | tee -a "$LOG" | sed -u -E 's/\x1b\[[0-9;?]*[a-zA-Z]//g; /Possibly missing firmware|Running build hook|Using drop-in|Early uncompressed|Generating module/d; s/^/    /' | cut -c1-110
   rc=${PIPESTATUS[0]}
   echo "= $rc" >> "$LOG"
   return "$rc"
@@ -278,6 +279,14 @@ snapshot_zurueck() {
     mkdir -p "$(dirname "$TOP/@/$rest")"
     still mv "$TOP/$stand/$rest" "$TOP/@/$rest" || fehler "$rest ließ sich nicht umziehen."
   done < <(btrfs subvolume list "$TOP" 2>> "$LOG" | sed -E 's/^.* path //' | awk '{ print length($0) "\t" $0 }' | sort -n | cut -f2-)
+  # Aufgehoben wird ein Stand; ältere belegen nur Platz – gelöscht werden sie erst nach einer Frage (nie der, aus dem
+  # gerade zurückgeholt wurde)
+  while read -r v <&3; do   # eigener Kanal: „ja“ liest von der Tastatur
+    [[ -n $v && $TOP/$v != "$quelle" ]] || continue
+    if ja "Von einer früheren Rettung liegt noch ${v#@vor-rettung-} da. Löschen und den Platz freigeben?"; then
+      still btrfs subvolume delete "$TOP/$v" && gut "$v gelöscht" || warn "$v ließ sich nicht löschen."
+    fi
+  done 3< <(cd "$TOP" && find . -maxdepth 1 -name '@vor-rettung-*' ! -name "$stand" | sed 's|^\./||' | sort)
   # Die Nummer des alten Subvolumes in /etc/fstab gilt nicht mehr (genfstab schreibt sie neben den Namen)
   sed -i -E '/subvol=/s/subvolid=[0-9]+,//; /subvol=/s/,subvolid=[0-9]+//' "$TOP/@/etc/fstab" 2>> "$LOG" || true
   gut "Das System steht auf $zeile."

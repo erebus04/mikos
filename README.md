@@ -35,6 +35,8 @@
   Gipfel-Logo in Eisblau.
 - **Snapshots, von denen man starten kann.** Btrfs mit Snapper; vor jedem Paketvorgang entsteht
   ein Snapshot, die letzten fünf stehen im Bootmenü.
+- **Rettung im Bootmenü.** Startet MikOS nicht mehr, holt ein eigenes kleines Notfallsystem einen
+  Snapshot zurück, repariert den Start oder sichert die Protokolle – ohne USB-Stick.
 - **MikOS Cockpit.** Eine App für Aussehen, Software, Updates, Kernel, Geräte, Snapshots und
   Drucker – jede Änderung mit Rückfrage und Snapshot davor.
 - **Geprüft, bevor es erscheint.** Pakete und ISO baut GitHub; in die Paketquelle und ins Release
@@ -150,6 +152,11 @@ Rechner, auf denen nur der NVIDIA-Treiber läuft, bleiben unverändert.
 die letzten fünf ins Bootmenü ein (`MAX_SNAPSHOT_ENTRIES=5`, gesetzt von `mikos-apply`). Aus einem
 Snapshot gestartet, läuft das System auf einer Schicht im Arbeitsspeicher; MikOS Cockpit ändert
 in so einer Sitzung nichts am System und sagt das auf jeder Seite.
+
+**Rettung.** `mikos-rettung` ist eine einzige Startdatei (Kernel `linux-lts`, Treiber, Textmenü, knapp 50 MB) auf der
+Startpartition, mit dem Eintrag „MikOS Rettung“ im Bootmenü. Sie entsteht beim Paketbau, nicht auf dem Rechner, und hängt
+nicht vom installierten System ab. Ein zurückgeholter Snapshot ersetzt `@`; der Stand davor bleibt als `@vor-rettung-<Datum>`
+aufgehoben, bis man ihn bei der nächsten Rettung löschen lässt.
 
 **Design.** Das Global Theme `org.mikos.desktop` setzt die Farbschemas MikOS Dunkel und MikOS
 Hell, den Plasma-Stil MikOS (Leiste und Startmenü deckend in der Fensterfarbe), die Icons

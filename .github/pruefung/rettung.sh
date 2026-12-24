@@ -43,7 +43,7 @@ tippe() {
 }
 
 probe() {  # <Kennzeichen> <verschlüsselt 0|1>
-  local kz=$1 crypt=$2 img="$W/$1.img" loop esp dev uuid luks="" n q i kennwort='Zy-Probe-2026'
+  local soll=snapshot-1 vorher=kaputt kz=$1 crypt=$2 img="$W/$1.img" loop esp dev uuid luks="" n q i kennwort='Zy-Probe-2026'
   step "Abbild: $kz"
   rm -f "$img"; truncate -s 8G "$img"
   sgdisk -n 1:0:+1G -t 1:ef00 -n 2:0:0 -t 2:8300 "$img" > /dev/null
@@ -103,6 +103,12 @@ probe() {  # <Kennzeichen> <verschlüsselt 0|1>
   mon "screendump $W/a.ppm"; sleep 1; shot "rettung-$kz-4-frage" "$W/a.ppm"
   tippe ja "$warte"
   mon "screendump $W/a.ppm"; sleep 1; shot "rettung-$kz-5-fertig" "$W/a.ppm"
+  if (( ! crypt )); then
+    # ein zweites Mal: jetzt Snapshot 2; der Stand aus der ersten Rettung darf nach der Frage weg
+    tippe "" 2; tippe 1 3; tippe 1 3; tippe ja 5
+    mon "screendump $W/a.ppm"; sleep 1; shot "rettung-$kz-5b-alter-stand" "$W/a.ppm"
+    tippe ja "$warte"; soll=snapshot-2 vorher=snapshot-1
+  fi
   tippe "" 2; tippe 3 4                         # Protokolle: einziges Ziel ist die Startpartition
   mon "screendump $W/a.ppm"; sleep 1; shot "rettung-$kz-6-protokolle" "$W/a.ppm"
   tippe 1 "$warte"
@@ -120,14 +126,15 @@ probe() {  # <Kennzeichen> <verschlüsselt 0|1>
   mount -o ro,subvolid=5 "$dev" /mnt; install -d /efi; mount -o ro "${loop}p1" /efi
   ls /mnt; cat /efi/probe.txt 2> /dev/null || true; ls /efi
   tar -xzOf /efi/MikOS-Protokoll-*.tar.gz --wildcards '*/rettung.log' 2> /dev/null | tail -n 60 | sed 's/^/    | /' || true
-  alt=$(basename "$(ls -d /mnt/@vor-rettung-* 2> /dev/null)")
-  [[ $(< /mnt/@/etc/stand) == snapshot-1 ]] || die "Das System steht nicht auf Snapshot 1, sondern auf: $(< /mnt/@/etc/stand)"
-  [[ $(< "/mnt/$alt/etc/stand") == kaputt ]] || die "Der bisherige Stand ist nicht aufgehoben."
+  alt=$(find /mnt -maxdepth 1 -name '@vor-rettung-*' -printf '%f\n')
+  [[ $(wc -l <<< "$alt") == 1 ]] || die "Aufgehoben ist nicht genau ein früherer Stand: $alt"
+  [[ $(< /mnt/@/etc/stand) == "$soll" ]] || die "Das System steht nicht auf $soll, sondern auf: $(< /mnt/@/etc/stand)"
+  [[ $(< "/mnt/$alt/etc/stand") == "$vorher" ]] || die "Aufgehoben ist nicht der Stand davor ($vorher)."
   [[ -d /mnt/@/.snapshots/1/snapshot/etc && -d /mnt/@/.snapshots/2/snapshot/etc && ! -e "/mnt/$alt/.snapshots/1" ]] || die "Die Snapshots sind nicht mit umgezogen."
   [[ $(cat /mnt/@/var/lib/machines/bleibt) == inhalt ]] || die "Ein eigenes Subvolume im System ist nicht mit umgezogen."
   grep -q 'subvol=/@ ' /mnt/@/etc/fstab && ! grep -q subvolid /mnt/@/etc/fstab || die "In /etc/fstab steht noch die Nummer des alten Subvolumes."
   [[ -z $(btrfs property get /mnt/@ ro | grep true) ]] || die "Das zurückgeholte System ist nur lesbar."
-  grep -qx 'limine-install --fallback stand=snapshot-1' /efi/probe.txt && grep -qx 'limine-mkinitcpio stand=snapshot-1' /efi/probe.txt || die "Kernel und Bootmenü wurden nicht im zurückgeholten System gebaut."
+  grep -qx "limine-install --fallback stand=$soll" /efi/probe.txt && grep -qx "limine-mkinitcpio stand=$soll" /efi/probe.txt || die "Kernel und Bootmenü wurden nicht im zurückgeholten System gebaut."
   tar -tzf /efi/MikOS-Protokoll-*.tar.gz > "$W/protokoll.txt"
   for n in rechner.txt limine.conf fstab rettung.log; do grep -q "/$n\$" "$W/protokoll.txt" || die "Im Protokoll fehlt $n."; done
   tar -xzOf /efi/MikOS-Protokoll-*.tar.gz > "$W/protokoll.bin"
