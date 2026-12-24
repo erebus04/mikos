@@ -41,6 +41,8 @@ fn main() {
             "qml/SystemSleep.qml",
             "qml/SystemKernel.qml",
             "qml/SystemDevices.qml",
+            "qml/DockSection.qml",
+            "qml/ZoneSection.qml",
             "qml/SystemMove.qml",
             "qml/CameraView.qml",
             "qml/SystemDrivers.qml",
@@ -57,7 +59,7 @@ fn main() {
             "qml/FlatpakDialog.qml",
         ]),
     )
-    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/devices.rs", "src/moving.rs", "src/software.rs", "src/appimages.rs", "src/hinweis.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs", "src/installer.rs", "src/instance.rs", "src/finds.rs"])
+    .files(["src/backend.rs", "src/wallpapers.rs", "src/layouts.rs", "src/themes.rs", "src/profiles.rs", "src/system.rs", "src/devices.rs", "src/moving.rs", "src/dock.rs", "src/software.rs", "src/appimages.rs", "src/hinweis.rs", "src/printers.rs", "src/vela.rs", "src/imaging.rs", "src/installer.rs", "src/instance.rs", "src/finds.rs"])
     // Bildverarbeitung mit Qt (lesen, zuschneiden, speichern)
     .include_dir("cpp")
     .cpp_files(["cpp/imaging.cpp", "cpp/imaging.h"])

@@ -81,10 +81,18 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Reiter | Inhalt |
 |---|---|
 | Start | Überblick in acht Kacheln (System, **Zustand**, Updates, Firmware, Snapshots, **Sicherung**, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Einrichten-Liste |
-| Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile, **Vela** (bis 0.45 ein eigener Reiter) |
+| Aussehen | Mein Desktop, Wallpaper, Layout (mit **Zonen für Fenster**), Theme, Profile (mit **Dock-Automatik**), **Vela** (bis 0.45 ein eigener Reiter) |
 | Software | Entdecken (Arch, Flathub), Installiert (auch Flatpaks, die Flathub nicht kennt), **Aus Datei** (Flatpaks `.flatpak`/`.flatpakref` und AppImages: ziehen, wählen, Doppelklick in Dolphin; AppImages auch über eine Adresse bei GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync, mit Updates) |
 | Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › Aus Datei; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), **Geräte** (bis 0.48 „Hardware“: **Geräte-Check**, USB-Geräte mit Verlauf, Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen, **Umzug** (Apps, Aussehen, Drucker in eine Datei und zurück) |
+
+**0.51.0 (24.12.) – Dock-Automatik und Zonen** (Etappe 3 von 4): `core/src/dock.rs`, `app/src/dock.rs`, `DockSection.qml`,
+`ZoneSection.qml`; gewechselt wird im Update-Hinweis (`Hinweis.qml`: fünf Sekunden nach der letzten Änderung der Bildschirme, dazu
+einmal in der Minute). Ein Platz sind die äußeren Bildschirme nach ihrer Selbstauskunft (Hersteller, Modell, Seriennummer), der
+eingebaute zählt nicht mit. Je Umstecken wird einmal entschieden; gesperrt wartet die Automatik, weil sich schlafende Bildschirme
+abmelden. Profile ändert sie nie von selbst. Zonen gehören nicht ins Profil: KWin merkt sie sich je Bildschirm (`kwinrc`,
+`[Tiling][Arbeitsfläche][Bildschirm]`) und liest sie nur beim Anlegen des Bildschirms – geändert werden sie deshalb über ein
+KWin-Skript, geprüft mit dem echten KWin (`.github/pruefung/kwin-zonen.sh`). *Nicht geprüft:* An- und Abstecken an echtem Dock.
 
 **0.50.0 (24.12.) – MikOS-Umzug** (Etappe 2 von 4): System › Umzug, `core/src/moving.rs`, `app/src/moving.rs`, `SystemMove.qml`;
 `mikos-cockpit --umzug-sichern DATEI` und `--umzug DATEI`. Die Datei (`MikOS-Umzug-<Rechner>.tar.gz`, Rechte 600) enthält Apps aus

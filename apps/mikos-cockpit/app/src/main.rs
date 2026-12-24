@@ -17,6 +17,7 @@ mod hinweis;
 mod backend;
 mod crash;
 mod devices;
+mod dock;
 mod finds;
 mod imaging;
 mod installer;
@@ -78,6 +79,9 @@ Aufruf: mikos-cockpit [Option | DATEI]
   --umzug-sichern DATEI
                   Apps, Aussehen und Drucker in eine Umzugsdatei sichern (ohne Passwörter und Dokumente)
   --umzug DATEI   eine Umzugsdatei ansehen und mit diesem Rechner vergleichen (nur lesend)
+  --zonen ANSCHLUSS VORLAGE
+                  Zonen für Fenster auf einem Bildschirm einrichten (mitte, drittel, haelften, seite, vier),
+                  etwa: --zonen DP-5 mitte
   --firmware      nach Firmware-Updates suchen (fwupd; braucht das Netz, ändert nichts)
   --hinweis       Update-Hinweis: läuft ohne Fenster und zeigt ein Icon in der Taskleiste, wenn
                   Updates anstehen (startet mit der Anmeldung von selbst)
@@ -229,6 +233,11 @@ fn appimage_command(args: &[String]) -> Option<i32> {
     }
     if let Some(file) = value("--umzug-sichern") {
         return done(if file.is_empty() { Err("Aufruf: mikos-cockpit --umzug-sichern DATEI".into()) } else { moving::save_to(std::path::Path::new(&file)).map(|(_, text)| text) });
+    }
+    if let Some(port) = value("--zonen") {
+        let zones = args.iter().position(|a| a == "--zonen").and_then(|p| args.get(p + 2)).cloned().unwrap_or_default();
+        let (ok, text) = mikos_cockpit_core::dock::apply_zones(&mut SystemRunner, &Env::from_system(), &port, &zones);
+        return done(if ok { Ok(text) } else { Err(text) });
     }
     if let Some(file) = value("--umzug") {
         return done(moving::look_at(std::path::Path::new(&file)).map(|o| o.text().trim_end().to_string()));

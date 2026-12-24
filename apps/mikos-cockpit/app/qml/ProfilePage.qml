@@ -82,8 +82,22 @@ Kirigami.ScrollablePage {
         }
     }
 
+    // Selbsttest: die Dock-Automatik – festlegen, einschalten, ausschalten
+    function selfTestDock() {
+        const before = dockSection.selfTestText()
+        if (entries.length > 0) {
+            dockSection.dock.choose("", entries[0].id)
+            dockSection.dock.enable(true)
+        }
+        const text = before + " | " + dockSection.selfTestText()
+        dockSection.dock.enable(false)
+        dockSection.dock.choose("", "")
+        return text
+    }
+
     // Vom Hauptfenster gerufen, wenn es wieder nach vorn kommt.
     function refreshFromSystem() {
+        dockSection.dock.load()
         if (!backend.busy) {
             backend.load()
         }
@@ -356,6 +370,14 @@ Kirigami.ScrollablePage {
                     implicitHeight: 0
                 }
             }
+        }
+
+        // An- und Abstecken (seit 0.51)
+        DockSection {
+            id: dockSection
+
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            profiles: page.entries
         }
     }
 

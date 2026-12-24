@@ -252,6 +252,9 @@ pub struct Screen {
     pub mode: String,
     /// der eingebaute Bildschirm eines Notebooks
     pub internal: bool,
+    /// Hersteller, Modell und Seriennummer aus der Selbstauskunft (16 Hexziffern; leer: keine) – derselbe Bildschirm hat
+    /// sie an jedem Anschluss
+    pub id: String,
 }
 
 /// Die angeschlossenen Bildschirme, der eingebaute zuerst.
@@ -261,11 +264,13 @@ pub fn screens(places: &Places) -> Vec<Screen> {
         .iter()
         .filter_map(|n| n.split_once('-').map(|(card, port)| (n, card, port)))
         .filter(|(n, card, _)| card.starts_with("card") && read(&base.join(n).join("status")) == "connected")
-        .map(|(n, _, port)| Screen {
-            port: port.to_string(),
-            name: edid_name(&fs::read(base.join(n).join("edid")).unwrap_or_default()),
+        .map(|(n, _, port)| (n, port.to_string(), fs::read(base.join(n).join("edid")).unwrap_or_default()))
+        .map(|(n, port, edid)| Screen {
+            port,
+            name: edid_name(&edid),
+            id: edid.get(8..16).map(|b| b.iter().map(|v| format!("{v:02x}")).collect()).unwrap_or_default(),
             mode: read(&base.join(n).join("modes")).lines().next().unwrap_or("").to_string(),
-            internal: ["eDP", "LVDS", "DSI"].iter().any(|p| port.starts_with(p)),
+            internal: ["eDP", "LVDS", "DSI"].iter().any(|p| n.split_once('-').is_some_and(|(_, port)| port.starts_with(p))),
         })
         .collect();
     list.sort_by_key(|s| !s.internal);
