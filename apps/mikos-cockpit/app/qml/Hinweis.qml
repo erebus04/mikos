@@ -28,6 +28,36 @@ QtObject {
             }
             root.toldAlarm = alarmText
         }
+        onDockTold: (ok, text) => {
+            if (root.tray.available && !selfTest) {
+                root.tray.showMessage(ok ? "Dock-Automatik" : "Dock-Automatik: nicht ganz geklappt", text)
+            }
+        }
+    }
+    // --- Dock-Automatik (seit 0.51) ---
+    // Beim An- und Abstecken ändern sich die Bildschirme oft mehrmals kurz nacheinander: erst entscheiden, wenn es ruhig ist
+    readonly property Timer dockSettle: Timer {
+        interval: 5000
+        onTriggered: root.backend.checkDock()
+    }
+    readonly property Connections screenWatch: Connections {
+        target: Qt.application
+
+        function onScreensChanged() {
+            root.dockSettle.restart()
+        }
+    }
+    // gesperrt: nachsehen, bis entsperrt ist; sonst einmal in der Minute, falls ein Wechsel unbemerkt blieb
+    readonly property Timer dockRegular: Timer {
+        interval: root.backend.dockWaiting ? 5000 : 60 * 1000
+        repeat: true
+        running: !root.backend.selfTest
+        onTriggered: root.backend.checkDock()
+    }
+    readonly property Timer dockFirst: Timer {
+        interval: 8000
+        running: !root.backend.selfTest
+        onTriggered: root.backend.checkDock()
     }
     // der zuletzt gemeldete Befund des Zustands
     property string toldAlarm: ""
@@ -72,10 +102,23 @@ QtObject {
                 enabled: !root.backend.busy
                 onTriggered: root.backend.check()
             }
+            Platform.MenuItem {
+                visible: root.backend.dockUndo
+                enabled: !root.backend.dockBusy
+                text: "Profilwechsel zurücknehmen"
+                onTriggered: root.backend.undoDock()
+            }
             Platform.MenuSeparator {}
             Platform.MenuItem {
                 text: "Bis zur nächsten Anmeldung ausblenden"
-                onTriggered: Qt.quit()
+                // Die Dock-Automatik läuft ohne Icon weiter
+                onTriggered: {
+                    if (root.backend.dockOn) {
+                        root.tray.visible = false
+                    } else {
+                        Qt.quit()
+                    }
+                }
             }
         }
     }

@@ -362,6 +362,11 @@ Kirigami.ScrollablePage {
                 }
             }
         }
+
+        // Zonen (seit 0.51)
+        ZoneSection {
+            Layout.topMargin: Kirigami.Units.largeSpacing
+        }
     }
 
     Kirigami.PromptDialog {

@@ -218,6 +218,10 @@ jobs:
         run: |
           pacman -U --noconfirm /paket/mikos-cockpit-*.pkg.tar.* > /dev/null
           bash /mikos/.github/pruefung/flatpak-datei.sh
+      - name: Zonen für Fenster (mit dem echten KWin)
+        if: steps.stand.outputs.bauen == 'ja'
+        shell: bash
+        run: bash /mikos/.github/pruefung/kwin-zonen.sh
       - name: Bilder aller Seiten
         if: steps.stand.outputs.bauen == 'ja'
         shell: bash

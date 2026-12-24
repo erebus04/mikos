@@ -107,6 +107,9 @@
   # Apps, der Drucker im Netz und das Aussehen, nicht die einzelnen Pakete
   grep -qxF 'Selbsttest Umzug: werkstatt; Apps: GIMP da, VLC media player fehlt, Kdenlive fehlt, Altes Werkzeug unbekannt; Pakete: htop da, nodejs fehlt; Drucker: Brother_Buero gefunden, HP_DeskJet_2700 da, Werkstatt weg, Plotter treiber; Aussehen: dein Desktop: Leisten, Farben, Icons, Hintergrund und Sperrbildschirm, 2 eigene Profile, 1 eigenes Hintergrundbild; Plan: Von „werkstatt“ zurückholen? Snapshot anlegen / 2 Apps und Pakete installieren: VLC media player, Kdenlive / Drucker einrichten: Brother_Buero (Brother MFC-L8690CDW series) / Aussehen übernehmen: dein Desktop: Leisten, Farben, Icons, Hintergrund und Sperrbildschirm, 2 eigene Profile, 1 eigenes Hintergrundbild' "$out" \
     || { grep 'Selbsttest Umzug' "$out"; echo "mikos-cockpit: Der Umzug im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
+  # Dock-Automatik (seit 0.51): der Bildschirm aus den Beispieldaten, ein Profil für unterwegs gewählt und eingeschaltet
+  grep -qxF 'Selbsttest Dock: aus; DELL U4919DW (hier) → nicht wechseln, Unterwegs → nicht wechseln | an; DELL U4919DW (hier) → nicht wechseln, Unterwegs → Abend' "$out" \
+    || { grep 'Selbsttest Dock' "$out"; echo "mikos-cockpit: Die Dock-Automatik im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
   # (66 seit 0.40: dazu kam der Abruf der Update-Ampel; 67 seit 0.44: Die Platten liest die Seite über sudo;
   # 71 seit 0.50: Der Umzug vergleicht mit den installierten Apps und liest dafür die Flatpaks)
   # Seit 0.46 fragen die Fundstücke nach (Stand der Releases, „Aufnehmen“ bei GitHub) – geprüft in 50-selbsttest.sh, hier nicht gezählt.

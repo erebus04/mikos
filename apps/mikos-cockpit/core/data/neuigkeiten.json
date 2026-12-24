@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.51.0",
+    "datum": "2026-12-24",
+    "titel": "Dock-Automatik und Zonen für Fenster",
+    "punkte": [
+      "Aussehen › Profile › „Dock-Automatik“: Beim An- und Abstecken wechselt der Desktop von selbst auf das Profil, das du für diesen Bildschirm oder für unterwegs wählst",
+      "Zurück geht es mit einem Rechtsklick auf das Icon von MikOS in der Taskleiste; bei gesperrtem Bildschirm wechselt nichts",
+      "Aussehen › Layout › „Zonen für Fenster“ teilt einen Bildschirm mit einem Klick auf, etwa in drei Spalten mit großer Mitte – Fenster rasten beim Ziehen mit der Umschalttaste ein",
+      "Die Automatik ist aus, bis du sie einschaltest"
+    ]
+  },
+  {
     "version": "0.50.0",
     "datum": "2026-12-24",
     "titel": "Umzug auf einen anderen Rechner",

@@ -783,6 +783,7 @@ Timer {
                 current.selfTestDialogs()
                 profiles.saveCurrent("Selbsttest")
                 root.studio.report("Selbsttest Profil sichern: " + profiles.message)
+                root.studio.report("Selbsttest Dock: " + current.selfTestDock())
                 profileState = 1
                 return
             }

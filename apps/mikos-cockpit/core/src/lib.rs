@@ -18,6 +18,7 @@ pub mod changes;
 pub mod defaults;
 pub mod desk;
 pub mod devices;
+pub mod dock;
 pub mod env;
 pub mod firewall;
 pub mod firmware;
