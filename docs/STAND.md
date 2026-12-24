@@ -86,6 +86,16 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › Aus Datei; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), **Geräte** (bis 0.48 „Hardware“: **Geräte-Check**, USB-Geräte mit Verlauf, Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen, **Umzug** (Apps, Aussehen, Drucker in eine Datei und zurück) |
 
+**MikOS Rettung (24.12.)** (Etappe 4 von 4): neues Paket `packages/mikos-rettung`, Abhängigkeit von `mikos-boot` – also bei jeder
+Installation und mit dem nächsten Update. Eine Startdatei (UKI, 49 MB: `linux-lts`, Treiber, Textmenü `mikos-rettung`), gebaut im
+Paketbau und nicht auf dem Rechner; `rettung-einrichten` (pacman-Hook) legt sie nach `/boot/EFI/MikOS/` und trägt sie zuunterst ins
+Bootmenü ein (`limine-entry-tool --add-efi`). Kann: Snapshot zurückholen (`@` wird ersetzt, der Stand davor bleibt als
+`@vor-rettung-<Datum>`, danach baut das zurückgeholte System Kernel und Bootmenü neu), Start reparieren, Protokolle sichern,
+Eingabeaufforderung. Neue Fassung nur bei Änderungen im Ordner, nicht mit jedem Kernel. *Geprüft:* `.github/pruefung/rettung.sh`
+(kleines Abbild, offen und verschlüsselt) und in `mikos-repo` „Installation prüfen“ mit `variante=rettung`: echtes MikOS, Snapshot
+zurückgeholt, gelöschte Kernel repariert, beide Male bis zum Anmeldebildschirm. *Nicht geprüft:* echte Rechner (Tastatur, große
+Bildschirme), USB-Stick als Ziel, Rechner im Ruhezustand. *Offen:* MikOS Cockpit zeigt aufgehobene Stände noch nicht unter Aufräumen.
+
 **0.51.0 (24.12.) – Dock-Automatik und Zonen** (Etappe 3 von 4): `core/src/dock.rs`, `app/src/dock.rs`, `DockSection.qml`,
 `ZoneSection.qml`; gewechselt wird im Update-Hinweis (`Hinweis.qml`: fünf Sekunden nach der letzten Änderung der Bildschirme, dazu
 einmal in der Minute). Ein Platz sind die äußeren Bildschirme nach ihrer Selbstauskunft (Hersteller, Modell, Seriennummer), der
