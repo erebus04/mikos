@@ -22,9 +22,9 @@ else
   F0="" FETT="" BLAU="" GRUEN="" ROT="" GELB="" GRAU=""
 fi
 sag()    { printf '  %s\n' "$*"; }
-gut()    { printf '  %s✓%s %s\n' "$GRUEN" "$F0" "$*"; echo "gut: $*" >> "$LOG"; }
+gut()    { printf '  %sOK%s %s\n' "$GRUEN" "$F0" "$*"; echo "gut: $*" >> "$LOG"; }
 warn()   { printf '  %s!%s %s\n' "$GELB" "$F0" "$*"; echo "hinweis: $*" >> "$LOG"; }
-fehler() { printf '  %s✗ %s%s\n' "$ROT" "$*" "$F0"; echo "FEHLER: $*" >> "$LOG"; }
+fehler() { printf '  %sFEHLER: %s%s\n' "$ROT" "$*" "$F0"; echo "FEHLER: $*" >> "$LOG"; }
 kopf() {
   printf '\e[2J\e[H\n  %sMikOS Rettung%s  %s%s%s\n' "$BLAU" "$F0" "$GRAU" "${RECHNER:+$RECHNER · }$FASSUNG" "$F0"
   printf '  %s────────────────────────────────────────────────────────────%s\n\n' "$BLAU" "$F0"
@@ -91,7 +91,7 @@ vergiss_auswahl() {
   local v
   mkdir -p /sys/firmware/efi/efivars
   findmnt -n /sys/firmware/efi/efivars > /dev/null || still mount -t efivarfs efivarfs /sys/firmware/efi/efivars || return 0
-  ls /sys/firmware/efi/efivars 2> /dev/null | grep -i limine >> "$LOG" || true
+  find /sys/firmware/efi/efivars -maxdepth 1 -iname '*limine*' >> "$LOG" 2>&1 || true
   for v in /sys/firmware/efi/efivars/LimineLastBootedEntry-*; do
     [[ -e $v ]] || continue
     chattr -i "$v" 2> /dev/null || true
@@ -211,7 +211,7 @@ snapshots() {  # je Zeile: Nummer <Tab> Datum (UTC) <Tab> Beschreibung, neueste 
 ortszeit() {  # <Datum in UTC>
   local t
   t=$(TZ=UTC date -d "$1" +%s 2> /dev/null) || { echo "$1 UTC"; return; }
-  if [[ -x $TOP/@/usr/bin/date && -e $TOP/@/etc/localtime ]]; then
+  if [[ -x $TOP/@/usr/bin/date && -L $TOP/@/etc/localtime ]]; then
     t=$(chroot "$TOP/@" /usr/bin/date -d "@$t" '+%d.%m.%Y %H:%M' 2> /dev/null) && { echo "$t"; return; }
   fi
   echo "$1 UTC"

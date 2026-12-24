@@ -3,13 +3,14 @@
 pkgname=mikos-boot
 pkgver=2
 pkgrel=1
-pkgdesc="MikOS: Snapshots und Limine-Bootmenü (Meta-Paket)"
+pkgdesc="MikOS: Snapshots, Limine-Bootmenü und Rettung (Meta-Paket)"
 arch=('any')
 license=('GPL-3.0-or-later')
 options=('!debug')
 # limine-mkinitcpio-hook und limine-snapper-sync stammen aus dem AUR und liegen in der MikOS-Paketquelle
 # (mikos-repo, Ordner aur/); unter CachyOS kamen sie aus dessen Paketquellen.
-depends=('mikos-settings' 'limine' 'limine-mkinitcpio-hook' 'snapper' 'snap-pac' 'limine-snapper-sync' 'btrfs-assistant')
+# mikos-rettung: das Notfallsystem im Bootmenü (seit dem 24.12.2026)
+depends=('mikos-settings' 'limine' 'limine-mkinitcpio-hook' 'snapper' 'snap-pac' 'limine-snapper-sync' 'btrfs-assistant' 'mikos-rettung')
 _root="$startdir/../.."
 
 pkgver() {

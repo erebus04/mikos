@@ -21,7 +21,7 @@ pacman -Syu --noconfirm --needed git arch-install-scripts btrfs-progs dosfstools
 mapfile -t brauchen < <(cd "$ROOT/packages/mikos-rettung" && startdir=$PWD bash -c '. ./PKGBUILD; printf "%s\n" "${makedepends[@]}"')
 pacman -S --noconfirm --needed "${brauchen[@]}" > /tmp/pacman.log 2>&1 || { tail -n 20 /tmp/pacman.log; exit 1; }
 id bau > /dev/null 2>&1 || useradd -m bau
-install -d -o bau /paket-rettung; chown -R bau "$ROOT/packages/mikos-rettung"; git config --system --add safe.directory '*'
+install -d -o bau /paket-rettung; chown -R bau "$ROOT"
 ( cd "$ROOT/packages/mikos-rettung" && runuser -u bau -- env PKGDEST=/paket-rettung makepkg --noconfirm --nodeps 2>&1 | tail -n 25; exit "${PIPESTATUS[0]}" ) || die "Das Paket lässt sich nicht bauen."
 paket=$(ls /paket-rettung/mikos-rettung-*.pkg.tar.*)
 note "$(basename "$paket"): $(( $(stat -c %s "$paket") / 1000000 )) MB"
