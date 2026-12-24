@@ -226,6 +226,7 @@ pub fn zone_script(port: &str, zones: &str) -> Option<String> {
     }
     let widths = columns.iter().map(|(w, _)| format!("{:.2}", f64::from(*w) / 100.0)).collect::<Vec<_>>().join(", ");
     let split = columns.iter().map(|(_, s)| s.to_string()).collect::<Vec<_>>().join(", ");
+    // Geteilt wird immer die breiteste Spalte: Unter 15 % der Breite lässt KWin keine zu, und die Teilung geriete schief.
     // Richtungen (KWin::Tile::LayoutDirection): 1 nebeneinander, 2 übereinander
     Some(format!(
         "const breiten = [{widths}], geteilt = [{split}];\n\
@@ -235,7 +236,11 @@ pub fn zone_script(port: &str, zones: &str) -> Option<String> {
          \x20       const r = workspace.rootTile(s, d);\n\
          \x20       while (r.tiles.length > 0) r.tiles[0].remove();\n\
          \x20       r.split(1);\n\
-         \x20       while (r.tiles.length < breiten.length) r.tiles[r.tiles.length - 1].split(1);\n\
+         \x20       while (r.tiles.length < breiten.length) {{\n\
+         \x20           let breit = 0;\n\
+         \x20           for (let i = 1; i < r.tiles.length; i++) if (r.tiles[i].relativeGeometry.width > r.tiles[breit].relativeGeometry.width) breit = i;\n\
+         \x20           r.tiles[breit].split(1);\n\
+         \x20       }}\n\
          \x20       let x = 0;\n\
          \x20       for (let i = 0; i < breiten.length - 1; i++) {{\n\
          \x20           const rest = r.tiles[i].relativeGeometry;\n\
