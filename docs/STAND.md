@@ -95,6 +95,8 @@ Eingabeaufforderung. Neue Fassung nur bei Änderungen im Ordner, nicht mit jedem
 (kleines Abbild, offen und verschlüsselt) und in `mikos-repo` „Installation prüfen“ mit `variante=rettung`: echtes MikOS, Snapshot
 zurückgeholt, gelöschte Kernel repariert, beide Male bis zum Anmeldebildschirm. *Nicht geprüft:* echte Rechner (Tastatur, große
 Bildschirme), USB-Stick als Ziel, Rechner im Ruhezustand. *Offen:* MikOS Cockpit zeigt aufgehobene Stände noch nicht unter Aufräumen.
+*Veröffentlicht* am 24.12. als `mikos-rettung 1.r4-1` und `mikos-boot 2.r4-1` (Paketbau 51587330840 mit beiden Start-Proben),
+zusammen mit `mikos-cockpit 0.51.0.r205-1`.
 
 **0.51.0 (24.12.) – Dock-Automatik und Zonen** (Etappe 3 von 4): `core/src/dock.rs`, `app/src/dock.rs`, `DockSection.qml`,
 `ZoneSection.qml`; gewechselt wird im Update-Hinweis (`Hinweis.qml`: fünf Sekunden nach der letzten Änderung der Bildschirme, dazu
