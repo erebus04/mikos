@@ -194,9 +194,12 @@ pub fn switch(runner: &mut dyn Runner, env: &Env, defaults: Option<&Defaults>, s
 
 // --- Zonen für Fenster -----------------------------------------------------------------------------
 
+/// Breite einer Spalte in Hundertsteln und ob sie in zwei Hälften übereinander geteilt ist.
+pub type Column = (u32, bool);
+
 /// Eine Vorlage für die Zonen eines Bildschirms: Kennung, Name, Spalten in Hundertsteln. Eine Spalte mit `true` ist
 /// zusätzlich in zwei Hälften übereinander geteilt.
-pub const ZONES: [(&str, &str, &[(u32, bool)]); 5] = [
+pub const ZONES: [(&str, &str, &[Column]); 5] = [
     ("mitte", "Große Mitte", &[(25, false), (50, false), (25, false)]),
     ("drittel", "Drei gleiche", &[(33, false), (34, false), (33, false)]),
     ("haelften", "Zwei Hälften", &[(50, false), (50, false)]),
@@ -307,7 +310,7 @@ mod tests {
     fn places() {
         let inner = screen("eDP-1", "aa", "");
         let dell = screen("DP-5", "10ac", "DELL U4919DW");
-        assert_eq!(here(&[inner.clone()]), Place { label: "Unterwegs".into(), ..Place::default() });
+        assert_eq!(here(std::slice::from_ref(&inner)), Place { label: "Unterwegs".into(), ..Place::default() });
         // derselbe Platz, gleich an welchem Anschluss und ob der Deckel zu ist
         let a = here(&[inner, dell.clone(), screen("HDMI-A-1", "02", "Beamer")]);
         assert_eq!((a.key.as_str(), a.label.as_str()), ("02+10ac", "Beamer + DELL U4919DW"));

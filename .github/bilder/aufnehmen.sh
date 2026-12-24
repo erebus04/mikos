@@ -64,6 +64,14 @@ install -d -o mike /home/mike/.local/share/applications
 printf '%s\n' '[Desktop Entry]' Type=Application Name=Zeichenbrett 'Comment=Skizzen und Pläne' Terminal=false \
   X-MikOS-AppImage=/home/mike/Applications/Beispiel-2.1.AppImage X-MikOS-Version=2.1 'Exec="/home/mike/Applications/Beispiel-2.1.AppImage" %U' \
   > /home/mike/.local/share/applications/mikos-appimage-zeichenbrett.desktop
+# zwei Profile und die Dock-Automatik (seit 0.51): am Dock aus den Beispieldaten das eine, unterwegs das andere
+for p in "am-dock|Am Dock|Dark" "unterwegs|Unterwegs|Light"; do
+  IFS='|' read -r ordner name art <<< "$p"
+  install -d "/home/mike/.local/share/mikos-cockpit/profiles/$ordner"
+  printf '{"format":1,"name":"%s","created":1797900000,"components":{"color-scheme":"MikOS%s","icons":"MikOS-%s"},"accent":null,"lock":{},"layout":""}\n' "$name" "$art" "$art" \
+    > "/home/mike/.local/share/mikos-cockpit/profiles/$ordner/profil.json"
+done
+echo '{"format":1,"enabled":true,"places":[{"key":"","label":"Unterwegs","profile":"unterwegs","seen":1797800000}],"last":""}' > /home/mike/.local/share/mikos-cockpit/dock.json
 chown -R mike /home/mike/.local /home/mike/Applications
 
 Xvfb "$DISPLAY" -screen 0 3840x1500x24 > /dev/null 2>&1 & sleep 2
@@ -83,6 +91,8 @@ app /tmp/downloads/Photoshop_Set-Up.exe > /dev/null 2>&1; sleep 4; foto dunkel-w
 # eine Umzugsdatei von einem anderen Rechner (seit 0.50)
 bash "$HIER/apps/mikos-cockpit/testdata/umzug-beispiel.sh" /tmp/downloads/MikOS-Umzug-werkstatt.tar.gz; chmod 644 /tmp/downloads/MikOS-Umzug-werkstatt.tar.gz
 app /tmp/downloads/MikOS-Umzug-werkstatt.tar.gz > /dev/null 2>&1; sleep 7; foto dunkel-umzug-datei
+# lange Seiten ganz: Layout mit den Zonen (seit 0.51)
+groesse 1280 1480; seite aussehen/layout; foto dunkel-layout-ganz; seite aussehen/profile; foto dunkel-profile-ganz; groesse 1280 860
 # die Suche (Strg+K)
 seite start; xdotool windowactivate "$W" 2> /dev/null; xdotool key --window "$W" ctrl+k; sleep 1; xdotool type --window "$W" "warte"; sleep 1; foto dunkel-suche
 xdotool key --window "$W" Escape
