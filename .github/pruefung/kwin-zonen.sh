@@ -3,14 +3,14 @@
 # Ultrawide-Monitors, darin richtet MikOS Cockpit jede Vorlage ein; geprüft wird, was KWin danach selbst in kwinrc ablegt.
 # Läuft im Ablauf „Prüfen“, Job „App“ (Container archlinux, als root), mit dem dort gebauten und installierten Paket.
 set -euo pipefail
-fail() { echo "FEHLER: $*" >&2; [[ ! -f /tmp/kwin.log ]] || tail -n 40 /tmp/kwin.log >&2; exit 1; }
+fail() { echo "FEHLER: $*" >&2; [[ ! -f /tmp/run-zonen/kwin.log ]] || tail -n 40 /tmp/run-zonen/kwin.log >&2; exit 1; }
 pacman -S --noconfirm --needed kwin python > /dev/null
 id zonen > /dev/null 2>&1 || useradd -m zonen
 install -d -o zonen -m 700 /tmp/run-zonen
 cat > /tmp/zonen-innen.sh <<'INNEN'
 #!/usr/bin/env bash
 # innerhalb einer eigenen D-Bus-Sitzung
-kwin_wayland --virtual --width 5120 --height 1440 --no-lockscreen --no-global-shortcuts > /tmp/kwin.log 2>&1 &
+kwin_wayland --virtual --width 5120 --height 1440 --no-lockscreen --no-global-shortcuts > /tmp/run-zonen/kwin.log 2>&1 &
 kwin=$!
 for _ in $(seq 40); do busctl --user status org.kde.KWin > /dev/null 2>&1 && break; sleep 0.5; done
 sleep 1
@@ -23,8 +23,10 @@ mikos-cockpit --zonen Virtual-0 gibtsnicht > /dev/null 2>&1 && { echo "nimmt ein
 kill "$kwin"; wait "$kwin" 2> /dev/null
 exit 0
 INNEN
-chmod 755 /tmp/zonen-innen.sh; : > /tmp/kwin.log; chmod 666 /tmp/kwin.log
-runuser -u zonen -- env HOME=/home/zonen XDG_RUNTIME_DIR=/tmp/run-zonen KWIN_COMPOSE=Q QT_QPA_PLATFORM= LANG=C.UTF-8 \
+chmod 755 /tmp/zonen-innen.sh
+# KWin trägt das Recht, seinen Takt zu erhöhen; im Container gibt es das nicht, und das Programm startete gar nicht erst
+setcap -r /usr/bin/kwin_wayland 2> /dev/null || true
+runuser -u zonen -- env HOME=/home/zonen XDG_RUNTIME_DIR=/tmp/run-zonen KWIN_COMPOSE=Q LANG=C.UTF-8 \
   timeout 120 dbus-run-session -- /tmp/zonen-innen.sh || fail "KWin oder das Skript läuft nicht."
 python3 -I - <<'PY' || fail "Die Zonen stimmen nicht."
 import json, re, sys
