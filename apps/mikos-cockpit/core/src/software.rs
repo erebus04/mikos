@@ -976,6 +976,12 @@ impl Catalog {
         self.installed().into_iter().filter(|a| a.sources.iter().any(|s| s.installed && s.from_file)).collect()
     }
 
+    /// Die Apps zu Paketnamen und Flatpak-Kennungen, in dieser Reihenfolge; was es hier nicht gibt, fehlt.
+    pub fn by_packages(&self, packages: &[String]) -> Vec<Brief> {
+        let mut seen = HashSet::new();
+        packages.iter().filter_map(|p| self.by_package.get(p)).filter(|i| seen.insert(**i)).map(|&i| Brief::from(&self.apps[i])).collect()
+    }
+
     /// Suche. `filter`: `""`/`alle`, `arch`, `mikos`, `flathub`, `chaotic` oder `installiert`;
     /// `category`: Kennung aus [`CATEGORIES`] oder leer. Ohne Suchwort: alle der Kategorie.
     /// Höchstens `limit` Treffer, die besten zuerst.

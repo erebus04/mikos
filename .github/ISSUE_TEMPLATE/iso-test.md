@@ -55,7 +55,7 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 
 ### E. MikOS
 - [ ] MikOS Cockpit startet; Seite System: Kernel linux (läuft) und linux-lts (LTS), Bootmenü gelesen
-- [ ] Seite System, Karte „Hardware und Treiber“: nichts rot (in der VM: „VMware: Gastwerkzeuge“ eingerichtet)
+- [ ] Seite System, Karte „Treiber und Firmware“: nichts rot (in der VM: „VMware: Gastwerkzeuge“ eingerichtet)
 - [ ] Notebook: WLAN und Bluetooth gehen; Ton aus den Lautsprechern; Helligkeitstasten; Zuklappen und Aufwachen
 - [ ] Notebook: Fingerabdruck in den Systemeinstellungen (Benutzer) angelernt; `sudo -k; sudo true` nimmt den Finger an
 - [ ] Notebook: Mobilfunk-Modem wird angeboten (unsicher – wenn nicht, bitte `mmcli -L` dazuschreiben)
@@ -145,6 +145,9 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] Mauszeiger auf dem Icon nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Updates
 - [ ] Rechtsklick: „Jetzt nachsehen“ und „Bis zur nächsten Anmeldung ausblenden“ funktionieren; das Menü zu schließen blendet das Icon nicht aus
 - [ ] nach dem Einspielen der Updates verliert das Icon innerhalb weniger Minuten von selbst seinen Punkt
+- [ ] (ab 0.49) System › Geräte: jede Zeile im Geräte-Check stimmt; „Testton“ klingt erst links, dann rechts; „Pegel testen“ schlägt beim Sprechen aus; „Bild zeigen“ zeigt die Kamera, und nach dem Schließen geht ihre Lampe aus
+- [ ] (ab 0.49) System › Geräte › USB-Geräte: nach einem Standby neu einlesen; hat sich ein Gerät abgemeldet, steht es oben mit Verlauf; „Neu verbinden“ beim Empfänger der Maus (Tastatur des Notebooks bereithalten) bringt sie zurück
+- [ ] (ab 0.49) eine heruntergeladene .exe-Datei doppelklicken: MikOS Cockpit nennt die App, die man unter MikOS nimmt; „Ansehen“ öffnet sie unter Entdecken
 - [ ] (ab 0.48) Software › Entdecken: der blaue Knopf „Datei installieren …“ steht neben der Suche; ein Flatpak öffnet unter „Aus Datei“ die Rückfrage, ein AppImage erscheint dort zum Aufnehmen
 - [ ] (ab 0.48) Software › Aus Datei: ein Flatpak und ein AppImage nacheinander auf die gestrichelte Fläche ziehen; beide stehen danach in der Liste „Aus Dateien installiert“ und lassen sich dort entfernen
 - [ ] (ab 0.47) eine heruntergeladene .flatpak- oder .flatpakref-Datei in Dolphin doppelklicken: MikOS Cockpit zeigt Name, Rechte und Updates; „Installieren“ fragt nach dem Passwort, danach steht die App im Startmenü und unter Software › Installiert

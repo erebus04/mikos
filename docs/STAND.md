@@ -84,7 +84,21 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile, **Vela** (bis 0.45 ein eigener Reiter) |
 | Software | Entdecken (Arch, Flathub), Installiert (auch Flatpaks, die Flathub nicht kennt), **Aus Datei** (Flatpaks `.flatpak`/`.flatpakref` und AppImages: ziehen, wählen, Doppelklick in Dolphin; AppImages auch über eine Adresse bei GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync, mit Updates) |
 | Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › Aus Datei; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
-| System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), Hardware (Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+| System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), **Geräte** (bis 0.48 „Hardware“: **Geräte-Check**, USB-Geräte mit Verlauf, Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+
+**0.49.0 (24.12.) – Geräte-Check und Hilfe bei Windows-Programmen** (Ideen 1 und 4 vom 24.12.; Mike: „1 2 3 4 und 7 gerne umsetzten …
+bei grundlegenden entscheidungen möchte ich gefragt werden“; Etappe 1 von 4). *Entscheidungen Mikes für alle vier Etappen:* Rettung
+selbst bauen und klein anfangen (Snapshot zurückholen, Start reparieren, Protokoll sichern), bei jeder Installation, mit Eintrag im Bootmenü;
+Dock-Automatik wechselt das ganze Profil (Leisten, Zonen, Aussehen), von selbst und mit Rückgängig; Umzugsdatei enthält Apps,
+Aussehen und Drucker, aber keine Passwörter, WLAN-Zugänge, App-Einstellungen oder Dokumente; der Geräte-Check steht unter System ›
+„Geräte“ (vorher „Hardware“, Kennung bleibt `system/hardware`).
+*Geräte-Check* (`core/src/devices.rs`, `app/src/devices.rs`, `SystemDevices.qml`, `CameraView.qml`; `mikos-cockpit --geraete`): Reihen für
+Netz, Bluetooth, Ton, Mikrofon, Kamera, Bildschirme und Dock; Testton, Pegel, Kamerabild (`qt6-multimedia` ist neue Abhängigkeit).
+USB-Geräte mit Verlauf aus dem Protokoll des Kernels (sieben Tage): auffällig ist eine Abmeldung nur, wenn das Dock oder der Hub
+darüber dabei blieb und das Gerät bald wiederkam. Anlass war Mikes Logitech-Empfänger am Dock. Eingriffe: `system-aendern
+usb-verbinden` und `usb-wach`. *Windows-Hilfe* (`core/src/foreign.rs`, Liste `core/data/fremde-programme.txt`): `.exe`, `.msi`, `.deb`, `.rpm`
+unter Software › Aus Datei; der Paketbau nennt Einträge, deren Paket es nicht mehr gibt.
+*Nicht geprüft:* Testton, Mikrofonpegel, Kamerabild und das Neuverbinden an echten Geräten.
 
 **0.48.0 (24.12.) – Reiter „Aus Datei“** (Mike zum Knopf „Flatpak-Datei …“: „etwas zu klein und man übersieht ihn“; Entwurf B mit
 dem Knopf aus A): Der Reiter „AppImages“ heißt „Aus Datei“ und nimmt beide Arten, mit großer Ablagefläche und einer

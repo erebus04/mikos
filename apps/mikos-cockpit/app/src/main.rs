@@ -7,7 +7,8 @@
 //! `mikos-cockpit --drucker`   gibt den Stand der Drucker aus (Druckdienst, eingerichtet, gefunden)
 //! `mikos-cockpit --software [SUCHE]`  Apps: Zahlen und Empfehlungen oder die Treffer einer Suche
 //! `mikos-cockpit --vela`      gibt aus, ob Vela installiert ist und ob der Rechner es tragen kann
-//! `mikos-cockpit DATEI`       sieht eine Flatpak-Datei an (.flatpak, .flatpakref) und fragt, ob sie installiert werden soll
+//! `mikos-cockpit DATEI`       sieht eine Flatpak-Datei an (.flatpak, .flatpakref) und fragt, ob sie installiert werden soll;
+//!                             bei .exe, .msi, .deb und .rpm nennt es die App, die man unter MikOS nimmt
 //! `mikos-cockpit --selftest`  öffnet jede Seite einmal und beendet sich; Fehler beim Laden der
 //!                              Oberfläche ergeben einen Rückgabewert ungleich 0 (für den Paketbau)
 
@@ -15,6 +16,7 @@ mod appimages;
 mod hinweis;
 mod backend;
 mod crash;
+mod devices;
 mod finds;
 mod imaging;
 mod installer;
@@ -42,7 +44,8 @@ const HELP: &str = "MikOS Cockpit – Aussehen, Software und System von MikOS ve
 Aufruf: mikos-cockpit [Option | DATEI]
 
   (ohne Option)   Oberfläche öffnen
-  DATEI           eine Flatpak-Datei (.flatpak, .flatpakref) ansehen und auf Wunsch installieren
+  DATEI           eine Flatpak-Datei (.flatpak, .flatpakref) ansehen und auf Wunsch installieren;
+                  bei .exe, .msi, .deb und .rpm: welche App man unter MikOS stattdessen nimmt
   --uebersicht    Übersicht als Text ausgeben (früher --print; geht weiter)
   --bericht       Bericht für die Fehlersuche ausgeben (Fassung, Sitzung, erkannte Leisten, Übersicht;
                   früher --report; geht weiter)
@@ -70,6 +73,7 @@ Aufruf: mikos-cockpit [Option | DATEI]
   --wallpaper NAME
                   ein Wallpaper von MikOS (etwa MikOS-Nordlicht) für Desktop und Sperrbildschirm setzen
                   (braucht eine laufende Plasma-Sitzung)
+  --geraete       Geräte-Check: Netz, Ton, Kamera, Bildschirme und USB-Geräte mit ihren Abmeldungen (nur lesend)
   --firmware      nach Firmware-Updates suchen (fwupd; braucht das Netz, ändert nichts)
   --hinweis       Update-Hinweis: läuft ohne Fenster und zeigt ein Icon in der Taskleiste, wenn
                   Updates anstehen (startet mit der Anmeldung von selbst)
@@ -454,6 +458,12 @@ fn main() {
             std::process::exit(2);
         }
         println!("{}", state.hardware.missing().join(" "));
+        return;
+    }
+
+    if has("--geraete") {
+        let found = mikos_cockpit_core::devices::read_all(&mut mikos_cockpit_core::run::SystemRunner, &mikos_cockpit_core::system::Places::system());
+        print!("{}", found.text());
         return;
     }
 

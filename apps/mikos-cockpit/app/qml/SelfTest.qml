@@ -96,7 +96,7 @@ Timer {
                                  .concat(withInstaller ? ["installieren"] : [])
     property int installState: 0 // Installieren: 0 Platten abwarten, 1 Foto der Angaben, 2 Lauf abwarten, 3 Foto, 6 erledigt
     property int installTicks: 0
-    property int softwareState: 0 // Software: 0 Einlesen, 1 Foto der Startansicht, 2 App-Seite mit Warteschlange, 3 Flatpak-Datei, 4 angesehen, 5 installiert, 6 erledigt
+    property int softwareState: 0 // Software: 0 Einlesen, 1 Foto der Startansicht, 2 App-Seite mit Warteschlange, 3 Flatpak-Datei, 4 angesehen, 5 installiert, 6 Windows-Programm angesehen, 7 erledigt
     property int softwareTicks: 0
     // der Weg zu jeder Seite: Hauptreiter, Unterreiter
     readonly property var routes: [["start", ""], ["aussehen", "desk"], ["aussehen", "wallpaper"], ["aussehen", "layout"], ["aussehen", "theme"],
@@ -313,7 +313,7 @@ Timer {
                 return
             }
         }
-        if (names[step - 1] === "software" && current && current.backend && softwareState < 6) {
+        if (names[step - 1] === "software" && current && current.backend && softwareState < 7) {
             if (softwareState === 0) {
                 // die App-Daten werden im Hintergrund gelesen
                 if (!current.backend.ready && ++softwareTicks < 120) {
@@ -346,7 +346,7 @@ Timer {
             // im Paketbau eine Attrappe)
             if (softwareState === 3) {
                 const file = root.instance.startFile().substring(6)
-                softwareState = file.length > 0 ? 4 : 6
+                softwareState = file.length > 0 ? 4 : 7
                 softwareTicks = 0
                 if (file.length > 0) {
                     current.closeApp()
@@ -368,10 +368,22 @@ Timer {
             if (root.software.working && ++softwareTicks < 240) {
                 return
             }
-            root.studio.report("Selbsttest Flatpak-Datei installieren: " + (root.software.resultOk ? "geklappt – " : "Fehler – ") + root.software.resultText)
-            root.software.dismissResult()
+            if (softwareState === 5) {
+                root.studio.report("Selbsttest Flatpak-Datei installieren: " + (root.software.resultOk ? "geklappt – " : "Fehler – ") + root.software.resultText)
+                root.software.dismissResult()
+                // ein Windows-Programm (seit 0.49): Was nimmt man stattdessen?
+                filePage.look(root.instance.startFile().substring(6).replace(/flatpak\/[^\/]+$/, "windows/Firefox-Setup.exe"))
+                softwareState = 6
+                softwareTicks = 0
+                return
+            }
+            if (filePage.foreign === null && ++softwareTicks < 120) {
+                return
+            }
+            root.studio.report("Selbsttest Windows-Programm: " + filePage.selfTestForeign())
+            root.software.dismissForeign()
             root.show("software", "discover")
-            softwareState = 6
+            softwareState = 7
             settle = 2
             return
         }
@@ -468,6 +480,19 @@ Timer {
                 systemState = 9
                 settle = 0
                 shoot(root.pageStack, step + "-system", function () {
+                    // Geräte-Check (seit 0.49): liest erst, wenn der Reiter aufgeht
+                    current.part = "hardware"
+                    systemTicks = 0
+                })
+                return
+            }
+            if (systemState === 9 && current.part === "hardware") {
+                if ((current.devices.busy || current.devices.stateJson.length === 0) && ++systemTicks < 240) {
+                    return
+                }
+                root.studio.report("Selbsttest Geräte: " + current.selfTestDevices())
+                settle = 0
+                shoot(root.pageStack, step + "-system-geraete", function () {
                     current.part = "snapshots"
                 })
                 return

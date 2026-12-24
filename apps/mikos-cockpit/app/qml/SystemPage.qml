@@ -128,6 +128,14 @@ Kirigami.ScrollablePage {
     property string askedKind: ""
     property var askedItems: []
     property var askedPlan: ({})
+    // Geräte-Check (seit 0.49): eine eigene Abfrage, die erst läuft, wenn der Reiter Geräte aufgeht
+    readonly property DeviceCheck devices: DeviceCheck {}
+    onPartChanged: loadDevices()
+    function loadDevices() {
+        if (part === "hardware") {
+            devices.load()
+        }
+    }
     // Fehler beim Vorbereiten einer Rückfrage
     property string planError: ""
     // die Ausgabe des letzten Eingriffs zeigen (während er läuft, immer)
@@ -276,6 +284,18 @@ Kirigami.ScrollablePage {
              + " | aufräumen: " + title("snapshots-aufraeumen", [])
     }
 
+    // Selbsttest: der Geräte-Check in einer Zeile – Reihen, USB-Geräte und Rückfragen
+    function selfTestDevices() {
+        const s = JSON.parse(devices.stateJson.length > 0 ? devices.stateJson : "{}")
+        const title = (kind, u) => {
+            const plan = JSON.parse(devices.planFor(kind, u.id, u.path))
+            return plan.ok ? plan.title : plan.error
+        }
+        return (s.checks ?? []).map(c => c.name + " " + c.level).join(", ")
+             + "; USB: " + (s.usb ?? []).map(u => u.name + " " + u.level + " (" + u.odd + "/" + u.drops + ", Verlauf " + u.history.length + ")").join(", ")
+             + ((s.usb ?? []).length > 0 ? "; " + title("verbinden", s.usb[0]) + " / " + title("wach", s.usb[0]) : "")
+    }
+
     // Für den Selbsttest: die offene Rückfrage als Bild (das Element des Dialogs) und in Worten.
     readonly property Item confirmView: confirmDialog.contentItem ? confirmDialog.contentItem.parent : null
     function selfTestConfirmText() {
@@ -367,6 +387,7 @@ Kirigami.ScrollablePage {
 
     function refreshFromSystem() {
         backend.load()
+        loadDevices()
     }
 
     title: "System"
@@ -377,7 +398,7 @@ Kirigami.ScrollablePage {
             text: "Neu einlesen"
             icon.name: "view-refresh"
             enabled: !page.backend.busy
-            onTriggered: page.backend.load()
+            onTriggered: page.refreshFromSystem()
         }
     ]
 
@@ -523,6 +544,11 @@ Kirigami.ScrollablePage {
                 page: grid.owner
             }
 
+            // --- Geräte-Check (seit 0.49) -------------------------------------------------------
+            SystemDevices {
+                page: grid.owner
+            }
+
             // --- Grafik und Treiber -------------------------------------------------------------
             SystemDrivers {
                 page: grid.owner
@@ -533,7 +559,7 @@ Kirigami.ScrollablePage {
                 page: grid.owner
             }
 
-            // --- Ruhezustand (seit 0.41, beim Reiter Hardware – nach Treibern und Energie) --------------
+            // --- Ruhezustand (seit 0.41, beim Reiter Geräte – nach Treibern und Energie) --------------
             SystemSleep {
                 page: grid.owner
             }

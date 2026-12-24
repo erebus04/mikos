@@ -76,6 +76,19 @@ ATTRAPPE
      || bash "$_app/helper/system-aendern" vela-entfernen linux 2> /dev/null; then
     echo "mikos-cockpit: Das Werkzeug nimmt bei Vela Argumente an." >&2; return 1
   fi
+  # USB-Geräte (0.49): nur Anschlüsse und Kennungen, keine Pfade und nichts Weiteres
+  if bash "$_app/helper/system-aendern" usb-verbinden ../../block/sda 2> /dev/null \
+     || bash "$_app/helper/system-aendern" usb-verbinden usb1 2> /dev/null \
+     || bash "$_app/helper/system-aendern" usb-verbinden 1-1:1.0 2> /dev/null \
+     || bash "$_app/helper/system-aendern" usb-wach '046d:c548"' an 2> /dev/null \
+     || bash "$_app/helper/system-aendern" usb-wach 046d:c548 vielleicht 2> /dev/null; then
+    echo "mikos-cockpit: Das Werkzeug nimmt bei USB-Geräten Angaben an, die es ablehnen soll." >&2; return 1
+  fi
+  # Ersatz für Windows-Programme (0.49): Gibt es die genannten Pakete noch? Nur ein Hinweis – eines fehlt, wenn Arch es umbenennt
+  local paket
+  while read -r paket; do
+    pacman -Si "$paket" > /dev/null 2>&1 || echo "Hinweis: fremde-programme.txt nennt $paket – das gibt es in den Paketquellen hier nicht."
+  done < <(grep -v '^#' "$_app/core/data/fremde-programme.txt" | awk -F'|' 'NF > 3 {print $4}' | tr ' ' '\n' | grep -v '\..*\.' | grep . | sort -u)
   # Hardware (0.18): nur Regeln aus der Regeldatei, keine Paketnamen oder Optionen
   if bash "$_app/helper/system-aendern" hardware-einrichten 2> /dev/null \
      || bash "$_app/helper/system-aendern" hardware-einrichten gibtsnicht 2> /dev/null \

@@ -17,15 +17,18 @@ Freier Platz | system/zustand | Platz | speicher speicherplatz voll belegt platt
 Gescheiterte Dienste | system/zustand | Dienste | systemd service dienst fehlgeschlagen journal protokoll
 *Sicherung einrichten | system/zustand | Sicherung der eigenen Daten | backup kup datensicherung externe platte
 Kernel installieren oder entfernen | system/kernel | Kernel | lts liquorix linux kern
+Windows-Programme | software/appimages | | exe msi deb rpm windows ersatz alternative setup
 *App aus einer Datei installieren | software/appimages | | flatpak flatpakref appimage lokal datei bundle download herunterladen paket öffnen
 Standard-Kernel | system/kernel | Start | bootmenü limine startet
 *Snapshots | system/snapshots | Snapshots | snapper wiederherstellungspunkt stand löschen
 *Wartezeit im Bootmenü | system/kernel | Start | limine timeout sekunden boot starten hochfahren
 Snapshots im Bootmenü | system/kernel | Start | limine anzahl boot
 Neu starten ins UEFI | system/kernel | Start | bios firmware einstellungen setup
-Hardware und Treiber | system/hardware | Hardware und Treiber | grafik nvidia amd intel wlan bluetooth ton audio treiber geräte
-Fingerabdruck | system/hardware | Hardware und Treiber | fingerprint fprint anmelden sudo
-Firmware der Geräte | system/hardware | Hardware und Treiber | fwupd bios update
+*Geräte prüfen | system/hardware | Geräte-Check | wlan bluetooth lautsprecher ton mikrofon kamera webcam bildschirm monitor dock testton pegel funktioniert
+USB-Geräte | system/hardware | USB-Geräte | usb logitech empfänger receiver maus tastatur weg getrennt standby aufwachen stromsparen neu verbinden
+Treiber und Firmware | system/hardware | Treiber und Firmware | grafik nvidia amd intel wlan bluetooth ton audio treiber geräte
+Fingerabdruck | system/hardware | Treiber und Firmware | fingerprint fprint anmelden sudo
+Firmware der Geräte | system/hardware | Treiber und Firmware | fwupd bios update
 Energie und Akku | system/hardware | Energie und Akku | strom batterie notebook laptop ladegrenze tlp energieprofil leistung
 Ruhezustand | system/hardware | Ruhezustand | hibernate schlafen auslagerung swap ausschalten
 Paketquellen | system/sources | Paketquellen | repo repository chaotic aur multilib 32 bit steam wine

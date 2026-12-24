@@ -1,0 +1,103 @@
+# Hilfe bei Windows-Dateien (Software › Aus Datei, seit 0.49): Was nimmt man unter MikOS statt eines Windows-Programms?
+# Eine Zeile je Programm, Felder durch „ | “ getrennt:
+#   Stichworte | Name | selbst oder ersatz | Paketnamen und Flatpak-Kennungen | Hinweis
+# Stichworte: klein, durch Komma getrennt; gesucht werden ganze Wörter im Produktnamen und im Dateinamen, das längste zählt.
+# selbst: Das Programm gibt es auch für Linux. ersatz: etwas mit demselben Zweck.
+# Was die Paketquellen nicht kennen, lässt die Seite weg. Der Hinweis darf leer sein.
+firefox | Firefox | selbst | firefox |
+thunderbird | Thunderbird | selbst | thunderbird |
+chrome, google chrome, chromesetup | Google Chrome | selbst | com.google.Chrome helium-browser-bin chromium | Helium ist schon dabei und nutzt dieselbe Technik.
+microsoft edge, edge | Microsoft Edge | selbst | com.microsoft.Edge helium-browser-bin |
+brave | Brave | selbst | com.brave.Browser |
+opera | Opera | selbst | com.opera.Opera |
+vlc, vlc media player | VLC | selbst | vlc |
+gimp | GIMP | selbst | gimp |
+inkscape | Inkscape | selbst | inkscape |
+krita | Krita | selbst | krita |
+blender | Blender | selbst | blender |
+audacity | Audacity | selbst | audacity |
+obs, obs studio | OBS Studio | selbst | obs-studio |
+handbrake | HandBrake | selbst | handbrake |
+kdenlive | Kdenlive | selbst | kdenlive |
+libreoffice | LibreOffice | selbst | libreoffice-fresh |
+onlyoffice, desktopeditors | ONLYOFFICE | selbst | org.onlyoffice.desktopeditors |
+microsoft office, office, officesetup, microsoft 365 | Microsoft Office | ersatz | org.onlyoffice.desktopeditors libreoffice-fresh | ONLYOFFICE ist schon dabei und öffnet Word-, Excel- und PowerPoint-Dateien. Im Browser läuft Office unter office.com.
+outlook | Outlook | ersatz | thunderbird | Im Browser geht Outlook unter outlook.office.com.
+teams, microsoft teams, msteams | Microsoft Teams | ersatz | com.github.IsmaelMartinez.teams_for_linux | Im Browser geht Teams unter teams.microsoft.com.
+onedrive | OneDrive | ersatz | | Im Browser geht OneDrive unter onedrive.com. Eine App von Microsoft für Linux gibt es nicht.
+zoom | Zoom | selbst | us.zoom.Zoom |
+skype | Skype | ersatz | signal-desktop com.github.IsmaelMartinez.teams_for_linux | Skype selbst gibt es nicht mehr.
+discord | Discord | selbst | discord |
+signal | Signal | selbst | signal-desktop |
+telegram | Telegram | selbst | telegram-desktop |
+whatsapp | WhatsApp | ersatz | com.rtosta.zapzap signal-desktop | Im Browser geht WhatsApp unter web.whatsapp.com.
+slack | Slack | selbst | com.slack.Slack |
+webex | Webex | ersatz | | Besprechungen gehen im Browser: den Link der Einladung öffnen und dort beitreten, ohne die App zu laden.
+teamviewer | TeamViewer | ersatz | com.rustdesk.RustDesk remmina | RustDesk muss auf beiden Rechnern laufen. Von TeamViewer selbst gibt es für MikOS kein Paket.
+anydesk | AnyDesk | selbst | com.anydesk.Anydesk com.rustdesk.RustDesk remmina |
+rustdesk | RustDesk | selbst | com.rustdesk.RustDesk |
+putty | PuTTY | selbst | putty remmina | SSH ist im Terminal schon eingebaut: ssh name@rechner
+winscp | WinSCP | ersatz | filezilla | Dolphin kann es auch: sftp://rechner in die Adresszeile.
+filezilla | FileZilla | selbst | filezilla |
+mremoteng, remote desktop manager, royal ts | Fernzugriff | ersatz | remmina krdc |
+notepad++, npp, notepad plus plus | Notepad++ | ersatz | kate |
+visual studio code, vscode, vscodeusersetup, vscodesetup | Visual Studio Code | selbst | code com.visualstudio.code |
+visual studio | Visual Studio | ersatz | code com.jetbrains.Rider |
+git, git for windows | Git | selbst | git | Git ist schon installiert.
+github desktop, githubdesktopsetup | GitHub Desktop | selbst | io.github.shiftey.Desktop |
+docker, docker desktop | Docker Desktop | ersatz | io.podman_desktop.PodmanDesktop docker |
+virtualbox | VirtualBox | selbst | virtualbox virt-manager |
+vmware, vmware workstation | VMware Workstation | ersatz | virt-manager virtualbox |
+7-zip, 7zip, 7z | 7-Zip | ersatz | ark | Dolphin packt und entpackt per Rechtsklick; 7z ist dabei.
+winrar | WinRAR | ersatz | ark | Dolphin entpackt per Rechtsklick.
+winzip | WinZip | ersatz | ark | Dolphin packt und entpackt per Rechtsklick.
+adobe acrobat, acrobat, acrobat reader, adobe reader, acrord, readerdc | Adobe Acrobat Reader | ersatz | okular |
+pdf24, pdfcreator, foxit, foxit reader, pdf xchange | PDF-Programm | ersatz | okular com.github.jeromerobert.pdfarranger xournalpp | „Als PDF drucken“ kann hier jedes Programm.
+photoshop, lightroom | Adobe Photoshop | ersatz | gimp krita darktable |
+illustrator, coreldraw | Vektorgrafik | ersatz | inkscape |
+indesign | Adobe InDesign | ersatz | scribus |
+premiere, premiere pro, vegas | Videoschnitt | ersatz | kdenlive |
+davinci resolve | DaVinci Resolve | ersatz | kdenlive | Resolve gibt es für Linux, aber nur vom Hersteller und mit Einschränkungen.
+paint.net, paintdotnet | Paint.NET | ersatz | krita gimp kolourpaint |
+irfanview, iview, xnview | Bildbetrachter | ersatz | gwenview com.xnview.XnViewMP |
+greenshot, sharex, lightshot, snagit | Bildschirmfotos | ersatz | spectacle flameshot | Die Druck-Taste öffnet Spectacle, es ist schon dabei.
+foobar2000, winamp, aimp, musicbee | Musikspieler | ersatz | elisa strawberry |
+itunes | iTunes | ersatz | elisa rhythmbox |
+spotify, spotifysetup | Spotify | selbst | com.spotify.Client spotify-launcher |
+steam, steamsetup | Steam | selbst | steam |
+epic games launcher, epicinstaller, epicgameslauncherinstaller, gog galaxy | Epic Games und GOG | ersatz | com.heroicgameslauncher.hgl lutris |
+battle net, ea app, ubisoft connect, origin | Spiele-Launcher | ersatz | lutris com.usebottles.bottles |
+minecraft, minecraftinstaller | Minecraft | selbst | prismlauncher com.mojang.Minecraft |
+keepass, keepassxc, keepass2 | KeePass | ersatz | keepassxc | Deine .kdbx-Datei öffnet KeePassXC direkt.
+bitwarden | Bitwarden | selbst | bitwarden |
+1password, 1passwordsetup | 1Password | selbst | com.onepassword.OnePassword |
+dropbox | Dropbox | selbst | com.dropbox.Client |
+nextcloud | Nextcloud | selbst | nextcloud-client |
+kdrive | kDrive | selbst | | kDrive gibt es als AppImage beim Hersteller: infomaniak.com/apps. Die Datei hier hineinziehen.
+veracrypt | VeraCrypt | selbst | veracrypt |
+rufus, balena etcher, balenaetcher, ventoy, win32diskimager | USB-Stick beschreiben | ersatz | isoimagewriter io.gitlab.adhami3310.Impression |
+partitionwizard, minitool partition wizard, easeus partition master | Partitionen | ersatz | partitionmanager gparted |
+crystaldiskinfo, hwinfo, hwinfo64, cpu-z, gpu-z, speccy | Hardware ansehen | ersatz | cpu-x | Den Zustand der Platten zeigt System › Zustand, die Geräte zeigt System › Geräte.
+crystaldiskmark | CrystalDiskMark | ersatz | kdiskmark io.github.jonmagon.kdiskmark |
+ccleaner | CCleaner | ersatz | | Das brauchst du hier nicht: System › Aufräumen erledigt es.
+treesize, windirstat, wiztree | Speicherplatz | ersatz | filelight |
+everything | Everything | ersatz | | Die Suche von Plasma findet Dateien direkt im Startmenü.
+malwarebytes, avast, avira, kaspersky, norton, mcafee, eset, bitdefender, avg | Virenscanner | ersatz | | Einen Virenscanner brauchst du unter MikOS nicht. Installiere Apps aus den Paketquellen, dann bleiben sie auch aktuell.
+geforce experience, nvidia app, nvidia geforce, radeon software, adrenalin | Grafiktreiber | ersatz | | Treiber für Windows laufen hier nicht. Was deine Hardware braucht, zeigt System › Geräte.
+driver booster, driverpack | Treiber | ersatz | | Treiber bringt der Kernel mit. Was fehlt, zeigt System › Geräte.
+autocad, fusion 360, fusion360, solidworks, inventor | CAD | ersatz | freecad openscad |
+freecad | FreeCAD | selbst | freecad |
+orcaslicer, orca slicer | Orca Slicer | selbst | com.orcaslicer.OrcaSlicer |
+bambu studio, bambustudio | Bambu Studio | selbst | com.bambulab.BambuStudio com.orcaslicer.OrcaSlicer |
+prusaslicer, prusa slicer | PrusaSlicer | selbst | prusa-slicer |
+cura, ultimaker cura | UltiMaker Cura | selbst | cura com.ultimaker.cura |
+kicad | KiCad | selbst | kicad |
+arduino, arduino ide | Arduino IDE | selbst | cc.arduino.IDE2 arduino-ide |
+calibre | calibre | selbst | calibre |
+qbittorrent, utorrent, bittorrent | BitTorrent | selbst | qbittorrent |
+jdownloader | JDownloader | selbst | org.jdownloader.JDownloader |
+plex | Plex | selbst | tv.plex.PlexDesktop |
+kodi | Kodi | selbst | kodi |
+wireshark | Wireshark | selbst | wireshark-qt |
+elster, elsterformular | ELSTER | ersatz | | ELSTER läuft im Browser: elster.de
+wiso, wiso steuer, taxman, smartsteuer | Steuerprogramm | ersatz | | Die Hersteller bieten meist auch eine Fassung für den Browser an.

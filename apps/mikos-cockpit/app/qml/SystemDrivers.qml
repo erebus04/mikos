@@ -12,7 +12,7 @@ PageSection {
     required property var page
 
     visible: page.part === "hardware"
-    heading: "Hardware und Treiber"
+    heading: "Treiber und Firmware"
     iconName: "computer"
     iconFallback: "video-display"
 

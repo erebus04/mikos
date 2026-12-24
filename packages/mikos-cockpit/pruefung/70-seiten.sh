@@ -12,6 +12,7 @@
   flatsumme=$(sha256sum "$flatdatei" | cut -d' ' -f1)
   grep -qxF 'Selbsttest Flatpak-Datei: Probe-Anwendung installieren? org.mikos.Probe 1.0; Rechte: warn Liest und ändert deinen ganzen persönlichen Ordner, ok Liest: Downloads, ok Internet und lokales Netz, ok Ton und Mikrofon; Keine Updates: Die Datei nennt keine Quelle. Eine neuere Fassung installierst du wieder aus einer Datei.' "$out" \
     && grep -qxF 'Selbsttest Flatpak-Datei installieren: geklappt – Probe-Anwendung ist installiert.' "$out" \
+    && grep -qxF 'Selbsttest Windows-Programm: windows Firefox: Firefox' "$out" \
     && grep -qxF "pkexec $srcdir/werkzeuge/system-aendern software-datei $flatdatei $flatsumme org.mikos.Probe" "$calls" \
     || { grep 'Selbsttest Flatpak' "$out"; grep 'software-datei' "$calls"; echo "mikos-cockpit: Die Flatpak-Datei im Selbsttest hat nicht geklappt." >&2; return 1; }
   # Die System-Seite: gelesen hat sie, die Suche nach Updates fand die zwei Pakete und das Flatpak der Attrappen
@@ -99,6 +100,9 @@
     && [[ -z $(compgen -G "$srcdir/run/mikos-cockpit-schluessel-*" || true) ]] \
     || { grep 'Selbsttest Installieren' "$out"; grep '^sudo ' "$calls"; cat "$sysdemo/antworten-gesehen.txt" 2> /dev/null; ls "$srcdir/run";
          echo "mikos-cockpit: Die Seite „Installieren“ im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
+  # Geräte-Check (seit 0.49): das Notebook am Dock aus testdata/system-beispiel.sh, der Empfänger mit seinen zwei Abmeldungen
+  grep -qxF 'Selbsttest Geräte: WLAN gut, Netzwerkkabel gut, Bluetooth gut, Lautsprecher gut, Mikrofon hinweis, Kamera gut, Bildschirme gut; USB: Logitech-Empfänger (Bolt) hinweis (2/2, Verlauf 6), HP DeskJet 2700 series gut (0/0, Verlauf 0), Logitech-Empfänger (Unifying) gut (0/0, Verlauf 0), Realtek USB 10/100/1000 LAN gut (0/0, Verlauf 0), Samsung Electronics ML-2160 Series gut (0/0, Verlauf 0); Logitech-Empfänger (Bolt) neu verbinden? / Stromsparen für Logitech-Empfänger (Bolt) ausschalten?' "$out" \
+    || { grep 'Selbsttest Geräte' "$out"; echo "mikos-cockpit: Der Geräte-Check im Selbsttest sieht nicht aus wie erwartet." >&2; return 1; }
   # (66 seit 0.40: dazu kam der Abruf der Update-Ampel; 67 seit 0.44: Die Platten liest die Seite über sudo)
   # Seit 0.46 fragen die Fundstücke nach (Stand der Releases, „Aufnehmen“ bei GitHub) – geprüft in 50-selbsttest.sh, hier nicht gezählt.
   local gezaehlt

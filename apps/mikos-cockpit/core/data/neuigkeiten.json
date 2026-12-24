@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.49.0",
+    "datum": "2026-12-24",
+    "titel": "Geräte-Check und Hilfe bei Windows-Programmen",
+    "punkte": [
+      "System › „Hardware“ heißt jetzt „Geräte“ und zeigt oben, ob WLAN, Kabel, Bluetooth, Lautsprecher, Mikrofon, Kamera und Bildschirme funktionieren – mit Testton, Pegel und Kamerabild",
+      "USB-Geräte mit Verlauf: Meldet sich ein Empfänger für Maus und Tastatur immer wieder ab, etwa nach dem Standby, steht dort wann, ob das Dock beteiligt war und was du tun kannst",
+      "Ein USB-Gerät lässt sich neu verbinden, ohne es abzuziehen, und vom Stromsparen ausnehmen",
+      "Software › „Aus Datei“ hilft jetzt auch bei .exe, .msi, .deb und .rpm: MikOS Cockpit erkennt über 90 bekannte Programme und nennt die App, die du unter MikOS dafür nimmst"
+    ]
+  },
+  {
     "version": "0.48.0",
     "datum": "2026-12-24",
     "titel": "Apps aus einer Datei an einem Ort",

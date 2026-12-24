@@ -77,6 +77,9 @@ reihe dunkel start aussehen/desk aussehen/wallpaper aussehen/layout aussehen/the
 # eine Flatpak-Datei, wie per Doppelklick in Dolphin
 app /tmp/downloads/Probe-Anwendung-1.0.flatpak > /dev/null 2>&1; sleep 4; foto dunkel-flatpak-datei
 xdotool windowactivate "$W" 2> /dev/null; xdotool key --window "$W" Escape; sleep 1
+# ein Windows-Programm (seit 0.49): was man stattdessen nimmt
+printf 'MZ' > "/tmp/downloads/Photoshop_Set-Up.exe"
+app /tmp/downloads/Photoshop_Set-Up.exe > /dev/null 2>&1; sleep 4; foto dunkel-windows-programm
 # die Suche (Strg+K)
 seite start; xdotool windowactivate "$W" 2> /dev/null; xdotool key --window "$W" ctrl+k; sleep 1; xdotool type --window "$W" "warte"; sleep 1; foto dunkel-suche
 xdotool key --window "$W" Escape

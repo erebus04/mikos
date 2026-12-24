@@ -51,6 +51,10 @@
 #                                                 dieses Systems (Benutzer, Start, Paketquellen …)
 #   system-aendern dienste-neustarten DIENST…     Dienste neu starten, die nach einem Update noch in alter Fassung
 #                                                 laufen (nie den Anmeldebildschirm oder Dienste von systemd)
+#   system-aendern usb-verbinden ANSCHLUSS        einen USB-Anschluss (3-4.1 oder usb3) ab- und sofort wieder anmelden –
+#                                                 nicht, wenn daran eine Platte hängt
+#   system-aendern usb-wach KENNUNG an|aus        Stromsparen für ein USB-Gerät (046d:c548) ausschalten (udev-Regel) –
+#                                                 oder die Regel wieder entfernen
 #   system-aendern standard-kernel standard|lts|lqx
 #                                                 Kernel, den Limine ohne Wahl startet (fester Standard)
 #   system-aendern bootmenue-eintragen standard|lts|lqx
@@ -1500,6 +1504,58 @@ dienste_neustarten() {
   done
 }
 
+# USB (seit 0.49, Geräte-Check). Die Probe im Paketbau läuft mit einer Kopie des Werkzeugs, in der diese Pfade umgebogen sind.
+readonly USB_SYS=/sys/bus/usb/devices
+readonly USB_REGELN=/etc/udev/rules.d/90-mikos-usb-wach.rules
+
+usb_verbinden() {  # <Anschluss>
+  local a=$1 echt
+  [[ $a =~ ^([0-9]{1,3}-[0-9]{1,3}(\.[0-9]{1,3}){0,6}|usb[0-9]{1,3})$ ]] || fail "Das ist kein USB-Anschluss: $a"
+  [[ -f $USB_SYS/$a/authorized ]] || fail "Am Anschluss $a steckt gerade nichts. Zieh das Gerät einmal ab und steck es wieder an."
+  echt=$(readlink -f "$USB_SYS/$a")
+  # Platten und USB-Sticks darunter: Mitten im Schreiben abgemeldet, gingen Daten verloren
+  if [[ -n $(find "$echt/" -type d -name block -print -quit 2> /dev/null) ]]; then
+    fail "An diesem Anschluss hängt eine Platte oder ein USB-Stick. Wirf sie zuerst aus und zieh sie ab."
+  fi
+  # Was auch geschieht: Der Anschluss wird wieder zugelassen
+  # shellcheck disable=SC2064 # der Pfad von jetzt ist gemeint
+  trap "echo 1 > '$echt/authorized' 2> /dev/null || true" EXIT
+  echo "==> Anschluss $a abmelden"
+  echo 0 > "$echt/authorized"
+  sleep 1
+  echo "==> Anschluss $a wieder anmelden"
+  echo 1 > "$echt/authorized"
+  [[ $(< "$echt/authorized") == 1 ]] || fail "Der Anschluss $a ließ sich nicht wieder anmelden. Zieh das Gerät einmal ab und steck es wieder an."
+  command -v udevadm > /dev/null && udevadm settle --timeout=5 || true
+  echo "Neu angemeldet: $a"
+}
+
+usb_wach() {  # <Kennung> an|aus
+  local v p zeile d neu
+  [[ $1 =~ ^([0-9a-f]{4}):([0-9a-f]{4})$ ]] || fail "Das ist keine Kennung eines USB-Geräts: $1"
+  v=${BASH_REMATCH[1]} p=${BASH_REMATCH[2]}
+  [[ $2 == an || $2 == aus ]] || fail "usb-wach KENNUNG an|aus"
+  zeile="ACTION==\"add|change\", SUBSYSTEM==\"usb\", ENV{DEVTYPE}==\"usb_device\", ATTR{idVendor}==\"$v\", ATTR{idProduct}==\"$p\", ATTR{power/control}=\"on\""
+  install -d -m 755 "${USB_REGELN%/*}"
+  neu=$(mktemp "${USB_REGELN%/*}/.mikos-usb.XXXXXX")
+  {
+    echo "# Von MikOS Cockpit (System › Geräte): USB-Geräte, die der Kernel nicht schlafen legen soll."
+    if [[ -f $USB_REGELN ]]; then grep -vF -e "$zeile" -e "# Von MikOS Cockpit" "$USB_REGELN" || true; fi
+    if [[ $2 == an ]]; then echo "$zeile"; fi
+  } > "$neu"
+  if grep -q '^[^#]' "$neu"; then
+    chmod 644 "$neu"; mv -f "$neu" "$USB_REGELN"
+  else
+    rm -f "$neu" "$USB_REGELN"
+  fi
+  udevadm control --reload || echo "Hinweis: Die Regel gilt erst nach einem Neustart."
+  for d in "$USB_SYS"/*; do
+    [[ -f $d/idVendor && -w $d/power/control && $(< "$d/idVendor") == "$v" && $(< "$d/idProduct") == "$p" ]] || continue
+    if [[ $2 == an ]]; then echo on > "$d/power/control"; fi
+  done
+  if [[ $2 == an ]]; then echo "Stromsparen aus für $1."; else echo "Regel entfernt für $1; sie wirkt nach dem nächsten Einstecken oder Neustart nicht mehr."; fi
+}
+
 aktualisieren() {
   # snap-pac legt den Snapshot vor dem Update an (sonst dieses Werkzeug selbst)
   snapshot_before "dem Update"
@@ -1570,6 +1626,8 @@ case $command in
   vorlage-verwerfen) (( $# == 1 )) || fail "vorlage-verwerfen PFAD"; vorlage_verwerfen "$1" ;;
   vorlage-uebernehmen) (( $# == 1 )) || fail "vorlage-uebernehmen PFAD"; vorlage_uebernehmen "$1" ;;
   dienste-neustarten) dienste_neustarten "$@" ;;
+  usb-verbinden) (( $# == 1 )) || fail "usb-verbinden ANSCHLUSS"; usb_verbinden "$1" ;;
+  usb-wach) (( $# == 2 )) || fail "usb-wach KENNUNG an|aus"; usb_wach "$1" "$2" ;;
   *) fail "Unbekannter Befehl: $command" ;;
 esac
 # Welche Snapshots dabei entstanden sind (snap-pac legt einen davor und einen danach an)

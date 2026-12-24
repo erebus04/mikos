@@ -49,7 +49,7 @@ pub fn limit_for(program: &str) -> Option<std::time::Duration> {
         // fragen im Netz nach
         "checkupdates" | "fwupdmgr" | "flatpak" => 120,
         // lesen am Rechner (env: mit fester Sprache vor lpstat, lpoptions, lp und pacman)
-        "udisksctl" | "busctl" | "lpstat" | "lpoptions" | "systemctl" | "journalctl" | "df" | "snapper" | "pacman" | "env" => 30,
+        "udisksctl" | "busctl" | "lpstat" | "lpoptions" | "systemctl" | "journalctl" | "df" | "snapper" | "pacman" | "env" | "nmcli" => 30,
         _ => return None,
     };
     Some(std::time::Duration::from_secs(seconds))

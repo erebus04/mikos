@@ -1,4 +1,4 @@
-// System-Seite, Teil „Hardware“: Ruhezustand (seit 0.41). Ausgelagert aus SystemPage.qml; `page` ist die Seite.
+// System-Seite, Reiter „Geräte“: Ruhezustand (seit 0.41). Ausgelagert aus SystemPage.qml; `page` ist die Seite.
 // Gelesen wird in mikos_cockpit_core::hibernate; eingerichtet über system-aendern (ruhezustand an|aus).
 import QtQuick
 import QtQuick.Layouts

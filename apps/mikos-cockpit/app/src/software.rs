@@ -25,6 +25,7 @@ pub mod qobject {
         #[qproperty(QString, file_info, cxx_name = "fileInfo")]
         #[qproperty(bool, inspecting)]
         #[qproperty(QString, work_place, cxx_name = "workPlace")]
+        #[qproperty(QString, foreign_json, cxx_name = "foreignJson")]
         type Software = super::SoftwareRust;
 
         /// App-Daten und Stand einlesen (im Hintergrund). Danach steigt `revision`.
@@ -42,6 +43,17 @@ pub mod qobject {
         /// Installierte Apps als JSON-Liste.
         #[qinvokable]
         fn installed(self: &Self) -> QString;
+
+        /// Eine Datei für ein anderes System ansehen (`.exe`, `.msi`, `.deb`, `.rpm`; im Hintergrund). Das Ergebnis kommt in
+        /// `foreignJson`: was es ist und welche Apps es stattdessen gibt (`apps`), oder `error`.
+        #[qinvokable]
+        #[cxx_name = "inspectForeign"]
+        fn inspect_foreign(self: Pin<&mut Self>, path: &QString);
+
+        /// Die Hilfe dazu schließen.
+        #[qinvokable]
+        #[cxx_name = "dismissForeign"]
+        fn dismiss_foreign(self: Pin<&mut Self>);
 
         /// Flatpaks, die aus einer Datei installiert sind, als JSON-Liste.
         #[qinvokable]
@@ -84,6 +96,7 @@ use cxx_qt_lib::QString;
 use mikos_cockpit_core::defaults::Defaults;
 use mikos_cockpit_core::env::Env;
 use mikos_cockpit_core::flatpak_file::{self, FlatpakFile};
+use mikos_cockpit_core::foreign::{self, Foreign};
 use mikos_cockpit_core::run::{trace, SystemRunner};
 use mikos_cockpit_core::software::{self, Catalog};
 use mikos_cockpit_core::system::{self, Places, Plan, Tools};
@@ -111,6 +124,9 @@ pub struct SoftwareRust {
     inspecting: bool,
     /// Von welcher Seite der letzte Eingriff kam (`software` oder `datei`; setzt die Oberfläche): Nur dort steht das Ergebnis
     work_place: QString,
+    /// die angesehene Datei für ein anderes System als JSON (leer: keine)
+    foreign_json: QString,
+    foreign: Option<Foreign>,
     file: Option<FlatpakFile>,
     log_lines: Vec<String>,
     catalog: Option<Catalog>,
@@ -147,6 +163,7 @@ impl qobject::Software {
             let _ = qt_thread.queue(move |mut this| {
                 this.as_mut().rust_mut().catalog = Some(catalog);
                 this.as_mut().complete_file();
+                this.as_mut().show_foreign();
                 this.as_mut().set_ready(true);
                 this.as_mut().set_busy(false);
                 let next = this.revision().wrapping_add(1);
@@ -212,6 +229,45 @@ impl qobject::Software {
                 this.as_mut().set_file_info(QString::from(&json));
             });
         });
+    }
+
+    pub fn inspect_foreign(self: Pin<&mut Self>, path: &QString) {
+        let path = std::path::PathBuf::from(path.to_string());
+        let qt_thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let found = foreign::inspect(&path);
+            let _ = qt_thread.queue(move |mut this| match found {
+                Ok(found) => {
+                    this.as_mut().rust_mut().foreign = Some(found);
+                    this.as_mut().show_foreign();
+                }
+                Err(e) => {
+                    this.as_mut().rust_mut().foreign = None;
+                    this.as_mut().set_foreign_json(QString::from(&serde_json::json!({ "error": e }).to_string()));
+                }
+            });
+        });
+    }
+
+    pub fn dismiss_foreign(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().foreign = None;
+        self.as_mut().set_foreign_json(QString::default());
+    }
+
+    /// Die Datei samt den Apps, die es stattdessen gibt – noch einmal, sobald die App-Daten gelesen sind.
+    fn show_foreign(mut self: Pin<&mut Self>) {
+        let state = self.rust();
+        let Some(found) = state.foreign.as_ref() else { return };
+        let mut value = serde_json::to_value(found).unwrap_or_default();
+        if let Some(c) = &state.catalog {
+            let mut apps = c.by_packages(&found.packages);
+            // Nicht in der Liste: Gibt es etwas, das genauso heißt?
+            if found.name.is_empty() && found.query.len() >= 3 {
+                apps = c.search(&found.query, "", "", 20).into_iter().filter(|a| a.name.to_lowercase().split(' ').any(|w| w == found.query) || a.name.to_lowercase() == found.query).take(3).collect();
+            }
+            value["apps"] = serde_json::to_value(&apps).unwrap_or_default();
+        }
+        self.as_mut().set_foreign_json(QString::from(&value.to_string()));
     }
 
     /// Bei einem Start mit einer Datei ist sie meist vor den App-Daten gelesen: nachtragen, ob es die App bei Flathub gibt.

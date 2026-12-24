@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Beispieldaten für die Seiten System, Drucker und Vela von MikOS Cockpit: ein nachgestelltes System
 # unter ZIEL/root und Attrappen für pacman, snapper, checkupdates, systemctl (nur „show“), journalctl,
-# lpstat, lpoptions, lp, ippfind und vulkaninfo unter ZIEL/stubs. Gebraucht im Paketbau (PKGBUILD, check) und in der
+# nmcli, pactl, lpstat, lpoptions, lp, ippfind und vulkaninfo unter ZIEL/stubs. Gebraucht im Paketbau (PKGBUILD, check) und in der
 # Probe (Bildschirmfotos mit Inhalt).
 #
 #   system-beispiel.sh ZIEL
@@ -234,6 +234,35 @@ usb 1-3:1.1 bInterfaceClass=07 bInterfaceSubClass=01 bInterfaceProtocol=04
 usb 1-4 idVendor=046d idProduct=c52b "product=USB Receiver"
 usb 1-4:1.0 bInterfaceClass=03
 
+# --- Geräte-Check (seit 0.49) ------------------------------------------------------------------
+# Ein Notebook am Dock: WLAN verbunden, Netzwerkkabel im Dock, Kamera, zwei Bildschirme; am Dock ein Empfänger für Maus
+# und Tastatur, der sich nach dem Standby zweimal abgemeldet hat, während das Dock blieb (das Protokoll dazu liefert die
+# Attrappe für journalctl).
+usb 3-4 idVendor=0bda idProduct=5411 "manufacturer=Dell Inc." "product=Dock WD19" bDeviceClass=09
+usb 3-4.1 idVendor=046d idProduct=c548 manufacturer=Logitech "product=USB Receiver" bDeviceClass=00
+usb 3-4.3 idVendor=0bda idProduct=8153 manufacturer=Realtek "product=USB 10/100/1000 LAN" bDeviceClass=00
+install -d "$root/sys/bus/usb/devices/3-4.1/power" "$root/sys/class/net/enp0s20u4u3/device" "$root/sys/class/video4linux/video0" \
+  "$root/sys/class/drm/card1-eDP-1" "$root/sys/class/drm/card1-DP-5"
+echo auto > "$root/sys/bus/usb/devices/3-4.1/power/control"
+echo up > "$root/sys/class/net/wlan0/operstate"
+echo up > "$root/sys/class/net/enp0s20u4u3/operstate"; echo 1 > "$root/sys/class/net/enp0s20u4u3/type"
+echo 1000 > "$root/sys/class/net/enp0s20u4u3/speed"
+echo "HP HD Camera: HP HD Camera" > "$root/sys/class/video4linux/video0/name"; echo 0 > "$root/sys/class/video4linux/video0/index"
+echo connected | tee "$root/sys/class/drm/card1-eDP-1/status" > "$root/sys/class/drm/card1-DP-5/status"
+echo 1920x1200 > "$root/sys/class/drm/card1-eDP-1/modes"; echo 5120x1440 > "$root/sys/class/drm/card1-DP-5/modes"
+{ printf '\000\377\377\377\377\377\377\000'; head -c 64 /dev/zero; printf '\000\000\000\374\000DELL U4919DW\n'; head -c 38 /dev/zero; } \
+  > "$root/sys/class/drm/card1-DP-5/edid"
+printf '#!/bin/sh\nprintf ":80\\n*:72\\n"\n' > "$stubs/nmcli"
+cat > "$stubs/pactl" <<'STUB'
+#!/bin/sh
+case "$*" in
+  *info) echo '{"default_sink_name":"alsa_output.usb-dock","default_source_name":"alsa_input.intern"}' ;;
+  *sinks) echo '[{"name":"alsa_output.intern","description":"Lautsprecher des Notebooks","mute":false},{"name":"alsa_output.usb-dock","description":"Dock WD19 Audio","mute":false}]' ;;
+  *sources) echo '[{"name":"alsa_input.intern","description":"Internes Mikrofon","mute":true}]' ;;
+esac
+STUB
+chmod 755 "$stubs/nmcli" "$stubs/pactl"
+
 cat > "$stubs/systemctl" <<'STUB'
 #!/bin/sh
 # Zustand (seit 0.41): ein gescheiterter Dienst des Systems, keiner des Benutzers
@@ -281,7 +310,25 @@ STUB
 chmod 755 "$stubs/udisksctl" "$stubs/df"
 cat > "$stubs/journalctl" <<'STUB'
 #!/bin/sh
-# nur das Kernel-Protokoll dieses Starts (Seite System, Firmware)
+# Geräte-Check (seit 0.49): zweimal Standby, der Empfänger am Dock meldet sich dabei ab, das Dock nicht
+case "$*" in
+  _TRANSPORT=kernel*)
+    zeile() { printf '%s.000000 rechner kernel: %s\n' "$1" "$2"; }
+    da() { zeile "$1" "usb $2: New USB device found, idVendor=$3, idProduct=$4, bcdDevice= 5.01"; zeile "$1" "usb $2: Product: $6"; zeile "$1" "usb $2: Manufacturer: $5"; }
+    jetzt=$(date +%s)
+    zeile $((jetzt - 200000)) "Linux version 6.18.1-arch1-2"
+    da $((jetzt - 199999)) 3-4 0bda 5411 "Dell Inc." "Dock WD19"
+    da $((jetzt - 199998)) 3-4.1 046d c548 Logitech "USB Receiver"
+    for vor in 100000 20000; do
+      t=$((jetzt - vor))
+      zeile $t "PM: suspend entry (s2idle)"
+      zeile $((t + 600)) "PM: suspend exit"
+      zeile $((t + 602)) "usb 3-4.1: USB disconnect, device number 7"
+      da $((t + 640)) 3-4.1 046d c548 Logitech "USB Receiver"
+    done
+    exit 0 ;;
+esac
+# sonst nur das Kernel-Protokoll dieses Starts (Seite System, Firmware)
 printf '%s\n' 'Bluetooth: hci0: Direct firmware load for intel/ibt-0041-0041.sfi failed with error -2' \
   'iwlwifi 0000:05:00.0: loaded firmware version 89.202a2f7b.0 ty-a0-gf-a0-89.ucode'
 STUB

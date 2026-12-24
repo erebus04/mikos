@@ -4,6 +4,7 @@
 // und geprüft wird in app/src/appimages.rs bzw. mikos_cockpit_core::appimage, ohne Verwalterrechte.
 // Flatpaks (seit 0.47, bis dahin auf der Seite Software): .flatpak und .flatpakref – FlatpakDialog zeigt vorher, was darin
 // steckt; installiert und entfernt wird über app/src/software.rs (Passwort eines Verwalters).
+// Dateien für andere Systeme (seit 0.49): .exe, .msi, .deb, .rpm – die Seite nennt die App, die man unter MikOS nimmt.
 // Alles läuft im Hintergrund; eine Datei wird zum Ansehen nicht gestartet.
 import QtQuick
 import QtQuick.Layouts
@@ -30,6 +31,8 @@ Kirigami.ScrollablePage {
     // Läuft oder endete der letzte Eingriff an Flatpaks auf dieser Seite?
     readonly property bool ownWork: software.workPlace === "datei"
     readonly property bool flatpakIdle: !software.working && !software.inspecting
+    // eine Datei für ein anderes System (.exe, .msi, .deb, .rpm) und was man stattdessen nimmt
+    readonly property var foreign: software.foreignJson.length > 0 ? JSON.parse(software.foreignJson) : null
     // die Rückfrage zum laufenden Eingriff (für „Läuft: …“)
     property var flatpakPlan: ({})
     // eine Datei wird angesehen, danach öffnet sich FlatpakDialog
@@ -70,6 +73,13 @@ Kirigami.ScrollablePage {
     function look(path) {
         if (/\.flatpak(ref)?$/i.test(path)) {
             lookAtFlatpak(path)
+            return
+        }
+        if (/\.(exe|msi|deb|rpm)$/i.test(path)) {
+            note = ""
+            software.inspectForeign(path)
+            // die Antwort steht oben
+            flickable.contentY = -flickable.topMargin
             return
         }
         note = ""
@@ -118,6 +128,12 @@ Kirigami.ScrollablePage {
         flatpakRemoveDialog.item = source.item
         flatpakRemoveDialog.plan = plan
         flatpakRemoveDialog.open()
+    }
+
+    // Für den Selbsttest: was die Hilfe zu einer Windows-Datei zeigt
+    function selfTestForeign() {
+        const f = foreign ?? ({ error: "nichts angesehen" })
+        return f.error !== undefined ? "Fehler – " + f.error : f.kind + " " + f.name + ": " + (f.apps ?? []).map(a => a.name + (a.installed ? " (installiert)" : "")).join(", ")
     }
 
     // Für den Selbsttest: was die Rückfrage zu einer Flatpak-Datei zeigt.
@@ -326,6 +342,98 @@ Kirigami.ScrollablePage {
             ]
         }
 
+        // --- Eine Datei für ein anderes System (seit 0.49) --------------------------------------------------
+        PageSection {
+            id: foreignCard
+
+            readonly property var info: page.foreign ?? ({})
+            readonly property bool known: (info.name ?? "").length > 0
+            readonly property var apps: info.apps ?? []
+
+            visible: page.foreign !== null
+            heading: info.error !== undefined ? "Datei nicht erkannt"
+                   : info.kind === "windows" ? "Das ist ein Windows-Programm" : "Das ist ein Paket für " + (info.kind === "deb" ? "Debian und Ubuntu" : "Fedora und openSUSE")
+            iconName: "help-about"
+            trailing: PillButton {
+                flat: true
+                icon.name: "dialog-close"
+                text: "Schließen"
+                onClicked: page.software.dismissForeign()
+            }
+
+            BodyText {
+                textFormat: Text.PlainText
+                text: foreignCard.info.error !== undefined ? foreignCard.info.error
+                    : "„" + (foreignCard.info.file ?? "") + "“ " + (foreignCard.info.kind === "windows" ? "läuft unter Linux nicht." : "passt nicht zu MikOS, das auf Arch Linux aufbaut.") + " "
+                      + (foreignCard.known && foreignCard.info.same && foreignCard.apps.length > 0 ? foreignCard.info.name + " gibt es aber auch für MikOS – die Datei brauchst du dafür nicht:"
+                         : foreignCard.known && foreignCard.apps.length > 0 ? "Für " + foreignCard.info.name + " nimmt man unter MikOS:"
+                         : foreignCard.apps.length > 0 ? "Unter Entdecken gibt es etwas mit diesem Namen:"
+                         : foreignCard.known ? foreignCard.info.name + ":"
+                         : !page.software.ready ? "Es wird nachgesehen, was es unter MikOS dafür gibt …"
+                         : "Eine passende App ist nicht bekannt. Sieh unter Entdecken nach, was es für denselben Zweck gibt.")
+            }
+            Repeater {
+                model: foreignCard.apps
+
+                delegate: SysItemRow {
+                    id: offer
+
+                    required property var modelData
+
+                    AppIcon {
+                        file: offer.modelData.icon
+                        name: offer.modelData.name
+                        changing: true
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        BodyText {
+                            font.weight: Font.DemiBold
+                            textFormat: Text.PlainText
+                            text: offer.modelData.name
+                        }
+                        BodyText {
+                            color: Kirigami.Theme.disabledTextColor
+                            textFormat: Text.PlainText
+                            text: offer.modelData.summary
+                        }
+                    }
+                    Chip {
+                        visible: offer.modelData.installed
+                        text: "installiert"
+                        tone: Kirigami.Theme.positiveTextColor
+                    }
+                    PillButton {
+                        highlighted: !offer.modelData.installed
+                        text: "Ansehen"
+                        Accessible.name: offer.modelData.name + " unter Entdecken ansehen"
+                        onClicked: page.flathubRequested(offer.modelData.id)
+                    }
+                }
+            }
+            BodyText {
+                visible: text.length > 0
+                textFormat: Text.PlainText
+                text: foreignCard.info.hint ?? ""
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: foreignCard.info.kind === "windows" && !(foreignCard.known && foreignCard.info.same)
+                spacing: Kirigami.Units.largeSpacing
+
+                BodyText {
+                    color: Kirigami.Theme.disabledTextColor
+                    text: "Geht es gar nicht ohne dieses Programm: Bottles kann manche Windows-Programme ausführen, aber nicht alle."
+                }
+                PillButton {
+                    text: "Bottles ansehen"
+                    onClicked: page.flathubRequested("com.usebottles.bottles")
+                }
+            }
+        }
+
         // --- Datei installieren ---------------------------------------------------------------------------
         PageSection {
             heading: "Datei installieren"
@@ -387,7 +495,8 @@ Kirigami.ScrollablePage {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         color: Kirigami.Theme.disabledTextColor
-                        text: ".flatpak · .flatpakref · .AppImage"
+                        wrapMode: Text.WordWrap
+                        text: ".flatpak · .flatpakref · .AppImage – bei .exe, .msi, .deb und .rpm steht hier, was du stattdessen nimmst"
                     }
                     PillButton {
                         Layout.alignment: Qt.AlignHCenter
@@ -880,7 +989,7 @@ Kirigami.ScrollablePage {
         id: fileDialog
 
         title: "Flatpak oder AppImage wählen"
-        nameFilters: ["Flatpaks und AppImages (*.flatpak *.flatpakref *.AppImage *.appimage)", "Alle Dateien (*)"]
+        nameFilters: ["Flatpaks und AppImages (*.flatpak *.flatpakref *.AppImage *.appimage)", "Windows-Programme und andere Pakete (*.exe *.msi *.deb *.rpm)", "Alle Dateien (*)"]
         onAccepted: page.look(page.localPath(selectedFile))
     }
 

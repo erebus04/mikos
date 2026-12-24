@@ -585,7 +585,7 @@ Kirigami.ApplicationWindow {
         "system": [
             { id: "zustand", text: "Zustand" },
             { id: "kernel", text: "Kernel & Start" },
-            { id: "hardware", text: "Hardware" },
+            { id: "hardware", text: "Geräte" },
             { id: "updates", text: "Updates" },
             { id: "sources", text: "Paketquellen" },
             { id: "snapshots", text: "Snapshots" },

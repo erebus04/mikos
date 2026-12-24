@@ -35,7 +35,7 @@
   Gipfel-Logo in Eisblau.
 - **Snapshots, von denen man starten kann.** Btrfs mit Snapper; vor jedem Paketvorgang entsteht
   ein Snapshot, die letzten fünf stehen im Bootmenü.
-- **MikOS Cockpit.** Eine App für Aussehen, Software, Updates, Kernel, Hardware, Snapshots und
+- **MikOS Cockpit.** Eine App für Aussehen, Software, Updates, Kernel, Geräte, Snapshots und
   Drucker – jede Änderung mit Rückfrage und Snapshot davor.
 - **Geprüft, bevor es erscheint.** Pakete und ISO baut GitHub; in die Paketquelle und ins Release
   kommt nur, was installiert, gestartet und durchgeprüft wurde.
@@ -110,9 +110,9 @@ es eine [Checkliste zum Abhaken](https://github.com/erebus04/mikos/issues/new?te
 |---|---|
 | **Start** | Überblick: System, Zustand, Updates, Firmware, Snapshots, Sicherung, Aufräumen, Firewall |
 | **Aussehen** | Mein Desktop, Wallpaper, Layout, Theme (hell/dunkel, Akzentfarbe), Profile; die zweite Desktop-Umgebung Vela zum Ausprobieren |
-| **Software** | Apps suchen, installieren, entfernen; Flatpaks und AppImages aus einer Datei, AppImages mit Quelle für Updates |
+| **Software** | Apps suchen, installieren, entfernen; Flatpaks und AppImages aus einer Datei, AppImages mit Quelle für Updates; Ersatz für Windows-Programme |
 | **Fundstücke** | Projekte, die noch nicht fertig sind, zum Ausprobieren – Mailprogramme, CAD von Tangency Labs, die Programme von ArtCraft |
-| **System** | Zustand (Platten, Dateisystem, Dienste, Sicherung), Kernel & Start, Hardware (mit Ruhezustand), Updates (Pakete, Flatpak, Firmware; mit Update-Ampel), Paketquellen, Snapshots, Aufräumen |
+| **System** | Zustand (Platten, Dateisystem, Dienste, Sicherung), Kernel & Start, Geräte (Geräte-Check, Treiber, Akku, Ruhezustand), Updates (Pakete, Flatpak, Firmware; mit Update-Ampel), Paketquellen, Snapshots, Aufräumen |
 | **Drucker** | Drucker suchen und einrichten |
 
 **Strg+K** sucht über alle Seiten: „Wartezeit“ oder „Hintergrund“ tippen, Enter springt zur Einstellung.
