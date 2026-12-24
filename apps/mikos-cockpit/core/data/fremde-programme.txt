@@ -64,7 +64,7 @@ greenshot, sharex, lightshot, snagit | Bildschirmfotos | ersatz | spectacle flam
 foobar2000, winamp, aimp, musicbee | Musikspieler | ersatz | elisa strawberry |
 itunes | iTunes | ersatz | elisa rhythmbox |
 spotify, spotifysetup | Spotify | selbst | com.spotify.Client spotify-launcher |
-steam, steamsetup | Steam | selbst | steam |
+steam, steamsetup | Steam | selbst | steam com.valvesoftware.Steam |
 epic games launcher, epicinstaller, epicgameslauncherinstaller, gog galaxy | Epic Games und GOG | ersatz | com.heroicgameslauncher.hgl lutris |
 battle net, ea app, ubisoft connect, origin | Spiele-Launcher | ersatz | lutris com.usebottles.bottles |
 minecraft, minecraftinstaller | Minecraft | selbst | prismlauncher com.mojang.Minecraft |
@@ -90,9 +90,9 @@ freecad | FreeCAD | selbst | freecad |
 orcaslicer, orca slicer | Orca Slicer | selbst | com.orcaslicer.OrcaSlicer |
 bambu studio, bambustudio | Bambu Studio | selbst | com.bambulab.BambuStudio com.orcaslicer.OrcaSlicer |
 prusaslicer, prusa slicer | PrusaSlicer | selbst | prusa-slicer |
-cura, ultimaker cura | UltiMaker Cura | selbst | cura com.ultimaker.cura |
+cura, ultimaker cura | UltiMaker Cura | selbst | com.ultimaker.cura |
 kicad | KiCad | selbst | kicad |
-arduino, arduino ide | Arduino IDE | selbst | cc.arduino.IDE2 arduino-ide |
+arduino, arduino ide | Arduino IDE | selbst | cc.arduino.IDE2 |
 calibre | calibre | selbst | calibre |
 qbittorrent, utorrent, bittorrent | BitTorrent | selbst | qbittorrent |
 jdownloader | JDownloader | selbst | org.jdownloader.JDownloader |

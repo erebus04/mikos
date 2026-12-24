@@ -300,15 +300,20 @@ ColumnLayout {
         standardButtons: Kirigami.Dialog.Close
 
         // Nur solange der Dialog offen ist: Danach ist die Kamera wieder aus
-        Loader {
+        Item {
             implicitWidth: Kirigami.Units.gridUnit * 32
             implicitHeight: Kirigami.Units.gridUnit * 18
-            active: cameraDialog.visible
-            source: "CameraView.qml"
 
+            Loader {
+                id: cameraLoader
+
+                anchors.fill: parent
+                active: cameraDialog.visible
+                source: "CameraView.qml"
+            }
             QQC2.Label {
                 anchors.centerIn: parent
-                visible: parent.status === Loader.Error
+                visible: cameraLoader.status === Loader.Error
                 text: "Das Kamerabild lässt sich nicht zeigen (Paket qt6-multimedia)."
             }
         }
