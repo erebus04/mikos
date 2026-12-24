@@ -1,4 +1,4 @@
-//! Reiter „Software › AppImages“: die Verbindung zur Oberfläche. Was gelesen, geladen und geprüft
+//! Reiter „Software › Aus Datei“: die Verbindung zur Oberfläche. Was gelesen, geladen und geprüft
 //! wird, steht in `mikos_cockpit_core::appimage`. Alles, was die Platte oder das Netz anfasst,
 //! läuft in einem eigenen Thread – die Oberfläche wartet nie darauf. Verwalterrechte braucht hier
 //! nichts: AppImages liegen im Ordner des Benutzers.

@@ -24,7 +24,7 @@ PageSection {
 
         BodyText {
             text: (page.appImageUpdates === 1 ? "Für 1 AppImage gibt es eine neuere Fassung" : "Für " + page.appImageUpdates + " AppImages gibt es neuere Fassungen")
-                  + " – sie werden unter Software › AppImages eingespielt."
+                  + " – sie werden unter Software › Aus Datei eingespielt."
         }
         PillButton {
             icon.name: "go-next"

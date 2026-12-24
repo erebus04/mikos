@@ -3,7 +3,7 @@
 //! höchstens einmal am Tag eine kleine Datei aus dem Repo von MikOS ([`STATE_URL`]): das neueste Release je
 //! Projekt mit Datum, wie es der Ablauf „Fundstücke prüfen“ gefunden hat (seit 0.46). Die Projekte selbst werden
 //! nicht gefragt, und ohne Netz fehlt nur das Datum. Installiert wird nur über die bestehenden Wege: Einträge mit AppImage übergibt die
-//! Seite an Software › AppImages (dort Nachschlagen, Prüfsumme, Updates), alles andere öffnet die Webseite.
+//! Seite an Software › Aus Datei (dort Nachschlagen, Prüfsumme, Updates), alles andere öffnet die Webseite.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -41,7 +41,7 @@ pub struct Find {
     pub website: String,
     pub source: String,
     /// Bezeichnung der AppImage-Quelle (`github:a/b`), wenn „AppImage | ja“ – so steht sie auch in der
-    /// Liste von Software › AppImages; leer: kein AppImage
+    /// Liste von Software › Aus Datei; leer: kein AppImage
     pub appimage: String,
     pub stage: String,
     pub license: String,

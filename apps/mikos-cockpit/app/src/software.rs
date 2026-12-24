@@ -24,6 +24,7 @@ pub mod qobject {
         #[qproperty(QString, log_text, cxx_name = "logText")]
         #[qproperty(QString, file_info, cxx_name = "fileInfo")]
         #[qproperty(bool, inspecting)]
+        #[qproperty(QString, work_place, cxx_name = "workPlace")]
         type Software = super::SoftwareRust;
 
         /// App-Daten und Stand einlesen (im Hintergrund). Danach steigt `revision`.
@@ -41,6 +42,11 @@ pub mod qobject {
         /// Installierte Apps als JSON-Liste.
         #[qinvokable]
         fn installed(self: &Self) -> QString;
+
+        /// Flatpaks, die aus einer Datei installiert sind, als JSON-Liste.
+        #[qinvokable]
+        #[cxx_name = "fileFlatpaks"]
+        fn file_flatpaks(self: &Self) -> QString;
 
         /// Eine App mit allem als JSON (`software::App`); `{}`, wenn unbekannt.
         #[qinvokable]
@@ -103,6 +109,8 @@ pub struct SoftwareRust {
     file_info: QString,
     /// Wird gerade eine Datei angesehen?
     inspecting: bool,
+    /// Von welcher Seite der letzte Eingriff kam (`software` oder `datei`; setzt die Oberfläche): Nur dort steht das Ergebnis
+    work_place: QString,
     file: Option<FlatpakFile>,
     log_lines: Vec<String>,
     catalog: Option<Catalog>,
@@ -161,6 +169,13 @@ impl qobject::Software {
     pub fn installed(&self) -> QString {
         match &self.rust().catalog {
             Some(c) => QString::from(&software::to_json(&c.installed())),
+            None => QString::from("[]"),
+        }
+    }
+
+    pub fn file_flatpaks(&self) -> QString {
+        match &self.rust().catalog {
+            Some(c) => QString::from(&software::to_json(&c.file_flatpaks())),
             None => QString::from("[]"),
         }
     }

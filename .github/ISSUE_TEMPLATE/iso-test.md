@@ -145,9 +145,11 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] Mauszeiger auf dem Icon nennt die Zahl (Pakete, Flatpaks, AppImages); Linksklick öffnet MikOS Cockpit bei System › Updates
 - [ ] Rechtsklick: „Jetzt nachsehen“ und „Bis zur nächsten Anmeldung ausblenden“ funktionieren; das Menü zu schließen blendet das Icon nicht aus
 - [ ] nach dem Einspielen der Updates verliert das Icon innerhalb weniger Minuten von selbst seinen Punkt
+- [ ] (ab 0.48) Software › Entdecken: der blaue Knopf „Datei installieren …“ steht neben der Suche; ein Flatpak öffnet unter „Aus Datei“ die Rückfrage, ein AppImage erscheint dort zum Aufnehmen
+- [ ] (ab 0.48) Software › Aus Datei: ein Flatpak und ein AppImage nacheinander auf die gestrichelte Fläche ziehen; beide stehen danach in der Liste „Aus Dateien installiert“ und lassen sich dort entfernen
 - [ ] (ab 0.47) eine heruntergeladene .flatpak- oder .flatpakref-Datei in Dolphin doppelklicken: MikOS Cockpit zeigt Name, Rechte und Updates; „Installieren“ fragt nach dem Passwort, danach steht die App im Startmenü und unter Software › Installiert
 - [ ] (ab 0.47) dieselbe Datei noch einmal: „schon installiert“; Entfernen unter Software › Installiert
-- [ ] MikOS Cockpit › Software › AppImages: eine AppImage-Datei wählen (oder auf die Fläche ziehen) – Name und Icon erscheinen, ohne dass das Programm startet
+- [ ] MikOS Cockpit › Software › Aus Datei: eine AppImage-Datei wählen (oder auf die Fläche ziehen) – Name und Icon erscheinen, ohne dass das Programm startet
 - [ ] (ab 0.31) Quelle bei Codeberg oder GitLab nachschlagen (Adresse der Projektseite einfügen): Release und Dateien erscheinen; der Hinweis unter der Datei sagt, was nach dem Laden geprüft wird
 - [ ] (ab 0.31) feste Adresse einer .AppImage- oder .AppImage.zsync-Datei einfügen: „Nachschlagen“ zeigt die eine Datei; nach dem Aufnehmen steht die Adresse als Quelle in der Liste
 - [ ] „Aufnehmen“: das Programm steht im Startmenü und startet von dort
@@ -161,7 +163,7 @@ darunter eine Zeile dazuschreiben (Stift-Icon oben rechts) oder unten kommentier
 - [ ] (ab 0.46.0) Fundstücke zeigen je Projekt „Release vom … (Fassung)“; „Aufnehmen“ bei zwei Fundstücken nacheinander: Beide Male steht die Adresse im Feld und wird nachgeschlagen
 - [ ] (ab dem ISO nach dem 22.12., nur Testrechner/VM) MikOS mit zweiter Platte (Datenplatte oder /home) installiert, dann „MikOS neu installieren, Dateien behalten“, ohne eine zweite Platte zu wählen: Sie ist danach wieder da, mit allen Dateien
 - [ ] (ab 0.45.0) Reiter „Fundstücke“: Kategorien, Suche (etwa „kalender“) und die Sammlung ArtCraft zum Aufklappen; die kleinen Knöpfe für Webseite und Quelltext öffnen den Browser
-- [ ] (ab 0.45.0) bei einem Fundstück „Aufnehmen“: Software › AppImages öffnet sich mit der Adresse und schlägt nach; erst „Laden und aufnehmen“ dort installiert. Zurück bei den Fundstücken steht „Aufgenommen“
+- [ ] (ab 0.45.0) bei einem Fundstück „Aufnehmen“: Software › Aus Datei öffnet sich mit der Adresse und schlägt nach; erst „Laden und aufnehmen“ dort installiert. Zurück bei den Fundstücken steht „Aufgenommen“
 - [ ] Seite System, Karte „Paketquellen“: core, extra, mikos; Chaotic-AUR als „aus“ mit Knopf „Einbinden“
 - [ ] Notebook: Akku-Icon bietet die Energieprofile (Sparsam, Ausgeglichen, Leistung)
 - [ ] MikOS Cockpit › System › Hardware zeigt „Energie und Akku“: Ladestand, Zustand, Ladezyklen stimmen ungefähr

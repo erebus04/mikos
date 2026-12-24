@@ -64,6 +64,8 @@ pub struct Source {
     pub installed: bool,
     /// warum nicht verfügbar, oder was man wissen sollte
     pub note: String,
+    /// als Flatpak aus einer Datei installiert (seit 0.48 eine Liste unter Software › Aus Datei)
+    pub from_file: bool,
 }
 
 /// Eine App.
@@ -520,6 +522,13 @@ struct Flat {
     origin: String,
 }
 
+impl Flat {
+    /// Aus einer Datei installiert? flatpak legt dafür eine eigene Quelle „…-origin“ an.
+    fn from_file(&self) -> bool {
+        self.origin.ends_with("-origin")
+    }
+}
+
 /// `flatpak list` mit den Spalten Kennung, Name, Fassung und Quelle.
 fn parse_flatpaks(text: &str) -> BTreeMap<String, Flat> {
     text.lines()
@@ -630,6 +639,7 @@ fn pacman_source(package: &str, sync: &BTreeMap<String, (String, bool, String)>,
                 available: true,
                 installed: *installed,
                 note: if kind == "chaotic" { "Inoffizielles Paket – weder Arch Linux noch MikOS prüfen es.".into() } else { String::new() },
+                from_file: false,
             }
         }
         None => Source {
@@ -645,6 +655,7 @@ fn pacman_source(package: &str, sync: &BTreeMap<String, (String, bool, String)>,
             } else {
                 "Steht in keiner eingebundenen Paketquelle.".into()
             },
+            from_file: false,
         },
     }
 }
@@ -776,6 +787,7 @@ impl Catalog {
                 available: true,
                 installed: present.is_some(),
                 note: foreign.map(|_| "Aus einer Datei oder anderen Quelle installiert – Updates kommen nicht von Flathub.".to_string()).unwrap_or_default(),
+                from_file: present.is_some_and(Flat::from_file),
             };
             let key = normal_id(&raw.id);
             if let Some(&i) = by_id.get(&key) {
@@ -866,7 +878,7 @@ impl Catalog {
             if by_package.contains_key(id) {
                 continue;
             }
-            let from_file = flat.origin.ends_with("-origin");
+            let from_file = flat.from_file();
             by_package.insert(id.clone(), apps.len());
             apps.push(App {
                 id: format!("flatpak:{id}"),
@@ -883,6 +895,7 @@ impl Catalog {
                     available: false,
                     installed: true,
                     note: if from_file { "Aus einer Flatpak-Datei installiert.".into() } else { format!("Abgeschottetes Flatpak aus der Quelle „{}“ ({id})", flat.origin) },
+                    from_file,
                 }],
                 ..App::default()
             });
@@ -956,6 +969,11 @@ impl Catalog {
         let mut list: Vec<&App> = self.apps.iter().filter(|a| a.installed()).collect();
         list.sort_by_key(|a| a.name.to_lowercase());
         list.into_iter().map(Brief::from).collect()
+    }
+
+    /// Flatpaks, die aus einer Datei installiert sind, nach Name.
+    pub fn file_flatpaks(&self) -> Vec<Brief> {
+        self.installed().into_iter().filter(|a| a.sources.iter().any(|s| s.installed && s.from_file)).collect()
     }
 
     /// Suche. `filter`: `""`/`alle`, `arch`, `mikos`, `flathub`, `chaotic` oder `installiert`;
@@ -1287,6 +1305,8 @@ mod tests {
         assert!(known.installed && known.version == "25.0" && known.note.contains("nicht von Flathub"));
         assert!(c.on_flathub("org.kde.kdenlive") && !c.on_flathub("org.mikos.Probe"));
         assert_eq!(c.installed().len(), 3);
+        // Software › Aus Datei: nur, was aus einer Datei kam – nicht das aus der fremden Quelle
+        assert_eq!(c.file_flatpaks().iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["Kdenlive", "Probe-App"]);
         let plan = c.plan_remove("flatpak:org.mikos.Probe").unwrap();
         assert_eq!((plan.args, plan.lines), (vec!["software-entfernen".to_string(), "flatpak:org.mikos.Probe".into()], vec!["Flatpak org.mikos.Probe entfernen (für alle Benutzer)".to_string()]));
         assert!(c.plan_install(&["flatpak:org.mikos.Probe".into()]).is_err());

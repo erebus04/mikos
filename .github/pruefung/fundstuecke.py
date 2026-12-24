@@ -2,7 +2,7 @@
 """Prüft die Fundstücke von MikOS Cockpit (apps/mikos-cockpit/core/data/fundstuecke.txt) gegen GitHub.
 
 Für jeden Eintrag mit Quelltext bei GitHub: Gibt es das Repo noch, ist es archiviert, welche Lizenz nennt es?
-Für jeden Eintrag mit „AppImage | ja“: Hat das neueste Release (dasselbe, das Software › AppImages nimmt:
+Für jeden Eintrag mit „AppImage | ja“: Hat das neueste Release (dasselbe, das Software › Aus Datei nimmt:
 /releases/latest, also ohne Vorabfassungen) ein AppImage für x86_64? Einträge mit „nein“ werden ebenfalls
 angesehen – findet sich dort inzwischen ein AppImage, meldet das Skript es als Hinweis.
 

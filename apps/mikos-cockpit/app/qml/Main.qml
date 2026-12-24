@@ -580,7 +580,7 @@ Kirigami.ApplicationWindow {
         "software": [
             { id: "discover", text: "Entdecken" },
             { id: "installed", text: "Installiert" },
-            { id: "appimages", text: "AppImages" }
+            { id: "appimages", text: "Aus Datei" }
         ],
         "system": [
             { id: "zustand", text: "Zustand" },
@@ -599,18 +599,20 @@ Kirigami.ApplicationWindow {
     // Die Systemseite gibt es von Anfang an: Startseite und Kopfzeile zeigen ihren Stand.
     property var sys: null
     // AppImages (seit 0.28): eine Verbindung für das ganze Fenster – die Kopfzeile zählt ihre
-    // Updates mit, die Seite Software › AppImages zeigt sie.
+    // Updates mit, die Seite Software › Aus Datei zeigt sie.
     readonly property AppImages appImages: AppImages {}
+    // Pakete und Flatpaks: geteilt von Entdecken, Installiert und Aus Datei (seit 0.48). Eingelesen wird erst, wenn eine
+    // dieser Seiten zum ersten Mal aufgeht.
+    readonly property Software software: Software {}
 
     // Gibt es ein Programm dieses Namens auch als Paket oder Flatpak? Nur, wenn die App-Daten des
     // Reiters Software schon gelesen sind – eigens dafür werden sie nicht geladen.
     function packagedAlternative(name) {
-        const software = livePages.get(softwarePage)
-        if (!software || !software.backend.ready || name.trim().length < 2) {
+        if (!software.ready || name.trim().length < 2) {
             return ""
         }
         const wanted = name.trim().toLowerCase()
-        const hit = JSON.parse(software.backend.search(name, "alle", "")).find(a => (a.name ?? "").toLowerCase() === wanted)
+        const hit = JSON.parse(software.search(name, "alle", "")).find(a => (a.name ?? "").toLowerCase() === wanted)
         return hit ? "„" + hit.name + "“ gibt es auch im Reiter Software (Entdecken) – als Paket oder Flatpak, mit Updates über das System."
                    : ""
     }
@@ -662,9 +664,9 @@ Kirigami.ApplicationWindow {
                 openPage(appImagePage)
                 break
             }
-            const software = ensurePage(softwarePage)
-            if (software) {
-                software.part = chosen
+            const apps = ensurePage(softwarePage)
+            if (apps) {
+                apps.part = chosen
             }
             openPage(softwarePage)
             break
@@ -692,16 +694,17 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // Eine Flatpak-Datei ansehen und auf Wunsch installieren (seit 0.47) – vom Doppelklick in Dolphin oder von AppImages
+    // Eine Datei (Flatpak oder AppImage) ansehen und auf Wunsch installieren – vom Doppelklick in Dolphin oder von der
+    // Seite Software (Knopf neben der Suche, Ziehen)
     function openFile(path) {
-        show("software", subChoice["software"] === "installed" ? "installed" : "discover")
-        const target = livePages.get(softwarePage)
+        show("software", "appimages")
+        const target = livePages.get(appImagePage)
         if (target) {
-            target.lookAtFile(path)
+            target.look(path)
         }
     }
 
-    // Von den Fundstücken (seit 0.45.0): eine Projektadresse unter Software › AppImages nachschlagen lassen – dort
+    // Von den Fundstücken (seit 0.45.0): eine Projektadresse unter Software › Aus Datei nachschlagen lassen – dort
     // geht es weiter wie nach dem Einfügen von Hand (Datei wählen, Prüfsumme, bestätigen). Leer: nur die Seite öffnen.
     function takeAppImage(address) {
         show("software", "appimages")
@@ -947,13 +950,8 @@ Kirigami.ApplicationWindow {
     Component {
         id: softwarePage
         SoftwarePage {
-            onAppImageGiven: path => {
-                root.show("software", "appimages")
-                const target = root.livePages.get(appImagePage)
-                if (target) {
-                    target.look(path)
-                }
-            }
+            backend: root.software
+            onFileGiven: path => root.openFile(path)
         }
     }
     Component {
@@ -961,7 +959,14 @@ Kirigami.ApplicationWindow {
         AppImagePage {
             backend: root.appImages
             alternative: root.packagedAlternative
-            onFlatpakGiven: path => root.openFile(path)
+            software: root.software
+            onFlathubRequested: id => {
+                root.show("software", "discover")
+                const target = root.livePages.get(softwarePage)
+                if (target) {
+                    target.showApp(id)
+                }
+            }
         }
     }
     Component {

@@ -1,11 +1,15 @@
-// Software › AppImages (seit 0.28): AppImage-Dateien ins Startmenü aufnehmen, ihre Quelle
-// festhalten und neuere Fassungen anbieten. Gelesen, geladen und geprüft wird in
-// app/src/appimages.rs bzw. mikos_cockpit_core::appimage – immer im Hintergrund. Eine Datei wird
-// zum Ansehen nicht gestartet. Verwalterrechte braucht hier nichts.
+// Software › Aus Datei (seit 0.48; davor „AppImages“, die Kennung des Reiters heißt weiter so): Apps aus einer Datei,
+// Flatpaks und AppImages an einem Ort.
+// AppImages (seit 0.28): ins Startmenü aufnehmen, ihre Quelle festhalten und neuere Fassungen anbieten. Gelesen, geladen
+// und geprüft wird in app/src/appimages.rs bzw. mikos_cockpit_core::appimage, ohne Verwalterrechte.
+// Flatpaks (seit 0.47, bis dahin auf der Seite Software): .flatpak und .flatpakref – FlatpakDialog zeigt vorher, was darin
+// steckt; installiert und entfernt wird über app/src/software.rs (Passwort eines Verwalters).
+// Alles läuft im Hintergrund; eine Datei wird zum Ansehen nicht gestartet.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
+import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 
 import io.github.erebus04.mikoscockpit
@@ -16,6 +20,24 @@ Kirigami.ScrollablePage {
     // Die Verbindung zur Programmlogik – eine für das ganze Fenster (Main.qml), damit auch die
     // Kopfzeile die Zahl der Updates kennt.
     required property AppImages backend
+    // Pakete und Flatpaks (app/src/software.rs), geteilt mit der Seite Software
+    required property Software software
+    // Flatpaks, die aus einer Datei installiert sind
+    readonly property var flatpaks: {
+        software.revision
+        return JSON.parse(software.fileFlatpaks())
+    }
+    // Läuft oder endete der letzte Eingriff an Flatpaks auf dieser Seite?
+    readonly property bool ownWork: software.workPlace === "datei"
+    readonly property bool flatpakIdle: !software.working && !software.inspecting
+    // die Rückfrage zum laufenden Eingriff (für „Läuft: …“)
+    property var flatpakPlan: ({})
+    // eine Datei wird angesehen, danach öffnet sich FlatpakDialog
+    property bool fileAsked: false
+    // die Ausgabe des letzten Eingriffs zeigen
+    property bool showLog: false
+    // „Bei Flathub ansehen“ in der Rückfrage (Main.qml öffnet die App unter Entdecken)
+    signal flathubRequested(string id)
     // Sagt, ob es eine App dieses Namens auch als Paket oder Flatpak gibt (Main.qml; leer: nein
     // oder unbekannt).
     property var alternative: (name => "")
@@ -44,12 +66,10 @@ Kirigami.ScrollablePage {
         return text.startsWith("file://") ? decodeURIComponent(text.substring(7)) : ""
     }
 
-    // eine Flatpak-Datei gehört auf die Seite Software (seit 0.47)
-    signal flatpakGiven(string path)
-
+    // Eine Datei ansehen (Pfad auf diesem Rechner), gleich welcher Art
     function look(path) {
         if (/\.flatpak(ref)?$/i.test(path)) {
-            flatpakGiven(path)
+            lookAtFlatpak(path)
             return
         }
         note = ""
@@ -58,8 +78,78 @@ Kirigami.ScrollablePage {
             note = "Das ist keine Datei auf diesem Rechner."
             return
         }
+        if (!idle) {
+            note = "Gerade läuft noch ein Download. Die Datei danach noch einmal wählen."
+            return
+        }
         backend.dismissResult()
         backend.inspect(path)
+    }
+
+    function lookAtFlatpak(path) {
+        note = ""
+        if (!flatpakIdle) {
+            note = "Gerade läuft noch ein Vorgang. Die Datei danach noch einmal wählen."
+            return
+        }
+        software.dismissResult()
+        fileAsked = true
+        software.inspectFile(path)
+    }
+
+    // Einen Eingriff an Flatpaks ausführen, nachdem die Rückfrage ihn gezeigt hat
+    function runFlatpak(kind, items, plan) {
+        flatpakPlan = plan
+        showLog = false
+        software.workPlace = "datei"
+        software.run(kind, JSON.stringify(items))
+    }
+
+    // Erst zeigen, dann tun: was das Entfernen eines Flatpaks bedeutet
+    function askRemove(app) {
+        const source = app.sources.find(s => s.installed && s.fromFile)
+        const plan = JSON.parse(software.planFor("entfernen", JSON.stringify([source.item])))
+        software.dismissResult()
+        if (!plan.ok) {
+            note = plan.error
+            return
+        }
+        note = ""
+        flatpakRemoveDialog.item = source.item
+        flatpakRemoveDialog.plan = plan
+        flatpakRemoveDialog.open()
+    }
+
+    // Für den Selbsttest: was die Rückfrage zu einer Flatpak-Datei zeigt.
+    function selfTestFile() {
+        const info = software.fileInfo.length > 0 ? JSON.parse(software.fileInfo) : { error: "nichts angesehen" }
+        const text = info.error !== undefined ? "Fehler – " + info.error
+                   : (info.plan ? info.plan.title : info.planError) + " " + info.id + " " + info.version + "; Rechte: "
+                     + info.rights.map(r => r.level + " " + r.text).join(", ") + "; " + info.updates
+        flatpakDialog.close()
+        return text
+    }
+
+    Connections {
+        target: page.software
+
+        function onFileInfoChanged() {
+            if (page.software.fileInfo.length === 0) {
+                return
+            }
+            const info = JSON.parse(page.software.fileInfo)
+            if (info.error !== undefined) {
+                page.fileAsked = false
+                page.note = info.error
+                return
+            }
+            // Die Angabe kommt noch einmal, sobald die App-Daten von Flathub gelesen sind – dann nur nachtragen
+            flatpakDialog.file = info
+            if (page.fileAsked) {
+                page.fileAsked = false
+                flatpakDialog.open()
+            }
+        }
     }
 
     function lookUp(text, target) {
@@ -119,11 +209,17 @@ Kirigami.ScrollablePage {
         backend.refresh(false)
     }
 
-    title: "AppImages"
+    title: "Aus Datei"
+    // Was aus einer Datei installiert ist, steht in denselben Daten wie die Seite Software
+    Component.onCompleted: {
+        if (!software.ready) {
+            software.load()
+        }
+    }
 
     actions: [
         Kirigami.Action {
-            text: "Nach Updates suchen"
+            text: "AppImages auf Updates prüfen"
             icon.name: "view-refresh"
             enabled: !page.backend.busy && page.idle
             onTriggered: page.backend.refresh(true)
@@ -145,14 +241,14 @@ Kirigami.ScrollablePage {
 
             BodyText {
                 color: Kirigami.Theme.disabledTextColor
-                text: "AppImages sind einzelne Dateien, die ein Programm samt Zubehör enthalten. Hier kommen sie nach ~/Applications und ins Startmenü; "
-                      + "mit einer Quelle bietet MikOS Cockpit neuere Fassungen an. Ein AppImage läuft ohne Sandbox mit den eigenen Rechten – "
-                      + "nur aufnehmen, was aus einer Quelle stammt, der man traut. Gibt es ein Programm als Paket oder Flatpak, ist das der bessere Weg."
+                text: "Für Apps, die du als Datei heruntergeladen hast. Ein Flatpak wird für alle Benutzer installiert und läuft in einer Sandbox. "
+                      + "Ein AppImage kommt nach ~/Applications und ins Startmenü und läuft ohne Sandbox mit deinen Rechten. "
+                      + "Nimm nur Dateien aus Quellen, denen du traust – steht die App auch unter Entdecken, ist das der bessere Weg."
             }
             QQC2.BusyIndicator {
                 Layout.preferredWidth: Kirigami.Units.iconSizes.medium
                 Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                running: page.backend.busy
+                running: page.backend.busy || page.software.inspecting
                 visible: running
             }
         }
@@ -177,6 +273,45 @@ Kirigami.ScrollablePage {
                 }
             ]
         }
+        // Flatpaks: installieren und entfernen
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.software.working
+            type: Kirigami.MessageType.Information
+            text: "Läuft: " + (page.ownWork ? (page.flatpakPlan.title ?? "").replace(/\?$/, "") : "Vorgang unter Software") + " … Das kann einige Minuten dauern; das Fenster bleibt bedienbar."
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: page.ownWork && !page.software.working && page.software.resultText.length > 0
+            type: page.software.resultOk ? Kirigami.MessageType.Positive : Kirigami.MessageType.Error
+            text: page.software.resultText
+            actions: [
+                Kirigami.Action {
+                    text: page.showLog ? "Ausgabe ausblenden" : "Ausgabe zeigen"
+                    icon.name: "utilities-terminal"
+                    visible: page.software.logText.length > 0
+                    onTriggered: page.showLog = !page.showLog
+                },
+                Kirigami.Action {
+                    text: "Schließen"
+                    icon.name: "dialog-close"
+                    onTriggered: {
+                        page.showLog = false
+                        page.software.dismissResult()
+                    }
+                }
+            ]
+        }
+        QQC2.TextArea {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 10
+            visible: page.ownWork && (page.showLog || page.software.working) && page.software.logText.length > 0
+            readOnly: true
+            wrapMode: TextEdit.NoWrap
+            font.family: "monospace"
+            text: page.software.logText
+            Accessible.name: "Ausgabe des Werkzeugs"
+        }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: page.note.length > 0
@@ -191,35 +326,109 @@ Kirigami.ScrollablePage {
             ]
         }
 
-        // --- Hinzufügen ---------------------------------------------------------------------------
+        // --- Datei installieren ---------------------------------------------------------------------------
         PageSection {
-            heading: "Hinzufügen"
-            iconName: "list-add"
+            heading: "Datei installieren"
+            iconName: "document-import"
 
+            // Ablegen oder wählen. Solange ein AppImage zum Aufnehmen bereitsteht, steht hier nur dieses.
+            Rectangle {
+                id: zone
+
+                Layout.fillWidth: true
+                implicitHeight: zoneContent.implicitHeight + Kirigami.Units.gridUnit * 2
+                visible: (page.inspected === null || page.inspected.error !== undefined) && (page.found === null || page.found.error !== undefined)
+                radius: Kirigami.Units.gridUnit * 0.5
+                color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, dropZone.containsDrag ? 0.25 : 0.06))
+
+                Shape {
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+
+                    ShapePath {
+                        strokeColor: Kirigami.Theme.highlightColor
+                        strokeWidth: dropZone.containsDrag ? 2.5 : 1.5
+                        strokeStyle: ShapePath.DashLine
+                        dashPattern: [5, 4]
+                        fillColor: "transparent"
+
+                        PathRectangle {
+                            x: 1.5
+                            y: 1.5
+                            width: zone.width - 3
+                            height: zone.height - 3
+                            radius: zone.radius
+                        }
+                    }
+                }
+                ColumnLayout {
+                    id: zoneContent
+
+                    anchors.centerIn: parent
+                    width: parent.width - Kirigami.Units.gridUnit * 2
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Icon {
+                        Layout.alignment: Qt.AlignHCenter
+                        implicitWidth: Kirigami.Units.iconSizes.medium
+                        implicitHeight: Kirigami.Units.iconSizes.medium
+                        source: "document-import"
+                        color: Kirigami.Theme.activeTextColor
+                        isMask: true
+                    }
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        level: 2
+                        text: "Flatpak oder AppImage hierher ziehen"
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        color: Kirigami.Theme.disabledTextColor
+                        text: ".flatpak · .flatpakref · .AppImage"
+                    }
+                    PillButton {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                        highlighted: true
+                        enabled: page.idle && page.flatpakIdle
+                        icon.name: "document-open"
+                        text: "Datei wählen …"
+                        onClicked: fileDialog.open()
+                    }
+                }
+                DropArea {
+                    id: dropZone
+
+                    anchors.fill: parent
+                    onDropped: drop => {
+                        if (drop.hasUrls && drop.urls.length > 0) {
+                            page.look(page.localPath(drop.urls[0]))
+                        }
+                    }
+                }
+            }
+            BodyText {
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                color: Kirigami.Theme.disabledTextColor
+                text: "Oder ein AppImage über seine Adresse – ein Projekt bei GitHub, GitLab oder Codeberg oder die Datei selbst (nicht für Flatpaks):"
+            }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
 
-                PillButton {
-                    enabled: page.idle
-                    icon.name: "document-open"
-                    text: "Datei wählen …"
-                    onClicked: fileDialog.open()
-                }
-                QQC2.Label {
-                    color: Kirigami.Theme.disabledTextColor
-                    text: "oder"
-                }
                 QQC2.TextField {
                     id: projectField
 
                     Layout.fillWidth: true
-                    Layout.maximumWidth: Kirigami.Units.gridUnit * 28
                     enabled: page.idle
-                    placeholderText: "Adresse eines Projekts (GitHub, GitLab, Codeberg) oder einer .AppImage-Datei, z. B. https://github.com/localsend/localsend"
+                    placeholderText: "https://github.com/localsend/localsend"
                     text: page.project
                     onTextEdited: page.project = text
                     onAccepted: lookButton.clicked()
+                    Accessible.name: "Adresse eines AppImages"
                 }
                 PillButton {
                     id: lookButton
@@ -228,36 +437,6 @@ Kirigami.ScrollablePage {
                     icon.name: "search"
                     text: "Nachschlagen"
                     onClicked: page.lookUp(page.project, "")
-                }
-                Item {
-                    Layout.fillWidth: true
-                }
-            }
-
-            // Ablegen statt wählen
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 2.5
-                visible: page.inspected === null && page.found === null
-                radius: Kirigami.Units.gridUnit * 0.5
-                color: dropZone.containsDrag ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.highlightColor, 0.25)) : "transparent"
-                border.width: 1
-                border.color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, dropZone.containsDrag ? 0.5 : 0.2))
-
-                QQC2.Label {
-                    anchors.centerIn: parent
-                    color: Kirigami.Theme.disabledTextColor
-                    text: "… oder eine AppImage- oder Flatpak-Datei hierher ziehen"
-                }
-                DropArea {
-                    id: dropZone
-
-                    anchors.fill: parent
-                    onDropped: drop => {
-                        if (drop.hasUrls && drop.urls.length > 0 && page.idle) {
-                            page.look(page.localPath(drop.urls[0]))
-                        }
-                    }
                 }
             }
 
@@ -459,24 +638,94 @@ Kirigami.ScrollablePage {
             }
         }
 
-        // --- Aufgenommen ----------------------------------------------------------------------------
+        // --- Aus Dateien installiert ----------------------------------------------------------------------------
         PageSection {
-            heading: page.rows.length === 0 ? "Aufgenommen" : "Aufgenommen (" + page.rows.length + ")"
+            heading: "Aus Dateien installiert" + (page.rows.length + page.flatpaks.length > 0 ? " (" + (page.rows.length + page.flatpaks.length) + ")" : "")
             iconName: "view-list-icons"
             trailing: PillButton {
                 visible: page.backend.updateCount > 0
                 highlighted: true
                 enabled: page.idle
                 icon.name: "system-software-update"
-                text: page.backend.updateCount === 1 ? "1 Update einspielen" : page.backend.updateCount + " Updates einspielen"
+                text: page.backend.updateCount === 1 ? "1 AppImage aktualisieren" : page.backend.updateCount + " AppImages aktualisieren"
                 onClicked: page.backend.updateAll()
             }
 
             BodyText {
-                visible: page.rows.length === 0
+                visible: page.rows.length === 0 && page.flatpaks.length === 0
                 color: Kirigami.Theme.disabledTextColor
-                text: page.backend.loaded ? "Noch kein AppImage aufgenommen. Eine Datei wählen, auf die Seite ziehen oder eine Quelle nachschlagen (Projekt bei GitHub, GitLab, Codeberg – oder die Adresse der Datei)."
-                                          : "Wird gelesen …"
+                text: page.backend.loaded && page.software.ready ? "Noch nichts. Was du hier aus einer Datei installierst, steht danach in dieser Liste." : "Wird gelesen …"
+            }
+
+            // Flatpaks aus Dateien; sie stehen auch unter „Installiert“
+            Repeater {
+                model: page.flatpaks
+
+                delegate: ColumnLayout {
+                    id: flatRow
+
+                    required property var modelData
+                    required property int index
+                    readonly property var source: modelData.sources.find(s => s.installed && s.fromFile)
+
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.largeSpacing
+
+                    Kirigami.Separator {
+                        Layout.fillWidth: true
+                        visible: flatRow.index > 0
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.largeSpacing
+
+                        AppIcon {
+                            file: flatRow.modelData.icon
+                            name: flatRow.modelData.name
+                            changing: true
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.smallSpacing
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Kirigami.Units.smallSpacing
+
+                                QQC2.Label {
+                                    Layout.maximumWidth: flatRow.width * 0.4
+                                    elide: Text.ElideRight
+                                    font.weight: Font.DemiBold
+                                    textFormat: Text.PlainText
+                                    text: flatRow.modelData.name
+                                }
+                                Chip {
+                                    text: "Flatpak"
+                                    tone: Kirigami.Theme.activeTextColor
+                                }
+                                Chip {
+                                    text: flatRow.source.version
+                                    tone: Kirigami.Theme.disabledTextColor
+                                }
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+                            }
+                            BodyText {
+                                color: Kirigami.Theme.disabledTextColor
+                                textFormat: Text.PlainText
+                                text: flatRow.source.package + " · für alle Benutzer installiert"
+                            }
+                        }
+                        PillButton {
+                            enabled: page.flatpakIdle
+                            icon.name: "edit-delete"
+                            text: "Entfernen"
+                            Accessible.name: flatRow.modelData.name + " entfernen"
+                            onClicked: page.askRemove(flatRow.modelData)
+                        }
+                    }
+                }
             }
 
             Repeater {
@@ -493,7 +742,7 @@ Kirigami.ScrollablePage {
 
                     Kirigami.Separator {
                         Layout.fillWidth: true
-                        visible: row.index > 0
+                        visible: row.index > 0 || page.flatpaks.length > 0
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -514,10 +763,14 @@ Kirigami.ScrollablePage {
                                 spacing: Kirigami.Units.smallSpacing
 
                                 QQC2.Label {
-                                    Layout.maximumWidth: row.width * 0.5
+                                    Layout.maximumWidth: row.width * 0.4
                                     elide: Text.ElideRight
                                     font.weight: Font.DemiBold
                                     text: row.modelData.name
+                                }
+                                Chip {
+                                    text: "AppImage"
+                                    tone: Kirigami.Theme.positiveTextColor
                                 }
                                 Chip {
                                     readonly property string shown: row.modelData.releaseTag.length > 0 ? row.modelData.releaseTag : row.modelData.version
@@ -626,9 +879,43 @@ Kirigami.ScrollablePage {
     FileDialog {
         id: fileDialog
 
-        title: "AppImage wählen"
-        nameFilters: ["AppImages (*.AppImage *.appimage)", "Flatpaks (*.flatpak *.flatpakref)", "Alle Dateien (*)"]
+        title: "Flatpak oder AppImage wählen"
+        nameFilters: ["Flatpaks und AppImages (*.flatpak *.flatpakref *.AppImage *.appimage)", "Alle Dateien (*)"]
         onAccepted: page.look(page.localPath(selectedFile))
+    }
+
+    FlatpakDialog {
+        id: flatpakDialog
+
+        onConfirmed: page.runFlatpak("datei", [], flatpakDialog.file.plan)
+        onFlathubRequested: id => page.flathubRequested(id)
+    }
+
+    Kirigami.PromptDialog {
+        id: flatpakRemoveDialog
+
+        property string item
+        property var plan: ({})
+
+        title: plan.title ?? ""
+        subtitle: (plan.lines ?? []).map(l => "• " + l).join("\n") + ((plan.note ?? "").length > 0 ? "\n\n" + plan.note : "")
+                  + "\n\nDanach fragt das System nach dem Passwort eines Verwalters."
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Abbrechen"
+                icon.name: "dialog-cancel"
+                onTriggered: flatpakRemoveDialog.close()
+            },
+            Kirigami.Action {
+                text: flatpakRemoveDialog.plan.confirm ?? "Entfernen"
+                icon.name: "edit-delete"
+                onTriggered: {
+                    flatpakRemoveDialog.close()
+                    page.runFlatpak("entfernen", [flatpakRemoveDialog.item], flatpakRemoveDialog.plan)
+                }
+            }
+        ]
     }
 
     Kirigami.PromptDialog {

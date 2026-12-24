@@ -6,7 +6,7 @@
 # Sammlung: leer oder der Name einer Sammlung, deren Kopf weiter oben steht – der Eintrag erscheint dann in ihr.
 # Webseite und Quelltext: https-Adressen; Quelltext darf leer sein.
 # AppImage: „ja“, wenn das neueste Release (GitHub, GitLab, Codeberg) unter der Quelltext-Adresse ein AppImage für x86_64 hat –
-#   dann übergibt „Aufnehmen“ die Adresse an Software › AppImages. Sonst „nein“.
+#   dann übergibt „Aufnehmen“ die Adresse an Software › Aus Datei. Sonst „nein“.
 # Stand: stabil, Beta, Alpha, früh oder „in Entwicklung“ – wie das Projekt sich selbst einordnet.
 # Die Beschreibung ist ein eigener deutscher Kurztext. Reihenfolge = Reihenfolge der Anzeige.
 # Geprüft (Repos, neueste Releases, Lizenzen): Datum unten – mit dem Ablauf „Fundstücke prüfen“ (.github/workflows/fundstuecke.yml),

@@ -58,6 +58,14 @@ STUB
 chmod 755 /tmp/demo/stubs/flatpak
 install -Dm644 "$HIER/apps/mikos-cockpit/testdata/flatpak/probe.flatpak" /tmp/downloads/Probe-Anwendung-1.0.flatpak
 
+# ein aufgenommenes AppImage, damit Software › Aus Datei beide Arten zeigt (nur der Starter und eine leere Datei)
+install -Dm755 -o mike /dev/null /home/mike/Applications/Beispiel-2.1.AppImage
+install -d -o mike /home/mike/.local/share/applications
+printf '%s\n' '[Desktop Entry]' Type=Application Name=Zeichenbrett 'Comment=Skizzen und Pläne' Terminal=false \
+  X-MikOS-AppImage=/home/mike/Applications/Beispiel-2.1.AppImage X-MikOS-Version=2.1 'Exec="/home/mike/Applications/Beispiel-2.1.AppImage" %U' \
+  > /home/mike/.local/share/applications/mikos-appimage-zeichenbrett.desktop
+chown -R mike /home/mike/.local /home/mike/Applications
+
 Xvfb "$DISPLAY" -screen 0 3840x1500x24 > /dev/null 2>&1 & sleep 2
 openbox > /dev/null 2>&1 & sleep 1
 
@@ -76,15 +84,15 @@ for b in 612 720 864 1008; do groesse "$b" 700; seite system/hardware; foto "bre
 groesse 640 760
 app /tmp/downloads/Probe-Anwendung-1.0.flatpak > /dev/null 2>&1; sleep 4; foto schmal-flatpak-datei
 xdotool key --window "$W" Escape; sleep 1
-reihe schmal start fundstuecke software/appimages system/updates system/zustand aussehen/theme aussehen/vela info
+reihe schmal start fundstuecke software/discover software/appimages system/updates system/zustand aussehen/theme aussehen/vela info
 groesse 3600 1300
-reihe breit start fundstuecke software/discover system/zustand system/hardware aussehen/theme
+reihe breit start fundstuecke software/discover software/appimages system/zustand system/hardware aussehen/theme
 beenden
 sort /tmp/gui.txt | uniq -c | sort -rn | head -n 20
 farben Light; starten; groesse 1280 860
 app /tmp/downloads/Probe-Anwendung-1.0.flatpak > /dev/null 2>&1; sleep 4; foto hell-flatpak-datei
 xdotool key --window "$W" Escape; sleep 1
-reihe hell start fundstuecke system/updates system/hardware software/discover aussehen/theme info
+reihe hell start fundstuecke system/updates system/hardware software/discover software/appimages aussehen/theme info
 beenden
 # das Live-System mit der Seite „Installieren“
 mv /tmp/archiso /tmp/demo/root/run/archiso

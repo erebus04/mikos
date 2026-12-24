@@ -350,24 +350,27 @@ Timer {
                 softwareTicks = 0
                 if (file.length > 0) {
                     current.closeApp()
-                    current.lookAtFile(file)
+                    // wie von der Seite Software weitergegeben: Es geht unter Software › Aus Datei auf
+                    current.fileGiven(file)
                 }
                 return
             }
+            const filePage = root.livePages.get(root.pageComponents.appImagePage)
             if (softwareState === 4) {
-                if ((current.backend.inspecting || current.backend.fileInfo.length === 0) && ++softwareTicks < 120) {
+                if ((root.software.inspecting || root.software.fileInfo.length === 0) && ++softwareTicks < 120) {
                     return
                 }
-                root.studio.report("Selbsttest Flatpak-Datei: " + current.selfTestFile())
-                current.backend.run("datei", "[]")
+                root.studio.report("Selbsttest Flatpak-Datei: " + (current === filePage ? filePage.selfTestFile() : "FEHLER – nicht unter Aus Datei"))
+                filePage.runFlatpak("datei", [], JSON.parse(root.software.fileInfo).plan ?? ({}))
                 softwareState = 5
                 return
             }
-            if (current.backend.working && ++softwareTicks < 240) {
+            if (root.software.working && ++softwareTicks < 240) {
                 return
             }
-            root.studio.report("Selbsttest Flatpak-Datei installieren: " + (current.backend.resultOk ? "geklappt – " : "Fehler – ") + current.backend.resultText)
-            current.backend.dismissResult()
+            root.studio.report("Selbsttest Flatpak-Datei installieren: " + (root.software.resultOk ? "geklappt – " : "Fehler – ") + root.software.resultText)
+            root.software.dismissResult()
+            root.show("software", "discover")
             softwareState = 6
             settle = 2
             return
@@ -539,7 +542,7 @@ Timer {
         }
         if (names[step - 1] === "fundstuecke" && current && findsState < 4) {
             // was die Liste hergibt, dazu Suche und Kategorie wie mit der Hand; die Releases (eine Attrappe antwortet);
-            // dann „Aufnehmen“, während Software › AppImages gerade liest – so, wie es beim zweiten Mal immer ist
+            // dann „Aufnehmen“, während Software › Aus Datei gerade liest – so, wie es beim zweiten Mal immer ist
             if (findsState === 0) {
                 root.studio.report("Selbsttest Fundstücke: " + current.selfTestSummary())
                 root.studio.report("Selbsttest Fundstücke-Suche: kalender → " + current.selfTestFilter("kalender", "")

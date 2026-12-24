@@ -3,8 +3,8 @@
 // Apps werden vorgemerkt und zusammen installiert: Die Warteschlange zeigt, was geschieht, dann
 // fragt das Werkzeug system-aendern einmal nach dem Passwort eines Verwalters. Gelesen und geplant
 // wird in app/src/software.rs bzw. mikos_cockpit_core::software.
-// Seit 0.47 auch aus einer Datei: .flatpak und .flatpakref – über den Knopf oben, auf die Seite gezogen oder per
-// Doppelklick in Dolphin (Main.qml, openFile). FlatpakDialog zeigt vorher, was darin steckt.
+// Eine Datei (Flatpak oder AppImage) nimmt die Seite nur an – über den Knopf neben der Suche oder auf die Seite gezogen –
+// und gibt sie an Software › Aus Datei weiter (AppImagePage.qml, seit 0.48).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -16,8 +16,11 @@ import io.github.erebus04.mikoscockpit
 Kirigami.Page {
     id: page
 
-    // Die Verbindung zur Programmlogik (app/src/software.rs)
-    readonly property Software backend: Software {}
+    // Die Verbindung zur Programmlogik (app/src/software.rs) – eine für das ganze Fenster (Main.qml), damit auch
+    // Software › Aus Datei weiß, was installiert ist
+    required property Software backend
+    // Ein Eingriff von Software › Aus Datei: Sein Ergebnis steht dort
+    readonly property bool elsewhere: backend.workPlace === "datei"
     // Unterreiter des Hauptfensters: "discover" oder "installed"
     property string part: "discover"
     // Suche
@@ -40,34 +43,18 @@ Kirigami.Page {
     property var askedPlan: ({})
     property string planError: ""
 
-    // Eine Datei ansehen (Pfad auf diesem Rechner); danach öffnet sich FlatpakDialog
-    property bool fileAsked: false
-
-    function lookAtFile(path) {
-        backend.dismissResult()
-        planError = ""
-        if (backend.working) {
-            planError = "Gerade läuft noch ein Vorgang. Die Datei danach noch einmal wählen."
-            return
-        }
-        fileAsked = true
-        backend.inspectFile(path)
-    }
-
     function localPath(url) {
         const text = String(url)
         return text.startsWith("file://") ? decodeURIComponent(text.substring(7)) : ""
     }
 
-    // eine AppImage-Datei wurde hierher gezogen: weiter an Software › AppImages
-    signal appImageGiven(string path)
+    // eine Datei gewählt oder hierher gezogen: weiter an Software › Aus Datei
+    signal fileGiven(string path)
 
     function dropped(url) {
         const path = localPath(url)
-        if (/\.appimage$/i.test(path)) {
-            appImageGiven(path)
-        } else if (path.length > 0) {
-            lookAtFile(path)
+        if (path.length > 0) {
+            fileGiven(path)
         } else {
             planError = "Das ist keine Datei auf diesem Rechner."
         }
@@ -78,6 +65,15 @@ Kirigami.Page {
         const text = backend.home()
         return text.length > 0 ? JSON.parse(text) : null
     }
+    // Eine App nach ihrer Kennung zeigen (von der Rückfrage zu einer Flatpak-Datei: „Bei Flathub ansehen“)
+    function showApp(id) {
+        if (JSON.parse(backend.app(id)).id !== undefined) {
+            openApp(id)
+        } else {
+            searchFor(id)
+        }
+    }
+
     // Von der Suche über alle Seiten (Strg+K): hier weitersuchen
     function searchFor(text) {
         closeApp()
@@ -275,16 +271,6 @@ Kirigami.Page {
              + "Suche „videoschnitt“: " + (hits.length > 0 ? hits.map(h => h.name).slice(0, 3).join(", ") : "nichts") + "; Plan: " + plan
     }
 
-    // Für den Selbsttest: was die Rückfrage zu einer Flatpak-Datei zeigt.
-    function selfTestFile() {
-        const info = backend.fileInfo.length > 0 ? JSON.parse(backend.fileInfo) : { error: "nichts angesehen" }
-        const text = info.error !== undefined ? "Fehler – " + info.error
-                   : (info.plan ? info.plan.title : info.planError) + " " + info.id + " " + info.version + "; Rechte: "
-                     + info.rights.map(r => r.level + " " + r.text).join(", ") + "; " + info.updates
-        flatpakDialog.close()
-        return text
-    }
-
     // Für den Selbsttest: eine App öffnen und vormerken, damit App-Seite und Warteschlange im Bild sind.
     function selfTestOpen() {
         const first = home ? home.recommended.find(a => !a.installed && a.sources.some(s => s.available)) : undefined
@@ -298,7 +284,11 @@ Kirigami.Page {
 
     title: "Software"
     padding: 0
-    Component.onCompleted: backend.load()
+    Component.onCompleted: {
+        if (!backend.ready) {
+            backend.load()
+        }
+    }
 
     onPartChanged: {
         detailId = ""
@@ -308,27 +298,9 @@ Kirigami.Page {
     Connections {
         target: page.backend
 
-        function onFileInfoChanged() {
-            if (page.backend.fileInfo.length === 0) {
-                return
-            }
-            const info = JSON.parse(page.backend.fileInfo)
-            if (info.error !== undefined) {
-                page.fileAsked = false
-                page.planError = info.error
-                return
-            }
-            // Die Angabe kommt noch einmal, sobald die App-Daten von Flathub gelesen sind – dann nur nachtragen
-            flatpakDialog.file = info
-            if (page.fileAsked) {
-                page.fileAsked = false
-                flatpakDialog.open()
-            }
-        }
-
         function onWorkingChanged() {
             // nach einem gelungenen Installieren ist die Warteschlange erledigt
-            if (!page.backend.working && page.backend.resultOk && page.askedKind === "installieren") {
+            if (!page.backend.working && page.backend.resultOk && !page.elsewhere && page.askedKind === "installieren") {
                 page.queue = page.queue.filter(q => page.askedItems.indexOf(q.item) < 0)
             }
         }
@@ -343,13 +315,6 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.KeepVisible
             shortcut: page.detailId.length > 0 ? "Esc" : ""
             onTriggered: page.closeApp()
-        },
-        Kirigami.Action {
-            text: "Flatpak-Datei …"
-            icon.name: "document-open"
-            visible: page.detailId.length === 0
-            enabled: !page.backend.inspecting && !page.backend.working
-            onTriggered: fileDialog.open()
         },
         Kirigami.Action {
             text: "Neu einlesen"
@@ -628,17 +593,18 @@ Kirigami.Page {
                         Layout.fillWidth: true
                         visible: page.backend.working
                         type: Kirigami.MessageType.Information
-                        text: "Läuft: " + (page.askedPlan.title ?? "").replace(/\?$/, "") + " … Das kann einige Minuten dauern; das Fenster bleibt bedienbar."
+                        text: "Läuft: " + (page.elsewhere ? "Vorgang unter Software › Aus Datei" : (page.askedPlan.title ?? "").replace(/\?$/, "")) + " … Das kann einige Minuten dauern; das Fenster bleibt bedienbar."
                         actions: [
                             Kirigami.Action {
                                 text: page.showLog ? "Ausgabe ausblenden" : "Ausgabe zeigen"
+                                visible: !page.elsewhere
                                 onTriggered: page.showLog = !page.showLog
                             }
                         ]
                     }
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
-                        visible: !page.backend.working && page.backend.resultText.length > 0
+                        visible: !page.backend.working && !page.elsewhere && page.backend.resultText.length > 0
                         type: page.backend.resultOk ? Kirigami.MessageType.Positive : Kirigami.MessageType.Error
                         text: page.backend.resultText
                         // nicht showCloseButton: Das setzte „visible“ fest und die nächste Meldung bliebe unsichtbar
@@ -675,7 +641,7 @@ Kirigami.Page {
                     QQC2.TextArea {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Kirigami.Units.gridUnit * 10
-                        visible: (page.showLog || page.backend.working) && page.backend.logText.length > 0
+                        visible: (page.showLog || page.backend.working) && !page.elsewhere && page.backend.logText.length > 0
                         readOnly: true
                         wrapMode: TextEdit.NoWrap
                         font.family: "monospace"
@@ -933,14 +899,27 @@ Kirigami.Page {
                         visible: page.part === "discover" && page.detailId.length === 0 && page.backend.ready
                         spacing: Kirigami.Units.largeSpacing
 
-                        Kirigami.SearchField {
-                            id: searchField
-
+                        RowLayout {
                             Layout.fillWidth: true
-                            placeholderText: "App oder Aufgabe suchen – z. B. „Videoschnitt“ oder „Firefox“"
-                            delaySearch: true
-                            onAccepted: page.query = text
-                            Component.onCompleted: text = page.query
+                            spacing: Kirigami.Units.largeSpacing
+
+                            Kirigami.SearchField {
+                                id: searchField
+
+                                Layout.fillWidth: true
+                                placeholderText: "App oder Aufgabe suchen – z. B. „Videoschnitt“ oder „Firefox“"
+                                delaySearch: true
+                                onAccepted: page.query = text
+                                Component.onCompleted: text = page.query
+                            }
+                            // Seit 0.48 hier statt oben rechts: Dort war er als bloßer Text leicht zu übersehen
+                            PillButton {
+                                highlighted: true
+                                icon.name: "document-open"
+                                text: "Datei installieren …"
+                                tip: "Ein heruntergeladenes Flatpak oder AppImage installieren"
+                                onClicked: fileDialog.open()
+                            }
                         }
                         Flow {
                             Layout.fillWidth: true
@@ -1149,28 +1128,9 @@ Kirigami.Page {
     FileDialog {
         id: fileDialog
 
-        title: "Flatpak-Datei wählen"
-        nameFilters: ["Flatpaks (*.flatpak *.flatpakref)", "Alle Dateien (*)"]
-        onAccepted: page.lookAtFile(page.localPath(selectedFile))
-    }
-
-    FlatpakDialog {
-        id: flatpakDialog
-
-        onConfirmed: {
-            page.askedFromQueue = false
-            page.askedKind = "datei"
-            page.askedItems = []
-            page.askedPlan = flatpakDialog.file.plan
-            page.backend.run("datei", "[]")
-        }
-        onFlathubRequested: id => {
-            if (JSON.parse(page.backend.app(id)).id !== undefined) {
-                page.openApp(id)
-            } else {
-                page.searchFor(id)
-            }
-        }
+        title: "Flatpak oder AppImage wählen"
+        nameFilters: ["Flatpaks und AppImages (*.flatpak *.flatpakref *.AppImage *.appimage)", "Alle Dateien (*)"]
+        onAccepted: page.dropped(selectedFile)
     }
 
     Kirigami.PromptDialog {
@@ -1202,6 +1162,7 @@ Kirigami.Page {
                 icon.name: "dialog-ok-apply"
                 onTriggered: {
                     confirmDialog.close()
+                    page.backend.workPlace = "software"
                     page.backend.run(page.askedKind, JSON.stringify(page.askedItems))
                 }
             }

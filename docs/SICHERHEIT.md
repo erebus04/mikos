@@ -447,6 +447,8 @@ Eine Verwaltung der Firewall hat MikOS Cockpit nicht – es zeigt ihren Zustand 
 
 ## AppImages
 
+Seit 0.48 unter Software › Aus Datei, zusammen mit den Flatpaks aus einer Datei (deren Grundsätze: Abschnitt Software).
+
 ### Grundsätze (seit 0.28)
 
 - **Keine Verwalterrechte.** Alles liegt im Ordner des Benutzers (`~/Applications`, Starter unter
@@ -522,7 +524,7 @@ Seit 0.35.2:
   des neuesten Releases; sie werden nur angezeigt (Datum geprüft, Fassung gekürzt, ohne Steuerzeichen). Adressen kommen
   nie von dort: Maßgeblich bleibt die eingebaute Liste. Die Projekte selbst werden nicht gefragt. Wann die Seite zuletzt offen
   war und welche Einträge es da gab, steht in `~/.local/share/mikos-cockpit/fundstuecke-besuch.json` und geht nirgends hin.
-- **Aufnehmen = Nachschlagen unter Software › AppImages.** Der Knopf trägt die Projektadresse aus der Liste in das Feld
+- **Aufnehmen = Nachschlagen unter Software › Aus Datei.** Der Knopf trägt die Projektadresse aus der Liste in das Feld
   der AppImage-Seite ein und schlägt nach. Alles Weitere ist der bekannte Weg oben: Datei wählen, Größe und Prüfsumme
   gegen die Angaben des Dienstes, erst nach dem Bestätigen in `~/Applications`. Die Liste kann so nichts an der
   Prüfung vorbei installieren.

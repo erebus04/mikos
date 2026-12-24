@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.48.0",
+    "datum": "2026-12-24",
+    "titel": "Apps aus einer Datei an einem Ort",
+    "punkte": [
+      "Der Reiter „AppImages“ heißt jetzt „Aus Datei“ und nimmt Flatpaks und AppImages: Datei auf die große Fläche ziehen oder wählen – MikOS Cockpit erkennt selbst, was es ist",
+      "Unter Entdecken steht dafür der blaue Knopf „Datei installieren …“ gleich neben der Suche; der kleine Eintrag oben rechts ist weg",
+      "Eine Liste zeigt alles, was aus einer Datei installiert ist, Flatpaks und AppImages zusammen – mit Entfernen",
+      "Ein Doppelklick auf eine Flatpak-Datei in Dolphin öffnet ebenfalls „Aus Datei“"
+    ]
+  },
+  {
     "version": "0.47.0",
     "datum": "2026-12-22",
     "titel": "Flatpaks aus einer Datei",

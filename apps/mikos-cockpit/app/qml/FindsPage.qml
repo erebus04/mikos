@@ -16,7 +16,7 @@ Kirigami.ScrollablePage {
 
     // die AppImages des Fensters (Main.qml) – nur gelesen: Was schon aufgenommen ist, zeigt „aufgenommen“
     property var appImages: null
-    // Eine Adresse an Software › AppImages übergeben (Main.qml öffnet die Seite und schlägt nach)
+    // Eine Adresse an Software › Aus Datei übergeben (Main.qml öffnet die Seite und schlägt nach)
     signal takeRequested(string address)
 
     readonly property Finds backend: Finds {}
@@ -110,7 +110,7 @@ Kirigami.ScrollablePage {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: "Projekte, die noch nicht fertig sind – zum Ansehen und Ausprobieren. Was ein AppImage hat, lässt sich "
-                    + "aufnehmen: Es landet unter Software › AppImages und bekommt Updates wie die anderen."
+                    + "aufnehmen: Es landet unter Software › Aus Datei und bekommt Updates wie die anderen."
             }
             QQC2.Label {
                 Layout.fillWidth: true
@@ -430,7 +430,7 @@ Kirigami.ScrollablePage {
                     visible: row.hasImage && !row.done
                     icon.name: "list-add"
                     text: "Aufnehmen"
-                    tip: "Unter Software › AppImages nachschlagen (" + (row.find.appimage ?? "") + ") – installiert wird erst nach dem Bestätigen dort."
+                    tip: "Unter Software › Aus Datei nachschlagen (" + (row.find.appimage ?? "") + ") – installiert wird erst nach dem Bestätigen dort."
                     onClicked: page.takeRequested(row.find.source)
                 }
                 PillButton {
@@ -438,7 +438,7 @@ Kirigami.ScrollablePage {
                     flat: true
                     icon.name: "checkmark"
                     text: "Aufgenommen"
-                    tip: "Steht unter Software › AppImages."
+                    tip: "Steht unter Software › Aus Datei."
                     onClicked: page.takeRequested("")
                 }
                 // kein AppImage: Die Webseite ist der Weg zum Programm

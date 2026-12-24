@@ -82,9 +82,16 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 |---|---|
 | Start | Überblick in acht Kacheln (System, **Zustand**, Updates, Firmware, Snapshots, **Sicherung**, Aufräumen, Firewall), Hinweis auf geänderte MikOS-Vorgaben, Einrichten-Liste |
 | Aussehen | Mein Desktop, Wallpaper, Layout, Theme, Profile, **Vela** (bis 0.45 ein eigener Reiter) |
-| Software | Entdecken (Arch, Flathub), Installiert (auch Flatpaks, die Flathub nicht kennt), **Flatpak-Datei …** (`.flatpak`, `.flatpakref`; auch Ziehen und Doppelklick in Dolphin), AppImages (Datei aufnehmen; Quellen: GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync; Updates) |
-| Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › AppImages; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
+| Software | Entdecken (Arch, Flathub), Installiert (auch Flatpaks, die Flathub nicht kennt), **Aus Datei** (Flatpaks `.flatpak`/`.flatpakref` und AppImages: ziehen, wählen, Doppelklick in Dolphin; AppImages auch über eine Adresse bei GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync, mit Updates) |
+| Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › Aus Datei; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), Hardware (Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen |
+
+**0.48.0 (24.12.) – Reiter „Aus Datei“** (Mike zum Knopf „Flatpak-Datei …“: „etwas zu klein und man übersieht ihn“; Entwurf B mit
+dem Knopf aus A): Der Reiter „AppImages“ heißt „Aus Datei“ und nimmt beide Arten, mit großer Ablagefläche und einer
+gemeinsamen Liste (`Catalog::file_flatpaks`: Flatpaks, deren Quelle auf `-origin` endet). Unter Entdecken steht der blaue Knopf
+„Datei installieren …“ neben der Suche. Dateien gehen immer über `Main.qml`, `openFile` dorthin, auch beim Ziehen auf
+Entdecken und beim Doppelklick. Die Kennung des Reiters bleibt `software/appimages`, die Datei `AppImagePage.qml`. Es gibt nur
+noch ein Objekt `Software` fürs ganze Fenster (`root.software`); `workPlace` sagt, auf welcher Seite das Ergebnis steht.
 
 **0.47.0 (22.12.) – Flatpaks aus einer Datei** (Mike: „flatpaks aus lokaler quelle installieren“): Knopf „Flatpak-Datei …“ auf
 der Seite Software, Ziehen auf die Seite (auch auf AppImages – die Seiten reichen einander weiter), Doppelklick in Dolphin
