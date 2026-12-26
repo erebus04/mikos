@@ -144,6 +144,17 @@ last_snapshot() {
   echo "$n"
 }
 
+# Spricht snapper über den Systembus? Nicht ohne Bus – und nicht in der chroot-Umgebung der Installation:
+# arch-chroot reicht /run des Live-Systems durch, der Socket ist dort also da, dahinter antwortet aber der
+# Bus des Live-Systems, der das installierte snapper nicht kennt (Mikes Installation vom 22.12.2026:
+# „ServiceUnknown“, die Hardware wurde deshalb erst beim ersten Start eingerichtet). Dann spricht snapper
+# direkt mit dem Dateisystem.
+snapper_ueber_bus() {
+  [[ -S /run/dbus/system_bus_socket ]] || return 1
+  if command -v systemd-detect-virt > /dev/null && systemd-detect-virt --quiet --chroot 2> /dev/null; then return 1; fi
+  return 0
+}
+
 # Sorgt für einen Snapshot vor einem Paketvorgang.
 snapshot_before() {  # <Beschreibung> [selbst]  – „selbst“: auch mit snap-pac einen anlegen
   if [[ -f /usr/share/libalpm/hooks/05-snap-pac-pre.hook && ${2:-} != selbst ]]; then
@@ -156,9 +167,10 @@ snapshot_before() {  # <Beschreibung> [selbst]  – „selbst“: auch mit snap-
   fi
   command -v snapper > /dev/null || fail "Ohne Snapshot ändere ich nichts – snapper fehlt."
   local n dbus=()
-  # Ohne laufenden Systembus (Installation in der chroot-Umgebung) spricht snapper direkt mit dem Dateisystem
-  [[ -S /run/dbus/system_bus_socket ]] || dbus=(--no-dbus)
+  snapper_ueber_bus || dbus=(--no-dbus)
+  # Antwortet der Dienst von snapper am Systembus nicht, ein zweiter Versuch ohne ihn (als root geht das immer)
   n=$(snapper "${dbus[@]}" -c root create --type single --cleanup-algorithm number --print-number --description "MikOS Cockpit: vor $1") \
+    || { (( ${#dbus[@]} == 0 )) && n=$(snapper --no-dbus -c root create --type single --cleanup-algorithm number --print-number --description "MikOS Cockpit: vor $1"); } \
     || fail "Ohne Snapshot ändere ich nichts – snapper konnte keinen anlegen."
   echo "Snapshot $n angelegt."
 }
@@ -1201,7 +1213,7 @@ booted_snapshot() {
 snapshots_bereit() {
   command -v snapper > /dev/null || fail "snapper fehlt."
   SNAPPER=(snapper)
-  [[ -S /run/dbus/system_bus_socket ]] || SNAPPER+=(--no-dbus)
+  snapper_ueber_bus || SNAPPER+=(--no-dbus)
 }
 snapshot_nummern() { "${SNAPPER[@]}" --csvout -c root list --columns number 2> /dev/null | grep -E '^[1-9][0-9]*$' || true; }
 

@@ -921,7 +921,9 @@ if ((ALL_DRIVERS)); then
   note "Initramfs mit allen Treibern (--alle-treiber)"
 fi
 
-# Snapper für @ (snap-pac legt danach vor und nach jedem Paketvorgang Snapshots an)
+# Snapper für @ (snap-pac legt danach vor und nach jedem Paketvorgang Snapshots an). „create-config“ schaltet
+# dabei von selbst den stündlichen Zeitplan ein (TIMELINE_CREATE="yes" und snapper-timeline.timer) – mikos-apply
+# nimmt ihn unten wieder weg und schaltet das tägliche Aufräumen ein (Abschnitt „Snapshots: aufräumen“).
 in_target snapper --no-dbus -c root create-config /
 note "Snapper: Einstellung root für /"
 

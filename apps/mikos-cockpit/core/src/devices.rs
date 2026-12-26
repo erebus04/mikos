@@ -27,6 +27,8 @@ const HISTORY: usize = 24;
 const AFTER_RESUME: f64 = 60.0;
 /// Meldet sich ein Gerät so schnell wieder an, hat es niemand umgesteckt (Sekunden).
 const QUICK_RETURN: f64 = 10.0;
+/// Ab so vielen Salven von Übertragungsfehlern bleibt ein abgezogenes Gerät als Hinweis in der Liste.
+const TROUBLE: usize = 3;
 /// So nah beieinander gelten zwei Abmeldungen als eine (Dock und alles daran; Sekunden).
 const TOGETHER: f64 = 3.0;
 
@@ -433,6 +435,8 @@ struct Track {
     /// Abmeldungen: Zeitpunkt, Anschluss, nach dem Aufwachen?, wieder da nach … Sekunden (None: nicht mehr)
     drops: Vec<Loss>,
     history: Vec<Event>,
+    /// Salven von Übertragungsfehlern (höchstens eine je Minute gezählt)
+    trouble: usize,
 }
 
 struct Loss {
@@ -454,6 +458,9 @@ fn history(log: &str, now: &BTreeMap<String, Plugged>) -> (BTreeMap<String, Trac
     let mut tracks: BTreeMap<String, Track> = BTreeMap::new();
     // Anschluss → Kennung, so wie es gerade steckt
     let mut at: BTreeMap<String, String> = BTreeMap::new();
+    // Anschluss → Kennung, die dort zuletzt angemeldet war: Scheitert das Anmelden, meldet der Kernel nur noch
+    // Fehler am Anschluss, ohne Kennung – sie gehören zu dem, was dort zuletzt steckte.
+    let mut last_at: BTreeMap<String, String> = BTreeMap::new();
     let mut hubs: BTreeSet<String> = now.iter().filter(|(_, p)| p.hub).map(|(_, p)| p.id.clone()).collect();
     let (mut asleep, mut woke, mut died) = (false, f64::MIN, 0.0);
     let gone: Vec<(f64, String)> = lines.iter().filter_map(|(t, l)| if let Line::Gone { path } = l { Some((*t, path.clone())) } else { None }).collect();
@@ -479,6 +486,7 @@ fn history(log: &str, now: &BTreeMap<String, Plugged>) -> (BTreeMap<String, Trac
             Line::Died => died = *when,
             Line::Found { path, id } => {
                 at.insert(path.clone(), id.clone());
+                last_at.insert(path.clone(), id.clone());
                 let t = tracks.entry(id.clone()).or_default();
                 t.path = path.clone();
                 if let Some(d) = t.drops.last_mut().filter(|d| d.back.is_none() && !d.closed) {
@@ -497,10 +505,15 @@ fn history(log: &str, now: &BTreeMap<String, Plugged>) -> (BTreeMap<String, Trac
                 }
             }
             Line::Trouble { path } => {
-                if let Some(t) = at.get(path).cloned().or_else(|| now.get(path).map(|p| p.id.clone())).map(|id| tracks.entry(id).or_default()) {
+                let id = at.get(path).cloned().or_else(|| last_at.get(path).cloned()).or_else(|| now.get(path).map(|p| p.id.clone()));
+                if let Some(t) = id.map(|id| tracks.entry(id).or_default()) {
                     // Solche Meldungen kommen in Salven – eine je Minute genügt
                     if !t.history.last().is_some_and(|e| e.kind == "fehler" && when - e.when < 60.0) {
                         t.history.push(event(*when, "fehler", "Übertragungsfehler am Anschluss"));
+                        t.trouble += 1;
+                        if t.path.is_empty() {
+                            t.path = path.clone();
+                        }
                     }
                 }
             }
@@ -555,16 +568,19 @@ fn usb(places: &Places, log: Option<&str>) -> (Vec<UsbDevice>, f64) {
         let (via, hub) = via(path);
         list.push(judge(UsbDevice { id: dev.id.clone(), path: path.clone(), name: dev.name.clone(), via, hub, present: true, saving: dev.saving, awake: awake(&dev.id), ..UsbDevice::default() }, track, &gone, &now));
     }
-    // Im Protokoll, aber nicht mehr da: nur, wenn es nicht nach Abziehen aussieht
+    // Im Protokoll, aber nicht mehr da: nur, wenn es nicht nach Abziehen aussieht – oder wenn der Anschluss vorher
+    // gehäuft Übertragungsfehler meldete (seit 0.51.1). Sonst verschwände das Auffällige mit dem Abziehen aus der
+    // Liste: Mikes Logitech-Empfänger hatte am 25.12.2026 Dutzende Fehler und fehlte danach hier.
     for (id, track) in tracks {
-        if track.drops.last().is_none_or(|d| d.back.is_some() || d.closed) {
+        let troubled = track.trouble >= TROUBLE;
+        if !troubled && track.drops.last().is_none_or(|d| d.back.is_some() || d.closed) {
             continue;
         }
         let (via, hub) = via(&track.path);
         let name = device_name(&id, &track.maker, &track.product);
         let dev_id = id.clone();
         let dev = judge(UsbDevice { id, path: track.path.clone(), name, via, hub, present: false, awake: awake(&dev_id), ..UsbDevice::default() }, track, &gone, &now);
-        if dev.level == "fehlt" {
+        if dev.level == "fehlt" || troubled {
             list.push(dev);
         }
     }
@@ -587,23 +603,29 @@ fn judge(mut dev: UsbDevice, track: Track, gone: &[(f64, String)], now: &BTreeMa
     dev.drops = track.drops.len();
     dev.odd = track.drops.iter().filter(|d| odd(d)).count();
     let sleep = track.drops.iter().filter(|d| odd(d) && d.after_sleep).count();
+    // Abgezogen nach gehäuften Übertragungsfehlern: ein Hinweis, solange das Protokoll sie zeigt
+    let troubled = !dev.present && track.trouble >= TROUBLE;
     dev.level = if !dev.present && dev.odd > 0 {
         "fehlt"
-    } else if dev.odd >= 2 {
+    } else if dev.odd >= 2 || troubled {
         "hinweis"
     } else {
         "gut"
     }
     .into();
     if dev.level != "gut" {
-        let what = if !dev.present {
+        let what = if !dev.present && dev.odd == 0 {
+            format!("Nicht mehr angesteckt. Davor meldete der Anschluss in {DAYS} Tagen {}-mal Übertragungsfehler – das spricht für das Gerät, die Buchse oder den Kontakt.", track.trouble)
+        } else if !dev.present {
             "Seit dem letzten Aufwachen weg.".to_string()
         } else if sleep == dev.odd {
             format!("In {DAYS} Tagen {}-mal nach dem Standby abgemeldet, ohne dass das Dock beteiligt war.", dev.odd)
         } else {
             format!("In {DAYS} Tagen {}-mal kurz abgemeldet, ohne dass das Dock beteiligt war.", dev.odd)
         };
-        let try_this = if dev.saving {
+        let try_this = if !dev.present && dev.odd == 0 {
+            "Nimm beim nächsten Mal einen anderen Anschluss oder ein kurzes Verlängerungskabel, weg von USB-3-Geräten."
+        } else if dev.saving {
             "Das Stromsparen für dieses Gerät ist an; schalte es zuerst aus."
         } else if dev.hub {
             "Stecke es zum Vergleich direkt an den Rechner."
@@ -856,6 +878,45 @@ mod tests {
         let log = plug(1000.0, "1-2", "0781:5581", "SanDisk", "Ultra") + &unplug(2000.0, "1-2")
             + &line(3000.0, "PM: suspend entry (s2idle)") + &unplug(3001.0, "1-3") + &line(3100.0, "Linux version 7.3.10-arch1-1");
         assert_eq!(usb(&r.places(), Some(&log)).0, []);
+    }
+
+    #[test]
+    fn unplugged_after_errors_stays_listed() {
+        // Mikes Logitech-Empfänger am 25.12.2026: direkt am Rechner, Dutzende „error -71“ ohne Standby davor,
+        // dann abgezogen und der Rechner neu gestartet. Er bleibt als Hinweis stehen, solange das Protokoll das zeigt.
+        let r = Root::new("fehler");
+        let errors = |from: f64| -> String {
+            (0..8).map(|i| line(from + f64::from(i) * 2.0, "usb 3-1: device descriptor read/64, error -71")).collect::<String>()
+                + &line(from + 20.0, "usb 3-1: Device not responding to setup address.")
+                + &line(from + 21.0, "usb 3-1: device not accepting address 14, error -71")
+        };
+        let log = line(1000.0, "Linux version 7.3.11-lqx1-1-lqx") + &plug(1002.0, "3-1", "046d:c52b", "Logitech", "USB Receiver")
+            + &errors(5000.0) + &errors(5100.0) + &unplug(5200.0, "3-1") + &errors(12_000.0)
+            + &line(20_000.0, "Linux version 7.3.11-lqx1-1-lqx");
+        let (list, _) = usb(&r.places(), Some(&log));
+        assert_eq!(list.len(), 1);
+        let d = &list[0];
+        assert_eq!((d.name.as_str(), d.via.as_str(), d.present, d.level.as_str(), d.drops, d.odd), ("Logitech-Empfänger (Unifying)", "direkt am Rechner", false, "hinweis", 1, 0));
+        assert_eq!(
+            d.advice,
+            "Nicht mehr angesteckt. Davor meldete der Anschluss in 7 Tagen 3-mal Übertragungsfehler – das spricht für das Gerät, die Buchse oder den Kontakt. \
+             Nimm beim nächsten Mal einen anderen Anschluss oder ein kurzes Verlängerungskabel, weg von USB-3-Geräten."
+        );
+        // die Fehler nach dem Abziehen (das Anmelden scheitert, der Kernel nennt keine Kennung) zählen zu ihm
+        assert_eq!(d.history.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["fehler", "fehler", "weg", "fehler", "start"]);
+        // „Neu verbinden“ gibt es dafür nicht: Es steckte direkt am Rechner
+        let devices = Devices { usb: list.clone(), ..Devices::default() };
+        assert!(plan(&devices, "verbinden", "046d:c52b", "3-1").is_err());
+        // zwei Salven genügen nicht – dann gilt weiter: abgezogen ist abgezogen
+        let log = plug(1002.0, "3-1", "046d:c52b", "Logitech", "USB Receiver") + &errors(5000.0) + &errors(5100.0) + &unplug(5200.0, "3-1") + &line(20_000.0, "Linux version 7.3.11-lqx1-1-lqx");
+        assert_eq!(usb(&r.places(), Some(&log)).0, []);
+        // steckt inzwischen etwas anderes an dem Anschluss, gehören die alten Fehler nicht dazu
+        r.usb("3-1", "0781:5581", "SanDisk", "Ultra", "00", "on");
+        let log = plug(1002.0, "3-1", "046d:c52b", "Logitech", "USB Receiver") + &errors(5000.0) + &errors(5100.0) + &unplug(5200.0, "3-1") + &errors(12_000.0)
+            + &plug(13_000.0, "3-1", "0781:5581", "SanDisk", "Ultra");
+        let (list, _) = usb(&r.places(), Some(&log));
+        assert_eq!(list.iter().map(|d| (d.id.as_str(), d.present, d.level.as_str())).collect::<Vec<_>>(), [("046d:c52b", false, "hinweis"), ("0781:5581", true, "gut")]);
+        assert!(list[1].history.is_empty());
     }
 
     #[test]

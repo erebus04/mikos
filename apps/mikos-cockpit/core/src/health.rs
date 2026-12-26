@@ -124,7 +124,7 @@ pub struct Backup {
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
     pub level: String,
-    /// `platten`, `dateisystem`, `platz` oder `dienste`
+    /// `platten`, `dateisystem`, `platz`, `dienste` oder `snapshots`
     pub area: String,
     pub text: String,
 }
@@ -151,6 +151,9 @@ pub struct Health {
     pub scrub: Scrub,
     pub space: Vec<Space>,
     pub failed: Vec<Failed>,
+    /// Snapshots von snapper: `an` (das tägliche Aufräumen läuft), `aus` (eingerichtet, aber niemand räumt auf),
+    /// leer (snapper ist für `/` nicht eingerichtet) – seit 0.51.1
+    pub snapshot_cleanup: String,
     pub backup: Backup,
     /// `ok`, `warn` oder `bad` – das Schlechteste von allem (die Sicherung zählt nicht mit: Sie ist freiwillig);
     /// `unknown`, wenn nichts auffällt, sich aber etwas nicht lesen ließ (dann ist „In Ordnung“ nicht belegt)
@@ -560,6 +563,21 @@ pub fn parse_failed(text: &str, user: bool) -> Vec<Failed> {
         .collect()
 }
 
+/// Der Dienst, mit dem DrKonqi nach der Anmeldung auf liegengebliebene Abstürze wartet. KDE gibt ihm eine
+/// Zeitgrenze von 30 Minuten; kommt bis dahin kein Absturz, beendet systemd ihn als „gescheitert“ (Ergebnis
+/// `timeout`). Das ist kein Befund – auf Mikes Rechner stand deshalb jeden Tag „1 Hinweis“ (26.12.2026).
+const CRASH_PICKUP: &str = "drkonqi-coredump-pickup.service";
+
+/// Ist dieser gescheiterte Dienst nur in seine Zeitgrenze gelaufen? Gefragt wird allein für [`CRASH_PICKUP`];
+/// jedes andere Ergebnis (Absturz, Rückgabewert) und jeder andere Dienst zählt weiter.
+fn only_timed_out(runner: &mut dyn Runner, failed: &Failed) -> bool {
+    if !failed.user || failed.unit != CRASH_PICKUP {
+        return false;
+    }
+    let args: Vec<String> = ["--user", "show", "--property=Result", "--value", "--", CRASH_PICKUP].iter().map(|s| (*s).to_string()).collect();
+    runner.run("systemctl", &args).is_ok_and(|out| out.code == 0 && out.text.trim() == "timeout")
+}
+
 fn read_failed(runner: &mut dyn Runner) -> Vec<Failed> {
     let mut list = Vec::new();
     for user in [false, true] {
@@ -574,7 +592,25 @@ fn read_failed(runner: &mut dyn Runner) -> Vec<Failed> {
             }
         }
     }
+    if let Some(at) = list.iter().position(|f| f.user && f.unit == CRASH_PICKUP) {
+        if only_timed_out(runner, &list[at]) {
+            list.remove(at);
+        }
+    }
     list
+}
+
+// -------------------------------------------------------------------------------------------- Snapshots
+
+/// Räumt snapper auf? Ohne `snapper-cleanup.timer` gelten die Grenzen in `/etc/snapper/configs/root` nicht, und
+/// die Snapshots werden immer mehr. Gelesen wird nur, ob der Zeitplan eingeschaltet ist (der Verweis, den
+/// `systemctl enable` anlegt) – ohne Aufruf.
+fn read_snapshot_cleanup(places: &Places) -> String {
+    if !places.at("/etc/snapper/configs/root").is_file() {
+        return String::new();
+    }
+    let link = places.at("/etc/systemd/system/timers.target.wants/snapper-cleanup.timer");
+    if link.symlink_metadata().is_ok() { "an".into() } else { "aus".into() }
 }
 
 // -------------------------------------------------------------------------------------------- Sicherung
@@ -700,6 +736,9 @@ fn judge(health: &mut Health) {
         1 => note("warn", "dienste", format!("Ein Dienst ist gescheitert: {}.", health.failed[0].unit)),
         n => note("warn", "dienste", format!("{n} Dienste sind gescheitert: {}.", health.failed.iter().take(4).map(|f| f.unit.as_str()).collect::<Vec<_>>().join(", "))),
     }
+    if health.snapshot_cleanup == "aus" && !health.live {
+        note("warn", "snapshots", "Die Snapshots werden nicht von selbst aufgeräumt – „sudo mikos-apply“ in der Konsole schaltet das tägliche Aufräumen ein.".into());
+    }
     findings.sort_by_key(|f| std::cmp::Reverse(f.0));
     // je Bereich
     let disks: Vec<&str> = health.disks.iter().map(|d| d.level.as_str()).collect();
@@ -749,6 +788,7 @@ pub fn read(runner: &mut dyn Runner, places: &Places, esp: &str, config: &Path, 
         scrub: read_scrub(runner, places),
         space: if live { Vec::new() } else { read_space(runner, esp) },
         failed: read_failed(runner),
+        snapshot_cleanup: read_snapshot_cleanup(places),
         backup: read_backup(places, config, now),
         ..Health::default()
     };
@@ -761,7 +801,7 @@ impl Health {
     /// Was der Update-Hinweis in der Taskleiste meldet (seit 0.42): das Schwerste an Platten, Dateisystem und Platz.
     /// Gescheiterte Dienste nicht – sie sind oft harmlos und stehen in MikOS Cockpit.
     pub fn alarm(&self) -> Option<&Finding> {
-        self.findings.iter().find(|f| f.area != "dienste")
+        self.findings.iter().find(|f| f.area != "dienste" && f.area != "snapshots")
     }
 
     /// Als JSON für die Oberfläche.
@@ -793,6 +833,11 @@ impl Health {
             out.push(format!("Platz:           {} – {} frei von {}", s.mount, human(s.free), human(s.size)));
         }
         out.push(format!("Dienste:         {}", if self.failed.is_empty() { "keiner gescheitert".to_string() } else { self.failed.iter().map(|f| f.unit.as_str()).collect::<Vec<_>>().join(", ") }));
+        match self.snapshot_cleanup.as_str() {
+            "an" => out.push("Snapshots:       werden täglich aufgeräumt".to_string()),
+            "aus" => out.push("Snapshots:       werden nicht aufgeräumt (snapper-cleanup.timer ist aus)".to_string()),
+            _ => {}
+        }
         if self.backup.available {
             out.push(format!("Sicherung:       {}", self.backup.summary));
         }
@@ -1062,6 +1107,74 @@ mod tests {
         assert!(h.disks.is_empty() && h.notes == ["Die Platten ließen sich nicht abfragen (udisks2 antwortet nicht)."]);
         // dann ist „In Ordnung“ nicht belegt
         assert_eq!((h.level.as_str(), h.summary.as_str(), h.areas.disks.as_str()), ("unknown", "Nicht alles lesbar", "unknown"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn drkonqi_in_der_zeitgrenze_ist_kein_befund() {
+        const PICKUP: &str = r#"[{"unit":"drkonqi-coredump-pickup.service","description":"Consume pending crashes using DrKonqi"}]"#;
+        let answers = |user: &str, result: &str| {
+            Answers(
+                vec![
+                    ("systemctl list-units --failed", 0, "[]".to_string()),
+                    ("systemctl --user list-units --failed", 0, user.to_string()),
+                    ("systemctl --user show --property=Result --value -- drkonqi-coredump-pickup.service", 0, format!("{result}\n")),
+                ],
+                Vec::new(),
+            )
+        };
+        // in die Zeitgrenze gelaufen (so stand es am 26.12.2026 auf Mikes Rechner): kein gescheiterter Dienst
+        let mut runner = answers(PICKUP, "timeout");
+        assert!(read_failed(&mut runner).is_empty());
+        // wirklich gescheitert: bleibt stehen
+        for result in ["exit-code", "signal", "core-dump", ""] {
+            let mut runner = answers(PICKUP, result);
+            assert_eq!(read_failed(&mut runner).len(), 1, "{result}");
+        }
+        // die Frage ließ sich nicht stellen: bleibt stehen
+        let mut runner = answers(PICKUP, "timeout");
+        runner.0.pop();
+        assert_eq!(read_failed(&mut runner).len(), 1);
+        // ein anderer Dienst der Sitzung daneben zählt weiter, und gefragt wird nur nach diesem einen
+        let both = r#"[{"unit":"drkonqi-coredump-pickup.service","description":"x"},{"unit":"kup-daemon.service","description":"y"}]"#;
+        let mut runner = answers(both, "timeout");
+        assert_eq!(read_failed(&mut runner).iter().map(|f| f.unit.as_str()).collect::<Vec<_>>(), ["kup-daemon.service"]);
+        assert_eq!(runner.1.iter().filter(|c| c.contains(" show ")).count(), 1);
+        // derselbe Name unter den Diensten des Systems: zählt, ohne Nachfrage
+        let mut runner = Answers(vec![("systemctl list-units --failed", 0, PICKUP.to_string()), ("systemctl --user list-units --failed", 0, "[]".to_string())], Vec::new());
+        assert_eq!(read_failed(&mut runner).len(), 1);
+        assert!(runner.1.iter().all(|c| !c.contains(" show ")));
+        // nichts gescheitert: keine Nachfrage
+        let mut runner = answers("[]", "timeout");
+        assert!(read_failed(&mut runner).is_empty() && runner.1.len() == 2);
+    }
+
+    #[test]
+    fn snapshots_ohne_aufraeumen_fallen_auf() {
+        let root = tmp("snapshots");
+        let places = Places::under(&root);
+        // snapper nicht eingerichtet: keine Aussage
+        assert_eq!(read_snapshot_cleanup(&places), "");
+        write(&root, "etc/snapper/configs/root", "TIMELINE_CREATE=\"no\"\n");
+        assert_eq!(read_snapshot_cleanup(&places), "aus");
+        let mut health = Health { snapshot_cleanup: "aus".into(), ..Health::default() };
+        judge(&mut health);
+        assert_eq!((health.level.as_str(), health.summary.as_str()), ("warn", "1 Hinweis"));
+        assert_eq!(health.findings[0].area, "snapshots");
+        assert!(health.findings[0].text.contains("nicht von selbst aufgeräumt") && health.text().contains("Snapshots:       werden nicht aufgeräumt"));
+        // nichts für die Taskleiste
+        assert!(health.alarm().is_none());
+        // im Live-System des ISO kein Hinweis
+        let mut live = Health { live: true, snapshot_cleanup: "aus".into(), ..Health::default() };
+        judge(&mut live);
+        assert!(live.findings.is_empty());
+        // eingeschaltet (der Verweis von „systemctl enable“; wohin er zeigt, spielt keine Rolle)
+        std::fs::create_dir_all(root.join("etc/systemd/system/timers.target.wants")).unwrap();
+        std::os::unix::fs::symlink("/usr/lib/systemd/system/snapper-cleanup.timer", root.join("etc/systemd/system/timers.target.wants/snapper-cleanup.timer")).unwrap();
+        assert_eq!(read_snapshot_cleanup(&places), "an");
+        let mut health = Health { snapshot_cleanup: "an".into(), ..Health::default() };
+        judge(&mut health);
+        assert!(health.findings.is_empty() && health.text().contains("Snapshots:       werden täglich aufgeräumt"));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

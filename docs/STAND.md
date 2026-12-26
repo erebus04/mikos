@@ -3,7 +3,7 @@
 Kurzfassung für alle, die hier weiterarbeiten – Mensch oder KI. Nur das, was **jetzt gilt**. Wie es
 dazu kam (CachyOS-Zeit, alte Fassungen, frühere Prüfungen), steht in [GESCHICHTE.md](GESCHICHTE.md).
 
-Zuletzt nachgeführt: 17.12.2026
+Zuletzt nachgeführt: 26.12.2026
 
 ## Was MikOS ist
 
@@ -85,6 +85,33 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Software | Entdecken (Arch, Flathub), Installiert (auch Flatpaks, die Flathub nicht kennt), **Aus Datei** (Flatpaks `.flatpak`/`.flatpakref` und AppImages: ziehen, wählen, Doppelklick in Dolphin; AppImages auch über eine Adresse bei GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync, mit Updates) |
 | Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › Aus Datei; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), **Geräte** (bis 0.48 „Hardware“: **Geräte-Check**, USB-Geräte mit Verlauf, Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen, **Umzug** (Apps, Aussehen, Drucker in eine Datei und zurück) |
+
+**0.51.1 (26.12.) – Snapshots räumen sich auf, Hardware schon beim Installieren** (Auswertung der Protokolle von Mikes
+EliteBook, installiert am 22.12.; Mike: stündliche Snapshots abschalten, die vorhandenen löschen, höchstens 20 Update-Snapshots).
+*Snapshots:* „snapper create-config“ schaltet den stündlichen Zeitplan von selbst ein (`TIMELINE_CREATE="yes"` und
+`snapper-timeline.timer`; der Verweis entstand auf Mikes Rechner in der Minute des Aufrufs im Installer), das Aufräumen
+(`snapper-cleanup.timer`) schaltete niemand ein – nach vier Tagen 103 Snapshots, 60 davon stündliche, und im Bootmenü
+verdrängten sie die Stände von vor dem Update. `mikos-apply` hat dafür den Abschnitt „Snapshots: aufräumen, keine stündlichen“:
+`TIMELINE_CREATE="no"`, `NUMBER_LIMIT` von 50 auf 20 (nur die Vorgabe von snapper wird ersetzt), Zeitplan aus, Aufräumen an. Die
+Merkzeile `# MikOS: Zeitplan und Grenzen von Hand gewählt` in `/etc/snapper/configs/root` lässt eine eigene Wahl stehen.
+**Bestehende Installationen:** `sudo mikos-apply` – von selbst läuft es bei einem Update nicht. System › Zustand meldet
+„Die Snapshots werden nicht von selbst aufgeräumt“ (`health.rs`, `snapshot_cleanup`; nicht in der Taskleiste).
+*Hardware im Installer:* `arch-chroot` reicht `/run` des Live-Systems durch; `system-aendern` schloss aus dem Socket auf einen
+brauchbaren Systembus, snapper meldete „ServiceUnknown“, und `hardware-einrichten` brach vor dem Snapshot ab – die Hardware kam
+erst beim ersten Start (braucht Internet). Jetzt `snapper_ueber_bus`: nicht in der chroot-Umgebung (`systemd-detect-virt --chroot`),
+dazu ein zweiter Versuch ohne Bus. Der Installer lädt die Pakete beim Installieren aus der Paketquelle, die Korrektur wirkt deshalb
+auch mit dem ISO vom 24.12. Die Start-Probe (`mikos-repo`, `test-installation.sh`) legt dafür einen Socket hin, hinter dem niemand
+antwortet (im Container gibt es keinen Systembus – deshalb fiel es nie auf), liest das Protokoll der Einrichtung aus `@log` und prüft
+Zeitplan, Aufräumen und Grenze.
+*Kleineres:* `drkonqi-coredump-pickup.service` mit Ergebnis `timeout` zählt nicht mehr als gescheiterter Dienst (KDE gibt ihm
+30 Minuten; nur dieser Dienst, nur dieses Ergebnis). System › Geräte behält ein abgezogenes USB-Gerät als Hinweis „abgezogen“,
+wenn sein Anschluss in sieben Tagen mindestens dreimal Salven von Übertragungsfehlern meldete (`devices.rs`, `TROUBLE`; Fehler
+nach dem Abziehen zählen zu dem, was dort zuletzt steckte). Neu in `mikos-desktop`: `rtkit` (Ton mit Echtzeit-Vorrang),
+`libappimage` (Vorschaubilder und Angaben zu AppImages), `hunspell-de`.
+*Beobachtet, kein Fehler in MikOS:* Logitech-Empfänger 046d:c52b am Anschluss 3-1 mit Dutzenden „error -71“ am 25.12. (Empfänger,
+Buchse oder Kontakt); `linux-lqx` bringt `intel_pstate=disable` mit (Akkulaufzeit nicht gemessen).
+*Nicht geprüft:* der Abschnitt von `mikos-apply` auf einem laufenden System (hier nur mit Attrappen durchgespielt, in der
+Start-Probe in der chroot-Umgebung); die Anzeige „abgezogen“ am Bildschirm; ob PipeWire mit `rtkit` den Vorrang wirklich bekommt.
 
 **MikOS Rettung (24.12.)** (Etappe 4 von 4): neues Paket `packages/mikos-rettung`, Abhängigkeit von `mikos-boot` – also bei jeder
 Installation und mit dem nächsten Update. Eine Startdatei (UKI, 49 MB: `linux-lts`, Treiber, Textmenü `mikos-rettung`), gebaut im

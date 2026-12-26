@@ -200,7 +200,7 @@ ColumnLayout {
                     }
                     Chip {
                         visible: usb.modelData.level !== "gut"
-                        text: usb.modelData.level === "fehlt" ? "fehlt" : "auffällig"
+                        text: usb.modelData.level === "fehlt" ? "fehlt" : usb.modelData.present ? "auffällig" : "abgezogen"
                         tone: part.tone(usb.modelData.level)
                     }
                     PillButton {
@@ -220,7 +220,8 @@ ColumnLayout {
                     spacing: Kirigami.Units.smallSpacing
 
                     PillButton {
-                        visible: usb.modelData.level !== "gut" || usb.opened
+                        // nicht für ein abgezogenes Gerät, das nur wegen seiner Übertragungsfehler noch hier steht
+                        visible: (usb.modelData.level !== "gut" || usb.opened) && (usb.modelData.present || usb.modelData.level === "fehlt")
                         enabled: !part.check.working && !part.check.busy
                         icon.name: "view-refresh"
                         text: "Neu verbinden …"

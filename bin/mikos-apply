@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wendet die MikOS-Systemeinstellungen an. Mehrfach ausführbar.
 #   sudo mikos-apply          Hardware (Firmware, Treiberpakete), Plymouth, früher Grafikstart, Snapshots
-#                             im Bootmenü, Theme-Standard, Info-Center, Systemkennung MikOS samt Eintrag
+#                             im Bootmenü und ihr Aufräumen, Theme-Standard, Info-Center, Systemkennung MikOS samt Eintrag
 #                             im Bootmenü, Drucken, Discover entfernen, Flatpak-Apps
 #   sudo mikos-apply --anmeldung   zusätzlich: den Anmeldebildschirm einschalten (Plasma Login Manager)
 # Ein Fehler in einem Abschnitt bricht die übrigen nicht ab; am Ende steht eine Zusammenfassung.
@@ -111,6 +111,57 @@ if have limine-snapper-sync; then
   fi
 else
   ok "limine-snapper-sync ist nicht installiert – übersprungen"
+fi
+
+# ---------------------------------------------------------------------------
+step "Snapshots: aufräumen, keine stündlichen"
+# Snapshots entstehen vor und nach jedem Paketvorgang (snap-pac) und in MikOS Cockpit von Hand. Stündliche
+# (Zeitplan „timeline“) braucht es daneben nicht – „snapper create-config“ schaltet sie aber von selbst ein,
+# samt snapper-timeline.timer, und das tägliche Aufräumen (snapper-cleanup.timer) schaltet niemand ein. Auf
+# Mikes Rechner standen so nach vier Tagen 103 Snapshots, 60 davon stündliche, und im Bootmenü verdrängten sie
+# die Stände von vor dem Update (26.12.2026). Deshalb: Zeitplan aus, Aufräumen an, höchstens 20 Update-Snapshots
+# (snapper nimmt sonst 50). Wer die stündlichen will, schreibt die Merkzeile unten in die Datei – dann bleibt
+# die eigene Wahl bei späteren Läufen stehen.
+SNAPPER_CONF=/etc/snapper/configs/root
+SNAPPER_MARKE='# MikOS: Zeitplan und Grenzen von Hand gewählt'
+if [[ -f $SNAPPER_CONF ]]; then
+  if grep -qxF "$SNAPPER_MARKE" "$SNAPPER_CONF"; then
+    ok "von Hand gewählt – Zeitplan und Grenzen bleiben ($SNAPPER_CONF)"
+  else
+    if grep -qE '^TIMELINE_CREATE=' "$SNAPPER_CONF"; then
+      sed -i -E 's/^TIMELINE_CREATE=.*/TIMELINE_CREATE="no"/' "$SNAPPER_CONF"
+    else
+      printf 'TIMELINE_CREATE="no"\n' >> "$SNAPPER_CONF"
+    fi
+    # nur die Vorgabe von snapper ersetzen – eine andere Zahl hat jemand gewählt
+    sed -i -E 's/^NUMBER_LIMIT="50"$/NUMBER_LIMIT="20"/' "$SNAPPER_CONF"
+    if grep -qx 'TIMELINE_CREATE="no"' "$SNAPPER_CONF"; then
+      ok "keine stündlichen Snapshots; Update-Snapshots: höchstens $(sed -nE 's/^NUMBER_LIMIT="?([^"]*)"?$/\1/p' "$SNAPPER_CONF" | tail -n 1)"
+    else
+      warn "TIMELINE_CREATE ließ sich in $SNAPPER_CONF nicht auf „no“ setzen"
+    fi
+    if ((IN_CHROOT)); then
+      systemctl disable snapper-timeline.timer >/dev/null 2>&1 || true
+    else
+      systemctl disable --now snapper-timeline.timer >/dev/null 2>&1 || true
+    fi
+    if systemctl is-enabled --quiet snapper-timeline.timer 2>/dev/null; then
+      warn "snapper-timeline.timer ließ sich nicht abschalten"
+    fi
+  fi
+  # Aufgeräumt wird in jedem Fall: ohne den Lauf gelten die Grenzen nicht
+  if ((IN_CHROOT)); then
+    systemctl enable snapper-cleanup.timer >/dev/null 2>&1
+  else
+    systemctl enable --now snapper-cleanup.timer >/dev/null 2>&1
+  fi
+  if systemctl is-enabled --quiet snapper-cleanup.timer 2>/dev/null; then
+    ok "tägliches Aufräumen eingeschaltet (snapper-cleanup.timer)"
+  else
+    warn "snapper-cleanup.timer ließ sich nicht einschalten – die Snapshots werden nicht aufgeräumt"
+  fi
+else
+  ok "snapper ist für / nicht eingerichtet – übersprungen"
 fi
 
 # Start aus einem Snapshot: Snapshots sind nur lesbar. Ohne eine beschreibbare Schicht scheitern beim Start

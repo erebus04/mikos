@@ -39,6 +39,15 @@ depends=(
   # Softwareverwaltung: MikOS Cockpit, Reiter Software (Pakete, Flatpak, AppImages) – Shelly ist
   # seit dem 14.12.2026 nicht mehr dabei. fuse2: ältere AppImages starten nur damit.
   'fuse2'
+  # Vorschaubilder und Angaben zu AppImages in Dolphin: Die Bausteine von KDE dafür (kio-extras, kfilemetadata)
+  # laden libappimage nur, wenn es da ist – ohne das Paket blieb die Vorschau leer (seit 26.12.2026).
+  'libappimage'
+  # Ton mit Echtzeit-Vorrang: PipeWire bittet RealtimeKit darum. Ohne rtkit lief der Ton ohne Vorrang
+  # („RTKit error: ServiceUnknown“ im Journal) – knackt eher, wenn der Rechner ausgelastet ist (seit 26.12.2026).
+  'rtkit'
+  # Deutsches Wörterbuch für die Rechtschreibprüfung und die Bildschirmtastatur (plasma-keyboard meldete
+  # „Hunspell dictionary is missing for de_DE“; seit 26.12.2026).
+  'hunspell-de'
   # Firewall (mikos-apply schaltet sie einmal ein; Bedienung: Systemeinstellungen › Firewall),
   # Firmware-Updates (fwupdmgr), 7z-Archive in Ark
   'ufw' 'fwupd' '7zip'

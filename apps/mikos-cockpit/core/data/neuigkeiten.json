@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.51.1",
+    "datum": "2026-12-26",
+    "titel": "Snapshots räumen sich auf",
+    "punkte": [
+      "MikOS legt keine stündlichen Snapshots mehr an und räumt täglich auf – vor und nach jedem Update entsteht weiter einer, höchstens 20 bleiben",
+      "Auf einem schon installierten Rechner schaltet „sudo mikos-apply“ in der Konsole das ein; System › Zustand sagt, wenn das Aufräumen nicht läuft",
+      "Beim Installieren wird die Hardware gleich eingerichtet (Grafik, Ton, Bluetooth, Fingerabdruck), nicht erst beim ersten Start",
+      "System › Geräte zeigt ein abgezogenes USB-Gerät weiter, wenn sein Anschluss vorher gehäuft Übertragungsfehler meldete",
+      "Kein falscher Hinweis mehr unter Zustand, wenn der Absturzmelder von KDE nur seine Wartezeit beendet",
+      "Neu dabei: Ton mit Echtzeit-Vorrang, Vorschaubilder für AppImages und das deutsche Wörterbuch"
+    ]
+  },
+  {
     "version": "0.51.0",
     "datum": "2026-12-24",
     "titel": "Dock-Automatik und Zonen für Fenster",
