@@ -2,9 +2,9 @@
  "format": 1,
  "releases": {
   "https://github.com/davidfig/satchel-mail": {
-   "datum": "2026-12-24",
-   "fassung": "v0.1.34",
-   "zeit": 1798148886
+   "datum": "2026-12-25",
+   "fassung": "v0.1.36",
+   "zeit": 1798227985
   },
   "https://github.com/flectar/mail": {
    "datum": "2026-12-24",
@@ -32,9 +32,9 @@
    "zeit": 1797494723
   },
   "https://github.com/storytold/deckcraft": {
-   "datum": "2026-11-28",
-   "fassung": "v0.20.0",
-   "zeit": 1795899359
+   "datum": "2026-12-26",
+   "fassung": "v0.21.0",
+   "zeit": 1798264147
   },
   "https://github.com/storytold/designcraft": {
    "datum": "2026-12-20",
@@ -112,10 +112,10 @@
    "zeit": 1797558153
   },
   "https://github.com/tangency-labs/solidcraft": {
-   "datum": "2026-12-24",
-   "fassung": "v0.72.0",
-   "zeit": 1798153123
+   "datum": "2026-12-26",
+   "fassung": "v0.73.0",
+   "zeit": 1798249333
   }
  },
- "zeit": 1798201134
+ "zeit": 1798285452
 }
