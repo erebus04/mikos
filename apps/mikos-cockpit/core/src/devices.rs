@@ -603,19 +603,31 @@ fn judge(mut dev: UsbDevice, track: Track, gone: &[(f64, String)], now: &BTreeMa
     dev.drops = track.drops.len();
     dev.odd = track.drops.iter().filter(|d| odd(d)).count();
     let sleep = track.drops.iter().filter(|d| odd(d) && d.after_sleep).count();
+    // „fehlt“ heißt: Es ist weg, ohne dass es nach Abziehen aussieht. Ein Gerät mit gehäuften Übertragungsfehlern
+    // gilt dagegen als abgezogen, wenn seine letzte Abmeldung nicht am Standby hing oder der Rechner seither neu
+    // startete – auch wenn es sich davor oft kurz ab- und wieder angemeldet hat (0.51.1 nannte Mikes Empfänger
+    // mit 188 Abmeldungen „fehlt – seit dem letzten Aufwachen weg“, obwohl er abgezogen war).
+    let many_errors = track.trouble >= TROUBLE;
+    let last_open_after_sleep = track.drops.last().is_some_and(|d| d.back.is_none() && !d.closed && d.after_sleep);
+    let missing = !dev.present && dev.odd > 0 && (last_open_after_sleep || !many_errors);
     // Abgezogen nach gehäuften Übertragungsfehlern: ein Hinweis, solange das Protokoll sie zeigt
-    let troubled = !dev.present && track.trouble >= TROUBLE;
-    dev.level = if !dev.present && dev.odd > 0 {
+    let troubled = !dev.present && !missing && many_errors;
+    dev.level = if missing {
         "fehlt"
-    } else if dev.odd >= 2 || troubled {
+    } else if (dev.present && dev.odd >= 2) || troubled {
         "hinweis"
     } else {
         "gut"
     }
     .into();
     if dev.level != "gut" {
-        let what = if !dev.present && dev.odd == 0 {
+        let what = if troubled && dev.odd == 0 {
             format!("Nicht mehr angesteckt. Davor meldete der Anschluss in {DAYS} Tagen {}-mal Übertragungsfehler – das spricht für das Gerät, die Buchse oder den Kontakt.", track.trouble)
+        } else if troubled {
+            format!(
+                "Nicht mehr angesteckt. Davor meldete der Anschluss in {DAYS} Tagen {}-mal Übertragungsfehler, und das Gerät meldete sich {}-mal kurz ab – das spricht für das Gerät, die Buchse oder den Kontakt.",
+                track.trouble, dev.odd
+            )
         } else if !dev.present {
             "Seit dem letzten Aufwachen weg.".to_string()
         } else if sleep == dev.odd {
@@ -623,7 +635,7 @@ fn judge(mut dev: UsbDevice, track: Track, gone: &[(f64, String)], now: &BTreeMa
         } else {
             format!("In {DAYS} Tagen {}-mal kurz abgemeldet, ohne dass das Dock beteiligt war.", dev.odd)
         };
-        let try_this = if !dev.present && dev.odd == 0 {
+        let try_this = if troubled {
             "Nimm beim nächsten Mal einen anderen Anschluss oder ein kurzes Verlängerungskabel, weg von USB-3-Geräten."
         } else if dev.saving {
             "Das Stromsparen für dieses Gerät ist an; schalte es zuerst aus."
@@ -907,6 +919,22 @@ mod tests {
         // „Neu verbinden“ gibt es dafür nicht: Es steckte direkt am Rechner
         let devices = Devices { usb: list.clone(), ..Devices::default() };
         assert!(plan(&devices, "verbinden", "046d:c52b", "3-1").is_err());
+        // So sah es bei Mike wirklich aus: Der Empfänger meldete sich zwischen den Fehlern immer wieder kurz ab und an.
+        // Abgezogen bleibt abgezogen – mit oder ohne Neustart danach –, nicht „fehlt, seit dem Aufwachen weg“.
+        let flapping = (0..6).map(|i| {
+            let t = 5000.0 + f64::from(i) * 90.0;
+            errors(t) + &unplug(t + 30.0, "3-1") + &plug(t + 33.0, "3-1", "046d:c52b", "Logitech", "USB Receiver")
+        }).collect::<String>();
+        let base = line(1000.0, "Linux version 7.3.11-lqx1-1-lqx") + &plug(1002.0, "3-1", "046d:c52b", "Logitech", "USB Receiver") + &flapping + &unplug(9000.0, "3-1");
+        for log in [base.clone(), base.clone() + &line(20_000.0, "Linux version 7.3.11-lqx1-1-lqx")] {
+            let (list, _) = usb(&r.places(), Some(&log));
+            assert_eq!(list.iter().map(|d| (d.present, d.level.as_str(), d.drops, d.odd)).collect::<Vec<_>>(), [(false, "hinweis", 7, 6)]);
+            assert!(list[0].advice.starts_with("Nicht mehr angesteckt. Davor meldete der Anschluss in 7 Tagen 6-mal Übertragungsfehler, und das Gerät meldete sich 6-mal kurz ab"), "{}", list[0].advice);
+        }
+        // nach dem Standby verschwunden und nicht wieder da: Das bleibt „fehlt“, Fehler hin oder her
+        let log = base.clone() + &plug(9100.0, "3-1", "046d:c52b", "Logitech", "USB Receiver") + &line(9500.0, "PM: suspend entry (s2idle)") + &unplug(9600.0, "3-1") + &line(9601.0, "PM: suspend exit");
+        let (list, _) = usb(&r.places(), Some(&log));
+        assert_eq!((list[0].level.as_str(), list[0].advice.starts_with("Seit dem letzten Aufwachen weg.")), ("fehlt", true));
         // zwei Salven genügen nicht – dann gilt weiter: abgezogen ist abgezogen
         let log = plug(1002.0, "3-1", "046d:c52b", "Logitech", "USB Receiver") + &errors(5000.0) + &errors(5100.0) + &unplug(5200.0, "3-1") + &line(20_000.0, "Linux version 7.3.11-lqx1-1-lqx");
         assert_eq!(usb(&r.places(), Some(&log)).0, []);

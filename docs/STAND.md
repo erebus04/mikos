@@ -86,13 +86,25 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › Aus Datei; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), **Geräte** (bis 0.48 „Hardware“: **Geräte-Check**, USB-Geräte mit Verlauf, Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen, **Umzug** (Apps, Aussehen, Drucker in eine Datei und zurück) |
 
+**0.51.2 (26.12.) – Berichtigung zu 0.51.1** (aus Mikes Protokoll nach dem Update, 09:26): (1) System › Geräte nannte den
+abgezogenen Logitech-Empfänger „fehlt – seit dem letzten Aufwachen weg“ (188 Abmeldungen, 159 davon mit schneller Rückkehr):
+`judge` in `devices.rs` nahm jede auffällige Abmeldung eines nicht mehr angesteckten Geräts als „fehlt“. Jetzt gilt ein Gerät mit
+gehäuften Übertragungsfehlern als „abgezogen“ (Hinweis), außer seine letzte Abmeldung hing am Standby und ist noch offen. (2)
+`snapper-cleanup.timer` läuft **jede Stunde** (zehn Minuten nach dem Start, dann stündlich – snapper 0.13.2), nicht täglich; die
+Texte in Cockpit, `mikos-apply` und unten sind berichtigt. *Beobachtet:* Beim ersten `sudo mikos-apply` startete das Einschalten
+des Timers den Aufräum-Lauf sofort, mitten in den übrigen Abschnitten; er scheiterte einmal mit „Die Konfiguration ist gesperrt“
+(snapper sperrt sie, solange jemand `snapper list` ausführt – `cmd-list.cc`). Der nächste Lauf eine Stunde später holt es nach;
+bis dahin steht `snapper-cleanup.service` unter Zustand als gescheitert. *Ebenfalls aus dem Protokoll:* keine stündlichen
+Snapshots mehr (0 von 45), Timer wie vorgesehen, `drkonqi` nicht mehr unter Zustand, `rtkit`, `libappimage` und `hunspell-de`
+installiert. *Nicht geprüft:* ob PipeWire den Echtzeit-Vorrang nach einer neuen Anmeldung bekommt.
+
 **0.51.1 (26.12.) – Snapshots räumen sich auf, Hardware schon beim Installieren** (Auswertung der Protokolle von Mikes
 EliteBook, installiert am 22.12.; Mike: stündliche Snapshots abschalten, die vorhandenen löschen, höchstens 20 Update-Snapshots).
 *Snapshots:* „snapper create-config“ schaltet den stündlichen Zeitplan von selbst ein (`TIMELINE_CREATE="yes"` und
 `snapper-timeline.timer`; der Verweis entstand auf Mikes Rechner in der Minute des Aufrufs im Installer), das Aufräumen
 (`snapper-cleanup.timer`) schaltete niemand ein – nach vier Tagen 103 Snapshots, 60 davon stündliche, und im Bootmenü
 verdrängten sie die Stände von vor dem Update. `mikos-apply` hat dafür den Abschnitt „Snapshots: aufräumen, keine stündlichen“:
-`TIMELINE_CREATE="no"`, `NUMBER_LIMIT` von 50 auf 20 (nur die Vorgabe von snapper wird ersetzt), Zeitplan aus, Aufräumen an. Die
+`TIMELINE_CREATE="no"`, `NUMBER_LIMIT` von 50 auf 20 (nur die Vorgabe von snapper wird ersetzt), Zeitplan aus, Aufräumen an (jede Stunde). Die
 Merkzeile `# MikOS: Zeitplan und Grenzen von Hand gewählt` in `/etc/snapper/configs/root` lässt eine eigene Wahl stehen.
 **Bestehende Installationen:** `sudo mikos-apply` – von selbst läuft es bei einem Update nicht. System › Zustand meldet
 „Die Snapshots werden nicht von selbst aufgeräumt“ (`health.rs`, `snapshot_cleanup`; nicht in der Taskleiste).

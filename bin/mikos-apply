@@ -117,7 +117,7 @@ fi
 step "Snapshots: aufräumen, keine stündlichen"
 # Snapshots entstehen vor und nach jedem Paketvorgang (snap-pac) und in MikOS Cockpit von Hand. Stündliche
 # (Zeitplan „timeline“) braucht es daneben nicht – „snapper create-config“ schaltet sie aber von selbst ein,
-# samt snapper-timeline.timer, und das tägliche Aufräumen (snapper-cleanup.timer) schaltet niemand ein. Auf
+# samt snapper-timeline.timer, und das Aufräumen (snapper-cleanup.timer, jede Stunde) schaltet niemand ein. Auf
 # Mikes Rechner standen so nach vier Tagen 103 Snapshots, 60 davon stündliche, und im Bootmenü verdrängten sie
 # die Stände von vor dem Update (26.12.2026). Deshalb: Zeitplan aus, Aufräumen an, höchstens 20 Update-Snapshots
 # (snapper nimmt sonst 50). Wer die stündlichen will, schreibt die Merkzeile unten in die Datei – dann bleibt
@@ -156,7 +156,7 @@ if [[ -f $SNAPPER_CONF ]]; then
     systemctl enable --now snapper-cleanup.timer >/dev/null 2>&1
   fi
   if systemctl is-enabled --quiet snapper-cleanup.timer 2>/dev/null; then
-    ok "tägliches Aufräumen eingeschaltet (snapper-cleanup.timer)"
+    ok "Aufräumen eingeschaltet (snapper-cleanup.timer, jede Stunde)"
   else
     warn "snapper-cleanup.timer ließ sich nicht einschalten – die Snapshots werden nicht aufgeräumt"
   fi

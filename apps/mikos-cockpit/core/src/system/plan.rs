@@ -692,7 +692,7 @@ pub fn plan(state: &State, kind: &str, items: &[String]) -> Result<Plan, String>
                             format!("{by_rule} von {} Snapshots unterliegen einer Aufräum-Regel", snaps.items.len()),
                             "gelöscht werden davon die ältesten, soweit sie über den Grenzen von snapper liegen (snapper cleanup)".into(),
                         ],
-                        note: "Das ist derselbe Lauf, den MikOS täglich einplant (snapper-cleanup.timer; Grenzen in /etc/snapper/configs/root). \
+                        note: "Das ist derselbe Lauf, den MikOS jede Stunde einplant (snapper-cleanup.timer; Grenzen in /etc/snapper/configs/root). \
                                Snapshots von Hand bleiben stehen. Liegt nichts über den Grenzen, wird nichts gelöscht."
                             .into(),
                         confirm: "Aufräumen".into(),

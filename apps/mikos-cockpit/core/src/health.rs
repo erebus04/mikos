@@ -151,7 +151,7 @@ pub struct Health {
     pub scrub: Scrub,
     pub space: Vec<Space>,
     pub failed: Vec<Failed>,
-    /// Snapshots von snapper: `an` (das tägliche Aufräumen läuft), `aus` (eingerichtet, aber niemand räumt auf),
+    /// Snapshots von snapper: `an` (das Aufräumen läuft, jede Stunde), `aus` (eingerichtet, aber niemand räumt auf),
     /// leer (snapper ist für `/` nicht eingerichtet) – seit 0.51.1
     pub snapshot_cleanup: String,
     pub backup: Backup,
@@ -737,7 +737,7 @@ fn judge(health: &mut Health) {
         n => note("warn", "dienste", format!("{n} Dienste sind gescheitert: {}.", health.failed.iter().take(4).map(|f| f.unit.as_str()).collect::<Vec<_>>().join(", "))),
     }
     if health.snapshot_cleanup == "aus" && !health.live {
-        note("warn", "snapshots", "Die Snapshots werden nicht von selbst aufgeräumt – „sudo mikos-apply“ in der Konsole schaltet das tägliche Aufräumen ein.".into());
+        note("warn", "snapshots", "Die Snapshots werden nicht von selbst aufgeräumt – „sudo mikos-apply“ in der Konsole schaltet das Aufräumen ein.".into());
     }
     findings.sort_by_key(|f| std::cmp::Reverse(f.0));
     // je Bereich
@@ -834,7 +834,7 @@ impl Health {
         }
         out.push(format!("Dienste:         {}", if self.failed.is_empty() { "keiner gescheitert".to_string() } else { self.failed.iter().map(|f| f.unit.as_str()).collect::<Vec<_>>().join(", ") }));
         match self.snapshot_cleanup.as_str() {
-            "an" => out.push("Snapshots:       werden täglich aufgeräumt".to_string()),
+            "an" => out.push("Snapshots:       werden von selbst aufgeräumt".to_string()),
             "aus" => out.push("Snapshots:       werden nicht aufgeräumt (snapper-cleanup.timer ist aus)".to_string()),
             _ => {}
         }
@@ -1174,7 +1174,7 @@ mod tests {
         assert_eq!(read_snapshot_cleanup(&places), "an");
         let mut health = Health { snapshot_cleanup: "an".into(), ..Health::default() };
         judge(&mut health);
-        assert!(health.findings.is_empty() && health.text().contains("Snapshots:       werden täglich aufgeräumt"));
+        assert!(health.findings.is_empty() && health.text().contains("Snapshots:       werden von selbst aufgeräumt"));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -1,10 +1,19 @@
 [
   {
+    "version": "0.51.2",
+    "datum": "2026-12-26",
+    "titel": "Abgezogenes USB-Gerät richtig benannt",
+    "punkte": [
+      "System › Geräte nennt ein abgezogenes USB-Gerät mit vielen Übertragungsfehlern jetzt „abgezogen“ – 0.51.1 meldete es als „fehlt“, wenn es sich davor oft kurz ab- und wieder angemeldet hatte",
+      "Berichtigt: Die Snapshots werden jede Stunde aufgeräumt, nicht täglich"
+    ]
+  },
+  {
     "version": "0.51.1",
     "datum": "2026-12-26",
     "titel": "Snapshots räumen sich auf",
     "punkte": [
-      "MikOS legt keine stündlichen Snapshots mehr an und räumt täglich auf – vor und nach jedem Update entsteht weiter einer, höchstens 20 bleiben",
+      "MikOS legt keine stündlichen Snapshots mehr an und räumt von selbst auf – vor und nach jedem Update entsteht weiter einer, höchstens 20 bleiben",
       "Auf einem schon installierten Rechner schaltet „sudo mikos-apply“ in der Konsole das ein; System › Zustand sagt, wenn das Aufräumen nicht läuft",
       "Beim Installieren wird die Hardware gleich eingerichtet (Grafik, Ton, Bluetooth, Fingerabdruck), nicht erst beim ersten Start",
       "System › Geräte zeigt ein abgezogenes USB-Gerät weiter, wenn sein Anschluss vorher gehäuft Übertragungsfehler meldete",
