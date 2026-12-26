@@ -110,6 +110,9 @@ nach dem Abziehen zählen zu dem, was dort zuletzt steckte). Neu in `mikos-deskt
 `libappimage` (Vorschaubilder und Angaben zu AppImages), `hunspell-de`.
 *Beobachtet, kein Fehler in MikOS:* Logitech-Empfänger 046d:c52b am Anschluss 3-1 mit Dutzenden „error -71“ am 25.12. (Empfänger,
 Buchse oder Kontakt); `linux-lqx` bringt `intel_pstate=disable` mit (Akkulaufzeit nicht gemessen).
+*Veröffentlicht* am 26.12. als `mikos-cockpit 0.51.1.r206-1`, `mikos-desktop 2.r25-1` und `mikos-settings 2.r85-1` (Paketbau
+51915769197 mit beiden Start-Proben, darin die drei neuen Prüfungen; „Prüfen“ 51913782707 auf dem Zweig `snapshots-aufraeumen`
+mit dem Job „App“, 51915563130 auf `main`). Kein neues ISO.
 *Nicht geprüft:* der Abschnitt von `mikos-apply` auf einem laufenden System (hier nur mit Attrappen durchgespielt, in der
 Start-Probe in der chroot-Umgebung); die Anzeige „abgezogen“ am Bildschirm; ob PipeWire mit `rtkit` den Vorrang wirklich bekommt.
 
