@@ -96,7 +96,9 @@ des Timers den Aufräum-Lauf sofort, mitten in den übrigen Abschnitten; er sche
 (snapper sperrt sie, solange jemand `snapper list` ausführt – `cmd-list.cc`). Der nächste Lauf eine Stunde später holt es nach;
 bis dahin steht `snapper-cleanup.service` unter Zustand als gescheitert. *Ebenfalls aus dem Protokoll:* keine stündlichen
 Snapshots mehr (0 von 45), Timer wie vorgesehen, `drkonqi` nicht mehr unter Zustand, `rtkit`, `libappimage` und `hunspell-de`
-installiert. *Nicht geprüft:* ob PipeWire den Echtzeit-Vorrang nach einer neuen Anmeldung bekommt.
+installiert. *Veröffentlicht* am 26.12. als `mikos-cockpit 0.51.2.r207-1` und `mikos-settings 2.r86-1` (Paketbau 51927764399
+mit beiden Start-Proben; „Prüfen“ 51926077360 auf dem Zweig `usb-abgezogen-0.51.2`, 51927576613 auf `main`).
+*Nicht geprüft:* ob PipeWire den Echtzeit-Vorrang nach einer neuen Anmeldung bekommt; die Marke „abgezogen“ am Bildschirm.
 
 **0.51.1 (26.12.) – Snapshots räumen sich auf, Hardware schon beim Installieren** (Auswertung der Protokolle von Mikes
 EliteBook, installiert am 22.12.; Mike: stündliche Snapshots abschalten, die vorhandenen löschen, höchstens 20 Update-Snapshots).
