@@ -12,9 +12,9 @@
    "zeit": 1798144310
   },
   "https://github.com/hkdb/aerion": {
-   "datum": "2026-12-17",
-   "fassung": "v0.3.7",
-   "zeit": 1797544652
+   "datum": "2026-12-29",
+   "fassung": "v0.3.8",
+   "zeit": 1798527156
   },
   "https://github.com/storytold/anicraft": {
    "datum": "2026-11-28",
@@ -77,9 +77,9 @@
    "zeit": 1796209784
   },
   "https://github.com/storytold/photocraft": {
-   "datum": "2026-12-10",
-   "fassung": "v0.24.6",
-   "zeit": 1796942007
+   "datum": "2026-12-28",
+   "fassung": "v0.25.0",
+   "zeit": 1798487344
   },
   "https://github.com/storytold/soundcraft": {
    "datum": "2026-11-29",
@@ -107,15 +107,15 @@
    "zeit": 1797437810
   },
   "https://github.com/tangency-labs/pcbcraft": {
-   "datum": "2026-12-18",
-   "fassung": "v0.3.0",
-   "zeit": 1797558153
+   "datum": "2026-12-29",
+   "fassung": "v0.4.0",
+   "zeit": 1798527357
   },
   "https://github.com/tangency-labs/solidcraft": {
-   "datum": "2026-12-27",
-   "fassung": "v0.75.0",
-   "zeit": 1798384880
+   "datum": "2026-12-29",
+   "fassung": "v0.77.0",
+   "zeit": 1798549204
   }
  },
- "zeit": 1798467951
+ "zeit": 1798551458
 }
