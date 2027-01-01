@@ -3,7 +3,7 @@
 Kurzfassung für alle, die hier weiterarbeiten – Mensch oder KI. Nur das, was **jetzt gilt**. Wie es
 dazu kam (CachyOS-Zeit, alte Fassungen, frühere Prüfungen), steht in [GESCHICHTE.md](GESCHICHTE.md).
 
-Zuletzt nachgeführt: 26.12.2026
+Zuletzt nachgeführt: 01.01.2027
 
 ## Was MikOS ist
 
@@ -11,7 +11,7 @@ Mikes eigene Distribution auf Basis von **reinem Arch Linux**: KDE Plasma, Limin
 Btrfs mit Snapper (Snapshots im Bootmenü), eigenes Theme (eigene Farbschemas, Plasma-Stil, Icons und Mauszeiger; Breeze als Anwendungsstil; Eisblau `#6CB4EE`,
 Gipfel-Logo), Anmeldung über den Plasma Login Manager von KDE (Wayland, kein X-Server im System; bis 18.12.2026 SDDM mit eigenem Theme), Kernel `linux` und `linux-lts`. Dazu die App **MikOS Cockpit**
 (Befehl `mikos-cockpit`) für Aussehen, Software, System, Drucker und Vela. Keine Pakete aus dem AUR:
-Was Arch nicht hat (Helium, die Limine-Werkzeuge), baut `mikos-repo` aus eigenen Bauanleitungen;
+Was Arch nicht hat (Helium, die Limine-Werkzeuge, der Treiber für 3D-Mäuse), baut `mikos-repo` aus eigenen Bauanleitungen;
 OnlyOffice kommt als Flatpak. FreeCAD und Orca Slicer kommen seit dem 22.12.2026 nicht mehr von selbst mit (Mike) – beim
 Installieren und unter Software wählbar.
 
@@ -85,6 +85,14 @@ Release vermerkt); „Gegenprobe“ (prüft die Prüfung, veröffentlicht nie). 
 | Software | Entdecken (Arch, Flathub), Installiert (auch Flatpaks, die Flathub nicht kennt), **Aus Datei** (Flatpaks `.flatpak`/`.flatpakref` und AppImages: ziehen, wählen, Doppelklick in Dolphin; AppImages auch über eine Adresse bei GitHub, GitLab, Codeberg/Gitea, feste Adresse/zsync, mit Updates) |
 | Fundstücke | Projekte, die noch nicht fertig sind (seit 0.45.0): Liste `core/data/fundstuecke.txt` – Mike gibt Links, Claude bereitet sie auf (Kategorie, deutscher Kurztext, Stand, Lizenz, AppImage ja/nein); „Aufnehmen“ übergibt an Software › Aus Datei; Ablauf „Fundstücke prüfen“ (täglich): meldet montags, was nicht mehr stimmt, und schreibt das neueste Release je Projekt nach `fundstuecke-stand` – die Seite zeigt daraus Fassung, Tag und „neue Fassung“ |
 | System | **Zustand** (Platten, Dateisystem mit Prüflauf, Platz, gescheiterte Dienste, Sicherung), Kernel & Start (mit **Wartezeit und Snapshots im Bootmenü, Neustart ins UEFI**), **Geräte** (bis 0.48 „Hardware“: **Geräte-Check**, USB-Geräte mit Verlauf, Treiber, Energie und Akku, **Ruhezustand**), Updates (Pakete, Flatpak und **Firmware** über fwupd; **Update-Ampel**; **Nacharbeiten**: Neustart, Dienste, abgelegte Einstellungsdateien), Paketquellen, **Snapshots** (ansehen, anlegen, löschen, aufräumen, zurückgehen), Aufräumen, **Umzug** (Apps, Aussehen, Drucker in eine Datei und zurück) |
+
+**0.51.3 (01.01.2027) – 3D-Maus wählbar** (Mike: Treiber ins Repo aufnehmen, „wählbar“): Software › Entdecken
+bietet unter „3D-Druck und CAD“ den Eintrag „3D-Maus“ (`paket:spnavcfg`; Stichworte 3d-maus, spacemouse, 3dconnexion).
+Die Pakete `spacenavd` 1.4 (Dienst, ohne X11, eigene Dienst-Unit) und `spnavcfg` 1.3 (Einstellprogramm, Qt 6) baut
+`mikos-repo` seit dem 01.01.2027 aus eigenen Bauanleitungen (`pakete/`); `spacenavd` schaltet seinen Dienst beim
+Installieren ein. Sie gehören zu keinem Meta-Paket. Auf Mikes Rechner läuft der Treiber mit seiner SpaceMouse Pro
+(Mike, 01.01.). *Nicht geprüft:* der Eintrag in der Oberfläche auf einem Rechner; ob ein Programm die Maus annimmt,
+hängt vom Programm ab.
 
 **0.51.2 (26.12.) – Berichtigung zu 0.51.1** (aus Mikes Protokoll nach dem Update, 09:26): (1) System › Geräte nannte den
 abgezogenen Logitech-Empfänger „fehlt – seit dem letzten Aufwachen weg“ (188 Abmeldungen, 159 davon mit schneller Rückkehr):

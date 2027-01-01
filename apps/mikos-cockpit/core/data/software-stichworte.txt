@@ -14,6 +14,7 @@ ton aufnehmen, audio bearbeiten, tonbearbeitung, audioschnitt = audacity
 video umwandeln, konvertieren, dvd rippen = handbrake
 3d-druck, 3d druck, slicer, drucken 3d = com.orcaslicer.OrcaSlicer prusa-slicer
 cad, konstruktion, konstruieren, 3d-modell, technisches zeichnen = freecad openscad blender
+3d-maus, 3d maus, spacemouse, space mouse, spacenavigator, 3dconnexion = spnavcfg
 platine, schaltplan, elektronik = kicad
 spiele, spielen, gaming, windows-spiele = steam lutris com.heroicgameslauncher.hgl com.usebottles.bottles
 windows-programme, windows programme, wine, exe = com.usebottles.bottles lutris

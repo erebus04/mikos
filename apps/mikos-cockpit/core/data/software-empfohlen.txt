@@ -31,6 +31,7 @@ Video und Ton | paket:elisa | | Musiksammlung abspielen
 3D-Druck und CAD | paket:blender | | 3D-Modelle, Animation und Rendering
 3D-Druck und CAD | paket:kicad | | Schaltpläne und Leiterplatten entwerfen
 3D-Druck und CAD | paket:openscad | | 3D-Körper mit Code beschreiben
+3D-Druck und CAD | paket:spnavcfg | 3D-Maus | Treiber und Einstellungen für 3D-Mäuse von 3Dconnexion (SpaceMouse, SpaceNavigator)
 Spiele | paket:steam | | Spieleplattform von Valve – auch für viele Windows-Spiele
 Spiele | paket:lutris | | Spiele aus vielen Quellen an einem Ort starten
 Spiele | flatpak:com.heroicgameslauncher.hgl | | Spiele von Epic, GOG und Amazon starten

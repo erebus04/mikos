@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.51.3",
+    "datum": "2027-01-01",
+    "titel": "3D-Maus",
+    "punkte": [
+      "Software › Entdecken bietet unter „3D-Druck und CAD“ jetzt „3D-Maus“ an: Treiber und Einstellungen für 3D-Mäuse von 3Dconnexion (SpaceMouse, SpaceNavigator)",
+      "Der Treiber läuft gleich nach dem Installieren; eingestellt wird im Programm spnavcfg"
+    ]
+  },
+  {
     "version": "0.51.2",
     "datum": "2026-12-26",
     "titel": "Abgezogenes USB-Gerät richtig benannt",
